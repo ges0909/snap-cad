@@ -15,6 +15,7 @@ export class SceneCanvas {
   private document: SnaplineDocument | null = null;
   private readonly selected = new Set<string>();
   private readonly index = new SpatialIndex<GeometryEntityData>();
+  private selectionFilter: ((entity: GeometryEntityData) => boolean) | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.context = canvas.getContext('2d');
@@ -28,6 +29,13 @@ export class SceneCanvas {
   }
 
   setTheme(theme: 'dark' | 'light'): void { this.theme = theme; this.render(); }
+
+  /** Restricts hit-testing and selection to matching entities; rendering is unaffected. */
+  setSelectionFilter(filter: ((entity: GeometryEntityData) => boolean) | null): void { this.selectionFilter = filter; }
+
+  private matchesSelectionFilter(entity: GeometryEntityData): boolean {
+    return !this.selectionFilter || this.selectionFilter(entity);
+  }
 
   resize(): void {
     const rect = this.canvas.getBoundingClientRect();
@@ -75,7 +83,7 @@ export class SceneCanvas {
       const ids = hit.groupId
         ? this.document!.entities.filter(entity => {
           const layer = this.document?.layers.find(candidate => candidate.id === entity.layerId);
-          return entity.groupId === hit.groupId && layer?.visible && !layer.locked;
+          return entity.groupId === hit.groupId && layer?.visible && !layer.locked && this.matchesSelectionFilter(entity);
         }).map(entity => entity.id)
         : [hit.id];
       const alreadySelected = ids.every(id => this.selected.has(id));
@@ -92,7 +100,7 @@ export class SceneCanvas {
     const candidates = this.index.search({ minX: world.x - tolerance, minY: world.y - tolerance, maxX: world.x + tolerance, maxY: world.y + tolerance });
     return [...candidates].reverse().find(entity => {
       const layer = this.document?.layers.find(candidate => candidate.id === entity.layerId);
-      return layer?.visible && !layer.locked && this.hitEntity(entity, world, tolerance);
+      return layer?.visible && !layer.locked && this.matchesSelectionFilter(entity) && this.hitEntity(entity, world, tolerance);
     }) ?? null;
   }
 
@@ -102,7 +110,7 @@ export class SceneCanvas {
     if (!additive) this.selected.clear();
     for (const entity of this.index.search(area)) {
       const layer = this.document?.layers.find(candidate => candidate.id === entity.layerId);
-      if (!layer?.visible || layer.locked) continue;
+      if (!layer?.visible || layer.locked || !this.matchesSelectionFilter(entity)) continue;
       const bounds = entityBounds(entity);
       const matches = bounds.minX >= area.minX && bounds.maxX <= area.maxX && bounds.minY >= area.minY && bounds.maxY <= area.maxY;
       if (!matches) continue;
@@ -111,14 +119,22 @@ export class SceneCanvas {
         : [entity];
       for (const member of members) {
         const memberLayer = this.document?.layers.find(candidate => candidate.id === member.layerId);
-        if (memberLayer?.visible && !memberLayer.locked) this.selected.add(member.id);
+        if (memberLayer?.visible && !memberLayer.locked && this.matchesSelectionFilter(member)) this.selected.add(member.id);
       }
     }
     this.render();
   }
 
   getSelectedIds(): string[] { return [...this.selected]; }
-  setSelectedIds(ids: readonly string[]): void { this.selected.clear(); ids.forEach(id => this.selected.add(id)); this.render(); }
+  setSelectedIds(ids: readonly string[]): void {
+    this.selected.clear();
+    const entities = new Map(this.document?.entities.map(entity => [entity.id, entity]));
+    ids.forEach(id => {
+      const entity = entities.get(id);
+      if (entity && this.matchesSelectionFilter(entity)) this.selected.add(id);
+    });
+    this.render();
+  }
   clearSelection(): void { this.selected.clear(); this.render(); }
 
   render(): void {

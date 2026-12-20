@@ -1,5 +1,5 @@
 <script lang="ts">
-  type IconName = 'select' | 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc' | 'dimension' | 'trim' | 'move' | 'copy' | 'group' | 'delete' | 'snap' | 'fileMenu' | 'newFile' | 'openFile' | 'saveFile' | 'saveAs' | 'importFile' | 'exportFile' | 'sun' | 'moon';
+  type IconName = 'select' | 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc' | 'dimension' | 'trim' | 'move' | 'copy' | 'rotate' | 'mirror' | 'scale' | 'duplicateLinear' | 'duplicatePolar' | 'offset' | 'copyPath' | 'group' | 'delete' | 'snap' | 'fileMenu' | 'newFile' | 'openFile' | 'saveFile' | 'saveAs' | 'importFile' | 'exportFile' | 'sun' | 'moon';
   let { name }: { name: IconName } = $props();
 </script>
 
@@ -24,6 +24,20 @@
     <path d="M12 3v18m-3-3 3 3 3-3M9 6l3-3 3 3M3 12h18m-3-3 3 3-3 3M6 9l-3 3 3 3" />
   {:else if name === 'copy'}
     <rect x="8" y="8" width="12" height="12" rx="1" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+  {:else if name === 'rotate'}
+    <path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v4h-4" />
+  {:else if name === 'mirror'}
+    <path d="M12 3v18" stroke-dasharray="3 3" /><path d="M9 7 4 12l5 5V7Z" /><path d="m15 7 5 5-5 5V7Z" />
+  {:else if name === 'scale'}
+    <path d="M4 9V4h5M20 15v5h-5" /><path d="m4 4 5 5m11 11-5-5" />
+  {:else if name === 'duplicateLinear'}
+    <rect x="3" y="5" width="6" height="5" rx="1" /><rect x="15" y="5" width="6" height="5" rx="1" /><rect x="3" y="14" width="6" height="5" rx="1" /><rect x="15" y="14" width="6" height="5" rx="1" />
+  {:else if name === 'duplicatePolar'}
+    <circle cx="12" cy="12" r="3" /><circle cx="12" cy="4" r="1.5" /><circle cx="19" cy="16" r="1.5" /><circle cx="5" cy="16" r="1.5" />
+  {:else if name === 'offset'}
+    <path d="M3 17 17 3M7 21 21 7" />
+  {:else if name === 'copyPath'}
+    <path d="M4 18c4-10 8 4 16-10" stroke-dasharray="3 3" /><circle cx="4" cy="18" r="1.5" /><circle cx="20" cy="8" r="1.5" />
   {:else if name === 'group'}
     <rect x="3" y="4" width="8" height="7" rx="1" /><rect x="13" y="13" width="8" height="7" rx="1" /><path d="M11 7h3a2 2 0 0 1 2 2v4M13 17h-3a2 2 0 0 1-2-2v-4" />
   {:else if name === 'delete'}

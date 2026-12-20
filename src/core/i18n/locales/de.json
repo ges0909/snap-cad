@@ -1,10 +1,12 @@
 {
   "app": {
     "name": "Snapline CAD",
-    "untitled": "Unbenannte Zeichnung"
+    "untitled": "Unbenannte Zeichnung",
+    "description": "Ein direkter, präziser 2D-Zeichenarbeitsplatz."
   },
   "canvas": {
     "nothingSelected": "Nichts ausgewählt",
+    "dimension": "Bemaßung",
     "drawingTools": "Zeichenwerkzeuge",
     "drawingCanvas": "CAD-Zeichenfläche",
     "zoomOut": "Verkleinern",
@@ -19,7 +21,8 @@
     "imported": "DXF importiert",
     "exported": "DXF exportiert",
     "discardChanges": "Ungespeicherte Änderungen verwerfen?",
-    "activeLayerUnavailable": "Der aktive Layer ist gesperrt oder unsichtbar. Wähle einen sichtbaren, entsperrten Layer."
+    "activeLayerUnavailable": "Der aktive Layer ist gesperrt oder unsichtbar. Wähle einen sichtbaren, entsperrten Layer.",
+    "invalidInput": "Ungültige Eingabe — Ausdruck und Einheiten prüfen."
   },
   "snap": {
     "endpoint": "Endpunkt",
@@ -33,6 +36,7 @@
     "align": "Ausrichtung",
     "on": "Auf Objekt",
     "percent": "Prozentpunkt",
+    "origin": "Ursprung",
     "grid": "Raster"
   },
   "tools": {
@@ -47,9 +51,32 @@
     "dimensionRadial": "Radius / Durchmesser",
     "dimensionAngular": "Winkelbemaßung",
     "trim": "Trimmen",
-    "offset": "Parallele",
+    "relimit": "Anpassen",
     "move": "Verschieben",
-    "copy": "Kopieren"
+    "copy": "Kopieren",
+    "rotate": "Drehen",
+    "mirror": "Spiegeln",
+    "scale": "Skalieren",
+    "duplicateLinear": "Lineares Mehrfachkopieren",
+    "duplicatePolar": "Polares Mehrfachkopieren",
+    "offset": "Versetzt",
+    "copyPath": "Entlang Pfad kopieren"
+  },
+  "operations": {
+    "countX": "Spalten",
+    "countY": "Zeilen",
+    "stepX": "Schritt X",
+    "stepY": "Schritt Y",
+    "count": "Anzahl (inkl. Original)",
+    "centerX": "Zentrum X",
+    "centerY": "Zentrum Y",
+    "totalAngle": "Gesamtwinkel",
+    "rotateObjects": "Objekte mitdrehen",
+    "distance": "Versatzabstand",
+    "path": "Pfad (Linie oder Polylinie)",
+    "step": "Abstand zwischen Kopien",
+    "rotateToPath": "Kopien entlang des Pfads drehen",
+    "invalid": "Ungültige Werte oder Pfad."
   },
   "hints": {
     "select": "Objekt zum Auswählen anklicken oder Rahmen aufziehen",
@@ -60,8 +87,15 @@
     "circleCenter": "Mittelpunkt klicken",
     "circleRadius": "Punkt auf Kreis klicken oder Radius / Durchmesser eingeben (Tab)",
     "arcStart": "Startpunkt des Bogens klicken",
+    "arcCenter": "Mittelpunkt des Bogens klicken",
+    "arcEnd": "Endpunkt des Bogens klicken oder Radius / Winkel eingeben (Tab)",
+    "trim": "Intervall zum Löschen anklicken (Strg = Anpassen)",
+    "relimit": "Intervall zum Behalten anklicken (Strg = Trimmen)",
     "move": "Basispunkt setzen, dann Zielpunkt wählen oder X/Y eingeben (Shift = Auswahl, Ctrl/Alt = Kopie)",
     "copy": "Basispunkt setzen, dann Kopie platzieren oder X/Y eingeben",
+    "rotate": "Drehpunkt wählen, dann Richtung klicken oder Winkel eingeben (Tab); Strg/Alt = Kopie",
+    "mirror": "Zwei Punkte für die Spiegelachse wählen; Strg/Alt = Kopie",
+    "scale": "Ankerpunkt wählen, dann Skalierungsfaktor eingeben (Tab); Strg/Alt = Kopie",
     "dimFirst": "Ersten Maßpunkt klicken",
     "dimSecond": "Zweiten Maßpunkt klicken",
     "dimPlace": "Maßlinie positionieren und klicken",
@@ -80,7 +114,15 @@
     "height": "Höhe",
     "distance": "Abstand",
     "x": "X",
-    "y": "Y"
+    "y": "Y",
+    "text": "Text",
+    "toleranceUpper": "Toleranz +",
+    "toleranceLower": "Toleranz -",
+    "associative": "assoziativ",
+    "factor": "Faktor",
+    "ccw": "CCW",
+    "cw": "CW",
+    "legend": "Tab ↔ · Enter ↵ · Esc"
   },
   "layers": {
     "title": "Layer",
@@ -104,6 +146,8 @@
   },
   "menu": {
     "file": "Datei",
+    "help": "Hilfe",
+    "keyboardShortcuts": "Tastaturbelegung",
     "new": "Neu",
     "open": "Öffnen...",
     "save": "Speichern",
@@ -112,6 +156,8 @@
     "exportDxf": "DXF exportieren...",
     "exportSvg": "SVG exportieren...",
     "edit": "Bearbeiten",
+    "editObjects": "Objekte bearbeiten...",
+    "apply": "Ausführen",
     "undo": "Rückgängig",
     "redo": "Wiederholen",
     "delete": "Löschen",
@@ -132,5 +178,32 @@
   "assistant": {
     "gridSpacing": "Rasterabstand",
     "percentPoint": "Prozentpunkt (%)"
+  },
+  "shortcuts": {
+    "title": "Tastaturbelegung",
+    "close": "Schließen",
+    "selectAll": "Alles auswählen",
+    "cut": "Ausschneiden",
+    "copy": "Kopieren",
+    "paste": "Einfügen",
+    "nudge": "Objekt verschieben",
+    "nudgeFast": "Mit 2 Einheiten verschieben",
+    "copyModifier": "Beim Verschieben kopieren",
+    "addSelectModifier": "Auswahl ergänzen oder entfernen",
+    "snapOverride": "Fangmodus vorübergehend wählen",
+    "radialMode": "Radius / Durchmesser wechseln",
+    "commitHud": "Eingabe übernehmen",
+    "cancel": "Abbrechen",
+    "nextHudField": "Nächstes Eingabefeld",
+    "selectionMask": "Auswahlmaske",
+    "deleteConstructions": "Hilfslinien löschen",
+    "construction": "Hilfslinien",
+    "constructionAngles": "Hilfswinkel (Grad, durch Semikolon getrennt)",
+    "additionalConstructionAngles": "Zusätzliche Anker-Winkel (Grad, durch Semikolon getrennt)",
+    "maskTypes": "Auswählbare Objektarten",
+    "maskLayers": "Auswählbare Layer",
+    "maskColors": "Auswählbare Farben",
+    "clearMask": "Maske zurücksetzen",
+    "dimensionCycle": "Bemaßungswerkzeuge (D wechselt)"
   }
 }

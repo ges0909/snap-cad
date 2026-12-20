@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alignedOffsetDistance, linearOrientationForPlacement, resolveAnchor, resolveDimension } from './DimensionGeometry';
+import { alignedOffsetDistance, dimensionHitAt, linearOrientationForPlacement, resolveAnchor, resolveDimension } from './DimensionGeometry';
 import type { GeometryEntityData, SnaplineDocument } from '../storage/DocumentSchema';
 
 const document: SnaplineDocument = {
@@ -68,6 +68,33 @@ describe('associative dimensions', () => {
     }, document);
     expect(vertical.segments[2]).toEqual([{ x: 8, y: 0 }, { x: 8, y: 4 }]);
     expect(vertical.text).toBe('4.00');
+  });
+
+  it('supports text overrides with associative # placeholder and tolerances', () => {
+    const base = {
+      id: 'dim', layerId: 'layer-0', type: 'dimension_linear' as const, orientation: 'horizontal' as const, offsetDistance: 3,
+      anchor1: { entityId: 'line-a', anchorType: 'endpoint_start' as const, fallbackPoint: { x: 0, y: 0 } },
+      anchor2: { entityId: 'line-a', anchorType: 'endpoint_end' as const, fallbackPoint: { x: 3, y: 4 } },
+    };
+    expect(resolveDimension({ ...base, textOverride: 'Länge #', toleranceUpper: 0.1, toleranceLower: 0.2 }, document).text).toBe('Länge 3.00 +0.10/-0.20');
+    expect(resolveDimension({ ...base, toleranceUpper: -0.1, toleranceLower: -0.2 }, document).text).toBe('3.00 +0.10/-0.20');
+    expect(resolveDimension({ ...base, textOverride: 'fix' }, document).text).toBe('fix');
+    expect(resolveDimension({ ...base, textOverride: '#' }, document).text).toBe('3.00');
+  });
+
+  it('hit-tests dimensions by their geometry and skips locked layers', () => {
+    const dimension = {
+      id: 'dim', layerId: 'layer-0', type: 'dimension_linear' as const, orientation: 'horizontal' as const, offsetDistance: 6,
+      anchor1: { entityId: 'line-b', anchorType: 'endpoint_start' as const, fallbackPoint: { x: 0, y: 0 } },
+      anchor2: { entityId: 'line-b', anchorType: 'endpoint_end' as const, fallbackPoint: { x: 4, y: 0 } },
+    };
+    const doc = { ...document, dimensions: [dimension] };
+    // The dimension line runs at y=6 from x=0 to x=4.
+    expect(dimensionHitAt(doc.dimensions, doc, { x: 2, y: 6 }, 0.5)).toBe('dim');
+    expect(dimensionHitAt(doc.dimensions, doc, { x: 2, y: 6.3 }, 0.5)).toBe('dim');
+    expect(dimensionHitAt(doc.dimensions, doc, { x: 2, y: 10 }, 0.5)).toBeNull();
+    const locked = { ...doc, layers: [{ ...doc.layers[0]!, locked: true }] };
+    expect(dimensionHitAt(locked.dimensions, locked, { x: 2, y: 6 }, 0.5)).toBeNull();
   });
 
   it('chooses linear orientation from placement and computes exact signed aligned offset', () => {

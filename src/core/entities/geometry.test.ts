@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cloneEntities, entityBounds, rectangleCorners, translateEntity } from './geometry';
+import { applyGrip, cloneEntities, entityBounds, entityGrips, entityPoints, entityReferencePoint, mirrorEntity, moveEntityPoints, rectangleCorners, rotateEntity, scaleEntity, translateEntity } from './geometry';
 import { Arc, Circle, Line, Rectangle } from './Entities';
 
 const base = { id: 'e1', layerId: 'layer-0' };
@@ -53,5 +53,202 @@ describe('entity geometry', () => {
     expect(copies[0]!.groupId).not.toBe('g1');
     expect(copies[0]).toMatchObject({ layerId: 'layer-0', start: { x: 5, y: -1 }, end: { x: 7, y: -1 } });
     expect(copies[1]).toMatchObject({ layerId: 'layer-0', center: { x: 6, y: 0 }, radius: 3 });
+  });
+
+  it('selects and moves position-based control points', () => {
+    const line = { ...base, type: 'line' as const, start: { x: 0, y: 0 }, end: { x: 10, y: 0 } };
+    expect(entityPoints(line)).toEqual([{ index: 0, point: { x: 0, y: 0 } }, { index: 1, point: { x: 10, y: 0 } }]);
+    expect(moveEntityPoints(line, [1], { x: 0, y: 5 })).toMatchObject({ start: { x: 0, y: 0 }, end: { x: 10, y: 5 } });
+    expect(moveEntityPoints(line, [0, 1], { x: 3, y: 3 })).toMatchObject({ start: { x: 3, y: 3 }, end: { x: 13, y: 3 } });
+    expect(moveEntityPoints(line, [5], { x: 1, y: 1 })).toBeNull();
+    const polyline = { ...base, type: 'polyline' as const, vertices: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], closed: false };
+    expect(entityPoints(polyline)).toHaveLength(3);
+    expect(moveEntityPoints(polyline, [1], { x: -5, y: 5 })).toMatchObject({ vertices: [{ x: 0, y: 0 }, { x: 5, y: 5 }, { x: 10, y: 10 }] });
+    const circle = { ...base, type: 'circle' as const, center: { x: 1, y: 1 }, radius: 2 };
+    expect(entityPoints(circle)).toEqual([{ index: 0, point: { x: 1, y: 1 } }]);
+    expect(moveEntityPoints(circle, [0], { x: 2, y: 0 })).toMatchObject({ center: { x: 3, y: 1 }, radius: 2 });
+    expect(moveEntityPoints(circle, [1], { x: 2, y: 0 })).toBeNull();
+    const rectangle = { ...base, type: 'rectangle' as const, origin: { x: 0, y: 0 }, width: 2, height: 1 };
+    expect(entityPoints(rectangle)).toEqual([]);
+  });
+
+  it('determines the reference point for Ctrl+click duplication', () => {
+    expect(entityReferencePoint({ ...base, type: 'line', start: { x: 1, y: 2 }, end: { x: 3, y: 4 } })).toEqual({ x: 1, y: 2 });
+    expect(entityReferencePoint({ ...base, type: 'circle', center: { x: 5, y: 6 }, radius: 2 })).toEqual({ x: 5, y: 6 });
+    expect(entityReferencePoint({ ...base, type: 'arc', center: { x: 5, y: 6 }, radius: 2, startAngle: 0, endAngle: 1 })).toEqual({ x: 5, y: 6 });
+    expect(entityReferencePoint({ ...base, type: 'rectangle', origin: { x: 7, y: 8 }, width: 2, height: 1 })).toEqual({ x: 7, y: 8 });
+    expect(entityReferencePoint({ ...base, type: 'polyline', vertices: [{ x: 9, y: 10 }, { x: 1, y: 1 }], closed: false })).toEqual({ x: 9, y: 10 });
+  });
+
+  it('exposes control-point grips per entity type', () => {
+    expect(entityGrips({ ...base, type: 'line', start: { x: 0, y: 0 }, end: { x: 2, y: 0 } })).toEqual([{ x: 0, y: 0 }, { x: 2, y: 0 }]);
+    expect(entityGrips({ ...base, type: 'polyline', vertices: [{ x: 0, y: 0 }, { x: 2, y: 0 }, { x: 2, y: 2 }], closed: false })).toHaveLength(3);
+    expect(entityGrips({ ...base, type: 'rectangle', origin: { x: 0, y: 0 }, width: 2, height: 1 })).toHaveLength(4);
+    expect(entityGrips({ ...base, type: 'circle', center: { x: 0, y: 0 }, radius: 2 })).toHaveLength(5);
+    expect(entityGrips({ ...base, type: 'arc', center: { x: 0, y: 0 }, radius: 2, startAngle: 0, endAngle: 1 })).toHaveLength(3);
+  });
+
+  it('resizes rotated rectangles in their local frame without moving the opposite corner', () => {
+    const rectangle = { ...base, type: 'rectangle' as const, origin: { x: 1, y: 2 }, width: 4, height: 2, rotation: Math.PI / 2 };
+    const updated = applyGrip(rectangle, 2, { x: -3, y: 8 });
+    if (updated?.type !== 'rectangle') throw new Error('expected rectangle');
+    expect(updated.width).toBeCloseTo(6);
+    expect(updated.height).toBeCloseTo(4);
+    expect(updated.rotation).toBeCloseTo(Math.PI / 2);
+    const grips = entityGrips(updated);
+    expect(grips[0]!.x).toBeCloseTo(1);
+    expect(grips[0]!.y).toBeCloseTo(2);
+    expect(grips[2]!.x).toBeCloseTo(-3);
+    expect(grips[2]!.y).toBeCloseTo(8);
+  });
+
+  it('moves grips and resizes rectangles around the opposite corner', () => {
+    const line = { ...base, type: 'line' as const, start: { x: 0, y: 0 }, end: { x: 2, y: 0 } };
+    expect(applyGrip(line, 1, { x: 5, y: 3 })).toMatchObject({ end: { x: 5, y: 3 } });
+    expect(applyGrip(line, 5, { x: 5, y: 3 })).toBeNull();
+    const rectangle = { ...base, type: 'rectangle' as const, origin: { x: 0, y: 0 }, width: 10, height: 10 };
+    // Drag corner 2 (top right) to (14, 12): opposite corner 0 stays fixed.
+    expect(applyGrip(rectangle, 2, { x: 14, y: 12 })).toMatchObject({ origin: { x: 0, y: 0 }, width: 14, height: 12 });
+    // Drag corner 0 (bottom left) past the opposite corner: origin follows the minimum.
+    expect(applyGrip(rectangle, 0, { x: -2, y: -3 })).toMatchObject({ origin: { x: -2, y: -3 }, width: 12, height: 13 });
+    expect(applyGrip(rectangle, 1, { x: 0, y: 0 })).toBeNull();
+    const circle = { ...base, type: 'circle' as const, center: { x: 0, y: 0 }, radius: 2 };
+    expect(applyGrip(circle, 0, { x: 1, y: 1 })).toMatchObject({ center: { x: 1, y: 1 }, radius: 2 });
+    expect(applyGrip(circle, 1, { x: 3, y: 4 })).toMatchObject({ radius: 5 });
+    const arc = { ...base, type: 'arc' as const, center: { x: 0, y: 0 }, radius: 2, startAngle: 0, endAngle: 1 };
+    expect(applyGrip(arc, 2, { x: 0, y: 2 })).toMatchObject({ endAngle: Math.PI / 2 });
+  });
+});
+
+describe('entity transformations', () => {
+  const expectVecClose = (actual: { x: number; y: number } | undefined, x: number, y: number) => {
+    expect(actual).toBeDefined();
+    expect(actual!.x).toBeCloseTo(x);
+    expect(actual!.y).toBeCloseTo(y);
+  };
+
+  it('rotateEntity rotates all five entity types counterclockwise around the center', () => {
+    const center = { x: 1, y: 1 };
+    const radians = Math.PI / 2;
+
+    const line = rotateEntity({ ...base, type: 'line', start: { x: 2, y: 1 }, end: { x: 1, y: 2 } }, center, radians);
+    if (line.type !== 'line') throw new Error('expected line');
+    expectVecClose(line.start, 1, 2);
+    expectVecClose(line.end, 0, 1);
+
+    const circle = rotateEntity({ ...base, type: 'circle', center: { x: 3, y: 1 }, radius: 2 }, center, radians);
+    if (circle.type !== 'circle') throw new Error('expected circle');
+    expectVecClose(circle.center, 1, 3);
+    expect(circle.radius).toBe(2);
+
+    const arc = rotateEntity({ ...base, type: 'arc', center: { x: 1, y: 3 }, radius: 2, startAngle: 0, endAngle: 1, counterClockwise: true }, center, radians);
+    if (arc.type !== 'arc') throw new Error('expected arc');
+    expectVecClose(arc.center, -1, 1);
+    expect(arc.startAngle).toBeCloseTo(Math.PI / 2);
+    expect(arc.endAngle).toBeCloseTo(1 + Math.PI / 2);
+    expect(arc.counterClockwise).toBe(true);
+
+    const rectangle = rotateEntity({ ...base, type: 'rectangle', origin: { x: 2, y: 1 }, width: 2, height: 1, rotation: 0.3 }, center, radians);
+    if (rectangle.type !== 'rectangle') throw new Error('expected rectangle');
+    expectVecClose(rectangle.origin, 1, 2);
+    expect(rectangle.rotation).toBeCloseTo(0.3 + Math.PI / 2);
+    expect(rectangle.width).toBe(2);
+    expect(rectangle.height).toBe(1);
+
+    const polyline = rotateEntity({ ...base, type: 'polyline', vertices: [{ x: 2, y: 1 }, { x: 1, y: 2 }], closed: false }, center, radians);
+    if (polyline.type !== 'polyline') throw new Error('expected polyline');
+    expect(polyline.vertices).toHaveLength(2);
+    expectVecClose(polyline.vertices[0], 1, 2);
+    expectVecClose(polyline.vertices[1], 0, 1);
+  });
+
+  it('mirrorEntity mirrors all five entity types across the axis', () => {
+    // Axis through (0,0) and (1,1): phi = PI/4, reflection across y=x swaps coordinates.
+    const axisStart = { x: 0, y: 0 };
+    const axisEnd = { x: 1, y: 1 };
+
+    const line = mirrorEntity({ ...base, type: 'line', start: { x: 1, y: 2 }, end: { x: 3, y: 4 } }, axisStart, axisEnd);
+    if (line.type !== 'line') throw new Error('expected line');
+    expectVecClose(line.start, 2, 1);
+    expectVecClose(line.end, 4, 3);
+
+    const circle = mirrorEntity({ ...base, type: 'circle', center: { x: 2, y: 3 }, radius: 5 }, axisStart, axisEnd);
+    if (circle.type !== 'circle') throw new Error('expected circle');
+    expectVecClose(circle.center, 3, 2);
+    expect(circle.radius).toBe(5);
+
+    const arc = mirrorEntity({ ...base, type: 'arc', center: { x: 2, y: 3 }, radius: 2, startAngle: 0.5, endAngle: 1.5, counterClockwise: true }, axisStart, axisEnd);
+    if (arc.type !== 'arc') throw new Error('expected arc');
+    expectVecClose(arc.center, 3, 2);
+    expect(arc.startAngle).toBeCloseTo(Math.PI / 2 - 0.5);
+    expect(arc.endAngle).toBeCloseTo(Math.PI / 2 - 1.5);
+    expect(arc.counterClockwise).toBe(false);
+
+    const rectangle = { ...base, type: 'rectangle' as const, origin: { x: 1, y: 1 }, width: 2, height: 1, rotation: 0.4 };
+    const mirrored = mirrorEntity(rectangle, axisStart, axisEnd);
+    if (mirrored.type !== 'rectangle') throw new Error('expected rectangle');
+    expect(mirrored.width).toBe(2);
+    expect(mirrored.height).toBe(1);
+    expect(mirrored.rotation).toBeCloseTo(Math.PI / 2 - 0.4);
+    // The mirrored rectangle's corners must equal the reflection of the original corners.
+    const reflect = (p: { x: number; y: number }) => ({ x: p.y, y: p.x }); // reflection across y=x
+    const reflected = rectangleCorners(rectangle.origin, rectangle.width, rectangle.height, rectangle.rotation).map(reflect);
+    const actual = rectangleCorners(mirrored.origin, mirrored.width, mirrored.height, mirrored.rotation ?? 0);
+    const byCoord = (a: { x: number; y: number }, b: { x: number; y: number }) => a.x - b.x || a.y - b.y;
+    const sortedActual = [...actual].sort(byCoord);
+    const sortedExpected = [...reflected].sort(byCoord);
+    expect(sortedActual).toHaveLength(4);
+    sortedActual.forEach((corner, index) => {
+      expect(corner.x).toBeCloseTo(sortedExpected[index]!.x);
+      expect(corner.y).toBeCloseTo(sortedExpected[index]!.y);
+    });
+
+    const polyline = mirrorEntity({ ...base, type: 'polyline', vertices: [{ x: 1, y: 2 }, { x: 3, y: 4 }], closed: false }, axisStart, axisEnd);
+    if (polyline.type !== 'polyline') throw new Error('expected polyline');
+    expect(polyline.vertices).toHaveLength(2);
+    expectVecClose(polyline.vertices[0], 2, 1);
+    expectVecClose(polyline.vertices[1], 4, 3);
+  });
+
+  it('scaleEntity scales all five entity types relative to the anchor', () => {
+    const anchor = { x: 1, y: 1 };
+
+    const line = scaleEntity({ ...base, type: 'line', start: { x: 2, y: 1 }, end: { x: 1, y: 3 } }, anchor, 2);
+    if (line?.type !== 'line') throw new Error('expected line');
+    expectVecClose(line.start, 3, 1);
+    expectVecClose(line.end, 1, 5);
+
+    const circle = scaleEntity({ ...base, type: 'circle', center: { x: 3, y: 1 }, radius: 2 }, anchor, 2);
+    if (circle?.type !== 'circle') throw new Error('expected circle');
+    expectVecClose(circle.center, 5, 1);
+    expect(circle.radius).toBe(4);
+
+    const arc = scaleEntity({ ...base, type: 'arc', center: { x: 1, y: 3 }, radius: 2, startAngle: 0, endAngle: 1 }, anchor, 2);
+    if (arc?.type !== 'arc') throw new Error('expected arc');
+    expectVecClose(arc.center, 1, 5);
+    expect(arc.radius).toBe(4);
+    expect(arc.startAngle).toBe(0);
+    expect(arc.endAngle).toBe(1);
+
+    const rectangle = scaleEntity({ ...base, type: 'rectangle', origin: { x: 2, y: 1 }, width: 2, height: 1, rotation: 0.5 }, anchor, 2);
+    if (rectangle?.type !== 'rectangle') throw new Error('expected rectangle');
+    expectVecClose(rectangle.origin, 3, 1);
+    expect(rectangle.width).toBe(4);
+    expect(rectangle.height).toBe(2);
+    expect(rectangle.rotation).toBe(0.5);
+
+    const polyline = scaleEntity({ ...base, type: 'polyline', vertices: [{ x: 2, y: 1 }, { x: 1, y: 3 }], closed: false }, anchor, 2);
+    if (polyline?.type !== 'polyline') throw new Error('expected polyline');
+    expect(polyline.vertices).toHaveLength(2);
+    expectVecClose(polyline.vertices[0], 3, 1);
+    expectVecClose(polyline.vertices[1], 1, 5);
+  });
+
+  it('scaleEntity rejects non-positive and non-finite factors', () => {
+    const line = { ...base, type: 'line' as const, start: { x: 0, y: 0 }, end: { x: 1, y: 1 } };
+    expect(scaleEntity(line, { x: 0, y: 0 }, 0)).toBeNull();
+    expect(scaleEntity(line, { x: 0, y: 0 }, -2)).toBeNull();
+    expect(scaleEntity(line, { x: 0, y: 0 }, NaN)).toBeNull();
+    expect(scaleEntity(line, { x: 0, y: 0 }, Infinity)).toBeNull();
   });
 });

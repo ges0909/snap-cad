@@ -83,6 +83,8 @@ export interface LinearDimensionData extends BaseEntityData {
   anchor2: DimensionAnchorRef;
   offsetDistance: number;
   textOverride?: string;
+  toleranceUpper?: number;
+  toleranceLower?: number;
 }
 
 export interface AlignedDimensionData extends BaseEntityData {
@@ -91,6 +93,8 @@ export interface AlignedDimensionData extends BaseEntityData {
   anchor2: DimensionAnchorRef;
   offsetDistance: number;
   textOverride?: string;
+  toleranceUpper?: number;
+  toleranceLower?: number;
 }
 
 export interface RadialDimensionData extends BaseEntityData {
@@ -100,6 +104,8 @@ export interface RadialDimensionData extends BaseEntityData {
   leaderAngle: number; // radians
   leaderLength: number;
   textOverride?: string;
+  toleranceUpper?: number;
+  toleranceLower?: number;
 }
 
 export interface AngularDimensionData extends BaseEntityData {
@@ -108,6 +114,8 @@ export interface AngularDimensionData extends BaseEntityData {
   line2EntityId: string;
   arcRadius: number;
   textOverride?: string;
+  toleranceUpper?: number;
+  toleranceLower?: number;
 }
 
 export type DimensionEntityData =

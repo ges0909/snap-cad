@@ -49,7 +49,9 @@ export class OverlayCanvas {
 
   drawAssistant(camera: ViewportCamera, wakePoints: readonly WakePoint[], lines: readonly ConstructionLine[],
     result: SnapResult | null, cursor: { x: number; y: number } | null, preview: GeometryEntityData | readonly GeometryEntityData[] | null = null,
-    contextGuide?: { start: { x: number; y: number }; end: { x: number; y: number } }, dimensionPreview: DimensionGeometry | null = null): void {
+    contextGuide?: { start: { x: number; y: number }; end: { x: number; y: number } }, dimensionPreview: DimensionGeometry | null = null,
+    grips: readonly { x: number; y: number }[] = [], activeGripIndex = -1,
+    selectedPoints: readonly { x: number; y: number }[] = []): void {
     this.clear();
     const context = this.context;
     if (!context) return;
@@ -152,6 +154,26 @@ export class OverlayCanvas {
         context.fillStyle = '#a4f3d9'; context.fillText(label, x + 8, y - 1);
         context.restore();
       }
+    }
+
+    for (const [index, grip] of grips.entries()) {
+      const screen = camera.worldToScreen(grip);
+      context.save();
+      context.strokeStyle = index === activeGripIndex ? '#ffd37a' : '#7de3c0';
+      context.fillStyle = this.theme === 'light' ? 'rgba(242, 244, 247, .9)' : 'rgba(11, 14, 19, .9)';
+      context.lineWidth = 1.5;
+      context.beginPath();
+      context.rect(screen.x - 4, screen.y - 4, 8, 8);
+      context.fill(); context.stroke();
+      context.restore();
+    }
+
+    for (const point of selectedPoints) {
+      const screen = camera.worldToScreen(point);
+      context.save();
+      context.fillStyle = '#0EA5E9';
+      context.fillRect(screen.x - 3, screen.y - 3, 6, 6);
+      context.restore();
     }
   }
 

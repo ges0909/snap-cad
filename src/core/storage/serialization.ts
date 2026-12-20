@@ -67,6 +67,10 @@ export function validateDocument(value: unknown): asserts value is SnaplineDocum
       throw new Error('Document contains an invalid dimension or layer reference');
     }
     if (value.textOverride !== undefined && typeof value.textOverride !== 'string') throw new Error(`Dimension ${value.id} has invalid text`);
+    if ((value.toleranceUpper !== undefined && (typeof value.toleranceUpper !== 'number' || !Number.isFinite(value.toleranceUpper))) ||
+      (value.toleranceLower !== undefined && (typeof value.toleranceLower !== 'number' || !Number.isFinite(value.toleranceLower)))) {
+      throw new Error(`Dimension ${value.id} has invalid tolerances`);
+    }
     let validDimension = false;
     if (value.type === 'dimension_linear') validDimension = ['horizontal', 'vertical'].includes(String(value.orientation)) && validAnchor(value.anchor1) && validAnchor(value.anchor2) &&
       typeof value.offsetDistance === 'number' && Number.isFinite(value.offsetDistance);

@@ -68,6 +68,52 @@ describe('SnapEngine', () => {
     expect(engine.solve({ x: 100, y: 13 }, entities, 1, 302, { shiftHeld: true, filter: { grid: false } })).toMatchObject({ type: 'align', point: { x: 100, y: 0 } });
   });
 
+  it('snaps to the origin when the cursor is near it', () => {
+    const engine = new SnapEngine();
+    const entities = [line('far', { x: 100, y: 100 }, { x: 110, y: 110 })];
+    expect(engine.solve({ x: 1, y: 1 }, entities, 1, 0, { filter: { grid: false } })).toMatchObject({ type: 'origin', point: { x: 0, y: 0 } });
+  });
+
+  it('accepts custom base and anchor angles for construction lines', () => {
+    const engine = new SnapEngine();
+    const lines = engine.getConstructionLines({ x: 3, y: 4 }, [0, Math.PI / 3], [Math.PI / 6]);
+    expect(lines.map(line => line.angle)).toEqual([0, Math.PI / 3, Math.PI / 6]);
+    expect(lines.every(line => line.origin.x === 3 && line.origin.y === 4)).toBe(true);
+  });
+
+  it('keeps edge-inferred guides when custom base angles are given', () => {
+    const engine = new SnapEngine();
+    const entities = [line('diag', { x: 0, y: 0 }, { x: 10, y: 10 })];
+    engine.solve({ x: 0, y: 0 }, entities, 1, 0);
+    engine.solve({ x: 0, y: 0 }, entities, 1, 300);
+    const lines = engine.getConstructionLines(undefined, [Math.PI / 6]);
+    expect(lines.map(line => line.angle)).toEqual([Math.PI / 6, Math.PI / 4, Math.PI / 4 + Math.PI / 2]);
+  });
+
+  it('passes custom angles from solve options into construction candidates', () => {
+    const engine = new SnapEngine();
+    const entities = [line('diag', { x: 0, y: 0 }, { x: 10, y: 10 })];
+    engine.solve({ x: 0, y: 0 }, entities, 1, 0);
+    engine.solve({ x: 0, y: 0 }, entities, 1, 300);
+    const cursor = { x: 100, y: 100 * Math.tan(Math.PI / 6) };
+    const result = engine.solve(cursor, entities, 1, 301, {
+      baseAngles: [Math.PI / 6],
+      filter: { grid: false, intersection: false, endpoint: false, midpoint: false },
+    });
+    expect(result?.type).toBe('align');
+    expect(result?.point.x).toBeCloseTo(cursor.x, 5);
+    expect(result?.point.y).toBeCloseTo(cursor.y, 5);
+  });
+
+  it('infers parallel and perpendicular guides from the hovered edge', () => {    const engine = new SnapEngine();
+    const entities = [line('diag', { x: 0, y: 0 }, { x: 10, y: 10 })];
+    engine.solve({ x: 0, y: 0 }, entities, 1, 0);
+    engine.solve({ x: 0, y: 0 }, entities, 1, 300);
+    const lines = engine.getConstructionLines();
+    expect(lines).toHaveLength(4);
+    expect(lines.map(line => line.angle)).toEqual([0, Math.PI / 2, Math.PI / 4, Math.PI / 4 + Math.PI / 2]);
+  });
+
   it('finds perpendicular and tangent references from an active anchor', () => {
     const engine = new SnapEngine();
     const entities: GeometryEntityData[] = [

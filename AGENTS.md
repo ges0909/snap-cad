@@ -67,12 +67,17 @@ snapline/
 ### Drafting Assistant
 - Follow the product guides in `docs/guides/` for predictive snapping, wake points, construction guides, and precision input.
 - Default screen-space capture radius: `12px`; release radius: `14px`. Keep snap filtering and localized point labels working.
+- Wake points infer construction guides horizontal/vertical plus parallel/perpendicular to the hovered edge. Origin snap (`0,0`) is available via the `z` keyboard override.
 - **Editing Quick Index** (Graphite v13SE, Chapter 10, *Editing Objects*): `10-6` Move Tool (`Shift` = Select, `Ctrl`/`Option` = Copy, Status Line `X`/`Y`); `10-8`–`10-15` Duplicate & Offset; `10-16`–`10-17` Selection-tool drag-move & Nudge; `10-18`–`10-19` Copy with Selection/Geometry/Transformation tools; `10-19`–`10-20` Sizing with Move Tool; `10-21`–`10-23` Cut/Copy/Paste.
 
 ### Context Input HUD & Editing Shortcuts
-- Numeric typing focuses the primary HUD field (`0-9`, `.`, `,`, `+`, `-`); `Tab` cycles fields; `Enter` commits; `Esc` cancels and returns to `select`.
-- Parameters: **Line / Polyline** `length` `⇄` `angle`; **Circle** `radius` `⇄` `diameter`; **Arc** `radius` `⇄` `angle`; **Rectangle** `width` `⇄` `height`; **Move / Copy** signed `x` `⇄` `y` delta.
+- Numeric typing focuses the primary HUD field (`0-9`, `.`, `,`, `+`, `-`), also before the first click (drawing tools then offer `x`/`y` for the first point); `Tab` cycles fields; `Enter` commits. Input fields accept formulas (`8*cos(45)`, `sqrt(8.75)`, `4/(5*2/4)`) and unit suffixes (`10mm`, `5cm+2mm+1in`, `1'12''+2cm`) converted into the document units. `Esc` removes the last segment of a line/polyline chain, otherwise cancels the running operation and keeps the tool active; when idle it returns to `select`. Double-click ends a chain; Delete/Backspace during a chain removes all its segments.
+- Parameters: **Line / Polyline** `length` `⇄` `angle`; **Circle** `radius` `⇄` `diameter`; **Arc** `radius` `⇄` `angle` plus a CW/CCW toggle; **Rectangle** `width` `⇄` `height`; **Move / Copy** signed `x` `⇄` `y` delta; dimension tools offer `distance` once ready to place.
+- Lines chain continuously; `trim` accepts line, polyline, and rectangle targets (trimmed chains become open polylines).
+- Ctrl/Alt+click with a drawing tool duplicates the last created entity at the clicked reference point.
+- Tool hotkeys while idle: `V` select, `L` line, `P` polyline, `R` rectangle, `C` circle, `A` arc, `T` trim, `M` move, `O` copy, `D` cycles the dimension tools (linear → aligned → radial → angular); `Shift+R`/`Shift+M`/`Shift+S` rotate/mirror/scale; `Ctrl+O` opens a drawing.
 - Move/Copy & selection gestures: direct drag in `select` (4-way `move` cursor on selected entities), `Ctrl`/`Alt` turns drag/move/commit into Copy, `Shift`-click inside `move` toggles selection, Arrow keys nudge (`1` unit; `Ctrl` = `2×`), `Ctrl+X/C/V` use the in-app clipboard (paste centered in viewport, preserving layer when present).
+- Control-point grips: a single selected entity exposes draggable grips (line endpoints, polyline vertices, rectangle corners, circle center/quadrants, arc center/start/end) that edit geometry with drafting-assistant snapping; `Esc` restores the pre-drag geometry. Rectangle corner drags are axis-aligned. Marquee selection additionally collects position-based control points (line endpoints, polyline vertices, circle/arc centers); dragging selected points moves them together (stretch).
 
 ### Layers, Dimensions & Storage
 - **Schema Authority:** See `src/core/storage/DocumentSchema.ts` for exact layer, entity (`line`, `circle`, `arc`, `rectangle`, `polyline`), and associative dimension (`linear`, `aligned`, `radial`, `angular`) shapes.
@@ -85,9 +90,8 @@ snapline/
 
 ## 6. Current Status & Open Gaps
 
-- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim`/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview), `move`/`copy` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, `DimensionGeometry`, JSON + DXF storage (`BrowserStorage`), `en`/`de` i18n, undo/redo, grouping, and offline PWA asset caching.
+- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim` (incl. Relimit mode)/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview), `move`/`copy`/`rotate`/`mirror`/`scale` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, Linear/Polar Duplicate, Copy by Path, Offset, `DimensionGeometry`, dimension text override with tolerances, selection mask (type/layer/color), permanent construction lines, JSON + DXF storage (`BrowserStorage`), `en`/`de` i18n, undo/redo, grouping, and offline PWA asset caching.
 - **Open / Backlog:**
-  - Dimension selection/deletion/text-override editing; DXF export for radial/angular dimensions.
-  - Geometry-tool `Ctrl`/`Option` copy, Linear/Polar Duplicate, Copy by Path, Offset, Selectable Points / Stretch.
-  - Configurable nudge distance, `Ctrl+O` shortcut, cross-app/system clipboard, optional SVG export.
+  - DXF export for radial/angular dimensions; rectangle point-stretch.
+  - Configurable nudge distance, cross-app/system clipboard, optional SVG export.
   - Add `.svelte` type-checking (e.g. `svelte-check`) to `npm run check`.

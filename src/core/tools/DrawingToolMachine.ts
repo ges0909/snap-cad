@@ -11,11 +11,14 @@ export class DrawingToolMachine {
   private points: Vector2[] = [];
   private cursor: Vector2 = { x: 0, y: 0 };
   private activePolylineId: string | null = null;
+  private counterClockwise = true;
 
   get tool(): DrawingTool { return this.activeTool; }
   get isActive(): boolean { return this.points.length > 0; }
+  get pointCount(): number { return this.points.length; }
   get activeAnchor(): Vector2 | undefined {
-    const anchor = this.activeTool === 'polyline' ? this.points.at(-1) : this.points[0];
+    const chained = this.activeTool === 'line' || this.activeTool === 'polyline';
+    const anchor = chained ? this.points.at(-1) : this.points[0];
     return anchor ? { ...anchor } : undefined;
   }
   get inputFields(): readonly string[] {
@@ -27,11 +30,21 @@ export class DrawingToolMachine {
   }
 
   setTool(tool: DrawingTool): void { this.activeTool = tool; this.cancel(); }
+  setArcDirection(counterClockwise: boolean): void { this.counterClockwise = counterClockwise; }
   updateCursor(point: Vector2): void { this.cursor = { ...point }; }
   replaceFirstPoint(point: Vector2): void {
     if (this.points.length === 1) this.points[0] = { ...point };
   }
   cancel(): void { this.points = []; this.activePolylineId = null; }
+
+  getPoints(): Vector2[] { return this.points.map(point => ({ ...point })); }
+
+  // Removes the last vertex of a chain; returns false when no segment exists to remove.
+  removeLastSegment(): boolean {
+    if ((this.activeTool !== 'line' && this.activeTool !== 'polyline') || this.points.length < 2) return false;
+    this.points.pop();
+    return true;
+  }
 
   click(point: Vector2, layerId: string, id: string): GeometryEntityData | null {
     this.cursor = { ...point };
@@ -43,14 +56,26 @@ export class DrawingToolMachine {
     }
     const required = this.activeTool === 'arc' ? 3 : 2;
     if (this.points.length < required) return null;
+    if (this.activeTool === 'line') {
+      // Chains keep their full point history so the last segment can be removed again.
+      const start = this.points[this.points.length - 2]!;
+      const end = this.points[this.points.length - 1]!;
+      return { id, layerId, type: 'line', start: toPoint(start), end: toPoint(end) };
+    }
     const entity = this.build(this.points, this.activeTool, layerId, id);
     this.cancel();
     return entity;
   }
 
-  commitExact(input: ExactInput, layerId: string, id: string): GeometryEntityData | null {
-    if (!this.isActive) return null;
-    const anchor = this.points[0]!;
+  commitExact(input: ExactInput & { x?: number; y?: number }, layerId: string, id: string): GeometryEntityData | null {
+    if (!this.isActive) {
+      if (typeof input.x === 'number' && Number.isFinite(input.x) && typeof input.y === 'number' && Number.isFinite(input.y)) {
+        this.points = [{ x: input.x, y: input.y }];
+      }
+      return null;
+    }
+    const chained = this.activeTool === 'line' || this.activeTool === 'polyline';
+    const anchor = chained ? this.points.at(-1)! : this.points[0]!;
     let result: GeometryEntityData | null = null;
     if (this.activeTool === 'line' || this.activeTool === 'polyline') {
       const current = { x: this.cursor.x - anchor.x, y: this.cursor.y - anchor.y };
@@ -64,7 +89,10 @@ export class DrawingToolMachine {
           const vertices = [...this.points.map(toPoint), end];
           result = { id: this.activePolylineId, layerId, type: 'polyline', vertices, closed: false };
           this.points.push(end);
-        } else result = { id, layerId, type: 'line', start: toPoint(anchor), end };
+        } else {
+          result = { id, layerId, type: 'line', start: toPoint(anchor), end };
+          this.points.push(end);
+        }
       }
     } else if (this.activeTool === 'rectangle') {
       const dx = this.cursor.x - anchor.x, dy = this.cursor.y - anchor.y;
@@ -81,10 +109,11 @@ export class DrawingToolMachine {
       const startAngle = Math.atan2(this.cursor.y - anchor.y, this.cursor.x - anchor.x);
       const sweep = (input.angle ?? 90) * Math.PI / 180;
       if (radius > 0 && Number.isFinite(radius) && Number.isFinite(sweep) && sweep !== 0) {
-        result = { id, layerId, type: 'arc', center: toPoint(anchor), radius, startAngle, endAngle: startAngle + sweep, counterClockwise: true };
+        result = { id, layerId, type: 'arc', center: toPoint(anchor), radius, startAngle,
+          endAngle: startAngle + (this.counterClockwise ? sweep : -sweep), counterClockwise: this.counterClockwise };
       }
     }
-    if (result && this.activeTool !== 'polyline') this.cancel();
+    if (result && (this.activeTool === 'rectangle' || this.activeTool === 'circle' || this.activeTool === 'arc')) this.cancel();
     return result;
   }
 
@@ -93,6 +122,11 @@ export class DrawingToolMachine {
     if (this.activeTool === 'arc' && this.points.length === 1) {
       const radius = distance(this.points[0]!, this.cursor);
       return radius > 0 ? { id, layerId, type: 'circle', center: toPoint(this.points[0]!), radius } : null;
+    }
+    if (this.activeTool === 'line') {
+      const start = this.points.at(-1)!;
+      if (distance(start, this.cursor) === 0) return null;
+      return { id, layerId, type: 'line', start: toPoint(start), end: toPoint(this.cursor) };
     }
     const points = [...this.points, this.cursor];
     return this.build(points, this.activeTool, layerId, id);
@@ -105,7 +139,6 @@ export class DrawingToolMachine {
       if (points.length < 2) return null;
       return { id, layerId, type: 'polyline', vertices: points.map(toPoint), closed: false };
     }
-    if (tool === 'line') return { id, layerId, type: 'line', start: toPoint(start), end: toPoint(end) };
     if (tool === 'rectangle') {
       const width = Math.abs(end.x - start.x), height = Math.abs(end.y - start.y);
       if (width === 0 || height === 0) return null;
@@ -122,7 +155,7 @@ export class DrawingToolMachine {
     return {
       id, layerId, type: 'arc', center: toPoint(start), radius,
       startAngle: Math.atan2(arcStart.y - start.y, arcStart.x - start.x),
-      endAngle: Math.atan2(end.y - start.y, end.x - start.x), counterClockwise: true,
+      endAngle: Math.atan2(end.y - start.y, end.x - start.x), counterClockwise: this.counterClockwise,
     };
   }
 }

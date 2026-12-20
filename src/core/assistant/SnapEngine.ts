@@ -1,9 +1,9 @@
 import type { GeometryEntityData, Point2D } from '../storage/DocumentSchema';
 import { arcContainsAngle, point, rectangleCorners } from '../entities/geometry';
 import {
-  add, angle, circleIntersections, distance, fromAngle, lineCircleIntersections, lineIntersection,
+  add, angle, circleIntersections, distance, fromAngle, lengthSquared, lineCircleIntersections, lineIntersection,
   projectPointToLine, projectPointToSegment, segmentCircleIntersections, segmentIntersection,
-  tangentPoints, type Vector2,
+  subtract, tangentPoints, type Vector2,
 } from '../math/Vector2';
 import { constructionLineIntersection, projectConstructionLines } from './ConstructionLines';
 import { entityBounds } from '../entities/geometry';
@@ -24,6 +24,10 @@ export interface SnapOptions {
   snapOverride?: SnapType | 'none';
   gridSpacing?: number;
   percentPoint?: number;
+  /** Base guide angles through wake points and the anchor; defaults to [0, pi/2]. */
+  baseAngles?: readonly number[];
+  /** Extra diagonal guide angles through the anchor; defaults to [pi/4, -pi/4]. */
+  additionalAnchorAngles?: readonly number[];
   lockedConstraint?: { type: 'tangent' | 'perpendicular'; origin: Vector2; direction: Vector2; entityId: string };
 }
 
@@ -31,6 +35,11 @@ const WAKEABLE = new Set<SnapType>(['intersection', 'endpoint', 'vertex', 'midpo
 const eligible = (filter: SnapFilter | undefined, type: SnapType) => filter?.[type] !== false;
 const candidateKey = (candidate: SnapCandidate) => `${candidate.type}:${(candidate.entityIds ?? []).join(',')}:${candidate.point.x.toFixed(7)}:${candidate.point.y.toFixed(7)}`;
 const pointAt = (center: Vector2, radius: number, radians: number) => add(center, fromAngle(radians, radius));
+// Direction of an edge, undefined for degenerate (zero-length) segments.
+const edgeAngle = (a: Vector2, b: Vector2): number | undefined => {
+  const direction = subtract(b, a);
+  return lengthSquared(direction) > 0 ? angle(direction) : undefined;
+};
 
 export class SnapEngine {
   private readonly spatialIndex = new SpatialIndex<GeometryEntityData>();
@@ -41,7 +50,9 @@ export class SnapEngine {
   private nextWakeId = 1;
 
   getWakePoints(): WakePoint[] { return this.wakePoints.map(wake => ({ ...wake, point: { ...wake.point }, entityIds: [...wake.entityIds] })); }
-  getConstructionLines(anchor?: Vector2): ConstructionLine[] { return projectConstructionLines(this.wakePoints, anchor); }
+  getConstructionLines(anchor?: Vector2, baseAngles?: readonly number[], additionalAnchorAngles?: readonly number[]): ConstructionLine[] {
+    return projectConstructionLines(this.wakePoints, anchor, baseAngles, additionalAnchorAngles);
+  }
 
   clearWakePoints(): void {
     this.wakePoints = [];
@@ -111,6 +122,7 @@ export class SnapEngine {
     this.wakePoints.push({
       id: `wake-${this.nextWakeId++}`, point: { ...target.point }, type: target.type,
       entityIds: target.entityIds ? [...target.entityIds] : [], activatedAt: now,
+      ...(target.angle !== undefined ? { angle: target.angle } : {}),
     });
     if (this.wakePoints.length > MAX_WAKE_POINTS) this.wakePoints.shift();
   }
@@ -121,6 +133,7 @@ export class SnapEngine {
       if (Number.isFinite(p.x) && Number.isFinite(p.y)) output.push({ type, point: p, entityIds, constructionLineId, angle });
     };
     const gridSpacing = options.gridSpacing ?? 10;
+    push('origin', { x: 0, y: 0 });
     if (Number.isFinite(gridSpacing) && gridSpacing > 0) {
       push('grid', { x: Math.round(cursor.x / gridSpacing) * gridSpacing, y: Math.round(cursor.y / gridSpacing) * gridSpacing });
     }
@@ -130,8 +143,9 @@ export class SnapEngine {
     for (const entity of entities) {
       if (entity.type === 'line') {
         const start = point(entity.start), end = point(entity.end);
-        push('endpoint', start, [entity.id]); push('endpoint', end, [entity.id]);
-        push('midpoint', { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }, [entity.id]);
+        const edge = edgeAngle(start, end);
+        push('endpoint', start, [entity.id], undefined, edge); push('endpoint', end, [entity.id], undefined, edge);
+        push('midpoint', { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }, [entity.id], undefined, edge);
         const percent = Math.max(0, Math.min(1, options.percentPoint ?? 0.5));
         push('percent', { x: start.x + (end.x - start.x) * percent, y: start.y + (end.y - start.y) * percent }, [entity.id]);
         push('on', projectPointToSegment(cursor, start, end), [entity.id]);
@@ -159,11 +173,17 @@ export class SnapEngine {
       } else if (entity.type === 'rectangle') {
         const corners = rectangleCorners(entity.origin, entity.width, entity.height, entity.rotation);
         corners.forEach((corner, index) => {
-          push('vertex', corner, [entity.id]);
-          push('midpoint', { x: (corner.x + corners[(index + 1) % 4]!.x) / 2, y: (corner.y + corners[(index + 1) % 4]!.y) / 2 }, [entity.id]);
+          const next = corners[(index + 1) % 4]!;
+          const edge = edgeAngle(corner, next);
+          push('vertex', corner, [entity.id], undefined, edge);
+          push('midpoint', { x: (corner.x + next.x) / 2, y: (corner.y + next.y) / 2 }, [entity.id], undefined, edge);
         });
       } else if (entity.type === 'polyline') {
-        entity.vertices.forEach(vertex => push('vertex', point(vertex), [entity.id]));
+        entity.vertices.forEach((vertex, index) => {
+          const hasNext = index < entity.vertices.length - 1 || entity.closed;
+          const edge = hasNext ? edgeAngle(point(vertex), point(entity.vertices[(index + 1) % entity.vertices.length]!)) : undefined;
+          push('vertex', point(vertex), [entity.id], undefined, edge);
+        });
         const segmentCount = entity.vertices.length - 1 + (entity.closed && entity.vertices.length > 1 ? 1 : 0);
         for (let i = 0; i < segmentCount; i++) {
           const a = point(entity.vertices[i]!);
@@ -178,7 +198,7 @@ export class SnapEngine {
 
     this.addEntityIntersections(segments, circles, push);
     this.addContextualCandidates(cursor, segments, circles, options.anchor, push);
-    if (options.showConstructionLines !== false) this.addConstructionCandidates(cursor, radius, segments, circles, options.anchor, push);
+    if (options.showConstructionLines !== false) this.addConstructionCandidates(cursor, radius, segments, circles, options, push);
     return output;
   }
 
@@ -222,9 +242,9 @@ export class SnapEngine {
     void cursor;
   }
 
-  private addConstructionCandidates(cursor: Vector2, radius: number, segments: Segment[], circles: CircleGeometry[], anchor: Vector2 | undefined,
+  private addConstructionCandidates(cursor: Vector2, radius: number, segments: Segment[], circles: CircleGeometry[], options: SnapOptions,
     push: (type: SnapType, p: Vector2, ids?: string[], lineId?: string, angle?: number) => void): void {
-    const construction = projectConstructionLines(this.wakePoints, anchor);
+    const construction = projectConstructionLines(this.wakePoints, options.anchor, options.baseAngles, options.additionalAnchorAngles);
     const extent = Math.max(100_000, Math.hypot(cursor.x, cursor.y) + radius * 2);
     for (const line of construction) {
       const start = { x: line.origin.x - line.direction.x * extent, y: line.origin.y - line.direction.y * extent };

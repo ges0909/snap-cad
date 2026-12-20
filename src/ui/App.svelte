@@ -1,18 +1,21 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import type { SnaplineDocument } from '../core/storage/DocumentSchema';
+  import type { SnaplineDocument, LineStyle } from '../core/storage/DocumentSchema';
   import { SceneCanvas } from '../canvas/SceneCanvas';
   import { OverlayCanvas } from '../canvas/OverlayCanvas';
   import { SnapEngine } from '../core/assistant/SnapEngine';
   import type { SnapType } from '../core/assistant/SnapTypes';
-  import { cloneEntities, entityBounds, rectangleCorners, translateEntity } from '../core/entities/geometry';
-  import { alignedOffsetDistance, linearOrientationForPlacement, lineIntersection, resolveDimension } from '../core/entities/DimensionGeometry';
+  import { applyGrip, cloneEntities, entityBounds, entityGrips, entityPoints, entityReferencePoint, mirrorEntity, moveEntityPoints, rectangleCorners, rotateEntity, scaleEntity, translateEntity } from '../core/entities/geometry';
+  import { copyEntitiesAlongPath, linearDuplicateEntities, offsetEntity, polarDuplicateEntities } from '../core/entities/duplicate';
+  import { alignedOffsetDistance, dimensionHitAt, linearOrientationForPlacement, lineIntersection, resolveDimension } from '../core/entities/DimensionGeometry';
   import { DrawingToolMachine, type DrawingTool, type ExactInput } from '../core/tools/DrawingToolMachine';
-  import { trimLineAtPoint } from '../core/tools/trim';
+  import { cornerTrimAtPoint, trimEntityAtPoint } from '../core/tools/trim';
   import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
   import { parseDocument, serializeDocument } from '../core/storage/serialization';
   import { exportDxf, importDxf } from '../core/storage/dxf';
   import { getLocale, setLocale, t, type Locale, type TranslationKey } from '../core/i18n';
+  import { evaluateExpression } from '../core/math/expression';
+  import { CONSTRUCTION_LAYER_ID, constructionLineEntity, strokeConstructionAngle, parseConstructionAngles } from '../core/assistant/PermanentConstruction';
   import ToolIcon from './ToolIcon.svelte';
 
   let { storage }: { storage: FileStorageProvider } = $props();
@@ -28,13 +31,30 @@
   let zoomPercent = $state('100%');
   let cursorPosition = $state({ x: 0, y: 0 });
   type DimensionTool = 'dimensionLinear' | 'dimensionAligned' | 'dimensionRadial' | 'dimensionAngular';
-  type ActiveTool = 'select' | DrawingTool | 'trim' | DimensionTool | 'move' | 'copy';
+  type ActiveTool = 'select' | DrawingTool | 'trim' | DimensionTool | 'move' | 'copy' | 'rotate' | 'mirror' | 'scale';
+  const transformTools: ActiveTool[] = ['move', 'copy', 'rotate', 'mirror', 'scale'];
+  const isTransformTool = (tool: ActiveTool): boolean => transformTools.includes(tool);
   const dimensionTools: DimensionTool[] = ['dimensionLinear', 'dimensionAligned', 'dimensionRadial', 'dimensionAngular'];
   const isDimensionTool = (tool: ActiveTool): tool is DimensionTool => dimensionTools.includes(tool as DimensionTool);
+  const drawingTools: DrawingTool[] = ['line', 'polyline', 'rectangle', 'circle', 'arc'];
+  const isDrawingTool = (tool: ActiveTool): tool is DrawingTool => drawingTools.includes(tool as DrawingTool);
   let activeTool = $state<ActiveTool>('select');
   let operationActive = $state(false);
   let selectHoverMove = $state(false);
   let transformBasePoint = $state<import('../core/storage/DocumentSchema').Point2D | null>(null);
+  let gripDrag = $state<{ entityId: string; index: number; point: import('../core/math/Vector2').Vector2;
+    entity: import('../core/storage/DocumentSchema').GeometryEntityData; originalContent: string } | null>(null);
+  let arcCounterClockwise = $state(true);
+  let lastCreatedEntity = $state<import('../core/storage/DocumentSchema').GeometryEntityData | null>(null);
+  let chainEntityIds: string[] = [];
+  let selectedPoints = $state<{ entityId: string; index: number }[]>([]);
+  let selectedDimensionIds = $state<string[]>([]);
+  let dimensionTextDraft = $state('#');
+  let dimTolUpperDraft = $state('');
+  let dimTolLowerDraft = $state('');
+  let trimRelimit = $state(false);
+  let pointsDrag = $state<{ groups: { entity: import('../core/storage/DocumentSchema').GeometryEntityData; indices: number[] }[];
+    start: import('../core/math/Vector2').Vector2; originalContent: string } | null>(null);
   let clipboardEntities: import('../core/storage/DocumentSchema').GeometryEntityData[] = [];
   let dimensionPoints = $state<import('../core/math/Vector2').Vector2[]>([]);
   let dimensionAnchors = $state<import('../core/storage/DocumentSchema').DimensionAnchorRef[]>([]);
@@ -45,7 +65,7 @@
   let hudFieldIndex = $state(0);
   let snapEnabled = $state(true);
   let snapModesOpen = $state(false);
-  let snapFilter = $state<Record<SnapType, boolean>>({ intersection: true, endpoint: true, vertex: true, midpoint: true, center: true, quadrant: true, perpendicular: true, tangent: true, align: true, on: true, percent: true, grid: true });
+  let snapFilter = $state<Record<SnapType, boolean>>({ intersection: true, endpoint: true, vertex: true, midpoint: true, center: true, quadrant: true, perpendicular: true, tangent: true, align: true, on: true, percent: true, origin: true, grid: true });
   let snapOverride = $state<SnapType | 'none' | null>(null);
   let gridEnabled = $state(true);
   let gridSpacing = $state(10);
@@ -55,8 +75,44 @@
   let gridOriginY = $state(0);
   let canvasTheme = $state<'dark' | 'light'>('dark');
   let currentPath = $state<string | undefined>(undefined);
+  let currentName = $state<string | undefined>(undefined);
   let statusMessage = $state('');
+  let statusTimer: ReturnType<typeof setTimeout> | undefined;
+  function setStatusMessage(message: string) {
+    statusMessage = message;
+    if (statusTimer) clearTimeout(statusTimer);
+    statusTimer = message ? setTimeout(() => { statusMessage = ''; statusTimer = undefined; }, 4000) : undefined;
+  }
+  function clearStatusMessage() {
+    if (statusTimer) { clearTimeout(statusTimer); statusTimer = undefined; }
+    statusMessage = '';
+  }
   let fileMenuOpen = $state(false);
+  let helpMenuOpen = $state(false);
+  let keyboardDialog: HTMLDialogElement;
+  let editDialog: HTMLDialogElement;
+  let editLayerId = $state('');
+  let editColor = $state('#e2e8f0');
+  let editLineWidth = $state(1);
+  let editLineStyle = $state<LineStyle>('solid');
+  let operationDialog: HTMLDialogElement;
+  type OperationKind = 'linear' | 'polar' | 'offset' | 'path';
+  let operationKind = $state<OperationKind>('linear');
+  let operationError = $state(false);
+  let opCountX = $state(2);
+  let opCountY = $state(1);
+  let opStepX = $state(10);
+  let opStepY = $state(10);
+  let opCount = $state(4);
+  let opCenterX = $state(0);
+  let opCenterY = $state(0);
+  let opTotalAngle = $state(360);
+  let opRotateObjects = $state(true);
+  let opDistance = $state(10);
+  let opPathId = $state('');
+  let opPathCount = $state(2);
+  let opPathStep = $state(10);
+  let opRotateToPath = $state(false);
   let contextMenu = $state<{ x: number; y: number; target: 'canvas' | 'entity' } | null>(null);
   let layersOpen = $state(false);
   let editingLayerId = $state<string | null>(null);
@@ -71,11 +127,18 @@
   let redoStack: string[] = [];
   let savedContent = '';
   const assistant = new SnapEngine();
-  const snapTypes: SnapType[] = ['intersection', 'endpoint', 'vertex', 'midpoint', 'center', 'quadrant', 'perpendicular', 'tangent', 'align', 'on', 'percent', 'grid'];
+  const snapTypes: SnapType[] = ['intersection', 'endpoint', 'vertex', 'midpoint', 'center', 'quadrant', 'perpendicular', 'tangent', 'align', 'on', 'percent', 'origin', 'grid'];
   const toolMachine = new DrawingToolMachine();
   let wakeTimer: ReturnType<typeof setTimeout> | undefined;
   let constructionGuidesSuppressed = false;
   let guideSuppressionPosition: { x: number; y: number } | null = null;
+  let baseAnglesInput = $state('0;90');
+  let additionalAnglesInput = $state('45;-45');
+  let selectionMaskDialog: HTMLDialogElement;
+  let maskTypes = $state<Record<string, boolean>>({ line: true, polyline: true, rectangle: true, circle: true, arc: true });
+  let maskLayers = $state<Record<string, boolean>>({});
+  let maskColors = $state<Record<string, boolean>>({});
+  let selectionMaskActive = $state(false);
 
   function syncHistoryButtons() { canUndo = undoStack.length > 0; canRedo = redoStack.length > 0; }
   function recordChange() {
@@ -87,6 +150,17 @@
   }
   function replaceDrawing(next: SnaplineDocument, resetHistory = false) {
     drawing = next;
+    lastCreatedEntity = null;
+    chainEntityIds = [];
+    selectedEntityIds = [];
+    selectedGroup = false;
+    selection = tr('canvas.nothingSelected');
+    selectedPoints = [];
+    pointsDrag = null;
+    selectedDimensionIds = [];
+    selectionMaskActive = false;
+    scene.setSelectionFilter(null);
+    cachedSnapSource = null;
     scene.setDocument(drawing);
     if (resetHistory) {
       undoStack = []; redoStack = []; savedContent = serializeDocument(drawing); isDirty = false;
@@ -101,6 +175,12 @@
     selectedGroup = false;
     selection = tr('canvas.nothingSelected');
     transformBasePoint = null;
+    gripDrag = null;
+    lastCreatedEntity = null;
+    chainEntityIds = [];
+    selectedPoints = [];
+    pointsDrag = null;
+    selectedDimensionIds = [];
     operationActive = false;
     dimensionPoints = [];
     dimensionAnchors = [];
@@ -110,8 +190,11 @@
     constructionGuidesSuppressed = false;
     guideSuppressionPosition = null;
     snapOverride = null;
+    selectionMaskActive = false;
+    scene.setSelectionFilter(null);
+    cachedSnapSource = null;
     toolMachine.cancel();
-    if (activeTool === 'move' || activeTool === 'copy') activeTool = 'select';
+    if (isTransformTool(activeTool)) activeTool = 'select';
     overlay.clear();
     assistant.reset();
     isDirty = serializeDocument(drawing) !== savedContent;
@@ -187,8 +270,12 @@
   }
 
   function chooseTool(tool: ActiveTool) {
-    if ((tool === 'move' || tool === 'copy') && !canTransformSelection()) return;
+    if (isTransformTool(tool) && !canTransformSelection()) return;
     activeTool = tool;
+    gripDrag = null;
+    pointsDrag = null;
+    selectedPoints = [];
+    chainEntityIds = [];
     if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = undefined; }
     constructionGuidesSuppressed = false;
     guideSuppressionPosition = null;
@@ -202,7 +289,7 @@
     snapOverride = null;
     if (['line', 'polyline', 'rectangle', 'circle', 'arc'].includes(tool)) toolMachine.setTool(tool as DrawingTool);
     toolMachine.cancel();
-    if (scene && overlay) overlay.drawAssistant(scene.camera, [], [], null, null);
+    if (scene && overlay) overlay.drawAssistant(scene.camera, [], [], null, null, null, undefined, null, selectionGrips());
   }
 
   function createId() { return globalThis.crypto?.randomUUID?.() ?? `entity-${Date.now()}-${Math.random().toString(16).slice(2)}`; }
@@ -214,12 +301,120 @@
     });
   }
 
+  function parsedBaseAngles(): number[] {
+    return parseConstructionAngles(baseAnglesInput) ?? [0, Math.PI / 2];
+  }
+  function parsedAdditionalAngles(): number[] {
+    return parseConstructionAngles(additionalAnglesInput) ?? [Math.PI / 4, -Math.PI / 4];
+  }
+  function viewportDiagonalExtent(): number {
+    const { width, height } = scene.camera.viewportSize;
+    return Math.hypot(width, height) / scene.camera.scale;
+  }
+  function ensureConstructionLayer(): void {
+    if (!drawing.layers.some(layer => layer.id === CONSTRUCTION_LAYER_ID)) {
+      drawing.layers = [...drawing.layers, {
+        id: CONSTRUCTION_LAYER_ID, name: tr('shortcuts.construction'), color: '#66d9bd',
+        lineWidth: 1, lineStyle: 'center', visible: true, locked: true,
+      }];
+    }
+  }
+  function addConstructionLine(point: { x: number; y: number }, angleRadians: number): void {
+    recordChange();
+    ensureConstructionLayer();
+    const entity = constructionLineEntity(point, angleRadians, viewportDiagonalExtent(), CONSTRUCTION_LAYER_ID, createId());
+    drawing.entities = [...drawing.entities, entity];
+    scene.setDocument(drawing);
+  }
+  function createConstructionAtCursor(): void {
+    const point = { ...cursorPosition };
+    recordChange();
+    ensureConstructionLayer();
+    const extent = viewportDiagonalExtent();
+    const entities = parsedBaseAngles().map(angle =>
+      constructionLineEntity(point, angle, extent, CONSTRUCTION_LAYER_ID, createId()));
+    drawing.entities = [...drawing.entities, ...entities];
+    scene.setDocument(drawing);
+  }
+  function deleteConstructions(): void {
+    if (!drawing.entities.some(entity => entity.layerId === CONSTRUCTION_LAYER_ID)) return;
+    recordChange();
+    drawing.entities = drawing.entities.filter(entity => entity.layerId !== CONSTRUCTION_LAYER_ID);
+    selectedEntityIds = selectedEntityIds.filter(id => {
+      const entity = drawing.entities.find(candidate => candidate.id === id);
+      return !!entity && entity.layerId !== CONSTRUCTION_LAYER_ID;
+    });
+    scene.setSelectedIds(selectedEntityIds);
+    scene.setDocument(drawing);
+  }
+  function effectiveEntityColor(entity: import('../core/storage/DocumentSchema').GeometryEntityData): string {
+    const layer = drawing.layers.find(candidate => candidate.id === entity.layerId);
+    return entity.color && entity.color !== 'BY_LAYER' ? entity.color : layer?.color ?? '#e2e8f0';
+  }
+  function selectionMaskPredicate(): ((entity: import('../core/storage/DocumentSchema').GeometryEntityData) => boolean) | null {
+    if (!selectionMaskActive) return null;
+    return (entity) => {
+      if (maskTypes[entity.type] === false) return false;
+      if (maskLayers[entity.layerId] === false) return false;
+      if (maskColors[effectiveEntityColor(entity)] === false) return false;
+      return true;
+    };
+  }
+  function applySelectionMask(): void {
+    selectionMaskActive = true;
+    const predicate = selectionMaskPredicate();
+    scene.setSelectionFilter(predicate);
+    selectedEntityIds = selectedEntityIds.filter(id => {
+      const entity = drawing.entities.find(candidate => candidate.id === id);
+      return !!entity && (!predicate || predicate(entity));
+    });
+    selectedPoints = [];
+    scene.setSelectedIds(selectedEntityIds);
+    cachedSnapSource = null;
+    selectionMaskDialog?.close();
+  }
+  function clearSelectionMask(): void {
+    selectionMaskActive = false;
+    scene.setSelectionFilter(null);
+    cachedSnapSource = null;
+    selectionMaskDialog?.close();
+  }
+  function openSelectionMaskDialog(): void {
+    contextMenu = null;
+    const layerIds = new Set(drawing.layers.map(layer => layer.id));
+    maskLayers = Object.fromEntries([...layerIds].map(id => [id, maskLayers[id] !== false]));
+    const colors = new Set(drawing.entities.map(entity => effectiveEntityColor(entity)));
+    maskColors = Object.fromEntries([...colors].map(color => [color, maskColors[color] !== false]));
+    selectionMaskDialog?.showModal();
+  }
+
+  function selectAllEntities() {
+    const predicate = selectionMaskPredicate();
+    const selectableIds = drawing.entities
+      .filter(entity => {
+        const layer = drawing.layers.find(candidate => candidate.id === entity.layerId);
+        return !!layer?.visible && !layer.locked && (!predicate || predicate(entity));
+      })
+      .map(entity => entity.id);
+    scene.setSelectedIds(selectableIds);
+    selectedEntityIds = scene.getSelectedIds();
+    selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
+    const selected = selectedEntityIds.length === 1
+      ? drawing.entities.find(candidate => candidate.id === selectedEntityIds[0])
+      : undefined;
+    selection = selectedEntityIds.length > 1
+      ? `${selectedEntityIds.length} ${tr('menu.selected')}`
+      : selected
+        ? `${entityLabel(selected.type)} · ${selected.id}`
+        : tr('canvas.nothingSelected');
+  }
+
   function clearTransformState() {
     transformBasePoint = null;
     operationActive = false;
     hudValues = {};
     assistant.clearWakePoints();
-    overlay.drawAssistant(scene.camera, [], [], null, null);
+    overlay.drawAssistant(scene.camera, [], [], null, null, null, undefined, null, selectionGrips());
   }
 
   function transformSelectedTo(target: import('../core/storage/DocumentSchema').Point2D, copyMode = activeTool === 'copy') {
@@ -244,8 +439,138 @@
     clearTransformState();
   }
 
+  // Shared commit for rotate/mirror/scale: replace in place or append clones (fresh IDs, remapped groups).
+  function applyEntityTransform(transform: (entity: import('../core/storage/DocumentSchema').GeometryEntityData) => import('../core/storage/DocumentSchema').GeometryEntityData, copyMode: boolean) {
+    if (!canTransformSelection()) { clearTransformState(); return; }
+    const ids = new Set(selectedEntityIds);
+    const selected = drawing.entities.filter(entity => ids.has(entity.id));
+    recordChange();
+    if (copyMode) {
+      const copies = cloneEntities(selected, { x: 0, y: 0 }, createId).map(transform);
+      drawing.entities = [...drawing.entities, ...copies];
+      selectedEntityIds = copies.map(entity => entity.id);
+      scene.setDocument(drawing);
+      scene.setSelectedIds(selectedEntityIds);
+    } else {
+      drawing.entities = drawing.entities.map(entity => ids.has(entity.id) ? transform(entity) : entity);
+      scene.setDocument(drawing);
+    }
+    selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
+    selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : `${entityLabel(selected[0]!.type)} · ${selectedEntityIds[0]}`;
+    clearTransformState();
+  }
+
+  // Pointer commit for rotate (direction click = angle from base point) and mirror (second axis point).
+  function commitPointerTransform(target: import('../core/math/Vector2').Vector2, copyModifier: boolean) {
+    if (!transformBasePoint || !canTransformSelection()) { clearTransformState(); return; }
+    const base = transformBasePoint;
+    if (activeTool === 'rotate') {
+      const radians = Math.atan2(target.y - base.y, target.x - base.x);
+      if (Math.abs(radians) < 1e-10) { clearTransformState(); return; }
+      applyEntityTransform(entity => rotateEntity(entity, base, radians), copyModifier);
+    } else if (activeTool === 'mirror') {
+      if (Math.hypot(target.x - base.x, target.y - base.y) < 1e-10) { clearTransformState(); return; }
+      applyEntityTransform(entity => mirrorEntity(entity, base, target), copyModifier);
+    } else {
+      clearTransformState();
+    }
+  }
+
+  // Overlay preview for an active transform; move/copy/select-drag keep the translate preview.
+  function transformPreview(target: import('../core/math/Vector2').Vector2) {
+    if (!transformBasePoint) return null;
+    const base = transformBasePoint;
+    const ids = new Set(selectedEntityIds);
+    const selected = drawing.entities.filter(entity => ids.has(entity.id));
+    if (activeTool === 'rotate') {
+      const radians = Math.atan2(target.y - base.y, target.x - base.x);
+      return selected.map(entity => rotateEntity(entity, base, radians));
+    }
+    if (activeTool === 'mirror') {
+      if (Math.hypot(target.x - base.x, target.y - base.y) < 1e-10) return selected;
+      return selected.map(entity => mirrorEntity(entity, base, target));
+    }
+    if (activeTool === 'scale') return null; // scale commits via HUD factor only
+    return selected.map(entity => translateEntity(entity, { x: target.x - base.x, y: target.y - base.y }));
+  }
+
   function activeInputFields(): readonly string[] {
-    return activeTool === 'move' || activeTool === 'copy' ? ['x', 'y'] : toolMachine.inputFields;
+    if (activeTool === 'select' || activeTool === 'mirror') return [];
+    if (activeTool === 'move' || activeTool === 'copy') return transformBasePoint ? ['x', 'y'] : [];
+    if (activeTool === 'rotate') return transformBasePoint ? ['angle'] : [];
+    if (activeTool === 'scale') return transformBasePoint ? ['factor'] : [];
+    if (isDrawingTool(activeTool) && !toolMachine.isActive) return ['x', 'y'];
+    return toolMachine.inputFields;
+  }
+
+  function selectionGrips() {
+    if (activeTool !== 'select' || selectedEntityIds.length !== 1) return [];
+    const entity = drawing.entities.find(candidate => candidate.id === selectedEntityIds[0]);
+    return entity ? entityGrips(entity) : [];
+  }
+
+  function selectedPointPositions() {
+    return selectedPoints.flatMap(selected => {
+      const entity = drawing.entities.find(candidate => candidate.id === selected.entityId);
+      if (!entity) return [];
+      const match = entityPoints(entity).find(point => point.index === selected.index);
+      return match ? [match.point] : [];
+    });
+  }
+
+  function pointsInRectangle(start: { x: number; y: number }, end: { x: number; y: number }, additive: boolean) {
+    const a = scene.camera.screenToWorld(start), b = scene.camera.screenToWorld(end);
+    const minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x);
+    const minY = Math.min(a.y, b.y), maxY = Math.max(a.y, b.y);
+    const found = additive ? [...selectedPoints] : [];
+    const predicate = selectionMaskPredicate();
+    for (const entity of drawing.entities) {
+      const layer = drawing.layers.find(candidate => candidate.id === entity.layerId);
+      if (!layer?.visible || layer.locked || (predicate && !predicate(entity))) continue;
+      for (const { index, point } of entityPoints(entity)) {
+        if (point.x >= minX && point.x <= maxX && point.y >= minY && point.y <= maxY && !found.some(selected => selected.entityId === entity.id && selected.index === index)) {
+          found.push({ entityId: entity.id, index });
+        }
+      }
+    }
+    return found;
+  }
+
+  function drawingHintKey(): TranslationKey {
+    const count = toolMachine.pointCount;
+    if (activeTool === 'line' || activeTool === 'polyline') return count === 0 ? 'hints.lineStart' : 'hints.lineNext';
+    if (activeTool === 'rectangle') return count === 0 ? 'hints.rectStart' : 'hints.rectEnd';
+    if (activeTool === 'circle') return count === 0 ? 'hints.circleCenter' : 'hints.circleRadius';
+    return count === 0 ? 'hints.arcCenter' : count === 1 ? 'hints.arcStart' : 'hints.arcEnd';
+  }
+
+  function setArcDirection(counterClockwise: boolean) {
+    arcCounterClockwise = counterClockwise;
+    toolMachine.setArcDirection(counterClockwise);
+  }
+
+  function dimensionDistanceReady(): boolean {
+    if (activeTool === 'dimensionLinear' || activeTool === 'dimensionAligned') return dimensionPoints.length === 2 && dimensionAnchors.length === 2;
+    if (activeTool === 'dimensionRadial') return dimensionRadialTargetId !== null;
+    if (activeTool === 'dimensionAngular') return dimensionAngularLines.length === 2;
+    return false;
+  }
+
+  function commitDimensionDistance(): void {
+    const raw = hudValues.distance?.trim();
+    if (!raw) return;
+    const value = evaluateExpression(raw, drawing.units);
+    if (value === null) { setStatusMessage(tr('statusMessage.invalidInput')); return; }
+    const dimension = buildActiveDimension(cursorPosition, createId(), value);
+    if (!dimension) return;
+    recordChange();
+    drawing.dimensions = [...drawing.dimensions, dimension];
+    scene.setDocument(drawing);
+    dimensionPoints = [];
+    dimensionAnchors = [];
+    dimensionRadialTargetId = null;
+    dimensionAngularLines = [];
+    hudValues = {};
   }
 
   function copySelectionToClipboard() {
@@ -307,14 +632,38 @@
     scene.setDocument(drawing);
   }
 
+  function applyDimensionText() {
+    const id = selectedDimensionIds[0];
+    if (!id || !drawing.dimensions.some(dimension => dimension.id === id)) return;
+    recordChange();
+    const parseTolerance = (raw: string): number | undefined => {
+      const trimmed = raw.trim();
+      if (!trimmed) return undefined;
+      return evaluateExpression(trimmed, drawing.units) ?? undefined;
+    };
+    drawing.dimensions = drawing.dimensions.map(dimension => dimension.id === id ? {
+      ...dimension,
+      textOverride: dimensionTextDraft === '' ? undefined : dimensionTextDraft,
+      toleranceUpper: parseTolerance(dimTolUpperDraft),
+      toleranceLower: parseTolerance(dimTolLowerDraft),
+    } : dimension);
+    scene.setDocument(drawing);
+  }
+
   function deleteSelected() {
-    if (!selectedEntityIds.length) return;
+    if (!selectedEntityIds.length && !selectedDimensionIds.length) return;
     const ids = new Set(selectedEntityIds);
     recordChange();
     drawing.entities = drawing.entities.filter(entity => !ids.has(entity.id));
+    if (selectedDimensionIds.length) {
+      const dimensionIds = new Set(selectedDimensionIds);
+      drawing.dimensions = drawing.dimensions.filter(dimension => !dimensionIds.has(dimension.id));
+    }
     scene.clearSelection();
     scene.setDocument(drawing);
     selectedEntityIds = [];
+    selectedDimensionIds = [];
+    selectedPoints = [];
     selectedGroup = false;
     selection = tr('canvas.nothingSelected');
   }
@@ -329,7 +678,7 @@
     selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
     selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : hit ? `${entityLabel(hit.type)} · ${hit.id}` : selectedEntityIds.length === 0 ? tr('canvas.nothingSelected') : selection;
     const bounds = sceneElement.parentElement!.getBoundingClientRect();
-    const menuHeight = hit ? 290 : 450;
+    const menuHeight = hit ? 560 : selectedEntityIds.length > 0 ? 900 : 450;
     contextMenu = {
       x: Math.max(4, Math.min(event.clientX - bounds.left, bounds.width - 220)),
       y: Math.max(4, Math.min(event.clientY - bounds.top, bounds.height - menuHeight)),
@@ -337,14 +686,109 @@
     };
   }
 
+  function openKeyboardShortcuts() {
+    helpMenuOpen = false;
+    keyboardDialog?.showModal();
+  }
+
+  function openEditObjects() {
+    const entity = drawing.entities.find(candidate => candidate.id === selectedEntityIds[0]);
+    if (!entity) return;
+    const layer = drawing.layers.find(candidate => candidate.id === entity.layerId);
+    editLayerId = entity.layerId;
+    editColor = entity.color ?? layer?.color ?? '#e2e8f0';
+    editLineWidth = entity.lineWidth ?? layer?.lineWidth ?? 1;
+    editLineStyle = entity.lineStyle ?? layer?.lineStyle ?? 'solid';
+    editDialog?.showModal();
+  }
+
+  function applyEditObjects() {
+    if (!selectedEntityIds.length) return;
+    const ids = new Set(selectedEntityIds);
+    recordChange();
+    drawing.entities = drawing.entities.map(entity => ids.has(entity.id) ? {
+      ...entity,
+      layerId: drawing.layers.some(layer => layer.id === editLayerId) ? editLayerId : entity.layerId,
+      color: editColor,
+      lineWidth: Math.max(0.1, Number(editLineWidth) || 0.1),
+      lineStyle: editLineStyle,
+    } : entity);
+    scene.setDocument(drawing);
+  }
+
   function entityLabel(type: import('../core/storage/DocumentSchema').GeometryEntityData['type']) {
     return tr(`tools.${type}` as TranslationKey);
+  }
+
+  function operationTitleKey(kind: OperationKind): TranslationKey {
+    return { linear: 'tools.duplicateLinear', polar: 'tools.duplicatePolar', offset: 'tools.offset', path: 'tools.copyPath' }[kind];
+  }
+
+  function openOperationDialog(kind: OperationKind) {
+    if (!canTransformSelection()) return;
+    contextMenu = null;
+    operationKind = kind;
+    operationError = false;
+    if (kind === 'polar') {
+      const ids = new Set(selectedEntityIds);
+      const selected = drawing.entities.filter(entity => ids.has(entity.id));
+      if (selected.length) {
+        const bounds = selected.map(entityBounds).reduce((acc, b) => ({
+          minX: Math.min(acc.minX, b.minX), minY: Math.min(acc.minY, b.minY),
+          maxX: Math.max(acc.maxX, b.maxX), maxY: Math.max(acc.maxY, b.maxY),
+        }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
+        opCenterX = Number(((bounds.minX + bounds.maxX) / 2).toFixed(drawing.precision));
+        opCenterY = Number(((bounds.minY + bounds.maxY) / 2).toFixed(drawing.precision));
+      }
+    }
+    if (kind === 'path') {
+      opPathId = drawing.entities.find(entity => entity.type === 'line' || entity.type === 'polyline')?.id ?? '';
+    }
+    operationDialog?.showModal();
+  }
+
+  function applyOperation() {
+    operationError = false;
+    if (!canTransformSelection()) { operationDialog.close(); return; }
+    const ids = new Set(selectedEntityIds);
+    const selected = drawing.entities.filter(entity => ids.has(entity.id));
+    if (!selected.length) { operationDialog.close(); return; }
+    let copies: import('../core/storage/DocumentSchema').GeometryEntityData[] = [];
+    if (operationKind === 'linear') {
+      const countX = Math.floor(opCountX), countY = Math.floor(opCountY);
+      if (!Number.isFinite(countX) || !Number.isFinite(countY) || countX < 1 || countY < 1 || !Number.isFinite(opStepX) || !Number.isFinite(opStepY)) { operationError = true; return; }
+      copies = linearDuplicateEntities(selected, countX, countY, opStepX, opStepY, createId);
+    } else if (operationKind === 'polar') {
+      const count = Math.floor(opCount);
+      if (!Number.isFinite(count) || count < 2 || !Number.isFinite(opCenterX) || !Number.isFinite(opCenterY) || !Number.isFinite(opTotalAngle)) { operationError = true; return; }
+      copies = polarDuplicateEntities(selected, { x: opCenterX, y: opCenterY }, count, opTotalAngle * Math.PI / 180, opRotateObjects, createId);
+    } else if (operationKind === 'offset') {
+      if (!Number.isFinite(opDistance)) { operationError = true; return; }
+      const offset = cloneEntities(selected, { x: 0, y: 0 }, createId).map(entity => offsetEntity(entity, opDistance));
+      if (offset.some(entity => entity === null)) { operationError = true; return; }
+      copies = offset as import('../core/storage/DocumentSchema').GeometryEntityData[];
+    } else {
+      const path = drawing.entities.find((entity): entity is Extract<import('../core/storage/DocumentSchema').GeometryEntityData, { type: 'line' | 'polyline' }> => entity.id === opPathId && (entity.type === 'line' || entity.type === 'polyline'));
+      const count = Math.floor(opPathCount);
+      if (!path || !Number.isFinite(count) || count < 2 || !Number.isFinite(opPathStep) || opPathStep <= 0) { operationError = true; return; }
+      copies = copyEntitiesAlongPath(selected, path, count, opPathStep, opRotateToPath, createId) ?? [];
+      if (copies.length !== (count - 1) * selected.length) { operationError = true; return; }
+    }
+    if (!copies.length) { operationDialog.close(); return; }
+    recordChange();
+    drawing.entities = [...drawing.entities, ...copies];
+    selectedEntityIds = copies.map(entity => entity.id);
+    selectedGroup = selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
+    selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : `${entityLabel(copies[0]!.type)} · ${copies[0]!.id}`;
+    scene.setDocument(drawing);
+    scene.setSelectedIds(selectedEntityIds);
+    operationDialog.close();
   }
 
   function toggleLanguage() {
     locale = (locale === 'de' ? 'en' : 'de') as Locale;
     setLocale(locale);
-    statusMessage = '';
+    clearStatusMessage();
     if (selectedEntityIds.length === 0) selection = tr('canvas.nothingSelected');
     else if (selectedEntityIds.length > 1) selection = `${selectedEntityIds.length} ${tr('menu.selected')}`;
     else {
@@ -408,21 +852,21 @@
     return { entityId: '', anchorType: 'endpoint_start' as const, fallbackPoint: { ...point } };
   }
 
-  function buildActiveDimension(place: import('../core/math/Vector2').Vector2, id = 'dim-preview'): import('../core/storage/DocumentSchema').DimensionEntityData | null {
+  function buildActiveDimension(place: import('../core/math/Vector2').Vector2, id = 'dim-preview', distanceOverride?: number): import('../core/storage/DocumentSchema').DimensionEntityData | null {
     if (activeTool === 'dimensionLinear' && dimensionPoints.length === 2 && dimensionAnchors.length === 2) {
       const first = dimensionPoints[0]!, second = dimensionPoints[1]!;
       const orientation = linearOrientationForPlacement(first, second, place);
       return {
         id, type: 'dimension_linear', layerId: drawing.activeLayerId, orientation,
         anchor1: dimensionAnchors[0]!, anchor2: dimensionAnchors[1]!,
-        offsetDistance: orientation === 'horizontal' ? place.y - first.y : place.x - first.x,
+        offsetDistance: distanceOverride ?? (orientation === 'horizontal' ? place.y - first.y : place.x - first.x),
       };
     }
     if (activeTool === 'dimensionAligned' && dimensionPoints.length === 2 && dimensionAnchors.length === 2) {
       return {
         id, type: 'dimension_aligned', layerId: drawing.activeLayerId,
         anchor1: dimensionAnchors[0]!, anchor2: dimensionAnchors[1]!,
-        offsetDistance: alignedOffsetDistance(dimensionPoints[0]!, dimensionPoints[1]!, place),
+        offsetDistance: distanceOverride ?? alignedOffsetDistance(dimensionPoints[0]!, dimensionPoints[1]!, place),
       };
     }
     if (activeTool === 'dimensionRadial' && dimensionRadialTargetId) {
@@ -431,7 +875,7 @@
       const dx = place.x - entity.center.x, dy = place.y - entity.center.y;
       return {
         id, type: 'dimension_radial', layerId: drawing.activeLayerId, mode: dimensionRadialMode,
-        targetEntityId: entity.id, leaderAngle: Math.atan2(dy, dx), leaderLength: Math.max(0, Math.hypot(dx, dy) - entity.radius),
+        targetEntityId: entity.id, leaderAngle: Math.atan2(dy, dx), leaderLength: distanceOverride ?? Math.max(0, Math.hypot(dx, dy) - entity.radius),
       };
     }
     if (activeTool === 'dimensionAngular' && dimensionAngularLines.length === 2) {
@@ -443,7 +887,7 @@
       return {
         id, type: 'dimension_angular', layerId: drawing.activeLayerId,
         line1EntityId: first.id, line2EntityId: second.id,
-        arcRadius: Math.max(1, Math.hypot(place.x - center.x, place.y - center.y)),
+        arcRadius: Math.max(1, distanceOverride ?? Math.hypot(place.x - center.x, place.y - center.y)),
       };
     }
     return null;
@@ -463,43 +907,124 @@
 
   function finishEntity(entity: import('../core/storage/DocumentSchema').GeometryEntityData | null) {
     if (!entity) return;
+    lastCreatedEntity = entity;
     recordChange();
     const existing = drawing.entities.some(candidate => candidate.id === entity.id);
     drawing.entities = existing
       ? drawing.entities.map(candidate => candidate.id === entity.id ? entity : candidate)
       : [...drawing.entities, entity];
     scene.setDocument(drawing);
+    if (toolMachine.isActive && (activeTool === 'line' || activeTool === 'polyline')) {
+      chainEntityIds = activeTool === 'polyline' ? [entity.id] : [...chainEntityIds, entity.id];
+    }
     if (!toolMachine.isActive) {
       assistant.clearWakePoints();
       if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = undefined; }
       constructionGuidesSuppressed = true;
       guideSuppressionPosition = null;
-      overlay.drawAssistant(scene.camera, [], [], null, null);
+      overlay.drawAssistant(scene.camera, [], [], null, null, null, undefined, null, selectionGrips());
     }
-    operationActive = activeTool === 'polyline' && toolMachine.isActive;
+    operationActive = toolMachine.isActive;
     hudValues = {};
     selection = `${entityLabel(entity.type)} · ${entity.id}`;
   }
 
   function commitHud(copyModifier = false) {
-    const input: ExactInput & { x?: number; y?: number } = {};
+    if (isDimensionTool(activeTool)) { commitDimensionDistance(); return; }
+    const input: ExactInput & { x?: number; y?: number; factor?: number } = {};
     for (const [field, value] of Object.entries(hudValues)) {
       if (value.trim() === '') continue;
-      const number = Number(value.replace(',', '.'));
-      if (!Number.isFinite(number)) return;
-      if (field === 'x' || field === 'y' || field === 'length' || field === 'distance' || field === 'angle' || field === 'width' || field === 'height' || field === 'radius' || field === 'diameter') input[field] = number;
+      const number = evaluateExpression(value, drawing.units);
+      if (number === null) { setStatusMessage(tr('statusMessage.invalidInput')); return; }
+      if (field === 'x' || field === 'y' || field === 'length' || field === 'distance' || field === 'angle' || field === 'width' || field === 'height' || field === 'radius' || field === 'diameter' || field === 'factor') input[field] = number;
     }
+    if ((activeTool === 'move' || activeTool === 'copy') && !transformBasePoint) return;
     if ((activeTool === 'move' || activeTool === 'copy') && transformBasePoint) {
       const dx = input.x ?? 0;
       const dy = input.y ?? 0;
       transformSelectedTo({ x: transformBasePoint.x + dx, y: transformBasePoint.y + dy }, activeTool === 'copy' || copyModifier);
       return;
     }
-    finishEntity(toolMachine.commitExact(input, drawing.activeLayerId, createId()));
+    if (activeTool === 'rotate' && transformBasePoint) {
+      const degrees = input.angle;
+      if (degrees === undefined) return;
+      const radians = degrees * Math.PI / 180;
+      if (Math.abs(radians) < 1e-10) { clearTransformState(); return; }
+      applyEntityTransform(entity => rotateEntity(entity, transformBasePoint!, radians), copyModifier);
+      return;
+    }
+    if (activeTool === 'scale' && transformBasePoint) {
+      const factor = input.factor;
+      if (factor === undefined) return;
+      if (factor <= 0 || !Number.isFinite(factor)) { setStatusMessage(tr('operations.invalid')); return; }
+      applyEntityTransform(entity => scaleEntity(entity, transformBasePoint!, factor)!, copyModifier);
+      return;
+    }
+    if (activeTool === 'rotate' || activeTool === 'mirror' || activeTool === 'scale') return;
+    const entity = toolMachine.commitExact(input, drawing.activeLayerId, createId());
+    finishEntity(entity);
     operationActive = toolMachine.isActive;
+    hudValues = {};
     constructionGuidesSuppressed = true;
     guideSuppressionPosition = null;
     if (scene && overlay) overlay.drawAssistant(scene.camera, assistant.getWakePoints(), [], null, null);
+  }
+
+  // Ctrl/Alt+click with a drawing tool duplicates the last created entity at the clicked reference point.
+  function copyLastEntity(target: { x: number; y: number }) {
+    if (!lastCreatedEntity) return;
+    const reference = entityReferencePoint(lastCreatedEntity);
+    const copies = cloneEntities([lastCreatedEntity], { x: target.x - reference.x, y: target.y - reference.y }, createId);
+    recordChange();
+    drawing.entities = [...drawing.entities, ...copies];
+    scene.setDocument(drawing);
+    selectedEntityIds = copies.map(entity => entity.id);
+    selectedGroup = false;
+    selection = `${entityLabel(copies[0]!.type)} · ${copies[0]!.id}`;
+    lastCreatedEntity = copies[0]!;
+  }
+
+  function endChain() {
+    toolMachine.cancel();
+    operationActive = false;
+    chainEntityIds = [];
+    hudValues = {};
+  }
+
+  // Esc removes only the last segment of the current line/polyline chain.
+  function removeLastChainSegment() {
+    if (!toolMachine.removeLastSegment()) return;
+    if (activeTool === 'polyline') {
+      const id = chainEntityIds[0];
+      if (toolMachine.pointCount >= 2 && id) {
+        const vertices = toolMachine.getPoints().map(point => ({ x: point.x, y: point.y }));
+        drawing.entities = drawing.entities.map(entity => entity.id === id && entity.type === 'polyline' ? { ...entity, vertices } : entity);
+        scene.setDocument(drawing);
+      } else {
+        drawing.entities = drawing.entities.filter(entity => entity.id !== id);
+        scene.setDocument(drawing);
+        endChain();
+      }
+    } else {
+      const id = chainEntityIds.pop();
+      if (id) {
+        drawing.entities = drawing.entities.filter(entity => entity.id !== id);
+        scene.setDocument(drawing);
+      }
+    }
+    operationActive = toolMachine.isActive;
+    hudValues = {};
+  }
+
+  // Delete/Backspace during a chain removes all segments of the current construction.
+  function deleteChain() {
+    if (chainEntityIds.length > 0) {
+      recordChange();
+      const ids = new Set(chainEntityIds);
+      drawing.entities = drawing.entities.filter(entity => !ids.has(entity.id));
+      scene.setDocument(drawing);
+    }
+    endChain();
   }
 
   function newDrawing() {
@@ -507,13 +1032,14 @@
     const newLayer = { id: 'layer-0', name: tr('layers.defaultName'), color: '#e2e8f0', lineWidth: 1.2, lineStyle: 'solid' as const, visible: true, locked: false };
     replaceDrawing({ format: 'snapline-cad', version: 1, units: 'mm', precision: 2, activeLayerId: newLayer.id, layers: [newLayer], entities: [], dimensions: [] }, true);
     currentPath = undefined;
+    currentName = undefined;
     scene.clearSelection();
     overlay.clear();
     selectedEntityIds = [];
     selectedGroup = false;
     selection = tr('canvas.nothingSelected');
     assistant.reset();
-    statusMessage = '';
+    clearStatusMessage();
     fileMenuOpen = false;
   }
 
@@ -521,8 +1047,12 @@
     try {
       const path = await storage.saveFile(serializeDocument(drawing), 'untitled.snapline.json',
         [{ name: 'Snapline Drawing', extensions: ['snapline.json'] }], saveAs ? undefined : currentPath);
-      if (path) { currentPath = path; savedContent = serializeDocument(drawing); isDirty = false; statusMessage = tr('statusMessage.saved'); }
-    } catch { statusMessage = tr('statusMessage.fileError'); }
+      if (path) {
+        currentPath = path;
+        if (!path.startsWith('browser:')) currentName = path.split(/[\\/]/).pop() ?? currentName;
+        savedContent = serializeDocument(drawing); isDirty = false; setStatusMessage(tr('statusMessage.saved'));
+      }
+    } catch { setStatusMessage(tr('statusMessage.fileError')); }
     fileMenuOpen = false;
   }
 
@@ -533,13 +1063,14 @@
       const opened = parseDocument(result.content);
       if (!confirmDiscardChanges()) return;
       currentPath = result.path;
+      currentName = result.name;
       replaceDrawing(opened, true);
       scene.clearSelection();
       overlay.clear();
       assistant.reset();
       scene.fitToContent();
-      statusMessage = tr('statusMessage.opened');
-    } catch { statusMessage = tr('statusMessage.fileError'); }
+      setStatusMessage(tr('statusMessage.opened'));
+    } catch { setStatusMessage(tr('statusMessage.fileError')); }
     fileMenuOpen = false;
   }
 
@@ -562,16 +1093,16 @@
       scene.fitToContent();
       assistant.reset();
       overlay.clear();
-      statusMessage = tr('statusMessage.imported');
-    } catch { statusMessage = tr('statusMessage.fileError'); }
+      setStatusMessage(tr('statusMessage.imported'));
+    } catch { setStatusMessage(tr('statusMessage.fileError')); }
     fileMenuOpen = false;
   }
 
   async function exportDrawingDxf() {
     try {
       await storage.saveFile(exportDxf(drawing), 'drawing.dxf', [{ name: 'DXF drawing', extensions: ['dxf'] }]);
-      statusMessage = tr('statusMessage.exported');
-    } catch { statusMessage = tr('statusMessage.fileError'); }
+      setStatusMessage(tr('statusMessage.exported'));
+    } catch { setStatusMessage(tr('statusMessage.fileError')); }
     fileMenuOpen = false;
   }
 
@@ -581,7 +1112,7 @@
     scene.zoomAt({ x: width / 2, y: height / 2 }, factor);
     syncGridPattern();
     zoomPercent = `${Math.round(scene.camera.scale * 100)}%`;
-    overlay.drawAssistant(scene.camera, [], [], null, null);
+    overlay.drawAssistant(scene.camera, [], [], null, null, null, undefined, null, selectionGrips());
   }
 
   function fitDrawing() {
@@ -589,7 +1120,7 @@
     scene.fitToContent();
     syncGridPattern();
     zoomPercent = `${Math.round(scene.camera.scale * 100)}%`;
-    overlay.drawAssistant(scene.camera, [], [], null, null);
+    overlay.drawAssistant(scene.camera, [], [], null, null, null, undefined, null, selectionGrips());
   }
 
   function toggleCanvasTheme() {
@@ -617,14 +1148,19 @@
 
   let cachedSnapSource: SnaplineDocument['entities'] | null = null;
   let cachedLayerVisibility = '';
+  let cachedSnapMaskKey = '';
   let cachedSnapEntities: SnaplineDocument['entities'] = [];
   function visibleSnapEntities() {
-    const visibility = drawing.layers.map(layer => `${layer.id}:${layer.visible}`).join('|');
-    if (cachedSnapSource !== drawing.entities || cachedLayerVisibility !== visibility) {
+    const visibility = drawing.layers.map(layer => `${layer.id}:${layer.visible}:${layer.color}`).join('|');
+    const maskKey = selectionMaskActive ? JSON.stringify([maskTypes, maskLayers, maskColors]) : '';
+    if (cachedSnapSource !== drawing.entities || cachedLayerVisibility !== visibility || cachedSnapMaskKey !== maskKey) {
       cachedSnapSource = drawing.entities;
       cachedLayerVisibility = visibility;
+      cachedSnapMaskKey = maskKey;
       const visible = new Set(drawing.layers.filter(layer => layer.visible).map(layer => layer.id));
-      cachedSnapEntities = drawing.entities.filter(entity => visible.has(entity.layerId));
+      const predicate = selectionMaskPredicate();
+      cachedSnapEntities = drawing.entities.filter(entity =>
+        visible.has(entity.layerId) && (!predicate || predicate(entity)));
     }
     return cachedSnapEntities;
   }
@@ -640,6 +1176,7 @@
     syncGridPattern();
 
     let activePointer: number | null = null;
+    let lastPointerDown: { time: number; x: number; y: number } | null = null;
     let lastX = 0;
     let lastY = 0;
     let moved = false;
@@ -655,6 +1192,7 @@
     let snapOverrideKey: string | null = null;
     let tangentGestureStart: { point: { x: number; y: number }; center: { x: number; y: number }; entityId: string } | null = null;
     let lockedConstraint: { type: 'tangent' | 'perpendicular'; origin: { x: number; y: number }; direction: { x: number; y: number }; entityId: string } | undefined;
+    let constructionGestureStart: { point: { x: number; y: number }; screen: { x: number; y: number } } | null = null;
 
     const updateAssistant = (event: PointerEvent, scheduleWake = true) => {
       lastPointerEvent = event;
@@ -669,28 +1207,30 @@
         selectHoverMove = false;
       }
       const copyActive = activeTool === 'copy' || event.ctrlKey || event.altKey;
-      const assistantActive = snapEnabled && (['line', 'polyline', 'rectangle', 'circle', 'arc', 'dimensionLinear', 'dimensionAligned', 'move', 'copy'].includes(activeTool) || selectDragMoving);
-      const activeAnchor = transformBasePoint ?? toolMachine.activeAnchor ?? dimensionPoints.at(-1);
-      const snapEntities = transformBasePoint && !copyActive
-        ? visibleSnapEntities().filter(entity => !selectedEntityIds.includes(entity.id))
+      const assistantActive = snapEnabled && (['line', 'polyline', 'rectangle', 'circle', 'arc', 'dimensionLinear', 'dimensionAligned', 'move', 'copy', 'rotate', 'mirror', 'scale'].includes(activeTool) || selectDragMoving || gripDrag !== null || pointsDrag !== null);
+      const activeAnchor = transformBasePoint ?? gripDrag?.point ?? pointsDrag?.start ?? toolMachine.activeAnchor ?? dimensionPoints.at(-1);
+      const dragEntityIds = new Set([...selectedEntityIds, ...(gripDrag ? [gripDrag.entityId] : []), ...(pointsDrag ? pointsDrag.groups.map(group => group.entity.id) : [])]);
+      const snapEntities = (transformBasePoint || gripDrag || pointsDrag) && !copyActive
+        ? visibleSnapEntities().filter(entity => !dragEntityIds.has(entity.id))
         : visibleSnapEntities();
       currentSnap = assistantActive ? assistant.solve(world, snapEntities, scene.camera.scale, performance.now(), {
         shiftHeld: event.shiftKey, anchor: activeAnchor, showConstructionLines: !constructionGuidesSuppressed,
         filter: snapFilter, snapOverride: snapOverride ?? undefined, gridSpacing, percentPoint: percentPoint / 100, lockedConstraint,
+        baseAngles: parsedBaseAngles(), additionalAnchorAngles: parsedAdditionalAngles(),
       }) : null;
       cursorPosition = currentSnap?.point ?? world;
       toolMachine.updateCursor(currentSnap?.point ?? world);
       const preview = transformBasePoint
-        ? drawing.entities.filter(entity => selectedEntityIds.includes(entity.id)).map(entity => translateEntity(entity, {
-          x: cursorPosition.x - transformBasePoint.x, y: cursorPosition.y - transformBasePoint.y,
-        }))
+        ? transformPreview(cursorPosition)
         : operationActive ? toolMachine.preview(drawing.activeLayerId) : null;
       const activeDimension = isDimensionTool(activeTool) ? buildActiveDimension(cursorPosition) : null;
       const dimensionPreview = activeDimension ? resolveDimension(activeDimension, drawing) : null;
+      const selectedDimension = selectedDimensionIds.length === 1 ? drawing.dimensions.find(dimension => dimension.id === selectedDimensionIds[0]) : undefined;
+      const selectedDimensionGeometry = selectedDimension ? resolveDimension(selectedDimension, drawing) : null;
       const linesVisible = assistantActive && !constructionGuidesSuppressed;
       const contextGuide = linesVisible && activeAnchor && currentSnap && (currentSnap.type === 'tangent' || currentSnap.type === 'perpendicular')
         ? { start: activeAnchor, end: currentSnap.point } : undefined;
-      overlay.drawAssistant(scene.camera, assistantActive ? assistant.getWakePoints() : [], linesVisible ? assistant.getConstructionLines(activeAnchor) : [], currentSnap, cursor, preview, contextGuide, dimensionPreview);
+      overlay.drawAssistant(scene.camera, assistantActive ? assistant.getWakePoints() : [], linesVisible ? assistant.getConstructionLines(activeAnchor, parsedBaseAngles(), parsedAdditionalAngles()) : [], currentSnap, cursor, preview, contextGuide, dimensionPreview ?? selectedDimensionGeometry, selectionGrips(), gripDrag?.index ?? -1, selectedPointPositions());
       if (assistantActive && scheduleWake && !constructionGuidesSuppressed) {
         wakeTimer = setTimeout(() => { wakeTimer = undefined; updateAssistant(event, false); }, 301);
       }
@@ -706,10 +1246,24 @@
     const pointerDown = (event: PointerEvent) => {
       contextMenu = null;
       if (event.button !== 0 && event.button !== 1) return;
+      if (event.button === 0) {
+        const now = performance.now();
+        const isDoubleClick = lastPointerDown !== null && now - lastPointerDown.time < 350 &&
+          Math.hypot(event.clientX - lastPointerDown.x, event.clientY - lastPointerDown.y) < 6;
+        lastPointerDown = { time: now, x: event.clientX, y: event.clientY };
+        if (isDoubleClick && (activeTool === 'line' || activeTool === 'polyline') && toolMachine.isActive) {
+          // Double-click ends the chain; a degenerate segment from the first click is removed.
+          const points = toolMachine.getPoints();
+          const last = points.at(-1)!, previous = points.at(-2);
+          if (previous && Math.hypot(last.x - previous.x, last.y - previous.y) < 1e-8) removeLastChainSegment();
+          endChain();
+          return;
+        }
+      }
       const writesDrawing = ['line', 'polyline', 'rectangle', 'circle', 'arc', 'trim'].includes(activeTool) || isDimensionTool(activeTool);
       const activeLayer = drawing.layers.find(layer => layer.id === drawing.activeLayerId);
-      if (event.button === 0 && writesDrawing && (!activeLayer || activeLayer.locked || !activeLayer.visible)) {
-        statusMessage = tr('statusMessage.activeLayerUnavailable');
+      if (event.button === 0 && writesDrawing && !(event.ctrlKey && event.shiftKey) && (!activeLayer || activeLayer.locked || !activeLayer.visible)) {
+        setStatusMessage(tr('statusMessage.activeLayerUnavailable'));
         return;
       }
       activePointer = event.pointerId;
@@ -732,7 +1286,14 @@
       updateAssistant(event);
       const bounds = sceneElement.getBoundingClientRect();
       const cursor = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-      if (event.button === 0 && (activeTool === 'move' || activeTool === 'copy')) {
+      if (event.button === 0 && event.ctrlKey && event.shiftKey) {
+        constructionGestureStart = {
+          point: { ...(currentSnap?.point ?? scene.camera.screenToWorld(cursor)) },
+          screen: { ...cursor },
+        };
+        return;
+      }
+      if (event.button === 0 && isTransformTool(activeTool)) {
         if (activeTool === 'move' && event.shiftKey && !transformBasePoint) {
           const hit = scene.selectAt(cursor, true);
           selectedEntityIds = scene.getSelectedIds();
@@ -742,6 +1303,36 @@
           return;
         }
         if (!canTransformSelection()) { activePointer = null; chooseTool('select'); return; }
+      }
+      if (event.button === 0 && activeTool === 'select' && selectedPoints.length > 0 && !event.shiftKey) {
+        const hit = selectedPointPositions().findIndex(position => {
+          const screen = scene.camera.worldToScreen(position);
+          return Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <= 8;
+        });
+        if (hit >= 0) {
+          const byEntity = new Map<string, { entity: import('../core/storage/DocumentSchema').GeometryEntityData; indices: number[] }>();
+          for (const selected of selectedPoints) {
+            const entity = drawing.entities.find(candidate => candidate.id === selected.entityId);
+            if (!entity) continue;
+            const group = byEntity.get(selected.entityId) ?? { entity, indices: [] };
+            group.indices.push(selected.index);
+            byEntity.set(selected.entityId, group);
+          }
+          pointsDrag = { groups: [...byEntity.values()], start: currentSnap?.point ?? scene.camera.screenToWorld(cursor), originalContent: serializeDocument(drawing) };
+          return;
+        }
+      }
+      if (event.button === 0 && activeTool === 'select' && selectedEntityIds.length === 1 && !event.shiftKey) {
+        const grips = selectionGrips();
+        const gripIndex = grips.findIndex(grip => {
+          const screen = scene.camera.worldToScreen(grip);
+          return Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <= 8;
+        });
+        if (gripIndex >= 0) {
+          const entity = drawing.entities.find(candidate => candidate.id === selectedEntityIds[0])!;
+          gripDrag = { entityId: entity.id, index: gripIndex, point: { ...grips[gripIndex]! }, entity, originalContent: serializeDocument(drawing) };
+          return;
+        }
       }
       selectDragMoving = false;
       selectDragCandidate = event.button === 0 && activeTool === 'select' && !event.shiftKey && canTransformSelection() && (() => {
@@ -756,13 +1347,16 @@
           tangentGestureStart = { point: { ...pointerStartWorld }, center: { ...source.center }, entityId: source.id };
         }
       }
-      if (event.button === 0 && ['line', 'polyline', 'rectangle', 'circle', 'arc'].includes(activeTool) && !operationActive) {
+      if (event.button === 0 && ['line', 'polyline', 'rectangle', 'circle', 'arc'].includes(activeTool) && !operationActive && (event.ctrlKey || event.altKey) && lastCreatedEntity) {
+        copyLastEntity(pointerStartWorld);
+      } else if (event.button === 0 && ['line', 'polyline', 'rectangle', 'circle', 'arc'].includes(activeTool) && !operationActive) {
+        chainEntityIds = [];
         placeDrawingPoint(pointerStartWorld);
         pointerStartedDrawingOperation = true;
         constructionGuidesSuppressed = true;
         guideSuppressionPosition = { x: event.clientX, y: event.clientY };
         updateAssistant(event);
-      } else if (event.button === 0 && (activeTool === 'move' || activeTool === 'copy') && !transformBasePoint) {
+      } else if (event.button === 0 && isTransformTool(activeTool) && !transformBasePoint) {
         transformBasePoint = { ...pointerStartWorld };
         operationActive = true;
         pointerStartedDrawingOperation = true;
@@ -815,6 +1409,39 @@
         lastY = event.clientY;
       }
       if (!panGesture || !moved) updateAssistant(event);
+      if (constructionGestureStart && activePointer === event.pointerId) {
+        const bounds = sceneElement.getBoundingClientRect();
+        const currentScreen = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+        const currentWorld = scene.camera.screenToWorld(currentScreen);
+        const angle = strokeConstructionAngle(constructionGestureStart.point, currentWorld, 3, scene.camera.scale);
+        if (angle !== null) {
+          const extent = viewportDiagonalExtent();
+          const preview = constructionLineEntity(constructionGestureStart.point, angle, extent, CONSTRUCTION_LAYER_ID, 'preview');
+          overlay.drawAssistant(scene.camera, [], [], null, currentScreen, preview, undefined, null, [], -1, []);
+        }
+      }
+      const drag = gripDrag;
+      if (drag && activePointer === event.pointerId) {
+        const entity = drawing.entities.find(candidate => candidate.id === drag.entityId);
+        const updated = entity ? applyGrip(entity, drag.index, cursorPosition) : null;
+        if (updated) {
+          drawing.entities = drawing.entities.map(candidate => candidate.id === updated.id ? updated : candidate);
+          scene.setDocument(drawing);
+        }
+      }
+      const pointDrag = pointsDrag;
+      if (pointDrag && activePointer === event.pointerId) {
+        const delta = { x: cursorPosition.x - pointDrag.start.x, y: cursorPosition.y - pointDrag.start.y };
+        let changed = false;
+        const next = drawing.entities.map(entity => {
+          const group = pointDrag.groups.find(candidate => candidate.entity.id === entity.id);
+          if (!group) return entity;
+          const updated = moveEntityPoints(group.entity, group.indices, delta);
+          if (updated) { changed = true; return updated; }
+          return entity;
+        });
+        if (changed) { drawing.entities = next; scene.setDocument(drawing); }
+      }
       if (activePointer === event.pointerId && !panGesture && moved && activeTool === 'select' && !selectDragMoving && pointerStartScreen) {
         const bounds = sceneElement.getBoundingClientRect();
         overlay.drawSelectionRect(pointerStartScreen, { x: event.clientX - bounds.left, y: event.clientY - bounds.top });
@@ -827,12 +1454,52 @@
         const bounds = sceneElement.getBoundingClientRect();
         const screen = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
         const world = currentSnap?.point ?? scene.camera.screenToWorld(screen);
-        if (selectDragMoving && transformBasePoint) {
+        if (constructionGestureStart) {
+          const angle = strokeConstructionAngle(constructionGestureStart.point, world, 3, scene.camera.scale);
+          if (angle !== null) addConstructionLine(constructionGestureStart.point, angle);
+          constructionGestureStart = null;
+          snapOverride = null;
+          snapOverrideKey = null;
+          lockedConstraint = undefined;
+          tangentGestureStart = null;
+          updateAssistant(event);
+          activePointer = null;
+          moved = false;
+          pointerStartWorld = null;
+          pointerStartScreen = null;
+          pointerHadDrawingOperation = false;
+          pointerStartedDrawingOperation = false;
+          selectDragCandidate = false;
+          selectDragMoving = false;
+          panGesture = false;
+          return;
+        }
+        if (gripDrag) {
+          if (serializeDocument(drawing) !== gripDrag.originalContent) {
+            undoStack.push(gripDrag.originalContent);
+            if (undoStack.length > 100) undoStack.shift();
+            redoStack = [];
+            isDirty = true;
+            syncHistoryButtons();
+          }
+          gripDrag = null;
+        } else if (pointsDrag) {
+          if (serializeDocument(drawing) !== pointsDrag.originalContent) {
+            undoStack.push(pointsDrag.originalContent);
+            if (undoStack.length > 100) undoStack.shift();
+            redoStack = [];
+            isDirty = true;
+            syncHistoryButtons();
+          }
+          pointsDrag = null;
+        } else if (selectDragMoving && transformBasePoint) {
           transformSelectedTo(world, event.ctrlKey || event.altKey);
           selectDragMoving = false;
           selectDragCandidate = false;
         } else if ((activeTool === 'move' || activeTool === 'copy') && transformBasePoint) {
           if (pointerHadDrawingOperation || (pointerStartedDrawingOperation && moved)) transformSelectedTo(world, activeTool === 'copy' || event.ctrlKey || event.altKey);
+        } else if ((activeTool === 'rotate' || activeTool === 'mirror') && transformBasePoint) {
+          if (pointerHadDrawingOperation || (pointerStartedDrawingOperation && moved)) commitPointerTransform(world, event.ctrlKey || event.altKey);
         } else if (['line', 'polyline', 'rectangle', 'circle', 'arc'].includes(activeTool)) {
           if (pointerHadDrawingOperation || (pointerStartedDrawingOperation && moved)) {
             placeDrawingPoint(world);
@@ -844,18 +1511,49 @@
           const hit = moved && pointerStartScreen
             ? (scene.selectInRectangle(pointerStartScreen, screen, additive), null)
             : scene.selectAt(screen, additive);
-          selectedEntityIds = scene.getSelectedIds();
-          selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
-          selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : hit ? `${entityLabel(hit.type)} · ${hit.id}` : tr('canvas.nothingSelected');
+          const dimensionId = !moved && !hit ? dimensionHitAt(drawing.dimensions, drawing, world, 8 / scene.camera.scale) : null;
+          if (dimensionId) {
+            scene.clearSelection();
+            selectedEntityIds = [];
+            selectedPoints = [];
+            selectedDimensionIds = [dimensionId];
+            selectedGroup = false;
+            selection = `${tr('canvas.dimension')} · ${dimensionId}`;
+            const dimension = drawing.dimensions.find(candidate => candidate.id === dimensionId);
+            dimensionTextDraft = dimension?.textOverride ?? '#';
+            dimTolUpperDraft = dimension?.toleranceUpper?.toString() ?? '';
+            dimTolLowerDraft = dimension?.toleranceLower?.toString() ?? '';
+          } else {
+            selectedDimensionIds = [];
+            selectedEntityIds = scene.getSelectedIds();
+            selectedPoints = moved && pointerStartScreen ? pointsInRectangle(pointerStartScreen, screen, additive) : [];
+            selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
+            selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : hit ? `${entityLabel(hit.type)} · ${hit.id}` : tr('canvas.nothingSelected');
+          }
         } else if (!moved && activeTool === 'trim') {
           const hit = scene.selectAt(screen);
-          if (hit?.type === 'line') {
-            const trimmed = trimLineAtPoint(hit, drawing.entities, scene.camera.screenToWorld(screen), 8 / scene.camera.scale, createId);
+          selectedEntityIds = scene.getSelectedIds();
+          const relimit = trimRelimit !== (event.ctrlKey || event.altKey);
+          if (hit && (hit.type === 'line' || hit.type === 'polyline' || hit.type === 'rectangle')) {
+            const trimmed = trimEntityAtPoint(hit, drawing.entities, world, 8 / scene.camera.scale, createId, relimit ? 'relimit' : 'trim');
             if (trimmed) {
               recordChange();
               drawing.entities = [...drawing.entities.filter(entity => entity.id !== hit.id), ...trimmed];
+              scene.clearSelection();
+              selectedEntityIds = [];
+              selectedGroup = false;
+              selection = tr('canvas.nothingSelected');
               scene.setDocument(drawing);
               assistant.clearWakePoints();
+            } else if (!relimit && hit.type === 'line') {
+              const corners = cornerTrimAtPoint(drawing.entities, world, 8 / scene.camera.scale);
+              if (corners) {
+                recordChange();
+                const byId = new Map(corners.map(line => [line.id, line]));
+                drawing.entities = drawing.entities.map(entity => byId.get(entity.id) ?? entity);
+                scene.setDocument(drawing);
+                assistant.clearWakePoints();
+              }
             }
           }
         } else if (!moved && (activeTool === 'dimensionLinear' || activeTool === 'dimensionAligned')) {
@@ -919,6 +1617,7 @@
       snapOverrideKey = null;
       lockedConstraint = undefined;
       tangentGestureStart = null;
+      constructionGestureStart = null;
       panGesture = false;
       moved = false;
       pointerStartWorld = null;
@@ -938,8 +1637,39 @@
       updateAssistant(new PointerEvent('pointermove', { clientX: event.clientX, clientY: event.clientY }));
     };
     const keyDown = (event: KeyboardEvent) => {
+      if (keyboardDialog?.open) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          keyboardDialog.close();
+        }
+        return;
+      }
+      if (editDialog?.open) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          editDialog.close();
+        }
+        return;
+      }
+      if (operationDialog?.open) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          operationDialog.close();
+        } else if (event.key === 'Enter') {
+          event.preventDefault();
+          applyOperation();
+        }
+        return;
+      }
+      if (selectionMaskDialog?.open) {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          selectionMaskDialog.close();
+        }
+        return;
+      }
       if (event.key === 'Escape' && contextMenu) contextMenu = null;
-      const snapKeys: Record<string, SnapType | 'none'> = { c: 'center', e: 'endpoint', g: 'grid', i: 'intersection', m: 'midpoint', n: 'none', o: 'on', p: 'perpendicular', q: 'quadrant', t: 'tangent', v: 'vertex', '%': 'percent' };
+      const snapKeys: Record<string, SnapType | 'none'> = { c: 'center', e: 'endpoint', g: 'grid', i: 'intersection', m: 'midpoint', n: 'none', o: 'on', p: 'perpendicular', q: 'quadrant', t: 'tangent', v: 'vertex', z: 'origin', '%': 'percent' };
       if (activePointer !== null && !(event.target instanceof HTMLInputElement)) {
         if (event.key === ' ') {
           snapOverride = null; snapOverrideKey = null; event.preventDefault();
@@ -966,11 +1696,50 @@
       if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault(); void saveDrawing(); return;
       }
+      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') {
+        event.preventDefault(); void openDrawing(); return;
+      }
+      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') {
+        event.preventDefault(); newDrawing(); return;
+      }
+      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'l') {
+        event.preventDefault(); layersOpen = !layersOpen; return;
+      }
+      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault(); createConstructionAtCursor(); return;
+      }
+      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault(); fitDrawing(); return;
+      }
+      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'i') {
+        event.preventDefault(); openEditObjects(); return;
+      }
+      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+        event.preventDefault(); selectAllEntities(); return;
+      }
       if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey)) {
         const lower = event.key.toLowerCase();
         if (lower === 'c') { event.preventDefault(); copySelectionToClipboard(); return; }
         if (lower === 'x') { event.preventDefault(); cutSelectionToClipboard(); return; }
         if (lower === 'v') { event.preventDefault(); pasteClipboard(); return; }
+      }
+      if (!(event.target instanceof HTMLInputElement) && activePointer === null && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        const key = event.key.toLowerCase();
+        if (event.shiftKey) {
+          const shiftedTools: Record<string, ActiveTool> = { r: 'rotate', m: 'mirror', s: 'scale' };
+          const shifted = shiftedTools[key];
+          if (shifted) { event.preventDefault(); chooseTool(shifted); return; }
+        } else {
+          if (key === 'd') {
+            event.preventDefault();
+            const index = dimensionTools.indexOf(activeTool as DimensionTool);
+            chooseTool(dimensionTools[(index + 1) % dimensionTools.length]!);
+            return;
+          }
+          const toolKeys: Record<string, ActiveTool> = { v: 'select', l: 'line', p: 'polyline', r: 'rectangle', c: 'circle', a: 'arc', t: 'trim', m: 'move', o: 'copy' };
+          const tool = toolKeys[key];
+          if (tool) { event.preventDefault(); chooseTool(tool); return; }
+        }
       }
       if (!(event.target instanceof HTMLInputElement) && (activeTool === 'select' || activeTool === 'move') && selectedEntityIds.length > 0 &&
         ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
@@ -985,11 +1754,27 @@
         return;
       }
       if (!(event.target instanceof HTMLInputElement) && (event.key === 'Delete' || event.key === 'Backspace')) {
-        if (selectedEntityIds.length) { event.preventDefault(); deleteSelected(); }
+        if ((activeTool === 'line' || activeTool === 'polyline') && toolMachine.isActive) {
+          event.preventDefault();
+          deleteChain();
+        } else if (selectedEntityIds.length || selectedDimensionIds.length) { event.preventDefault(); deleteSelected(); }
         return;
       }
       if (event.key === 'Escape') {
         event.preventDefault();
+        if (gripDrag) {
+          // restore the pre-drag geometry without a history entry
+          const drag = gripDrag;
+          drawing.entities = drawing.entities.map(entity => entity.id === drag.entityId ? drag.entity : entity);
+          scene.setDocument(drawing);
+          gripDrag = null;
+        }
+        if (pointsDrag) {
+          drawing = parseDocument(pointsDrag.originalContent);
+          scene.setDocument(drawing);
+          pointsDrag = null;
+          selectedPoints = [];
+        }
         if (activePointer !== null && sceneElement.hasPointerCapture(activePointer)) sceneElement.releasePointerCapture(activePointer);
         activePointer = null;
         panGesture = false;
@@ -1000,14 +1785,33 @@
         pointerStartedDrawingOperation = false;
         selectDragCandidate = false;
         selectDragMoving = false;
-        assistant.reset();
-        chooseTool('select');
-        snapOverride = null;
-        snapOverrideKey = null;
         lockedConstraint = undefined;
         tangentGestureStart = null;
+        constructionGestureStart = null;
         contextMenu = null;
-        overlay.drawAssistant(scene.camera, [], [], null, null);
+        snapOverride = null;
+        snapOverrideKey = null;
+        // Esc cancels the running operation but keeps the tool; when idle it returns to select.
+        const cancelling = operationActive || toolMachine.isActive || transformBasePoint !== null ||
+          dimensionPoints.length > 0 || dimensionRadialTargetId !== null || dimensionAngularLines.length > 0;
+        assistant.reset();
+        if (cancelling && (activeTool === 'line' || activeTool === 'polyline') && toolMachine.pointCount >= 2) {
+          // Esc entfernt nur das letzte Segment der aktuellen Kette.
+          removeLastChainSegment();
+        } else if (cancelling) {
+          if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = undefined; }
+          endChain();
+          transformBasePoint = null;
+          dimensionPoints = [];
+          dimensionAnchors = [];
+          dimensionRadialTargetId = null;
+          dimensionAngularLines = [];
+          constructionGuidesSuppressed = false;
+          guideSuppressionPosition = null;
+        } else {
+          chooseTool('select');
+        }
+        overlay.drawAssistant(scene.camera, [], [], null, null, null, undefined, null, selectionGrips());
         return;
       }
       if (activeTool === 'dimensionRadial' && event.key === 'Tab' && !(event.target instanceof HTMLInputElement)) {
@@ -1016,16 +1820,16 @@
         if (lastPointerEvent) updateAssistant(lastPointerEvent, false);
         return;
       }
-      if (operationActive && event.key === 'Tab') {
+      if ((operationActive || isDrawingTool(activeTool)) && event.key === 'Tab') {
         event.preventDefault();
         const fields = [...globalThis.document.querySelectorAll<HTMLInputElement>('.hud-field input')];
         if (!fields.length) return;
         hudFieldIndex = (hudFieldIndex + (event.shiftKey ? fields.length - 1 : 1)) % fields.length;
         fields[hudFieldIndex]?.focus();
-      } else if (operationActive && event.key === 'Enter') {
+      } else if ((operationActive || isDrawingTool(activeTool) || (isDimensionTool(activeTool) && dimensionDistanceReady())) && event.key === 'Enter') {
         event.preventDefault();
         commitHud(event.ctrlKey || event.altKey);
-      } else if (operationActive && /^[0-9.,+-]$/.test(event.key) && !(event.target instanceof HTMLInputElement)) {
+      } else if ((operationActive || isDrawingTool(activeTool) || (isDimensionTool(activeTool) && dimensionDistanceReady())) && /^[0-9.,+-]$/.test(event.key) && !(event.target instanceof HTMLInputElement)) {
         event.preventDefault();
         const fields = [...globalThis.document.querySelectorAll<HTMLInputElement>('.hud-field input')];
         const primary = fields[0];
@@ -1064,6 +1868,7 @@
     const closeContextMenu = (event: PointerEvent) => {
       contextMenu = null;
       if (!(event.target instanceof Element) || !event.target.closest('.file-menu-wrap')) fileMenuOpen = false;
+      if (!(event.target instanceof Element) || !event.target.closest('.help-menu-wrap')) helpMenuOpen = false;
     };
     window.addEventListener('keyup', keyUp);
     window.addEventListener('pointerdown', closeContextMenu);
@@ -1078,13 +1883,14 @@
       window.removeEventListener('keyup', keyUp);
       window.removeEventListener('pointerdown', closeContextMenu);
       if (wakeTimer) clearTimeout(wakeTimer);
+      if (statusTimer) clearTimeout(statusTimer);
     };
   });
 </script>
 
 <svelte:head>
-  <title>Snapline CAD</title>
-  <meta name="description" content="A direct, precise 2D drafting workspace." />
+  <title>{tr('app.name')}</title>
+  <meta name="description" content={tr('app.description')} />
 </svelte:head>
 
 <main class="workspace">
@@ -1102,8 +1908,13 @@
         <button role="menuitem" onclick={exportDrawingDxf}><ToolIcon name="exportFile" /><span>{tr('menu.exportDxf')}</span></button>
       </div>{/if}
     </div>
-    <div class="drawing-name">{tr('app.untitled')} <span class={{ 'saved-dot': true, unsaved: isDirty }}></span></div>
-    <div class="top-actions"><button aria-label={tr('menu.undo')} title={tr('menu.undo')} disabled={!canUndo} onclick={undo}>↶</button><button aria-label={tr('menu.redo')} title={tr('menu.redo')} disabled={!canRedo} onclick={redo}>↷</button><button title={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} aria-label={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} disabled={selectedEntityIds.length < 2} onclick={() => selectedGroup ? ungroupSelected() : groupSelected()}><ToolIcon name="group" /></button><button aria-label={tr('menu.deleteSelection')} title={tr('menu.deleteSelection')} disabled={selectedEntityIds.length === 0} onclick={deleteSelected}><ToolIcon name="delete" /></button><button aria-label={tr('layers.title')} title={tr('layers.title')} aria-expanded={layersOpen} onclick={() => layersOpen = !layersOpen}>▤</button></div>
+    <div class="help-menu-wrap"><button class={{ 'help-menu-trigger': true, open: helpMenuOpen }} aria-expanded={helpMenuOpen} onclick={() => helpMenuOpen = !helpMenuOpen}>{tr('menu.help')}<span class="file-menu-chevron" aria-hidden="true">⌄</span></button>
+      {#if helpMenuOpen}<div class="help-menu" role="menu" tabindex="-1">
+        <button role="menuitem" onclick={openKeyboardShortcuts}><span>{tr('menu.keyboardShortcuts')}</span></button>
+      </div>{/if}
+    </div>
+    <div class="drawing-name">{currentName ?? tr('app.untitled')} <span class={{ 'saved-dot': true, unsaved: isDirty }}></span></div>
+    <div class="top-actions"><button aria-label={tr('menu.undo')} title={tr('menu.undo')} disabled={!canUndo} onclick={undo}>↶</button><button aria-label={tr('menu.redo')} title={tr('menu.redo')} disabled={!canRedo} onclick={redo}>↷</button><button title={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} aria-label={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} disabled={selectedEntityIds.length < 2} onclick={() => selectedGroup ? ungroupSelected() : groupSelected()}><ToolIcon name="group" /></button><button aria-label={tr('menu.deleteSelection')} title={tr('menu.deleteSelection')} disabled={selectedEntityIds.length === 0 && selectedDimensionIds.length === 0} onclick={deleteSelected}><ToolIcon name="delete" /></button><button aria-label={tr('layers.title')} title={tr('layers.title')} aria-expanded={layersOpen} onclick={() => layersOpen = !layersOpen}>▤</button></div>
   </header>
 
   <aside class="toolrail" aria-label={tr('canvas.drawingTools')}>
@@ -1111,6 +1922,9 @@
     <span class="divider"></span>
     <button class={activeTool === 'move' ? 'tool active' : 'tool'} title={tr('tools.move')} aria-label={tr('tools.move')} aria-pressed={activeTool === 'move'} disabled={!canTransformSelection()} onclick={() => chooseTool('move')}><ToolIcon name="move" /></button>
     <button class={activeTool === 'copy' ? 'tool active' : 'tool'} title={tr('tools.copy')} aria-label={tr('tools.copy')} aria-pressed={activeTool === 'copy'} disabled={!canTransformSelection()} onclick={() => chooseTool('copy')}><ToolIcon name="copy" /></button>
+    <button class={activeTool === 'rotate' ? 'tool active' : 'tool'} title={tr('tools.rotate')} aria-label={tr('tools.rotate')} aria-pressed={activeTool === 'rotate'} disabled={!canTransformSelection()} onclick={() => chooseTool('rotate')}><ToolIcon name="rotate" /></button>
+    <button class={activeTool === 'mirror' ? 'tool active' : 'tool'} title={tr('tools.mirror')} aria-label={tr('tools.mirror')} aria-pressed={activeTool === 'mirror'} disabled={!canTransformSelection()} onclick={() => chooseTool('mirror')}><ToolIcon name="mirror" /></button>
+    <button class={activeTool === 'scale' ? 'tool active' : 'tool'} title={tr('tools.scale')} aria-label={tr('tools.scale')} aria-pressed={activeTool === 'scale'} disabled={!canTransformSelection()} onclick={() => chooseTool('scale')}><ToolIcon name="scale" /></button>
     <span class="divider"></span>
     <button class={activeTool === 'line' ? 'tool active' : 'tool'} title={tr('tools.line')} aria-pressed={activeTool === 'line'} onclick={() => chooseTool('line')}><ToolIcon name="line" /></button>
     <button class={activeTool === 'polyline' ? 'tool active' : 'tool'} title={tr('tools.polyline')} aria-pressed={activeTool === 'polyline'} onclick={() => chooseTool('polyline')}><ToolIcon name="polyline" /></button>
@@ -1127,7 +1941,7 @@
       <canvas bind:this={sceneElement} class={activeTool === 'select' ? (selectHoverMove ? 'scene select-mode move-cursor' : 'scene select-mode') : 'scene'} aria-label={tr('canvas.drawingCanvas')}></canvas>
       <canvas bind:this={overlayElement} class="overlay" aria-hidden="true"></canvas>
     </div>
-    <div class="canvas-label"><span class="live-dot"></span>{selection}{#if statusMessage}<span class="label-separator">/</span>{statusMessage}{/if}</div>
+    <div class="canvas-label"><span class="live-dot"></span>{selection}</div>
     {#if contextMenu}
       <div class="canvas-context-menu" role="menu" tabindex="-1" style={`left:${contextMenu.x}px;top:${contextMenu.y}px`} onpointerdown={(event) => event.stopPropagation()}>
         {#if contextMenu.target === 'canvas'}
@@ -1143,18 +1957,34 @@
           <button role="menuitem" onclick={() => { chooseTool('dimensionRadial'); contextMenu = null; }}><ToolIcon name="dimension" /><span>{tr('tools.dimensionRadial')}</span></button>
           <button role="menuitem" onclick={() => { chooseTool('dimensionAngular'); contextMenu = null; }}><ToolIcon name="dimension" /><span>{tr('tools.dimensionAngular')}</span></button>
           <button role="menuitem" onclick={() => { chooseTool('trim'); contextMenu = null; }}><ToolIcon name="trim" /><span>{tr('tools.trim')}</span></button>
+          <span class="context-menu-divider"></span>
+          <button role="menuitem" onclick={() => { createConstructionAtCursor(); contextMenu = null; }}><span>{tr('shortcuts.construction')}</span><kbd>Ctrl+K</kbd></button>
+          <button role="menuitem" disabled={!drawing.entities.some(entity => entity.layerId === CONSTRUCTION_LAYER_ID)} onclick={() => { deleteConstructions(); contextMenu = null; }}><span>{tr('shortcuts.deleteConstructions')}</span></button>
+          <button role="menuitem" onclick={openSelectionMaskDialog}><span>{tr('shortcuts.selectionMask')}</span></button>
           {#if selectedEntityIds.length > 0}<span class="context-menu-divider"></span>{/if}
         {:else}
           <button role="menuitem" onclick={() => { chooseTool('select'); contextMenu = null; }}><ToolIcon name="select" /><span>{tr('tools.select')}</span></button>
+          <span class="context-menu-divider"></span>
+          <button role="menuitem" onclick={() => { createConstructionAtCursor(); contextMenu = null; }}><span>{tr('shortcuts.construction')}</span><kbd>Ctrl+K</kbd></button>
+          <button role="menuitem" disabled={!drawing.entities.some(entity => entity.layerId === CONSTRUCTION_LAYER_ID)} onclick={() => { deleteConstructions(); contextMenu = null; }}><span>{tr('shortcuts.deleteConstructions')}</span></button>
+          <button role="menuitem" onclick={openSelectionMaskDialog}><span>{tr('shortcuts.selectionMask')}</span></button>
           <span class="context-menu-divider"></span>
         {/if}
         {#if selectedEntityIds.length > 0}
           <button role="menuitem" disabled={!canTransformSelection()} onclick={() => { chooseTool('move'); contextMenu = null; }}><ToolIcon name="move" /><span>{tr('tools.move')}</span></button>
           <button role="menuitem" disabled={!canTransformSelection()} onclick={() => { chooseTool('copy'); contextMenu = null; }}><ToolIcon name="copy" /><span>{tr('tools.copy')}</span></button>
+          <button role="menuitem" disabled={!canTransformSelection()} onclick={() => { chooseTool('rotate'); contextMenu = null; }}><ToolIcon name="rotate" /><span>{tr('tools.rotate')}</span></button>
+          <button role="menuitem" disabled={!canTransformSelection()} onclick={() => { chooseTool('mirror'); contextMenu = null; }}><ToolIcon name="mirror" /><span>{tr('tools.mirror')}</span></button>
+          <button role="menuitem" disabled={!canTransformSelection()} onclick={() => { chooseTool('scale'); contextMenu = null; }}><ToolIcon name="scale" /><span>{tr('tools.scale')}</span></button>
           <span class="context-menu-divider"></span>
           <button role="menuitem" disabled={selectedEntityIds.length < 2} onclick={() => { groupSelected(); contextMenu = null; }}><ToolIcon name="group" /><span>{tr('menu.group')}</span></button>
           <button role="menuitem" disabled={!selectedEntityIds.some(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined)} onclick={() => { ungroupSelected(); contextMenu = null; }}><ToolIcon name="group" /><span>{tr('menu.ungroup')}</span></button>
           <button role="menuitem" onclick={() => { deleteSelected(); contextMenu = null; }}><ToolIcon name="delete" /><span>{tr('menu.deleteSelection')}</span></button>
+          <span class="context-menu-divider"></span>
+          <button role="menuitem" disabled={!canTransformSelection()} onclick={() => openOperationDialog('linear')}><ToolIcon name="duplicateLinear" /><span>{tr('tools.duplicateLinear')}</span></button>
+          <button role="menuitem" disabled={!canTransformSelection()} onclick={() => openOperationDialog('polar')}><ToolIcon name="duplicatePolar" /><span>{tr('tools.duplicatePolar')}</span></button>
+          <button role="menuitem" disabled={!canTransformSelection()} onclick={() => openOperationDialog('offset')}><ToolIcon name="offset" /><span>{tr('tools.offset')}</span></button>
+          <button role="menuitem" disabled={!canTransformSelection()} onclick={() => openOperationDialog('path')}><ToolIcon name="copyPath" /><span>{tr('tools.copyPath')}</span></button>
         {/if}
       </div>
     {/if}
@@ -1162,7 +1992,7 @@
       <aside class="layer-panel" aria-label={tr('layers.title')}>
         <div class="layer-panel-heading">
           {#if editingLayerId === activeLayer.id && editingLayerLocation === 'title'}
-            <input class="layer-panel-title-input" bind:this={layerNameInput} bind:value={layerNameDraft} aria-label={`${tr('layers.rename')}: ${activeLayer.name}`} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); finishLayerRename(activeLayer, true); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finishLayerRename(activeLayer, false); } }} onblur={() => finishLayerRename(activeLayer, true)} />
+            <input class="layer-panel-title-input" bind:this={layerNameInput} bind:value={layerNameDraft} aria-label={`${tr('layers.rename')}: ${activeLayer.name}`} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); finishLayerRename(activeLayer, true); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finishLayerRename(activeLayer, false); } }} onblur={() => finishLayerRename(activeLayer, true)} />
           {:else}
             <button class="layer-panel-title" aria-label={`${tr('layers.rename')}: ${activeLayer.name}`} title={tr('layers.rename')} onclick={(event) => beginLayerRename(event, activeLayer, 'title')}>{activeLayer.name}</button>
           {/if}
@@ -1172,7 +2002,7 @@
           <div class={{ 'layer-row': true, 'active-layer': layer.id === drawing.activeLayerId }}>
             <div class="layer-select"><span class="layer-swatch" style={`background:${layer.color}`}></span>
               {#if editingLayerId === layer.id && editingLayerLocation === 'row'}
-                <input class="layer-name-input" bind:this={layerNameInput} bind:value={layerNameDraft} aria-label={`${tr('layers.rename')}: ${layer.name}`} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); finishLayerRename(layer, true); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finishLayerRename(layer, false); } }} onblur={() => finishLayerRename(layer, true)} />
+                <input class="layer-name-input" bind:this={layerNameInput} bind:value={layerNameDraft} aria-label={`${tr('layers.rename')}: ${layer.name}`} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); finishLayerRename(layer, true); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finishLayerRename(layer, false); } }} onblur={() => finishLayerRename(layer, true)} />
               {:else if layer.id === activeLayer.id}
                 <span class="active-layer-label">{tr('layers.active')}</span>
               {:else}
@@ -1196,7 +2026,16 @@
       </aside>
     {/if}
     <div class="view-controls"><button aria-label={tr('canvas.zoomOut')} onclick={() => zoomBy(1 / 1.2)}>−</button><button aria-label={tr('canvas.zoomIn')} onclick={() => zoomBy(1.2)}>+</button><span class="control-divider"></span><button title={tr('menu.fit')} onclick={fitDrawing}>{tr('menu.fit')}</button></div>
-    {#if operationActive || isDimensionTool(activeTool)}
+    {#if activeTool === 'select' && selectedDimensionIds.length === 1}
+      <div class="context-hud" role="group" aria-label={tr('canvas.dimension')}>
+        <label class="hud-field"><span>{tr('hud.text')}</span><input type="text" autocomplete="off" bind:value={dimensionTextDraft} aria-label={tr('hud.text')} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); applyDimensionText(); } }} /></label>
+        <label class="hud-field"><span>{tr('hud.toleranceUpper')}</span><input type="text" inputmode="decimal" autocomplete="off" bind:value={dimTolUpperDraft} aria-label={tr('hud.toleranceUpper')} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); applyDimensionText(); } }} /></label>
+        <label class="hud-field"><span>{tr('hud.toleranceLower')}</span><input type="text" inputmode="decimal" autocomplete="off" bind:value={dimTolLowerDraft} aria-label={tr('hud.toleranceLower')} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); applyDimensionText(); } }} /></label>
+        <button class="hud-mode" onclick={applyDimensionText}>{tr('menu.apply')}</button>
+        <span class="hud-shortcut"># = {tr('hud.associative')}</span>
+      </div>
+    {/if}
+    {#if operationActive || isDimensionTool(activeTool) || isDrawingTool(activeTool) || activeTool === 'trim' || (activeTool === 'select' && selectedDimensionIds.length !== 1) || activeTool === 'move' || activeTool === 'copy' || activeTool === 'rotate' || activeTool === 'mirror' || activeTool === 'scale'}
       <div class="context-hud" role="group" aria-label={tr(`tools.${activeTool}` as 'tools.line')}>
         {#if isDimensionTool(activeTool)}
           <div class="hud-modes">
@@ -1211,25 +2050,45 @@
             </div>
           {/if}
           <span class="hud-hint">{tr(dimensionHintKey())}</span>
+          {#if dimensionDistanceReady()}
+            <label class="hud-field"><span>{tr('hud.distance')}</span><input type="text" inputmode="decimal" autocomplete="off" placeholder="—" bind:value={hudValues.distance} aria-label={tr('hud.distance')} /></label>
+          {/if}
         {:else}
-          {#if activeTool === 'move' || activeTool === 'copy'}<span class="hud-hint">{tr(`hints.${activeTool}` as TranslationKey)}</span>{/if}
+          {#if activeTool === 'trim'}
+            <span class="hud-hint">{tr(trimRelimit ? 'hints.relimit' : 'hints.trim')}</span>
+            <div class="hud-modes">
+              <button class={!trimRelimit ? 'hud-mode active' : 'hud-mode'} aria-pressed={!trimRelimit} onclick={() => trimRelimit = false}>{tr('tools.trim')}</button>
+              <button class={trimRelimit ? 'hud-mode active' : 'hud-mode'} aria-pressed={trimRelimit} onclick={() => trimRelimit = true}>{tr('tools.relimit')}</button>
+            </div>
+          {/if}
+          {#if isDrawingTool(activeTool)}<span class="hud-hint">{tr(drawingHintKey())}</span>{/if}
+          {#if activeTool === 'select'}<span class="hud-hint">{tr('hints.select')}</span>{/if}
+          {#if activeTool === 'arc'}
+            <div class="hud-modes">
+              <button class={arcCounterClockwise ? 'hud-mode active' : 'hud-mode'} aria-pressed={arcCounterClockwise} onclick={() => setArcDirection(true)}>{tr('hud.ccw')}</button>
+              <button class={!arcCounterClockwise ? 'hud-mode active' : 'hud-mode'} aria-pressed={!arcCounterClockwise} onclick={() => setArcDirection(false)}>{tr('hud.cw')}</button>
+            </div>
+          {/if}
+          {#if isTransformTool(activeTool)}<span class="hud-hint">{tr(`hints.${activeTool}` as TranslationKey)}</span>{/if}
           {#each activeInputFields() as field, index}
             <label class="hud-field"><span>{tr(`hud.${field}` as 'hud.length')}</span><input type="text" inputmode="decimal" autocomplete="off" placeholder="—" bind:value={hudValues[field]} aria-label={tr(`hud.${field}` as 'hud.length')} onfocus={() => hudFieldIndex = index} /></label>
           {/each}
-          <span class="hud-shortcut">Tab ↔ · Enter ↵ · Esc</span>
+          {#if activeInputFields().length > 0}<span class="hud-shortcut">{tr('hud.legend')}</span>{/if}
         {/if}
       </div>
     {/if}
   </section>
 
   <footer class="statusbar">
-    <div class="status-left"><span class="coordinate">X&nbsp; {cursorPosition.x.toFixed(drawing.precision)}</span><span class="coordinate">Y&nbsp; {cursorPosition.y.toFixed(drawing.precision)}</span><span class="units">{drawing.units.toUpperCase()}</span></div>
+    <div class="status-left"><span class="coordinate">X&nbsp; {cursorPosition.x.toFixed(drawing.precision)}</span><span class="coordinate">Y&nbsp; {cursorPosition.y.toFixed(drawing.precision)}</span><span class="units">{drawing.units.toUpperCase()}</span>{#if statusMessage}<span class="status-message">{statusMessage}</span>{/if}</div>
     <div class="status-right"><button class={gridEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={gridEnabled} onclick={() => gridEnabled = !gridEnabled}>{tr('status.grid')}</button><button class={snapEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={snapEnabled} onclick={() => { snapEnabled = !snapEnabled; if (!snapEnabled) overlay.clear(); }}>{tr('status.snap')}</button><button class={snapModesOpen ? 'status-toggle snap-settings-trigger on' : 'status-toggle snap-settings-trigger'} aria-label={tr('status.snapSettings')} title={tr('status.snapSettings')} aria-expanded={snapModesOpen} onclick={() => snapModesOpen = !snapModesOpen}><ToolIcon name="snap" /><span>⌄</span></button><button class="status-toggle language-toggle" aria-label={tr('menu.language')} title={tr('menu.language')} onclick={toggleLanguage}>{locale.toUpperCase()}</button><button class={canvasTheme === 'light' ? 'status-toggle on theme-toggle' : 'status-toggle theme-toggle'} aria-label={tr(canvasTheme === 'dark' ? 'canvas.lightBackground' : 'canvas.darkBackground')} title={tr(canvasTheme === 'dark' ? 'canvas.lightBackground' : 'canvas.darkBackground')} aria-pressed={canvasTheme === 'light'} onclick={toggleCanvasTheme}><ToolIcon name={canvasTheme === 'dark' ? 'sun' : 'moon'} /></button><span class="zoom-readout">{zoomPercent}</span></div>
     {#if snapModesOpen}
       <div class="snap-settings" role="group" aria-label={tr('status.snapSettings')}>
         <strong>{tr('status.snapSettings')}</strong>
         <label class="snap-setting-number">{tr('assistant.gridSpacing')}<input type="number" min="0.001" step="1" value={gridSpacing} onchange={(event) => { gridSpacing = Math.max(0.001, Number(event.currentTarget.value) || 10); syncGridPattern(); }}></label>
         <label class="snap-setting-number">{tr('assistant.percentPoint')}<input type="number" min="1" max="99" step="1" value={percentPoint} onchange={(event) => percentPoint = Math.max(1, Math.min(99, Number(event.currentTarget.value) || 50))}></label>
+        <label class="snap-setting-number">{tr('shortcuts.constructionAngles')}<input type="text" bind:value={baseAnglesInput}></label>
+        <label class="snap-setting-number">{tr('shortcuts.additionalConstructionAngles')}<input type="text" bind:value={additionalAnglesInput}></label>
         <div class="snap-filter-list">
           {#each snapTypes as snapType}
             <label><input type="checkbox" checked={snapFilter[snapType]} aria-label={tr(`snap.${snapType}` as TranslationKey)} onchange={(event) => snapFilter = { ...snapFilter, [snapType]: event.currentTarget.checked }}>{tr(`snap.${snapType}` as TranslationKey)}</label>
@@ -1238,6 +2097,151 @@
       </div>
     {/if}
   </footer>
+  <dialog class="keyboard-dialog" bind:this={keyboardDialog} aria-labelledby="keyboard-shortcuts-title">
+    <div class="keyboard-dialog-heading">
+      <h2 id="keyboard-shortcuts-title">{tr('shortcuts.title')}</h2>
+      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} onclick={() => keyboardDialog.close()}>×</button>
+    </div>
+    <div class="shortcut-grid">
+      <span>{tr('menu.save')}</span><kbd>Ctrl+S</kbd>
+      <span>{tr('menu.undo')}</span><kbd>Ctrl+Z</kbd>
+      <span>{tr('menu.redo')}</span><kbd>Ctrl+Shift+Z / Ctrl+Y</kbd>
+      <span>{tr('shortcuts.selectAll')}</span><kbd>Ctrl+A</kbd>
+      <span>{tr('shortcuts.cut')}</span><kbd>Ctrl+X</kbd>
+      <span>{tr('shortcuts.copy')}</span><kbd>Ctrl+C</kbd>
+      <span>{tr('shortcuts.paste')}</span><kbd>Ctrl+V</kbd>
+      <span>{tr('menu.group')}</span><kbd>Ctrl+G</kbd>
+      <span>{tr('menu.ungroup')}</span><kbd>Ctrl+Shift+G</kbd>
+      <span>{tr('menu.deleteSelection')}</span><kbd>Delete / Backspace</kbd>
+      <span>{tr('shortcuts.nudge')}</span><kbd>↑ ↓ ← →</kbd>
+      <span>{tr('shortcuts.nudgeFast')}</span><kbd>Ctrl+↑/↓/←/→</kbd>
+      <span>{tr('shortcuts.copyModifier')}</span><kbd>Ctrl / Alt</kbd>
+      <span>{tr('shortcuts.addSelectModifier')}</span><kbd>Shift / Ctrl / Cmd</kbd>
+      <span>{tr('shortcuts.snapOverride')}</span><kbd>C E G I M N O P Q T V Z %</kbd>
+      <span>{tr('shortcuts.radialMode')}</span><kbd>Tab</kbd>
+      <span>{tr('shortcuts.commitHud')}</span><kbd>Enter</kbd>
+      <span>{tr('shortcuts.cancel')}</span><kbd>Esc</kbd>
+      <span>{tr('shortcuts.nextHudField')}</span><kbd>Tab</kbd>
+      <span>{tr('menu.open')}</span><kbd>Ctrl+O</kbd>
+      <span>{tr('menu.new')}</span><kbd>Ctrl+N</kbd>
+      <span>{tr('menu.editObjects')}</span><kbd>Ctrl+I</kbd>
+      <span>{tr('layers.title')}</span><kbd>Ctrl+L</kbd>
+      <span>{tr('menu.fit')}</span><kbd>Ctrl+F</kbd>
+      <span>{tr('shortcuts.construction')}</span><kbd>Ctrl+K</kbd>
+      <span>{tr('shortcuts.construction')}</span><kbd>Ctrl+Shift+drag</kbd>
+      <span>{tr('tools.select')}</span><kbd>V</kbd>
+      <span>{tr('tools.line')}</span><kbd>L</kbd>
+      <span>{tr('tools.polyline')}</span><kbd>P</kbd>
+      <span>{tr('tools.rectangle')}</span><kbd>R</kbd>
+      <span>{tr('tools.circle')}</span><kbd>C</kbd>
+      <span>{tr('tools.arc')}</span><kbd>A</kbd>
+      <span>{tr('tools.trim')}</span><kbd>T</kbd>
+      <span>{tr('tools.move')}</span><kbd>M</kbd>
+      <span>{tr('tools.copy')}</span><kbd>O</kbd>
+      <span>{tr('shortcuts.dimensionCycle')}</span><kbd>D</kbd>
+      <span>{tr('tools.rotate')}</span><kbd>Shift+R</kbd>
+      <span>{tr('tools.mirror')}</span><kbd>Shift+M</kbd>
+      <span>{tr('tools.scale')}</span><kbd>Shift+S</kbd>
+    </div>
+  </dialog>
+  <dialog class="keyboard-dialog" bind:this={editDialog} aria-labelledby="edit-objects-title">
+    <div class="keyboard-dialog-heading">
+      <h2 id="edit-objects-title">{tr('menu.editObjects')}</h2>
+      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} onclick={() => editDialog.close()}>×</button>
+    </div>
+    <div class="shortcut-grid">
+      <span>{tr('layers.title')}</span>
+      <select bind:value={editLayerId} aria-label={tr('layers.title')}>{#each drawing.layers as layer (layer.id)}<option value={layer.id}>{layer.name}</option>{/each}</select>
+      <span>{tr('layers.color')}</span>
+      <input type="color" bind:value={editColor} aria-label={tr('layers.color')} />
+      <span>{tr('layers.lineWidth')}</span>
+      <input type="number" min="0.1" step="0.1" bind:value={editLineWidth} aria-label={tr('layers.lineWidth')} />
+      <span>{tr('layers.lineStyle')}</span>
+      <select bind:value={editLineStyle} aria-label={tr('layers.lineStyle')}>{#each ['solid', 'dashed', 'center', 'hidden'] as style}<option value={style}>{tr(`layers.styles.${style}` as TranslationKey)}</option>{/each}</select>
+    </div>
+    <div class="edit-objects-actions">
+      <button onclick={applyEditObjects}>{tr('menu.apply')}</button>
+      <button onclick={() => editDialog.close()}>{tr('shortcuts.close')}</button>
+    </div>
+  </dialog>
+  <dialog class="keyboard-dialog" bind:this={operationDialog} aria-labelledby="operation-dialog-title">
+    <div class="keyboard-dialog-heading">
+      <h2 id="operation-dialog-title">{tr(operationTitleKey(operationKind))}</h2>
+      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} onclick={() => operationDialog.close()}>×</button>
+    </div>
+    <div class="shortcut-grid">
+      {#if operationKind === 'linear'}
+        <span>{tr('operations.countX')}</span><input type="number" min="1" step="1" bind:value={opCountX} aria-label={tr('operations.countX')} />
+        <span>{tr('operations.countY')}</span><input type="number" min="1" step="1" bind:value={opCountY} aria-label={tr('operations.countY')} />
+        <span>{tr('operations.stepX')}</span><input type="number" step="any" bind:value={opStepX} aria-label={tr('operations.stepX')} />
+        <span>{tr('operations.stepY')}</span><input type="number" step="any" bind:value={opStepY} aria-label={tr('operations.stepY')} />
+      {:else if operationKind === 'polar'}
+        <span>{tr('operations.count')}</span><input type="number" min="2" step="1" bind:value={opCount} aria-label={tr('operations.count')} />
+        <span>{tr('operations.centerX')}</span><input type="number" step="any" bind:value={opCenterX} aria-label={tr('operations.centerX')} />
+        <span>{tr('operations.centerY')}</span><input type="number" step="any" bind:value={opCenterY} aria-label={tr('operations.centerY')} />
+        <span>{tr('operations.totalAngle')}</span><input type="number" step="any" bind:value={opTotalAngle} aria-label={tr('operations.totalAngle')} />
+        <span>{tr('operations.rotateObjects')}</span><input type="checkbox" bind:checked={opRotateObjects} aria-label={tr('operations.rotateObjects')} />
+      {:else if operationKind === 'offset'}
+        <span>{tr('operations.distance')}</span><input type="number" step="any" bind:value={opDistance} aria-label={tr('operations.distance')} />
+      {:else}
+        <span>{tr('operations.path')}</span>
+        <select bind:value={opPathId} aria-label={tr('operations.path')}>
+          {#each drawing.entities.filter(entity => entity.type === 'line' || entity.type === 'polyline') as path (path.id)}
+            <option value={path.id}>{entityLabel(path.type)} · {path.id}</option>
+          {/each}
+        </select>
+        <span>{tr('operations.count')}</span><input type="number" min="2" step="1" bind:value={opPathCount} aria-label={tr('operations.count')} />
+        <span>{tr('operations.step')}</span><input type="number" step="any" bind:value={opPathStep} aria-label={tr('operations.step')} />
+        <span>{tr('operations.rotateToPath')}</span><input type="checkbox" bind:checked={opRotateToPath} aria-label={tr('operations.rotateToPath')} />
+      {/if}
+    </div>
+    {#if operationError}<p class="operation-error">{tr('operations.invalid')}</p>{/if}
+    <div class="edit-objects-actions">
+      <button onclick={applyOperation}>{tr('menu.apply')}</button>
+      <button onclick={() => operationDialog.close()}>{tr('shortcuts.close')}</button>
+    </div>
+  </dialog>
+  <dialog class="keyboard-dialog" bind:this={selectionMaskDialog} aria-labelledby="selection-mask-title">
+    <div class="keyboard-dialog-heading">
+      <h2 id="selection-mask-title">{tr('shortcuts.selectionMask')}</h2>
+      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} onclick={() => selectionMaskDialog.close()}>×</button>
+    </div>
+    <div class="shortcut-grid">
+      <span>{tr('shortcuts.maskTypes')}</span>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        {#each ['line', 'polyline', 'rectangle', 'circle', 'arc'] as type}
+          <label style="display:flex;align-items:center;gap:4px;">
+            <input type="checkbox" checked={maskTypes[type] !== false} aria-label={tr(`tools.${type}` as TranslationKey)} onchange={(event) => maskTypes = { ...maskTypes, [type]: event.currentTarget.checked }}>
+            {tr(`tools.${type}` as TranslationKey)}
+          </label>
+        {/each}
+      </div>
+      <span>{tr('shortcuts.maskLayers')}</span>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        {#each drawing.layers as layer (layer.id)}
+          <label style="display:flex;align-items:center;gap:4px;">
+            <input type="checkbox" checked={maskLayers[layer.id] !== false} aria-label={layer.name} onchange={(event) => maskLayers = { ...maskLayers, [layer.id]: event.currentTarget.checked }}>
+            {layer.name}
+          </label>
+        {/each}
+      </div>
+      <span>{tr('shortcuts.maskColors')}</span>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;">
+        {#each [...new Set(drawing.entities.map(entity => effectiveEntityColor(entity)))] as color}
+          <label style="display:flex;align-items:center;gap:4px;">
+            <input type="checkbox" checked={maskColors[color] !== false} aria-label={color} onchange={(event) => maskColors = { ...maskColors, [color]: event.currentTarget.checked }}>
+            <span style={`display:inline-block;width:12px;height:12px;border-radius:2px;background:${color};border:1px solid #555;`}></span>
+            {color}
+          </label>
+        {/each}
+      </div>
+    </div>
+    <div class="edit-objects-actions">
+      <button onclick={applySelectionMask}>{tr('menu.apply')}</button>
+      <button onclick={clearSelectionMask}>{tr('shortcuts.clearMask')}</button>
+      <button onclick={() => selectionMaskDialog.close()}>{tr('shortcuts.close')}</button>
+    </div>
+  </dialog>
 </main>
 
 <style>
@@ -1255,6 +2259,7 @@
   .saved-dot.unsaved { background: #f0ad4e; }
   .top-actions { display: flex; gap: 7px; margin-left: auto; }
   .file-menu-wrap { position: relative; }
+  .help-menu-wrap { position: relative; }
   .file-menu-trigger { display: flex; align-items: center; gap: 9px; width: 104px; height: 36px; margin-left: 22px; padding: 0 11px; border: 1px solid #35404d; border-radius: 6px; background: #191f28; color: #d3dce7; font-size: 13px; font-weight: 550; }
   .file-menu-trigger:hover, .file-menu-trigger.open { border-color: #536273; background: #222a35; color: #fff; }
   .file-menu-trigger :global(svg) { width: 18px; height: 18px; color: #91a0b2; }
@@ -1267,6 +2272,26 @@
   .file-menu button:hover { background: #27313b; color: #fff; }
   .file-menu kbd { margin-left: auto; color: #778393; font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; }
   .file-menu-divider { height: 1px; margin: 4px 5px; background: #303943; }
+  .help-menu-trigger { display: flex; align-items: center; gap: 8px; height: 36px; margin-left: 6px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #aab4c2; font-size: 13px; }
+  .help-menu-trigger:hover, .help-menu-trigger.open { border-color: #35404d; background: #191f28; color: #fff; }
+  .help-menu { position: absolute; z-index: 4; top: 43px; left: 6px; display: grid; min-width: 210px; padding: 6px; border: 1px solid #2b3540; border-radius: 8px; background: #171d25; box-shadow: 0 8px 26px #0007; }
+  .help-menu button { display: flex; align-items: center; height: 32px; padding: 6px 9px; border-radius: 5px; background: transparent; color: #c3ccd8; text-align: left; font-size: 12px; }
+  .help-menu button:hover { background: #27313b; color: #fff; }
+  .keyboard-dialog { width: min(520px, calc(100% - 32px)); padding: 16px; border: 1px solid #35404d; border-radius: 10px; background: #171d25; color: #d7dee8; box-shadow: 0 16px 50px #000b; }
+  .keyboard-dialog::backdrop { background: #05070a99; }
+  .keyboard-dialog-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .keyboard-dialog-heading h2 { margin: 0; font-size: 16px; }
+  .keyboard-dialog-close { width: 32px; height: 32px; border-radius: 6px; background: transparent; color: #aab4c2; font-size: 20px; }
+  .keyboard-dialog-close:hover { background: #27313b; color: #fff; }
+  .shortcut-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; row-gap: 6px; font-size: 12px; }
+  .shortcut-grid kbd { min-width: 42px; margin-left: 18px; padding: 4px 7px; border: 1px solid #394553; border-radius: 5px; background: #202731; color: #d8e0ea; text-align: center; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .shortcut-grid select, .shortcut-grid input { min-width: 90px; margin-left: 18px; padding: 4px 7px; border: 1px solid #394553; border-radius: 5px; background: #202731; color: #d8e0ea; font: 11px Inter, ui-sans-serif, system-ui, sans-serif; }
+  .shortcut-grid input[type='color'] { min-width: 42px; padding: 2px; }
+  .shortcut-grid input[type='checkbox'] { min-width: 0; width: auto; accent-color: #7de3c0; }
+  .operation-error { margin: 10px 0 0; color: #f0ad4e; font-size: 12px; }
+  .edit-objects-actions { display: flex; gap: 8px; margin-top: 14px; }
+  .edit-objects-actions button { padding: 6px 12px; border-radius: 5px; background: #202731; color: #d8e0ea; }
+  .edit-objects-actions button:hover { background: #27313b; color: #fff; }
   .top-actions button { min-width: 36px; height: 36px; border-radius: 6px; background: transparent; color: #c1cad6; font-size: 20px; }
   .file-menu-wrap .file-menu button { min-width: 0; height: 32px; min-height: 32px; font-size: 12px; }
   .top-actions button:hover { background: #242a34; color: #fff; }
@@ -1323,7 +2348,6 @@
   .layer-properties label input { width: 100%; }
   .layer-properties > input:last-child { grid-column: span 2; }
   .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #7de3c0; box-shadow: 0 0 9px #7de3c080; }
-  .label-separator { color: #424b58; }
   .view-controls { position: absolute; right: 18px; bottom: 14px; display: flex; align-items: center; gap: 9px; padding: 5px 7px; border: 1px solid #2a323e; border-radius: 8px; background: #171c24eF; color: #96a0ae; font-size: 10px; }
   .view-controls button { min-width: 20px; height: 20px; border-radius: 4px; background: transparent; color: #abb4c1; }
   .view-controls button:hover { background: #2a323e; }
@@ -1342,6 +2366,7 @@
   .status-left, .status-right { display: flex; align-items: center; gap: 15px; }
   .coordinate { font-variant-numeric: tabular-nums; }
   .units { padding-left: 12px; border-left: 1px solid #303743; color: #a5afbd; font-size: 8px; font-weight: 700; letter-spacing: .1em; }
+  .status-message { color: #f0ad4e; font-size: 11px; }
   .status-toggle { min-height: 30px; padding: 4px 8px; border-radius: 5px; background: transparent; color: #707b8b; font-size: 11px; }
   .status-toggle.on { color: #7de3c0; background: #18302d; }
   .status-toggle.language-toggle { min-width: 38px; border: 1px solid #45515f; color: #d3dce7; font-size: 10px; font-weight: 700; }

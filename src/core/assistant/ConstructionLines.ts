@@ -1,22 +1,31 @@
 import { fromAngle, lineIntersection, type Vector2 } from '../math/Vector2';
 import { ADDITIONAL_SNAP_ANGLES, SNAP_ANGLES, type ConstructionLine, type WakePoint } from './SnapTypes';
 
-export function projectConstructionLines(wakePoints: readonly WakePoint[], anchor?: Vector2): ConstructionLine[] {
-  const active = wakePoints.flatMap(wake => SNAP_ANGLES.map(angle => ({
-    id: `${wake.id}:${angle}`,
-    origin: wake.point,
-    direction: fromAngle(angle),
-    angle,
-    wakePointId: wake.id,
-  })));
+export function projectConstructionLines(
+  wakePoints: readonly WakePoint[],
+  anchor?: Vector2,
+  baseAngles: readonly number[] = SNAP_ANGLES,
+  additionalAnchorAngles: readonly number[] = ADDITIONAL_SNAP_ANGLES,
+): ConstructionLine[] {
+  const active = wakePoints.flatMap(wake => {
+    // Besides the base angles, infer guides parallel and perpendicular to the hovered edge.
+    const angles = wake.angle === undefined ? [...baseAngles] : [...baseAngles, wake.angle, wake.angle + Math.PI / 2];
+    return angles.map(angle => ({
+      id: `${wake.id}:${angle}`,
+      origin: wake.point,
+      direction: fromAngle(angle),
+      angle,
+      wakePointId: wake.id,
+    }));
+  });
   if (!anchor) return active;
-  return [...active, ...SNAP_ANGLES.map(angle => ({
+  return [...active, ...baseAngles.map(angle => ({
     id: `anchor:${angle}`,
     origin: anchor,
     direction: fromAngle(angle),
     angle,
     wakePointId: 'anchor',
-  })), ...ADDITIONAL_SNAP_ANGLES.map(angle => ({
+  })), ...additionalAnchorAngles.map(angle => ({
     id: `anchor:${angle}`,
     origin: anchor,
     direction: fromAngle(angle),

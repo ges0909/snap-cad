@@ -1,10 +1,12 @@
 {
   "app": {
     "name": "Snapline CAD",
-    "untitled": "Untitled Drawing"
+    "untitled": "Untitled Drawing",
+    "description": "A direct, precise 2D drafting workspace."
   },
   "canvas": {
     "nothingSelected": "Nothing selected",
+    "dimension": "Dimension",
     "drawingTools": "Drawing tools",
     "drawingCanvas": "CAD drawing canvas",
     "zoomOut": "Zoom out",
@@ -19,7 +21,8 @@
     "imported": "DXF imported",
     "exported": "DXF exported",
     "discardChanges": "Discard unsaved changes?",
-    "activeLayerUnavailable": "The active layer is locked or hidden. Choose a visible, unlocked layer."
+    "activeLayerUnavailable": "The active layer is locked or hidden. Choose a visible, unlocked layer.",
+    "invalidInput": "Invalid input — check the expression and units."
   },
   "snap": {
     "endpoint": "endpoint",
@@ -33,6 +36,7 @@
     "align": "align",
     "on": "on",
     "percent": "percent point",
+    "origin": "origin",
     "grid": "grid"
   },
   "tools": {
@@ -47,9 +51,32 @@
     "dimensionRadial": "Radius / Diameter",
     "dimensionAngular": "Angular Dimension",
     "trim": "Trim",
+    "relimit": "Relimit",
     "offset": "Offset",
     "move": "Move",
-    "copy": "Copy"
+    "copy": "Copy",
+    "rotate": "Rotate",
+    "mirror": "Mirror",
+    "scale": "Scale",
+    "duplicateLinear": "Linear Duplicate",
+    "duplicatePolar": "Polar Duplicate",
+    "copyPath": "Copy by Path"
+  },
+  "operations": {
+    "countX": "Columns",
+    "countY": "Rows",
+    "stepX": "Step X",
+    "stepY": "Step Y",
+    "count": "Number (including original)",
+    "centerX": "Center X",
+    "centerY": "Center Y",
+    "totalAngle": "Total angle",
+    "rotateObjects": "Rotate objects",
+    "distance": "Offset distance",
+    "path": "Path (line or polyline)",
+    "step": "Distance between copies",
+    "rotateToPath": "Rotate copies along path",
+    "invalid": "Invalid values or path."
   },
   "hints": {
     "select": "Click entity to select, or drag window",
@@ -60,8 +87,15 @@
     "circleCenter": "Click center point",
     "circleRadius": "Click radius point, or enter Radius / Diameter (Tab)",
     "arcStart": "Click start point of arc",
+    "arcCenter": "Click center point of arc",
+    "arcEnd": "Click end point of arc, or enter Radius / Angle (Tab)",
+    "trim": "Click interval to remove (Ctrl = Relimit)",
+    "relimit": "Click interval to keep (Ctrl = Trim)",
     "move": "Set a base point, then choose the destination or enter X/Y (Shift = Select, Ctrl/Alt = Copy)",
     "copy": "Set a base point, then place the copy or enter X/Y",
+    "rotate": "Pick base point, then click a direction or enter Angle (Tab); Ctrl/Alt = Copy",
+    "mirror": "Pick two points to define the mirror axis; Ctrl/Alt = Copy",
+    "scale": "Pick anchor point, then enter Scale factor (Tab); Ctrl/Alt = Copy",
     "dimFirst": "Click first dimension point",
     "dimSecond": "Click second dimension point",
     "dimPlace": "Move cursor to position dimension line and click",
@@ -80,7 +114,15 @@
     "height": "Height",
     "distance": "Distance",
     "x": "X",
-    "y": "Y"
+    "y": "Y",
+    "text": "Text",
+    "toleranceUpper": "Tolerance +",
+    "toleranceLower": "Tolerance -",
+    "associative": "associative",
+    "factor": "Factor",
+    "ccw": "CCW",
+    "cw": "CW",
+    "legend": "Tab ↔ · Enter ↵ · Esc"
   },
   "layers": {
     "title": "Layers",
@@ -104,6 +146,8 @@
   },
   "menu": {
     "file": "File",
+    "help": "Help",
+    "keyboardShortcuts": "Keyboard shortcuts",
     "new": "New",
     "open": "Open...",
     "save": "Save",
@@ -112,6 +156,8 @@
     "exportDxf": "Export DXF...",
     "exportSvg": "Export SVG...",
     "edit": "Edit",
+    "editObjects": "Edit Objects...",
+    "apply": "Apply",
     "undo": "Undo",
     "redo": "Redo",
     "delete": "Delete",
@@ -132,5 +178,32 @@
   "assistant": {
     "gridSpacing": "Grid spacing",
     "percentPoint": "Percent point (%)"
+  },
+  "shortcuts": {
+    "title": "Keyboard shortcuts",
+    "close": "Close",
+    "selectAll": "Select all",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "nudge": "Nudge",
+    "nudgeFast": "Nudge by 2 units",
+    "copyModifier": "Copy while moving",
+    "addSelectModifier": "Add or remove selection",
+    "snapOverride": "Snap mode override",
+    "radialMode": "Switch radius / diameter",
+    "commitHud": "Commit input",
+    "cancel": "Cancel",
+    "nextHudField": "Next input field",
+    "selectionMask": "Selection Mask",
+    "deleteConstructions": "Delete construction lines",
+    "construction": "Construction",
+    "constructionAngles": "Construction angles (degrees, semicolon-separated)",
+    "additionalConstructionAngles": "Additional anchor angles (degrees, semicolon-separated)",
+    "maskTypes": "Selectable object types",
+    "maskLayers": "Selectable layers",
+    "maskColors": "Selectable colors",
+    "clearMask": "Clear mask",
+    "dimensionCycle": "Dimension tools (D cycles)"
   }
 }

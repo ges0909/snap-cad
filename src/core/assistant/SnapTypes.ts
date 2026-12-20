@@ -1,6 +1,6 @@
 import type { Vector2 } from '../math/Vector2';
 
-export type SnapType = 'intersection' | 'endpoint' | 'vertex' | 'midpoint' | 'center' | 'quadrant' | 'perpendicular' | 'tangent' | 'align' | 'on' | 'percent' | 'grid';
+export type SnapType = 'intersection' | 'endpoint' | 'vertex' | 'midpoint' | 'center' | 'quadrant' | 'perpendicular' | 'tangent' | 'align' | 'on' | 'percent' | 'origin' | 'grid';
 
 export interface SnapCandidate {
   type: SnapType;
@@ -20,6 +20,8 @@ export interface WakePoint {
   type: SnapType;
   entityIds: string[];
   activatedAt: number;
+  /** Direction of the hovered edge; enables parallel/perpendicular guide inference. */
+  angle?: number;
 }
 
 export interface ConstructionLine {
@@ -33,7 +35,7 @@ export interface ConstructionLine {
 export type SnapFilter = Partial<Record<SnapType, boolean>>;
 
 export const SNAP_PRIORITY: readonly SnapType[] = [
-  'intersection', 'endpoint', 'vertex', 'midpoint', 'center', 'quadrant', 'perpendicular', 'tangent', 'align', 'on', 'percent', 'grid',
+  'intersection', 'endpoint', 'vertex', 'midpoint', 'center', 'quadrant', 'perpendicular', 'tangent', 'align', 'on', 'percent', 'origin', 'grid',
 ];
 
 export const SNAP_RADIUS_PX = 12;

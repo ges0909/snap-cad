@@ -2,7 +2,7 @@ import type {
   DimensionAnchorRef, DimensionEntityData, GeometryEntityData, Point2D, SnaplineDocument,
 } from '../storage/DocumentSchema';
 import { arcContainsAngle, point, rectangleCorners } from './geometry';
-import { angle, distance, fromAngle, length, normalize, rotate, subtract, type Vector2 } from '../math/Vector2';
+import { angle, distance, fromAngle, length, normalize, projectPointToSegment, rotate, subtract, type Vector2 } from '../math/Vector2';
 
 export interface DimensionGeometry {
   dimensionId: string;
@@ -84,7 +84,7 @@ export function resolveDimension(dimension: DimensionEntityData, document: Pick<
     return {
       dimensionId: dimension.id,
       segments: [[extensionStart(first, offsetA), extensionEnd(first, offsetA)], [extensionStart(second, offsetB), extensionEnd(second, offsetB)], [offsetA, offsetB]],
-      text: dimension.textOverride ?? measured.toFixed(document.precision),
+      text: withTolerances(dimensionText(dimension.textOverride, measured.toFixed(document.precision)), dimension, document.precision),
       textPosition: midpoint(offsetA, offsetB),
     };
   }
@@ -99,7 +99,7 @@ export function resolveDimension(dimension: DimensionEntityData, document: Pick<
     return {
       dimensionId: dimension.id,
       segments: [[extensionStart(first, offsetA), extensionEnd(first, offsetA)], [extensionStart(second, offsetB), extensionEnd(second, offsetB)], [offsetA, offsetB]],
-      text: dimension.textOverride ?? distance(first, second).toFixed(document.precision),
+      text: withTolerances(dimensionText(dimension.textOverride, distance(first, second).toFixed(document.precision)), dimension, document.precision),
       textPosition: midpoint(offsetA, offsetB),
     };
   }
@@ -111,12 +111,12 @@ export function resolveDimension(dimension: DimensionEntityData, document: Pick<
     const circlePoint = { x: center.x + radial.x, y: center.y + radial.y };
     const leaderEnd = { x: center.x + fromAngle(dimension.leaderAngle, radius + dimension.leaderLength).x, y: center.y + fromAngle(dimension.leaderAngle, radius + dimension.leaderLength).y };
     const value = dimension.mode === 'radius' ? `R${radius.toFixed(document.precision)}` : `Ø${(radius * 2).toFixed(document.precision)}`;
-    return { dimensionId: dimension.id, segments: [[center, circlePoint], [circlePoint, leaderEnd]], text: dimension.textOverride ?? value, textPosition: leaderEnd };
+    return { dimensionId: dimension.id, segments: [[center, circlePoint], [circlePoint, leaderEnd]], text: withTolerances(dimensionText(dimension.textOverride, value), dimension, document.precision), textPosition: leaderEnd };
   }
 
   const first = document.entities.find((entity): entity is Extract<GeometryEntityData, { type: 'line' }> => entity.id === dimension.line1EntityId && entity.type === 'line');
   const second = document.entities.find((entity): entity is Extract<GeometryEntityData, { type: 'line' }> => entity.id === dimension.line2EntityId && entity.type === 'line');
-  if (!first || !second) return { dimensionId: dimension.id, segments: [], text: dimension.textOverride ?? '0°', textPosition: { x: 0, y: 0 } };
+  if (!first || !second) return { dimensionId: dimension.id, segments: [], text: dimensionText(dimension.textOverride, '0°'), textPosition: { x: 0, y: 0 } };
   const directionA = subtract(asVector(first.end), asVector(first.start));
   const directionB = subtract(asVector(second.end), asVector(second.start));
   let startAngle = angle(directionA), endAngle = angle(directionB);
@@ -128,11 +128,21 @@ export function resolveDimension(dimension: DimensionEntityData, document: Pick<
   return {
     dimensionId: dimension.id, segments: [],
     arc: { center, radius: dimension.arcRadius, startAngle, endAngle },
-    text: dimension.textOverride ?? `${degrees.toFixed(document.precision)}°`, textPosition,
+    text: withTolerances(dimensionText(dimension.textOverride, `${degrees.toFixed(document.precision)}°`), dimension, document.precision), textPosition,
   };
 }
 
 function midpoint(a: Point2D, b: Point2D): Vector2 { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+// '#' in the text override keeps the dimension associative and is replaced by the live value.
+function dimensionText(override: string | undefined, value: string): string {
+  return override === undefined ? value : override.replaceAll('#', value);
+}
+function withTolerances(text: string, dimension: { toleranceUpper?: number; toleranceLower?: number }, precision: number): string {
+  const parts: string[] = [];
+  if (dimension.toleranceUpper !== undefined) parts.push(`+${Math.abs(dimension.toleranceUpper).toFixed(precision)}`);
+  if (dimension.toleranceLower !== undefined) parts.push(`-${Math.abs(dimension.toleranceLower).toFixed(precision)}`);
+  return parts.length > 0 ? `${text} ${parts.join('/')}` : text;
+}
 function nearestMidpointIndex(corners: readonly Point2D[], target: Point2D): number {
   return corners.reduce((best, corner, index) => {
     const next = corners[(index + 1) % corners.length]!;
@@ -190,4 +200,26 @@ export function lineIntersection(a1: Vector2, a2: Vector2, b1: Vector2, b2: Vect
   if (Math.abs(denominator) < 1e-9) return null;
   const t = ((b1.x - a1.x) * s.y - (b1.y - a1.y) * s.x) / denominator;
   return { x: a1.x + t * r.x, y: a1.y + t * r.y };
+}
+
+/** Id of the dimension nearest to `point` within `tolerance`, or null. Hidden and locked layers are skipped. */
+export function dimensionHitAt(dimensions: readonly DimensionEntityData[], document: SnaplineDocument, point: Vector2, tolerance: number): string | null {
+  let best: { id: string; distance: number } | null = null;
+  for (const dimension of dimensions) {
+    const layer = document.layers.find(candidate => candidate.id === dimension.layerId);
+    if (!layer?.visible || layer.locked) continue;
+    const geometry = resolveDimension(dimension, document);
+    let bestDistance = distance(point, geometry.textPosition);
+    for (const [start, end] of geometry.segments) {
+      bestDistance = Math.min(bestDistance, distance(point, projectPointToSegment(point, start, end)));
+    }
+    if (geometry.arc) {
+      const radians = angle(subtract(point, geometry.arc.center));
+      if (arcContainsAngle(geometry.arc.startAngle, geometry.arc.endAngle, radians)) {
+        bestDistance = Math.min(bestDistance, Math.abs(distance(point, geometry.arc.center) - geometry.arc.radius));
+      }
+    }
+    if (bestDistance <= tolerance && (!best || bestDistance < best.distance)) best = { id: dimension.id, distance: bestDistance };
+  }
+  return best?.id ?? null;
 }
