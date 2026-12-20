@@ -5,7 +5,7 @@
 **Snapline CAD** is a fast, direct 2D CAD drafting tool whose interaction model follows the Graphite v13SE user guide at `docs/reference/Graphite_v13SE_UG.pdf`.
 
 - **Model Space:** Coordinates and dimensions always represent real drawing units at 1:1. Zoom and pan affect only the viewport; model space is unbounded.
-- **Target Platforms:** Primary: **Tauri v2** desktop app. Secondary (future): **VS Code Extension** (Custom Webview Editor) sharing core, canvas, and UI code.
+- **Target Platforms:** Primary: portable **Web / PWA**. Secondary (future): **VS Code Extension** (Custom Webview Editor) sharing core, canvas, and UI code.
 - **Reference Precedence:** `docs/reference/Graphite_v13SE_UG.pdf` is authoritative for interaction model, terminology, and drafting workflow. Where this file conflicts with the guide, follow the guide.
 
 ---
@@ -15,23 +15,23 @@
 - `npm run check` — `tsc --noEmit` (covers `src/**/*.ts` only; `.svelte` files are currently **not** type-checked).
 - `npm test -- --run` — run `vitest` unit tests once.
 - `npm run build` — Vite production build into `dist/`.
-- `npm run dev` / `npm run tauri dev` — browser dev server / Tauri v2 desktop shell.
+- `npm run dev` — local web dev server.
 
 ---
 
 ## 3. Architecture & Decoupling
 
-- **Stack:** TypeScript (Strict Mode), Svelte 5 + Vite, dual-layer HTML5 2D Canvas, Tauri v2 (`@tauri-apps/plugin-fs`, `@tauri-apps/plugin-dialog`), `rbush`, `vitest`.
+- **Stack:** TypeScript (Strict Mode), Svelte 5 + Vite, `vite-plugin-pwa`, dual-layer HTML5 2D Canvas, `rbush`, `vitest`.
   - `SceneCanvas`: persistent geometry, layers, and dimensions.
   - `OverlayCanvas`: ephemeral Drafting Assistant guides, snap markers, localized tooltips, selection rectangles, and rubber-banding previews.
   - Svelte UI (`App.svelte`): toolbar, layer panel, context menus, status bar, and floating **Context Input HUD**.
 
 ```text
 snapline/
-├── src-tauri/                  # Tauri v2 native backend
 ├── docs/reference/             # Graphite_v13SE_UG.pdf (21.6 MB)
+├── public/                     # PWA icons and static assets
 └── src/
-    ├── core/                   # 100% pure TypeScript (ZERO DOM, Canvas, Svelte, or Tauri imports)
+    ├── core/                   # 100% pure TypeScript (ZERO DOM, Canvas, Svelte, or host-specific imports)
     │   ├── math/               # Vector2, intersections, projections
     │   ├── entities/           # Entities, geometry bounds/translate/clone, DimensionGeometry
     │   ├── layers/             # LayerManager
@@ -40,12 +40,14 @@ snapline/
     │   ├── tools/              # DrawingToolMachine, trim
     │   ├── i18n/               # Typed t() helper + locales/{en,de}.json
     │   └── storage/            # DocumentSchema, FileStorageProvider, serialization, dxf
-    ├── adapters/               # TauriStorage.ts, BrowserStorage.ts
+    ├── adapters/               # BrowserStorage.ts; future VsCodeStorage.ts
     ├── canvas/                 # SceneCanvas, OverlayCanvas, ViewportCamera
     └── ui/                     # App.svelte, ToolIcon.svelte
 ```
 
-- **VS Code Readiness:** Never import Tauri APIs in `core/`, `canvas/`, or `ui/`. All file I/O goes through `FileStorageProvider`.
+- **Web-First / PWA:** `BrowserStorage` uses the File System Access API when available and falls back to `<input type="file">` and Blob downloads. Keep browser APIs behind adapters; `core/` remains pure TypeScript.
+- **VS Code Readiness:** All file I/O goes through `FileStorageProvider`. A future `VsCodeStorage.ts` adapter will connect the shared UI to the VS Code Custom Editor API without adding host-specific APIs to `core/`.
+- **Embeddable Assets:** Keep Vite `base: './'` so built asset and service-worker URLs remain relative for static hosting and future VS Code webviews.
 
 ---
 
@@ -76,14 +78,14 @@ snapline/
 - **Schema Authority:** See `src/core/storage/DocumentSchema.ts` for exact layer, entity (`line`, `circle`, `arc`, `rectangle`, `polyline`), and associative dimension (`linear`, `aligned`, `radial`, `angular`) shapes.
 - **Layers:** `visible: false` hides rendering and snapping; `locked: true` keeps visible and snappable but blocks selection, transforms, and deletion.
 - **Dimensions:** DIN/ISO-style extension lines with gap and overshoot, `45°` ticks, centered measurement text respecting `precision` and canvas theme.
-- **Native Format (`.snapline.json`):** Lossless pretty-printed JSON (`format: "snapline-cad"`, `version: 1`). Currently `Ctrl+S` is bound; `Open` is menu-only.
+- **Native Format (`.snapline.json`):** Lossless pretty-printed JSON (`format: "snapline-cad"`, `version: 1`). `Ctrl+S` / `Cmd+S` saves; `Open` is menu-only.
 - **Interchange (`.dxf`):** Explicit Import/Export only, ASCII **R2000 (`AC1015`)** covering `LINE`, `CIRCLE`, `ARC`, `LWPOLYLINE`, layers, and linear/aligned dimensions.
 
 ---
 
 ## 6. Current Status & Open Gaps
 
-- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim`/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview), `move`/`copy` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, `DimensionGeometry`, JSON + DXF storage (`TauriStorage`, `BrowserStorage`), `en`/`de` i18n, undo/redo, grouping.
+- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim`/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview), `move`/`copy` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, `DimensionGeometry`, JSON + DXF storage (`BrowserStorage`), `en`/`de` i18n, undo/redo, grouping, and offline PWA asset caching.
 - **Open / Backlog:**
   - Dimension selection/deletion/text-override editing; DXF export for radial/angular dimensions.
   - Geometry-tool `Ctrl`/`Option` copy, Linear/Polar Duplicate, Copy by Path, Offset, Selectable Points / Stretch.
