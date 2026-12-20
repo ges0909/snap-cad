@@ -25,3 +25,9 @@ We intentionally keep all icons in a **single centralized file** rather than spl
 - **< 40 icons:** Keep everything inline inside `Icon.svelte`.
 - **40+ icons:** Extract only the inner SVG path strings into a single `icons.ts` map (`Record<IconName, string>`) while keeping the shared `<svg>` wrapper inside `Icon.svelte`.
 - **Adding New Icons:** When adding a new tool or UI action (e.g., a `palette` icon for the theme switcher), extend `IconName` and add a matching `{:else if}` branch using the exact same `24x24` grid and `1.8` stroke weight.
+
+---
+
+## Status
+
+Richtlinie aktiv: Icons bleiben zentral in `ToolIcon.svelte` (34 Icons < 40). Eine Auslagerung in `icons.ts` ist erst ab 40 Icons vorgesehen. Keine offene Aktion.

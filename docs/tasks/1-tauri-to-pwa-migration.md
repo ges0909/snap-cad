@@ -51,3 +51,9 @@ Update `src/adapters/BrowserStorage.ts` (implementing `FileStorageProvider`) to 
 - Run `npm run check` (ensure zero TypeScript or Svelte errors).
 - Run `npm test -- --run` (update or add unit tests for `BrowserStorage.ts` covering both File System Access API mocks and fallback paths).
 - Run `npm run build` and verify that the production bundle and service worker/manifest generate cleanly without errors.
+
+---
+
+## Status
+
+Erledigt (Commit `f58b2c3`: Tauri durch PWA ersetzt). `BrowserStorage.test.ts` deckt File-System-Access-API und Fallback ab; Build inkl. Service Worker grün. Keine offenen Punkte.

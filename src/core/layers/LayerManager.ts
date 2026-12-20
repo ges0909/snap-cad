@@ -92,3 +92,14 @@ export function reassignToLayer(document: SnaplineDocument, entityIds: ReadonlyS
     dimensions: document.dimensions.map(dimension => dimensionIds.has(dimension.id) ? { ...dimension, layerId } : dimension),
   };
 }
+
+/** Moves a layer by one position; returns null at boundaries or for unknown ids. */
+export function reorderLayer(document: SnaplineDocument, id: string, offset: -1 | 1): SnaplineDocument | null {
+  const index = document.layers.findIndex(layer => layer.id === id);
+  const target = index + offset;
+  if (index < 0 || target < 0 || target >= document.layers.length) return null;
+  const layers = [...document.layers];
+  const [layer] = layers.splice(index, 1);
+  layers.splice(target, 0, layer);
+  return { ...document, layers };
+}

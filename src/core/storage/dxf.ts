@@ -6,9 +6,27 @@ import { validateDocument } from './serialization';
 interface Pair { code: number; value: string }
 const id = (prefix: string, index: number) => `${prefix}-${index}`;
 
+function colorToTrueColor(color: string): number | null {
+  const match = /^#?([0-9a-f]{6})$/i.exec(color);
+  return match ? Number.parseInt(match[1]!, 16) : null;
+}
+function trueColorToHex(value: number): string | null {
+  return Number.isInteger(value) && value >= 0 && value <= 0xffffff ? `#${value.toString(16).padStart(6, '0')}` : null;
+}
+function dxfLineStyle(style: LayerData['lineStyle']): string {
+  return style === 'dashed' ? 'DASHED' : style === 'center' ? 'CENTER' : style === 'hidden' ? 'HIDDEN' : 'CONTINUOUS';
+}
+function fromDxfLineStyle(value: string): LayerData['lineStyle'] {
+  return value === 'DASHED' ? 'dashed' : value === 'CENTER' ? 'center' : value === 'HIDDEN' ? 'hidden' : 'solid';
+}
+
 export function exportDxf(document: SnaplineDocument): string {
   const lines: string[] = ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1015', '9', '$INSUNITS', '70', document.units === 'inch' ? '1' : '4', '0', 'ENDSEC', '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '70', String(document.layers.length)];
-  for (const layer of document.layers) lines.push('0', 'LAYER', '2', layer.name, '70', '0', '62', '7', '6', layer.lineStyle === 'dashed' ? 'DASHED' : 'CONTINUOUS');
+  for (const layer of document.layers) {
+    const trueColor = colorToTrueColor(layer.color);
+    lines.push('0', 'LAYER', '2', layer.name, '70', '0', '62', '7', '6', dxfLineStyle(layer.lineStyle));
+    if (trueColor !== null) lines.push('42', String(trueColor));
+  }
   lines.push('0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES');
   for (const entity of document.entities) {
     const layer = document.layers.find(candidate => candidate.id === entity.layerId)?.name ?? '0';
@@ -145,12 +163,16 @@ function parseLayers(pairs: Pair[]): LayerData[] {
   for (let i = 0; i < pairs.length; i++) {
     if (pairs[i]?.code !== 0 || pairs[i]?.value.toUpperCase() !== 'LAYER') continue;
     let name: string | undefined;
+    let lineStyle: LayerData['lineStyle'] | undefined;
+    let color: string | undefined;
     for (let cursor = i + 1; cursor < pairs.length && pairs[cursor]!.code !== 0; cursor++) {
-      if (pairs[cursor]!.code === 2) { name = pairs[cursor]!.value; break; }
+      const pair = pairs[cursor]!;
+      if (pair.code === 2 && name === undefined) name = pair.value;
+      else if (pair.code === 6) lineStyle = fromDxfLineStyle(pair.value.toUpperCase());
+      else if (pair.code === 42) color = trueColorToHex(Number(pair.value)) ?? undefined;
     }
     if (!name) continue;
-    const layer = { ...createDefaultLayer(`layer-${layers.length}`), name };
-    layers.push(layer);
+    layers.push({ ...createDefaultLayer(`layer-${layers.length}`), name, ...(color ? { color } : {}), ...(lineStyle ? { lineStyle } : {}) });
   }
   if (layers.length === 0) layers.push(createDefaultLayer('layer-0'));
   return layers;

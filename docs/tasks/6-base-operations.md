@@ -65,10 +65,18 @@ Every transformation tool must work interactively with **Drafting Assistant snap
 
 ## Acceptance Criteria
 
-- [ ] Phase 1 audit report clearly maps existing vs. missing DraftBoard operations.
-- [ ] All geometric transformations (Move, Copy, Rotate, Mirror, Scale) work with both Drafting Assistant snapping and numeric HUD input.
+- [x] Phase 1 audit report clearly maps existing vs. missing DraftBoard operations.
+- [x] All geometric transformations (Move, Copy, Rotate, Mirror, Scale) work with both Drafting Assistant snapping and numeric HUD input.
 - [ ] Edge/topology tools (Trim, Extend, Corner Trim, Split, Fillet, Chamfer) handle geometric intersections accurately in `src/core/math/` with unit tests.
 - [ ] Z-Order (Bring to Front / Send to Back), Grouping, Control-Point dragging, and Property editing work reliably and persist in `.snapline.json`.
 - [ ] All operations integrate cleanly with Undo/Redo and update associative dimensions.
 - [ ] `npm run check`, `npm test -- --run`, and `npm run build` pass without errors.
 - [ ] Follow `.agents/skills/conventional-commit-messages` if creating commits.
+
+---
+
+## Status
+
+Audit durchgeführt. **Erledigt:** Move/Copy, Rotate/Mirror/Scale mit HUD, Trim + Corner Trim, Linear/Polar Duplicate, Offset, Copy by Path, Group/Ungroup, **Z-Order (Nach vorn/Nach hinten mit Icons)** und **Crossing-Marquee**.
+
+**Offen:** Extend, Split/Divide, Fillet, Chamfer (komplexe Geometrie), numerische Property-Bearbeitung (Länge/Radius etc.) und zugehörige Icons. Property-Editing existiert derzeit nur für Layer/Farbe/Stärke/Stil (Ctrl+I).

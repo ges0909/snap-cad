@@ -51,6 +51,21 @@ describe('ASCII DXF interchange', () => {
     expect(imported.dimensions[0]).toMatchObject({ type: 'dimension_linear', textOverride: '2.00', anchor1: { fallbackPoint: { x: 1, y: 2 } } });
   });
 
+  it('round trips layer color and line style via DXF', () => {
+    const document: SnaplineDocument = {
+      ...sample,
+      layers: [
+        { id: 'layer-0', name: 'Layer 0', color: '#123456', lineWidth: 1, lineStyle: 'center', visible: true, locked: false },
+        { id: 'dim-layer', name: 'Dimensions', color: '#7fa8c9', lineWidth: 0.8, lineStyle: 'hidden', visible: true, locked: false },
+      ],
+      entities: [{ id: 'line', type: 'line', layerId: 'layer-0', start: { x: 1, y: 2 }, end: { x: 3, y: 4 } }],
+      dimensions: [],
+    };
+    const imported = importDxf(exportDxf(document));
+    expect(imported.layers.find(layer => layer.name === 'Layer 0')).toMatchObject({ color: '#123456', lineStyle: 'center' });
+    expect(imported.layers.find(layer => layer.name === 'Dimensions')).toMatchObject({ color: '#7fa8c9', lineStyle: 'hidden' });
+  });
+
   it('preserves the path of clockwise arcs by reversing DXF start and end angles', () => {
     const clockwise: SnaplineDocument = {
       ...sample,

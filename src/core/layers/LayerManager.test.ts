@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultLayer, createEmptyDocument, dimensionLayerId, DIMENSIONS_LAYER_ID, GEOMETRY_LAYER_ID, LayerManager, removeLayer, reassignToLayer } from './LayerManager';
+import { createDefaultLayer, createEmptyDocument, dimensionLayerId, DIMENSIONS_LAYER_ID, GEOMETRY_LAYER_ID, LayerManager, removeLayer, reassignToLayer, reorderLayer } from './LayerManager';
 import type { SnaplineDocument } from '../storage/DocumentSchema';
 
 describe('LayerManager', () => {
@@ -63,6 +63,16 @@ describe('default layers and document helpers', () => {
     expect(next.activeLayerId).toBe(GEOMETRY_LAYER_ID);
     expect(next.entities[0]!.layerId).toBe(GEOMETRY_LAYER_ID);
     expect(next.dimensions[0]!.layerId).toBe(GEOMETRY_LAYER_ID);
+  });
+
+  it('reorders layers while preserving active layer and content', () => {
+    const document = createEmptyDocument({ geometry: 'Drawing', dimensions: 'Dimensions' });
+    const withCustom: SnaplineDocument = { ...document, layers: [...document.layers, { ...createDefaultLayer('custom'), name: 'Custom' }] };
+    const moved = reorderLayer(withCustom, 'custom', -1)!;
+    expect(moved.layers.map(layer => layer.id)).toEqual([GEOMETRY_LAYER_ID, 'custom', DIMENSIONS_LAYER_ID]);
+    expect(moved.activeLayerId).toBe(withCustom.activeLayerId);
+    expect(reorderLayer(withCustom, GEOMETRY_LAYER_ID, -1)).toBeNull();
+    expect(reorderLayer(moved, 'custom', 1)!.layers.map(layer => layer.id)).toEqual([GEOMETRY_LAYER_ID, DIMENSIONS_LAYER_ID, 'custom']);
   });
 
   it('reassigns selected entities and dimensions to another layer', () => {

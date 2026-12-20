@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
-  import { createEmptyDocument, dimensionLayerId, GEOMETRY_LAYER_ID, removeLayer, reassignToLayer } from '../core/layers/LayerManager';
+  import { createEmptyDocument, dimensionLayerId, GEOMETRY_LAYER_ID, removeLayer, reassignToLayer, reorderLayer } from '../core/layers/LayerManager';
   import { bringToFront, sendToBack } from '../core/entities/zorder';
   import type { SnaplineDocument, LineStyle } from '../core/storage/DocumentSchema';
   import { SceneCanvas } from '../canvas/SceneCanvas';
@@ -314,6 +314,13 @@
     recordChange();
     drawing.entities = sendToBack(drawing.entities, new Set(selectedEntityIds));
     drawing.dimensions = sendToBack(drawing.dimensions, new Set(selectedDimensionIds));
+    scene.setDocument(drawing);
+  }
+  function moveLayer(id: string, offset: -1 | 1) {
+    const next = reorderLayer(drawing, id, offset);
+    if (!next) return;
+    recordChange();
+    drawing = next;
     scene.setDocument(drawing);
   }
   function chooseTool(tool: ActiveTool) {
@@ -2088,7 +2095,7 @@
           <span>{tr('layers.title')}</span>
           <button aria-label={tr('layers.add')} title={tr('layers.add')} onclick={addLayer}>+</button>
         </div>
-        {#each drawing.layers as layer (layer.id)}
+        {#each drawing.layers as layer, index (layer.id)}
           <div class={{ 'layer-row': true, 'active-layer': layer.id === drawing.activeLayerId }}>
             <div class="layer-select"><span class="layer-swatch" style={`background:${layer.color}`}></span>
               {#if editingLayerId === layer.id}
@@ -2099,6 +2106,8 @@
             </div>
             <label title={tr('layers.visible')}><input type="checkbox" checked={layer.visible} aria-label={`${tr('layers.visible')}: ${layer.name}`} onchange={(event) => updateLayer(layer.id, { visible: event.currentTarget.checked })}>◉</label>
             <label title={tr('layers.locked')}><input type="checkbox" checked={layer.locked} aria-label={`${tr('layers.locked')}: ${layer.name}`} onchange={(event) => updateLayer(layer.id, { locked: event.currentTarget.checked })}>⌑</label>
+            <button class="layer-move" aria-label={`${tr('layers.moveUp')}: ${layer.name}`} title={tr('layers.moveUp')} disabled={index === 0} onclick={() => moveLayer(layer.id, -1)}>▲</button>
+            <button class="layer-move" aria-label={`${tr('layers.moveDown')}: ${layer.name}`} title={tr('layers.moveDown')} disabled={index === drawing.layers.length - 1} onclick={() => moveLayer(layer.id, 1)}>▼</button>
             <button class="layer-remove" aria-label={`${tr('layers.delete')}: ${layer.name}`} title={tr('layers.delete')} disabled={drawing.layers.length <= 1 || layer.id === GEOMETRY_LAYER_ID} onclick={() => deleteLayer(layer.id)}>×</button>
             {#if layer.id === activeLayer.id}
               <div class="layer-properties">
@@ -2435,6 +2444,7 @@
   .layer-swatch { width: 11px; height: 11px; flex: none; border: 1px solid var(--sl-text-muted); border-radius: 50%; }
   .layer-row label { display: flex; align-items: center; gap: 4px; color: var(--sl-text-muted); font-size: 9px; }
   .layer-remove { width: 21px; height: 21px; font-size: var(--sl-font-xl); }
+  .layer-move { width: 21px; height: 21px; font-size: var(--sl-font-sm); }
   .layer-properties { display: grid; grid-template-columns: 34px 1fr 1fr; gap: 6px; width: 100%; padding: 4px 3px 1px; border-top: 1px solid var(--sl-border); }
   .layer-properties input, .layer-properties select { min-width: 0; }
   .layer-properties input[type="color"] { width: 32px; }

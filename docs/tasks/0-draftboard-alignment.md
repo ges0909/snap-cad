@@ -56,3 +56,9 @@ Produce a clear, actionable report (optionally saveable as `docs/audits/draftboa
 2. **Key Strengths (Where Snapline Nails the DraftBoard Feel):** Specific files/features that already work great.
 3. **Intentional Deviations (Keep as-is):** Modernizations in Snapline that improve upon classic DraftBoard.
 4. **Recommended UX Improvements (Prioritized High / Medium / Low):** Concrete, actionable refinements to close unintended workflow gaps—referencing the exact files in `src/core/` and `src/ui/` that would be touched.
+
+---
+
+## Status
+
+Audit fachlich durchgeführt, identifizierte UX-Lücken wurden im Code behoben. **Offen:** Das optionale Report-Deliverable `docs/audits/draftboard-ux-comparison.md` wurde nicht als Datei abgelegt.

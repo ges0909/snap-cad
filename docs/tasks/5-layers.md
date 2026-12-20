@@ -73,10 +73,18 @@ Complete or refine the implementation so the following target state is fully met
 
 ## Acceptance Criteria
 
-- [ ] Phase 1 audit report clearly lists what already exists vs. what is missing.
-- [ ] Creating a new drawing automatically initializes both the **Drawing** layer (active) and the **Dimensions** layer.
-- [ ] Geometry tools draw on the active layer, while new dimensions are automatically placed on the **Dimensions** layer.
-- [ ] Users can create, configure, and select the active layer in `LayerPanel`, and reassign selected entities between layers.
-- [ ] Undo/Redo cleanly reverses layer changes and entity layer reassignments.
-- [ ] `npm run check`, `npm test -- --run`, and `npm run build` pass with unit tests covering default two-layer creation, dimension layer routing, selection reassignment, and storage serialization.
-- [ ] Follow `.agents/skills/conventional-commit-messages` if creating commits.
+- [x] Phase 1 audit report clearly lists what already exists vs. what is missing.
+- [x] Creating a new drawing automatically initializes both the **Drawing** layer (active) and the **Dimensions** layer.
+- [x] Geometry tools draw on the active layer, while new dimensions are automatically placed on the **Dimensions** layer.
+- [x] Users can create, configure, and select the active layer in `LayerPanel`, and reassign selected entities between layers.
+- [x] Undo/Redo cleanly reverses layer changes and entity layer reassignments.
+- [x] `npm run check`, `npm test -- --run`, and `npm run build` pass with unit tests covering default two-layer creation, dimension layer routing, selection reassignment, and storage serialization.
+- [x] Follow `.agents/skills/conventional-commit-messages` if creating commits.
+
+---
+
+## Status
+
+Erledigt: Zwei Default-Layer (Drawing/Dimensions) mit lokalisierten Namen, Dimensions-Routing, Layer-Verwaltung inkl. Neuzuweisung der Auswahl, Statusbar-Layer-Select, Undo/Redo und Tests.
+
+Layer-**Reihenfolge** ist implementiert (Hoch/Runter-Buttons im Layer-Panel, Undo-fähig). DXF-Roundtrip speichert Layer-Name, Farbe (Truecolor, Gruppe 42) und Linientyp (solid/dashed/center/hidden). Sichtbarkeit, Sperrung und Linienstärke sind im DXF-Format nicht abbildbar.

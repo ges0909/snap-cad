@@ -54,10 +54,16 @@ Before writing code, please inspect:
 
 ## Acceptance Criteria
 
-- [ ] `Icon.svelte` includes the new `'settings'` gear icon matching the `24x24` / `1.8` stroke style.
-- [ ] The binary Light/Dark toggle in the Footer is replaced by the `'settings'` gear button.
-- [ ] Clicking the gear button opens `SettingsDialog`, which closes cleanly via `Esc`, close button, or backdrop click.
-- [ ] Language switching and theme selection work inside `SettingsDialog` and persist across page reloads via `localStorage` without modifying `.snapline.json` files.
-- [ ] All new UI strings are localized in `en.json` and `de.json`.
-- [ ] `npm run check`, `npm test -- --run`, and `npm run build` pass without errors.
-- [ ] Follow `.agents/skills/conventional-commit-messages` if creating commits.
+- [x] `Icon.svelte` includes the new `'settings'` gear icon matching the `24x24` / `1.8` stroke style.
+- [x] The binary Light/Dark toggle in the Footer is replaced by the `'settings'` gear button.
+- [x] Clicking the gear button opens `SettingsDialog`, which closes cleanly via `Esc`, close button, or backdrop click.
+- [x] Language switching and theme selection work inside `SettingsDialog` and persist across page reloads via `localStorage` without modifying `.snapline.json` files.
+- [x] All new UI strings are localized in `en.json` and `de.json`.
+- [x] `npm run check`, `npm test -- --run`, and `npm run build` pass without errors.
+- [x] Follow `.agents/skills/conventional-commit-messages` if creating commits.
+
+---
+
+## Status
+
+Erledigt: Settings-Icon, `SettingsDialog.svelte`, Footer-Integration, `UserPreferences` (localStorage) und i18n en/de. **Bewusste Abweichung:** Die „Drafting“-Sektion mit Grid/Snap-Checkboxen wurde auf Nutzerwunsch entfernt; Raster/Snap werden über die Statusleiste geschaltet.

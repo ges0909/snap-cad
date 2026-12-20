@@ -133,6 +133,8 @@
     "dimensionsName": "Bemaßung",
     "mixed": "Gemischt",
     "moveTo": "Auf Layer verschieben…",
+    "moveUp": "Layer nach oben",
+    "moveDown": "Layer nach unten",
     "visible": "Sichtbar",
     "locked": "Gesperrt",
     "color": "Farbe",

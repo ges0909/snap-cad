@@ -133,6 +133,8 @@
     "dimensionsName": "Dimensions",
     "mixed": "Mixed",
     "moveTo": "Move to layer…",
+    "moveUp": "Move layer up",
+    "moveDown": "Move layer down",
     "visible": "Visible",
     "locked": "Locked",
     "color": "Color",

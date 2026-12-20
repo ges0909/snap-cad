@@ -36,7 +36,13 @@ Before writing code, please inspect:
 
 ## Acceptance Criteria
 
-- [ ] Switching between Light, Dark, and Monokai updates **Header, Toolbar, Footer, Panels, HUD, and both Canvas layers** simultaneously.
-- [ ] Custom themes (structured like Monokai) can be registered/loaded cleanly via a documented TypeScript interface / JSON schema.
-- [ ] All existing unit tests pass (`npm test -- --run`), TypeScript strict checks pass (`npm run check`), and new unit tests cover theme resolution/fallback logic.
-- [ ] Follow the repository's `.agents/skills/conventional-commit-messages` convention if creating commits.
+- [x] Switching between Light, Dark, and Monokai updates **Header, Toolbar, Footer, Panels, HUD, and both Canvas layers** simultaneously.
+- [x] Custom themes (structured like Monokai) can be registered/loaded cleanly via a documented TypeScript interface / JSON schema.
+- [x] All existing unit tests pass (`npm test -- --run`), TypeScript strict checks pass (`npm run check`), and new unit tests cover theme resolution/fallback logic.
+- [x] Follow the repository's `.agents/skills/conventional-commit-messages` convention if creating commits.
+
+---
+
+## Status
+
+Erledigt: Einheitliches Theme-System mit UI- und Canvas-Tokens, 9 Built-in-Themes (light, dark, monokai, dracula, nord, oneDark, githubLight, solarizedLight, oneLight), Custom-Theme-Import und Persistenz über `UserPreferences`.
