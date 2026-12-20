@@ -2,7 +2,7 @@
 
 ## Context & Current State
 
-Snapline CAD currently has a binary Light/Dark toggle in the status bar (Footer). As the application grows (supporting multiple themes, custom theme imports, localization, and drafting preferences), we want a centralized **Settings Dialog** accessible directly from the Footer via a gear icon.
+SnapCAD currently has a binary Light/Dark toggle in the status bar (Footer). As the application grows (supporting multiple themes, custom theme imports, localization, and drafting preferences), we want a centralized **Settings Dialog** accessible directly from the Footer via a gear icon.
 
 _(Note: Theme token architecture and theme definitions are handled separately; this task focuses on the Settings UI, User Preferences persistence, Footer integration, and the `settings` icon.)_
 
@@ -44,7 +44,7 @@ Before writing code, please inspect:
 ### 4. User Preferences Persistence
 
 - Create or extend a dedicated `UserPreferences` module (persisted in `localStorage`) for user-specific settings (active theme ID, imported custom themes, selected UI language).
-- Keep user-level preferences strictly separate from `.snapline.json` drawing files so project files remain portable and Git-friendly.
+- Keep user-level preferences strictly separate from `.snap` drawing files so project files remain portable and Git-friendly.
 
 ### 5. Localization (`i18n`)
 
@@ -57,7 +57,7 @@ Before writing code, please inspect:
 - [x] `Icon.svelte` includes the new `'settings'` gear icon matching the `24x24` / `1.8` stroke style.
 - [x] The binary Light/Dark toggle in the Footer is replaced by the `'settings'` gear button.
 - [x] Clicking the gear button opens `SettingsDialog`, which closes cleanly via `Esc`, close button, or backdrop click.
-- [x] Language switching and theme selection work inside `SettingsDialog` and persist across page reloads via `localStorage` without modifying `.snapline.json` files.
+- [x] Language switching and theme selection work inside `SettingsDialog` and persist across page reloads via `localStorage` without modifying `.snap` files.
 - [x] All new UI strings are localized in `en.json` and `de.json`.
 - [x] `npm run check`, `npm test -- --run`, and `npm run build` pass without errors.
 - [x] Follow `.agents/skills/conventional-commit-messages` if creating commits.

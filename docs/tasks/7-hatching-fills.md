@@ -8,7 +8,7 @@ The product guides in `docs/guides/` describe crosshatching and solid filling as
 - `DBP41-DE_MAN.md`: corresponding German sections **Text und Schraffuren**, **Schraffuren und Füllungen** (p. 105)
 - `Graphite_v13SE_UG.md`: additional reference material
 
-Snapline CAD currently has **no hatch or fill entities** in `DocumentSchema`. This task defines and implements the feature so enclosed areas can be pattern-hatched or solid-filled, following the guides.
+SnapCAD currently has **no hatch or fill entities** in `DocumentSchema`. This task defines and implements the feature so enclosed areas can be pattern-hatched or solid-filled, following the guides.
 
 ## Reference Behavior from the Guides
 
@@ -36,7 +36,7 @@ Snapline CAD currently has **no hatch or fill entities** in `DocumentSchema`. Th
 ### 1. Data Model & Persistence
 
 - New hatch/fill entity shape covering: boundaries (outer loop + inner loops as entity references or geometry), `kind: 'pattern' | 'solid'`, pattern id, spacing, angle, color (BY_LAYER capable), `layerId`
-- Full round-trip in `.snapline.json` with validation; schema version handling for existing files
+- Full round-trip in `.snap` with validation; schema version handling for existing files
 - DXF interchange: evaluate R2000 `HATCH` support; explicit import/export only if straightforward
 
 ### 2. Boundary Selection
@@ -69,7 +69,7 @@ Snapline CAD currently has **no hatch or fill entities** in `DocumentSchema`. Th
 - [ ] Phase 1 audit report lists what exists vs. what is missing
 - [ ] Enclosed areas can be solid-filled and pattern-hatched with DIN/ISO patterns, spacing and angle
 - [ ] Inner loops are excluded from hatch/fill areas
-- [ ] Hatch/fill persists in `.snapline.json` and survives undo/redo
+- [ ] Hatch/fill persists in `.snap` and survives undo/redo
 - [ ] Hatch/fill updates when boundary geometry changes (associativity)
 - [ ] `npm run check`, `npm test -- --run`, and `npm run build` pass with unit tests for the new core logic
 - [ ] Follow `.agents/skills/conventional-commit-messages` if creating commits

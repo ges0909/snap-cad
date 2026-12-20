@@ -28,13 +28,13 @@ describe('UserPreferences', () => {
   it('returns empty preferences when nothing is stored or JSON is invalid', () => {
     stubLocalStorage();
     expect(loadUserPreferences()).toEqual({});
-    store.set('snapline.preferences', '{invalid');
+    store.set('snapcad.preferences', '{invalid');
     expect(loadUserPreferences()).toEqual({});
   });
 
   it('drops invalid values and filters invalid custom themes', () => {
     stubLocalStorage();
-    store.set('snapline.preferences', JSON.stringify({
+    store.set('snapcad.preferences', JSON.stringify({
       themeId: 42, language: 'fr',
       customThemes: [{ id: 'ok', name: 'Ok' }, { id: 7 }, null],
     }));
@@ -53,7 +53,7 @@ describe('UserPreferences', () => {
 
   it('drops invalid grid, snap and angle values', () => {
     stubLocalStorage();
-    store.set('snapline.preferences', JSON.stringify({
+    store.set('snapcad.preferences', JSON.stringify({
       gridEnabled: 'yes', snapEnabled: 1, gridSpacing: -5, percentPoint: 200, fontSize: 'huge',
       snapFilter: { endpoint: 'no', bogus: true, grid: false }, baseAngles: 42, additionalAngles: null,
     }));
@@ -62,7 +62,7 @@ describe('UserPreferences', () => {
 
   it('drops custom themes whose tokens would crash theme resolution', () => {
     stubLocalStorage();
-    store.set('snapline.preferences', JSON.stringify({
+    store.set('snapcad.preferences', JSON.stringify({
       customThemes: [
         { id: 'ok', name: 'Ok', tokens: { accent: '#ffffff' } },
         { id: 'tokensString', name: 'Bad', tokens: 'not-an-object' },
@@ -81,7 +81,7 @@ describe('UserPreferences', () => {
 
   it('loads only custom themes that resolve without throwing', () => {
     stubLocalStorage();
-    store.set('snapline.preferences', JSON.stringify({
+    store.set('snapcad.preferences', JSON.stringify({
       customThemes: [
         { id: 'ok', name: 'Ok', tokens: { accent: '#ffffff' } },
         { id: 'broken', name: 'Broken', tokens: { accent: 42 } },

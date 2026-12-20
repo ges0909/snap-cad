@@ -1,5 +1,5 @@
 import type {
-  DimensionAnchorRef, DimensionEntityData, GeometryEntityData, Point2D, SnaplineDocument,
+  DimensionAnchorRef, DimensionEntityData, GeometryEntityData, Point2D, SnapCadDocument,
 } from '../storage/DocumentSchema';
 import { arcContainsAngle, point, rectangleCorners } from './geometry';
 import { angle, distance, fromAngle, length, normalize, projectPointToSegment, rotate, subtract, type Vector2 } from '../math/Vector2';
@@ -71,7 +71,7 @@ export function resolveAnchor(reference: DimensionAnchorRef, entities: readonly 
   return asVector(reference.fallbackPoint);
 }
 
-export function resolveDimension(dimension: DimensionEntityData, document: Pick<SnaplineDocument, 'entities' | 'precision'>): DimensionGeometry {
+export function resolveDimension(dimension: DimensionEntityData, document: Pick<SnapCadDocument, 'entities' | 'precision'>): DimensionGeometry {
   if (dimension.type === 'dimension_linear') {
     const first = resolveAnchor(dimension.anchor1, document.entities);
     const second = resolveAnchor(dimension.anchor2, document.entities);
@@ -207,7 +207,7 @@ export function lineIntersection(a1: Vector2, a2: Vector2, b1: Vector2, b2: Vect
 }
 
 /** Id of the dimension nearest to `point` within `tolerance`, or null. Hidden and locked layers are skipped. */
-export function dimensionHitAt(dimensions: readonly DimensionEntityData[], document: SnaplineDocument, point: Vector2, tolerance: number): string | null {
+export function dimensionHitAt(dimensions: readonly DimensionEntityData[], document: SnapCadDocument, point: Vector2, tolerance: number): string | null {
   let best: { id: string; distance: number } | null = null;
   for (const dimension of dimensions) {
     const layer = document.layers.find(candidate => candidate.id === dimension.layerId);

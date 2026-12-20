@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BrowserStorage } from './BrowserStorage';
 
 const filters = [
-  { name: 'Snapline Drawing', extensions: ['snapline.json', 'json'] },
+  { name: 'SnapCAD Drawing', extensions: ['snap', 'json'] },
   { name: 'DXF drawing', extensions: ['dxf'] },
 ];
 
@@ -21,23 +21,23 @@ describe('BrowserStorage', () => {
       getFile: vi.fn().mockResolvedValue({ name, text: vi.fn().mockResolvedValue('drawing') }),
       createWritable: vi.fn().mockResolvedValue({ write, close }),
     });
-    const openedHandle = handle('opened.snapline.json');
-    const savedAsHandle = handle('copy.snapline.json');
+    const openedHandle = handle('opened.snap');
+    const savedAsHandle = handle('copy.snap');
     const showOpenFilePicker = vi.fn().mockResolvedValue([openedHandle]);
     const showSaveFilePicker = vi.fn().mockResolvedValue(savedAsHandle);
     vi.stubGlobal('window', { showOpenFilePicker, showSaveFilePicker } as unknown as Window);
 
     const storage = new BrowserStorage();
     const opened = await storage.openFile(filters);
-    expect(opened).toMatchObject({ path: 'browser:1', name: 'opened.snapline.json', content: 'drawing' });
+    expect(opened).toMatchObject({ path: 'browser:1', name: 'opened.snap', content: 'drawing' });
 
-    const overwritten = await storage.saveFile('updated', 'untitled.snapline.json', filters, opened?.path);
-    expect(overwritten).toMatchObject({ path: 'browser:1', name: 'opened.snapline.json', confirmed: true });
+    const overwritten = await storage.saveFile('updated', 'untitled.snap', filters, opened?.path);
+    expect(overwritten).toMatchObject({ path: 'browser:1', name: 'opened.snap', confirmed: true });
     expect(write).toHaveBeenCalledWith('updated');
     expect(showSaveFilePicker).not.toHaveBeenCalled();
 
-    const savedAs = await storage.saveFile('copy', 'copy.snapline.json', filters);
-    expect(savedAs).toMatchObject({ path: 'browser:2', name: 'copy.snapline.json', confirmed: true });
+    const savedAs = await storage.saveFile('copy', 'copy.snap', filters);
+    expect(savedAs).toMatchObject({ path: 'browser:2', name: 'copy.snap', confirmed: true });
     expect(showSaveFilePicker).toHaveBeenCalledOnce();
     expect(write).toHaveBeenLastCalledWith('copy');
   });
@@ -72,7 +72,7 @@ describe('BrowserStorage', () => {
     expect(appendChild).toHaveBeenCalledWith(input);
     input.onchange?.(new Event('change'));
     expect(await openedPromise).toMatchObject({ name: 'import.dxf', content: 'dxf data' });
-    expect(input.accept).toBe('.snapline.json,.json,.dxf');
+    expect(input.accept).toBe('.snap,.json,.dxf');
     expect(input.remove).toHaveBeenCalledOnce();
 
     const downloaded = await storage.saveFile('dxf data', 'drawing.dxf', [{ name: 'DXF drawing', extensions: ['dxf'] }]);

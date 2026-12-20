@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boundaryLoop, hatchLoops, hatchSegments, HATCH_PATTERNS } from './hatch';
-import type { SnaplineDocument } from '../storage/DocumentSchema';
+import type { SnapCadDocument } from '../storage/DocumentSchema';
 
 const square = (id: string, min: number, max: number) => ({
   id, type: 'polyline' as const, layerId: 'layer-0', closed: true,
@@ -49,8 +49,8 @@ describe('hatchSegments', () => {
 
 describe('hatchLoops and patterns', () => {
   it('resolves loops from boundary entities and skips missing ones', () => {
-    const document: SnaplineDocument = {
-      format: 'snapline-cad', version: 1, units: 'mm', precision: 2, activeLayerId: 'layer-0',
+    const document: SnapCadDocument = {
+      format: 'snapcad', version: 1, units: 'mm', precision: 2, activeLayerId: 'layer-0',
       layers: [{ id: 'layer-0', name: 'Layer 0', color: '#e2e8f0', lineWidth: 1, lineStyle: 'solid', visible: true, locked: false }],
       entities: [square('sq', 0, 10)],
       dimensions: [],

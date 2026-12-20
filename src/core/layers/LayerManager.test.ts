@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createDefaultLayer, createEmptyDocument, dimensionLayerId, DIMENSIONS_LAYER_ID, GEOMETRY_LAYER_ID, LayerManager, removeLayer, reassignToLayer, reorderLayer } from './LayerManager';
-import type { SnaplineDocument } from '../storage/DocumentSchema';
+import type { SnapCadDocument } from '../storage/DocumentSchema';
 
 describe('LayerManager', () => {
   it('starts with the default layer and copies returned values', () => {
@@ -49,7 +49,7 @@ describe('default layers and document helpers', () => {
 
   it('protects the geometry layer and reassigns orphans on removal', () => {
     const document = createEmptyDocument(names);
-    const withContent: SnaplineDocument = {
+    const withContent: SnapCadDocument = {
       ...document,
       activeLayerId: DIMENSIONS_LAYER_ID,
       entities: [{ id: 'line', type: 'line', layerId: DIMENSIONS_LAYER_ID, start: { x: 0, y: 0 }, end: { x: 1, y: 1 } }],
@@ -70,7 +70,7 @@ describe('default layers and document helpers', () => {
 
   it('reorders layers while preserving active layer and content', () => {
     const document = createEmptyDocument({ geometry: 'Drawing', dimensions: 'Dimensions' });
-    const withCustom: SnaplineDocument = { ...document, layers: [...document.layers, { ...createDefaultLayer('custom'), name: 'Custom' }] };
+    const withCustom: SnapCadDocument = { ...document, layers: [...document.layers, { ...createDefaultLayer('custom'), name: 'Custom' }] };
     const moved = reorderLayer(withCustom, 'custom', -1)!;
     expect(moved.layers.map(layer => layer.id)).toEqual([GEOMETRY_LAYER_ID, 'custom', DIMENSIONS_LAYER_ID]);
     expect(moved.activeLayerId).toBe(withCustom.activeLayerId);
@@ -80,7 +80,7 @@ describe('default layers and document helpers', () => {
 
   it('reassigns selected entities and dimensions to another layer', () => {
     const document = createEmptyDocument(names);
-    const withContent: SnaplineDocument = {
+    const withContent: SnapCadDocument = {
       ...document,
       entities: [{ id: 'line', type: 'line', layerId: GEOMETRY_LAYER_ID, start: { x: 0, y: 0 }, end: { x: 1, y: 1 } }],
     };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exportDxf, importDxf } from './dxf';
 import { resolveDimension } from '../entities/DimensionGeometry';
-import type { AlignedDimensionData, SnaplineDocument } from './DocumentSchema';
+import type { AlignedDimensionData, SnapCadDocument } from './DocumentSchema';
 
 function dimensionDxf(groups: Array<[number, string]>): string {
   return ['0', 'SECTION', '2', 'ENTITIES', '0', 'DIMENSION',
@@ -9,13 +9,13 @@ function dimensionDxf(groups: Array<[number, string]>): string {
     '0', 'ENDSEC', '0', 'EOF'].join('\n');
 }
 
-const layer: SnaplineDocument['layers'][number] = { id: 'layer-0', name: 'Layer 0', color: '#123456', lineWidth: 1, lineStyle: 'solid', visible: true, locked: false };
+const layer: SnapCadDocument['layers'][number] = { id: 'layer-0', name: 'Layer 0', color: '#123456', lineWidth: 1, lineStyle: 'solid', visible: true, locked: false };
 
-function linearDocument(dimensions: SnaplineDocument['dimensions']): SnaplineDocument {
-  return { format: 'snapline-cad', version: 1, units: 'mm', precision: 2, activeLayerId: layer.id, layers: [layer], entities: [], dimensions };
+function linearDocument(dimensions: SnapCadDocument['dimensions']): SnapCadDocument {
+  return { format: 'snapcad', version: 1, units: 'mm', precision: 2, activeLayerId: layer.id, layers: [layer], entities: [], dimensions };
 }
 
-function asAligned(dimension: SnaplineDocument['dimensions'][number]): AlignedDimensionData {
+function asAligned(dimension: SnapCadDocument['dimensions'][number]): AlignedDimensionData {
   if (dimension.type !== 'dimension_aligned') throw new Error(`expected aligned dimension, got ${dimension.type}`);
   return dimension;
 }

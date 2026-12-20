@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { parseDocument, serializeDocument } from './serialization';
 import { exportDxf, importDxf } from './dxf';
-import type { SnaplineDocument } from './DocumentSchema';
+import type { SnapCadDocument } from './DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 
-const sample: SnaplineDocument = {
-  format: 'snapline-cad', version: 1, units: 'mm', precision: 2, activeLayerId: 'layer-0',
+const sample: SnapCadDocument = {
+  format: 'snapcad', version: 1, units: 'mm', precision: 2, activeLayerId: 'layer-0',
   layers: [{ id: 'layer-0', name: 'Layer 0', color: '#123456', lineWidth: 1, lineStyle: 'solid', visible: true, locked: false }],
   entities: [
     { id: 'line', type: 'line', layerId: 'layer-0', start: { x: 1, y: 2 }, end: { x: 3, y: 4 } },
@@ -32,7 +32,7 @@ describe('document serialization', () => {
   });
 
   it('round trips hatch entities', () => {
-    const document: SnaplineDocument = {
+    const document: SnapCadDocument = {
       ...sample,
       hatches: [{ id: 'hatch', type: 'hatch', kind: 'pattern', pattern: 'lines-45', spacing: 2, angle: Math.PI / 4, layerId: 'layer-0', boundaries: ['line'] }],
     };
@@ -41,10 +41,10 @@ describe('document serialization', () => {
 
   it('rejects invalid formats and unresolved active layers', () => {
     expect(() => parseDocument('{')).toThrow('not valid JSON');
-    expect(() => serializeDocument({ ...sample, format: 'other' } as unknown as SnaplineDocument)).toThrow('Unsupported document format');
+    expect(() => serializeDocument({ ...sample, format: 'other' } as unknown as SnapCadDocument)).toThrow('Unsupported document format');
     expect(() => serializeDocument({ ...sample, activeLayerId: 'missing' })).toThrow('Active layer');
     const malformed = { ...sample, entities: [{ id: 'bad-line', type: 'line', layerId: 'layer-0' }] };
-    expect(() => serializeDocument(malformed as unknown as SnaplineDocument)).toThrow('invalid geometry');
+    expect(() => serializeDocument(malformed as unknown as SnapCadDocument)).toThrow('invalid geometry');
   });
 });
 
@@ -60,7 +60,7 @@ describe('ASCII DXF interchange', () => {
   });
 
   it('round trips layer color and line style via DXF', () => {
-    const document: SnaplineDocument = {
+    const document: SnapCadDocument = {
       ...sample,
       layers: [
         { id: 'layer-0', name: 'Layer 0', color: '#123456', lineWidth: 1, lineStyle: 'center', visible: true, locked: false },
@@ -75,7 +75,7 @@ describe('ASCII DXF interchange', () => {
   });
 
   it('preserves the path of clockwise arcs by reversing DXF start and end angles', () => {
-    const clockwise: SnaplineDocument = {
+    const clockwise: SnapCadDocument = {
       ...sample,
       entities: [{ id: 'cw', type: 'arc', layerId: 'layer-0', center: { x: 0, y: 0 }, radius: 5, startAngle: Math.PI / 2, endAngle: 0, counterClockwise: false }],
       dimensions: [],

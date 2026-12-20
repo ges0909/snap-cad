@@ -1,4 +1,4 @@
-import type { GeometryEntityData, LayerData, Point2D, SnaplineDocument } from '../core/storage/DocumentSchema';
+import type { GeometryEntityData, LayerData, Point2D, SnapCadDocument } from '../core/storage/DocumentSchema';
 import { arcContainsAngle, rectangleCorners } from '../core/entities/geometry';
 import { SpatialIndex } from '../core/spatial/SpatialIndex';
 import { entityBounds, marqueeMatches } from '../core/entities/geometry';
@@ -12,7 +12,7 @@ export class SceneCanvas {
   readonly camera = new ViewportCamera();
   private theme: ResolvedTheme = getBuiltInTheme('dark')!;
   private context: CanvasRenderingContext2D | null;
-  private document: SnaplineDocument | null = null;
+  private document: SnapCadDocument | null = null;
   private readonly selected = new Set<string>();
   private readonly index = new SpatialIndex<GeometryEntityData>();
   private readonly entityOrder = new Map<string, number>();
@@ -23,7 +23,7 @@ export class SceneCanvas {
     this.resize();
   }
 
-  setDocument(document: SnaplineDocument): void {
+  setDocument(document: SnapCadDocument): void {
     this.document = document;
     this.index.load(document.entities.map(value => ({ ...entityBounds(value), value })));
     this.entityOrder.clear();

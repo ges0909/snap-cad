@@ -48,7 +48,7 @@
 <dialog bind:this={dialog} class="settings-dialog" aria-labelledby="settings-title" onclose={onClose} onclick={onBackdropClick}>
   <div class="settings-dialog-heading">
     <h2 id="settings-title">{tr('settings.title')}</h2>
-    <button class="settings-dialog-close" aria-label={tr('shortcuts.close')} onclick={() => dialog?.close()}>×</button>
+    <button class="settings-dialog-close" aria-label={tr('shortcuts.close')} title={tr('shortcuts.close')} onclick={() => dialog?.close()}>×</button>
   </div>
 
   <section class="settings-section">

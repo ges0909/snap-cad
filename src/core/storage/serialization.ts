@@ -1,11 +1,11 @@
-import type { SnaplineDocument } from './DocumentSchema';
+import type { SnapCadDocument } from './DocumentSchema';
 
-export function serializeDocument(document: SnaplineDocument): string {
+export function serializeDocument(document: SnapCadDocument): string {
   validateDocument(document);
   return `${JSON.stringify(document, null, 2)}\n`;
 }
 
-export function parseDocument(contents: string): SnaplineDocument {
+export function parseDocument(contents: string): SnapCadDocument {
   let value: unknown;
   try { value = JSON.parse(contents); }
   catch { throw new Error('The file is not valid JSON'); }
@@ -13,10 +13,10 @@ export function parseDocument(contents: string): SnaplineDocument {
   return value;
 }
 
-export function validateDocument(value: unknown): asserts value is SnaplineDocument {
+export function validateDocument(value: unknown): asserts value is SnapCadDocument {
   if (!value || typeof value !== 'object') throw new Error('Document must be a JSON object');
-  const document = value as Partial<SnaplineDocument>;
-  if (document.format !== 'snapline-cad') throw new Error('Unsupported document format');
+  const document = value as Partial<SnapCadDocument>;
+  if (document.format !== 'snapcad') throw new Error('Unsupported document format');
   if (document.version !== 1) throw new Error(`Unsupported document version: ${document.version}`);
   if (document.units !== 'mm' && document.units !== 'inch') throw new Error('Document units must be mm or inch');
   if (!Number.isInteger(document.precision) || document.precision! < 0 || document.precision! > 12) throw new Error('Document precision must be between 0 and 12');

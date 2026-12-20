@@ -2,7 +2,7 @@
 
 ## Context & Goal
 
-According to `README.md` and the repository layout, Snapline CAD plans for multi-layer organization (`src/core/layers/` and `src/ui/LayerPanel`). Before implementing changes, we need to audit what parts of layer definition, state management, persistence, rendering, and UI selection are already implemented—and then complete any missing pieces to reach a clean, full-featured target state.
+According to `README.md` and the repository layout, SnapCAD plans for multi-layer organization (`src/core/layers/` and `src/ui/LayerPanel`). Before implementing changes, we need to audit what parts of layer definition, state management, persistence, rendering, and UI selection are already implemented—and then complete any missing pieces to reach a clean, full-featured target state.
 
 Every newly created drawing must initialize with **two default layers**:
 
@@ -23,7 +23,7 @@ Inspect the codebase and report findings before writing code:
    - Check if `SceneCanvas` applies layer visibility, color, line weight, and line dash patterns when rendering entities.
    - Check if locked or hidden layers are properly excluded from hit-testing, selection, editing, and snapping.
 3. **Storage & Interchange (`src/core/storage/`):**
-   - Check if `.snapline.json` (`DocumentSchema`) and `.dxf` import/export serialize and restore layers and entity `layerId` assignments.
+   - Check if `.snap` (`DocumentSchema`) and `.dxf` import/export serialize and restore layers and entity `layerId` assignments.
 4. **UI & Layer Selection (`src/ui/`):**
    - Check if `LayerPanel` exists and is mounted in the main app layout.
    - Verify which interactive controls exist: selecting the active layer, creating/renaming/deleting layers, toggling visibility/lock, changing layer color/weight/style, and moving selected entities to another layer.
@@ -66,7 +66,7 @@ Complete or refine the implementation so the following target state is fully met
 
 ### 4. Persistence & Localization
 
-- Full round-trip persistence in `.snapline.json` and `.dxf` (mapping layer names, colors, line types, and visibility/lock states).
+- Full round-trip persistence in `.snap` and `.dxf` (mapping layer names, colors, line types, and visibility/lock states).
 - Localize default layer names (`Drawing` / `Zeichnung`, `Dimensions` / `Bemaßung`) and all layer UI labels/tooltips in `src/core/i18n/en.json` and `src/core/i18n/de.json`.
 
 ---

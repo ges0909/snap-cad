@@ -1,4 +1,4 @@
-import type { LayerData, SnaplineDocument } from '../storage/DocumentSchema';
+import type { LayerData, SnapCadDocument } from '../storage/DocumentSchema';
 
 export function createDefaultLayer(id = 'layer-0'): LayerData {
   return { id, name: 'Layer 0', color: '#e2e8f0', lineWidth: 1, lineStyle: 'solid', visible: true, locked: false };
@@ -56,9 +56,9 @@ export function createDefaultLayers(names: { geometry: string; dimensions: strin
   ];
 }
 
-export function createEmptyDocument(names: { geometry: string; dimensions: string }): SnaplineDocument {
+export function createEmptyDocument(names: { geometry: string; dimensions: string }): SnapCadDocument {
   return {
-    format: 'snapline-cad', version: 1, units: 'mm', precision: 2,
+    format: 'snapcad', version: 1, units: 'mm', precision: 2,
     activeLayerId: GEOMETRY_LAYER_ID,
     layers: createDefaultLayers(names),
     entities: [],
@@ -73,7 +73,7 @@ export function dimensionLayerId(layers: readonly LayerData[], activeLayerId: st
 }
 
 /** Removes a layer and reassigns its entities/dimensions to the geometry layer (or first remaining). */
-export function removeLayer(document: SnaplineDocument, id: string): SnaplineDocument | null {
+export function removeLayer(document: SnapCadDocument, id: string): SnapCadDocument | null {
   if (id === GEOMETRY_LAYER_ID || document.layers.length <= 1 || !document.layers.some(layer => layer.id === id)) return null;
   const fallback = document.layers.find(layer => layer.id === GEOMETRY_LAYER_ID) ?? document.layers.find(layer => layer.id !== id)!;
   return {
@@ -86,7 +86,7 @@ export function removeLayer(document: SnaplineDocument, id: string): SnaplineDoc
   };
 }
 
-export function reassignToLayer(document: SnaplineDocument, entityIds: ReadonlySet<string>, dimensionIds: ReadonlySet<string>, layerId: string): SnaplineDocument {
+export function reassignToLayer(document: SnapCadDocument, entityIds: ReadonlySet<string>, dimensionIds: ReadonlySet<string>, layerId: string): SnapCadDocument {
   if (!document.layers.some(layer => layer.id === layerId)) return document;
   return {
     ...document,
@@ -96,7 +96,7 @@ export function reassignToLayer(document: SnaplineDocument, entityIds: ReadonlyS
 }
 
 /** Moves a layer by one position; returns null at boundaries or for unknown ids. */
-export function reorderLayer(document: SnaplineDocument, id: string, offset: -1 | 1): SnaplineDocument | null {
+export function reorderLayer(document: SnapCadDocument, id: string, offset: -1 | 1): SnapCadDocument | null {
   const index = document.layers.findIndex(layer => layer.id === id);
   const target = index + offset;
   if (index < 0 || target < 0 || target >= document.layers.length) return null;

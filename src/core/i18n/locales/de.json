@@ -1,11 +1,10 @@
 {
   "app": {
-    "name": "Snapline CAD",
+    "name": "SnapCAD",
     "untitled": "Unbenannte Zeichnung",
     "description": "Ein direkter, präziser 2D-Zeichenarbeitsplatz."
   },
   "canvas": {
-    "nothingSelected": "Nichts ausgewählt",
     "dimension": "Bemaßung",
     "drawingTools": "Zeichenwerkzeuge",
     "drawingCanvas": "CAD-Zeichenfläche",
@@ -79,7 +78,6 @@
     "invalid": "Ungültige Werte oder Pfad."
   },
   "hints": {
-    "select": "Objekt zum Auswählen anklicken oder Rahmen aufziehen",
     "lineStart": "Startpunkt klicken oder Koordinaten eingeben",
     "lineNext": "Nächsten Punkt klicken oder Länge / Winkel eingeben (Tab)",
     "rectStart": "Erste Ecke klicken",
@@ -170,7 +168,6 @@
     "sendToBack": "Nach hinten",
     "fill": "Füllen",
     "hatch": "Schraffieren…",
-    "selected": "Objekte ausgewählt",
     "fit": "Einpassen"
   },
   "status": {

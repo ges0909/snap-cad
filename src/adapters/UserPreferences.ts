@@ -3,7 +3,7 @@ import type { SnapFilter, SnapType } from '../core/assistant/SnapTypes';
 import type { ThemeDefinition } from '../core/theme/ThemeDefinition';
 
 // User-level preferences live in localStorage, strictly separate from
-// .snapline.json drawing files so project files stay portable and Git-friendly.
+// .snap drawing files so project files stay portable and Git-friendly.
 export type FontSizeSetting = 'compact' | 'standard' | 'large';
 
 export interface UserPreferences {
@@ -20,7 +20,7 @@ export interface UserPreferences {
   additionalAngles?: string;
 }
 
-const STORAGE_KEY = 'snapline.preferences';
+const STORAGE_KEY = 'snapcad.preferences';
 
 const SNAP_TYPES: readonly SnapType[] = [
   'intersection', 'endpoint', 'vertex', 'midpoint', 'center', 'quadrant',

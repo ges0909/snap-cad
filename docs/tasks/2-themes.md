@@ -2,7 +2,7 @@
 
 ## Context & Current State
 
-Currently, Snapline CAD supports switching between a Light and Dark theme, but this theme switch only affects the HTML5 Canvas (`src/canvas/`). The Svelte 5 UI components (`src/ui/`, including Toolbar, Header, Footer, LayerPanel, and ContextInputHUD) do not adapt to the active theme. Furthermore, the theming architecture should be generalized to support loading custom color themes (such as **Monokai**) in addition to built-in Light and Dark presets.
+Currently, SnapCAD supports switching between a Light and Dark theme, but this theme switch only affects the HTML5 Canvas (`src/canvas/`). The Svelte 5 UI components (`src/ui/`, including Toolbar, Header, Footer, LayerPanel, and ContextInputHUD) do not adapt to the active theme. Furthermore, the theming architecture should be generalized to support loading custom color themes (such as **Monokai**) in addition to built-in Light and Dark presets.
 
 Before writing code, please inspect:
 
@@ -31,7 +31,7 @@ Before writing code, please inspect:
 ### 3. Theme Selector, Persistence & Localization
 
 - Update the theme switcher in the UI (Header/Toolbar/Settings) from a binary toggle to a theme selector supporting `Light`, `Dark`, `Monokai`, and any loaded custom themes (plus an option to load/import a custom theme JSON file if appropriate for the UI layout).
-- Persist the active theme ID (and any custom theme definition, if stored in settings) cleanly without breaking `.snapline.json` compatibility.
+- Persist the active theme ID (and any custom theme definition, if stored in settings) cleanly without breaking `.snap` compatibility.
 - Add all necessary translation keys to `src/core/i18n/en.json` and `src/core/i18n/de.json`.
 
 ## Acceptance Criteria

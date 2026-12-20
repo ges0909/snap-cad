@@ -1,8 +1,8 @@
-# Project Specification: Snapline CAD (`snapline`)
+# Project Specification: SnapCAD (`snapcad`)
 
 ## 1. Vision & Core Principles
 
-**Snapline CAD** is a fast, direct 2D CAD drafting tool whose interaction model follows the product guides in `docs/guides/`, available in English and German.
+**SnapCAD** is a fast, direct 2D CAD drafting tool whose interaction model follows the product guides in `docs/guides/`, available in English and German.
 
 - **Model Space:** Coordinates and dimensions always represent real drawing units at 1:1. Zoom and pan affect only the viewport; model space is unbounded.
 - **Target Platforms:** Primary: portable **Web / PWA**. Secondary (future): **VS Code Extension** (Custom Webview Editor) sharing core, canvas, and UI code.
@@ -27,7 +27,7 @@
   - Svelte UI (`App.svelte`): toolbar, layer panel, context menus, status bar, and floating **Context Input HUD**.
 
 ```text
-snapline/
+snapcad/
 ├── docs/guides/                # Product guides and reference manuals (English/German)
 ├── public/                     # PWA icons and static assets
 └── src/
@@ -84,7 +84,7 @@ snapline/
 - **Schema Authority:** See `src/core/storage/DocumentSchema.ts` for exact layer, entity (`line`, `circle`, `arc`, `rectangle`, `polyline`), and associative dimension (`linear`, `aligned`, `radial`, `angular`) shapes.
 - **Layers:** `visible: false` hides rendering and snapping; `locked: true` keeps visible and snappable but blocks selection, transforms, and deletion.
 - **Dimensions:** DIN/ISO-style extension lines with gap and overshoot, `45°` ticks, centered measurement text respecting `precision` and canvas theme.
-- **Native Format (`.snapline.json`):** Lossless pretty-printed JSON (`format: "snapline-cad"`, `version: 1`). `Ctrl+S` / `Cmd+S` saves; `Open` is menu-only.
+- **Native Format (`.snap`):** Lossless pretty-printed JSON (`format: "snapcad"`, `version: 1`). `Ctrl+S` / `Cmd+S` saves; `Open` is menu-only.
 - **Interchange (`.dxf`):** Explicit Import/Export only, ASCII **R2000 (`AC1015`)** covering `LINE`, `CIRCLE`, `ARC`, `LWPOLYLINE`, layers, and linear/aligned dimensions.
 
 ---

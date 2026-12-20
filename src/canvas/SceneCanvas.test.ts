@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ArcEntityData, GeometryEntityData, LayerData, LineEntityData, SnaplineDocument } from '../core/storage/DocumentSchema';
+import type { ArcEntityData, GeometryEntityData, LayerData, LineEntityData, SnapCadDocument } from '../core/storage/DocumentSchema';
 import { SceneCanvas } from './SceneCanvas';
 
 vi.stubGlobal('window', { devicePixelRatio: 1 });
@@ -26,9 +26,9 @@ function createLayer(overrides: Partial<LayerData> = {}): LayerData {
   return { id: 'layer1', name: 'Layer 1', color: '#e2e8f0', lineWidth: 1, lineStyle: 'solid', visible: true, locked: false, ...overrides };
 }
 
-function createDocument(entities: GeometryEntityData[], layers: LayerData[] = [createLayer()]): SnaplineDocument {
+function createDocument(entities: GeometryEntityData[], layers: LayerData[] = [createLayer()]): SnapCadDocument {
   return {
-    format: 'snapline-cad', version: 1, units: 'mm', precision: 2,
+    format: 'snapcad', version: 1, units: 'mm', precision: 2,
     activeLayerId: layers[0]!.id, layers, entities, dimensions: [],
   };
 }

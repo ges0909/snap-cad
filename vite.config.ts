@@ -10,8 +10,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'Snapline CAD',
-        short_name: 'Snapline',
+        name: 'SnapCAD',
+        short_name: 'SnapCAD',
         description: 'A direct, precise 2D drafting workspace.',
         theme_color: '#0b0e13',
         background_color: '#0b0e13',

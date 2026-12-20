@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { alignedOffsetDistance, dimensionHitAt, linearOrientationForPlacement, resolveAnchor, resolveDimension } from './DimensionGeometry';
-import type { GeometryEntityData, SnaplineDocument } from '../storage/DocumentSchema';
+import type { GeometryEntityData, SnapCadDocument } from '../storage/DocumentSchema';
 
-const document: SnaplineDocument = {
-  format: 'snapline-cad', version: 1, units: 'mm', precision: 2, activeLayerId: 'layer-0',
+const document: SnapCadDocument = {
+  format: 'snapcad', version: 1, units: 'mm', precision: 2, activeLayerId: 'layer-0',
   layers: [{ id: 'layer-0', name: 'Layer 0', color: '#000000', lineWidth: 1, lineStyle: 'solid', visible: true, locked: false }],
   entities: [
     { id: 'line-a', type: 'line', layerId: 'layer-0', start: { x: 0, y: 0 }, end: { x: 3, y: 4 } },

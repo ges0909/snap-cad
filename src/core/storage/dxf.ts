@@ -1,4 +1,4 @@
-import type { AlignedDimensionData, DimensionEntityData, GeometryEntityData, LayerData, Point2D, SnaplineDocument } from './DocumentSchema';
+import type { AlignedDimensionData, DimensionEntityData, GeometryEntityData, LayerData, Point2D, SnapCadDocument } from './DocumentSchema';
 import { createDefaultLayer } from '../layers/LayerManager';
 import { alignedOffsetDistance, resolveAnchor, resolveDimension } from '../entities/DimensionGeometry';
 import { validateDocument } from './serialization';
@@ -20,7 +20,7 @@ function fromDxfLineStyle(value: string): LayerData['lineStyle'] {
   return value === 'DASHED' ? 'dashed' : value === 'CENTER' ? 'center' : value === 'HIDDEN' ? 'hidden' : 'solid';
 }
 
-export function exportDxf(document: SnaplineDocument): string {
+export function exportDxf(document: SnapCadDocument): string {
   const lines: string[] = ['0', 'SECTION', '2', 'HEADER', '9', '$ACADVER', '1', 'AC1015', '9', '$INSUNITS', '70', document.units === 'inch' ? '1' : '4', '0', 'ENDSEC', '0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '70', String(document.layers.length)];
   for (const layer of document.layers) {
     const trueColor = colorToTrueColor(layer.color);
@@ -62,7 +62,7 @@ export function exportDxf(document: SnaplineDocument): string {
   return `${lines.join('\n')}\n`;
 }
 
-export function importDxf(contents: string): SnaplineDocument {
+export function importDxf(contents: string): SnapCadDocument {
   const raw = contents.replace(/\r/g, '').split('\n');
   const pairs: Pair[] = [];
   for (let index = 0; index + 1 < raw.length; index += 2) {
@@ -158,7 +158,7 @@ export function importDxf(contents: string): SnaplineDocument {
     }
   }
   const fallbackLayer = layers[0] ?? createDefaultLayer();
-  const document: SnaplineDocument = { format: 'snapline-cad', version: 1, units, precision: 2, activeLayerId: fallbackLayer.id, layers, entities, dimensions };
+  const document: SnapCadDocument = { format: 'snapcad', version: 1, units, precision: 2, activeLayerId: fallbackLayer.id, layers, entities, dimensions };
   validateDocument(document);
   return document;
 }

@@ -1,6 +1,6 @@
-# Task: Migrate Snapline CAD from Tauri v2 to a Portable Web & PWA Architecture
+# Task: Migrate SnapCAD from Tauri v2 to a Portable Web & PWA Architecture
 
-We are migrating **Snapline CAD** away from Tauri v2 toward a pure, portable **Web & Progressive Web App (PWA)** architecture that also remains cleanly prepared for a future **VS Code Custom Editor Extension**.
+We are migrating **SnapCAD** away from Tauri v2 toward a pure, portable **Web & Progressive Web App (PWA)** architecture that also remains cleanly prepared for a future **VS Code Custom Editor Extension**.
 
 Please execute the following refactoring steps systematically and verify everything with `npm run check`, `npm test -- --run`, and `npm run build`.
 
@@ -20,10 +20,10 @@ Please execute the following refactoring steps systematically and verify everyth
 Update `src/adapters/BrowserStorage.ts` (implementing `FileStorageProvider`) to support both modern desktop browsers and fallback browsers seamlessly:
 
 - **Chromium Browsers (`'showOpenFilePicker' in window` / `'showSaveFilePicker' in window`):**
-  - Implement native file opening and saving via the **File System Access API** for `.snapline.json` and `.dxf` files.
+  - Implement native file opening and saving via the **File System Access API** for `.snap` and `.dxf` files.
   - Retain the active `FileSystemFileHandle` in memory for the current document so subsequent saves (`Ctrl+S` / `Cmd+S`) overwrite the file directly without re-opening a file picker dialog. Provide a "Save As" flow that always prompts for a new handle.
 - **Firefox / Safari / Mobile Fallback:**
-  - Automatically fall back to `<input type="file" accept=".snapline.json,.json,.dxf">` for opening files and programmatic `<a download="...">` Blob downloads for saving when the File System Access API is unavailable.
+  - Automatically fall back to `<input type="file" accept=".snap,.json,.dxf">` for opening files and programmatic `<a download="...">` Blob downloads for saving when the File System Access API is unavailable.
 - Ensure keyboard shortcuts (`Ctrl+S` / `Cmd+S`) call `event.preventDefault()` so the browser's native "Save Page As" dialog never interferes.
 
 ## 3. Configure Progressive Web App (PWA) & VS Code Readiness
@@ -31,7 +31,7 @@ Update `src/adapters/BrowserStorage.ts` (implementing `FileStorageProvider`) to 
 - Install `vite-plugin-pwa` as a devDependency.
 - Update `vite.config.ts`:
   - Set `base: './'` so all built assets use relative paths (critical for future embedding in a VS Code Extension Webview as well as flexible static hosting).
-  - Configure `VitePWA` with `registerType: 'autoUpdate'`, offline precaching for all static assets (`js`, `css`, `html`, `svg`, `png`, `woff2`), and a clean Web App Manifest (`name: "Snapline CAD"`, `short_name: "Snapline"`, `display: "standalone"`, `start_url: "./"`, `scope: "./"`).
+  - Configure `VitePWA` with `registerType: 'autoUpdate'`, offline precaching for all static assets (`js`, `css`, `html`, `svg`, `png`, `woff2`), and a clean Web App Manifest (`name: "SnapCAD"`, `short_name: "SnapCAD"`, `display: "standalone"`, `start_url: "./"`, `scope: "./"`).
 - Add minimal placeholder app icons in `public/` (e.g., `pwa-192x192.png`, `pwa-512x512.png`, `favicon.svg`) and link them properly in `index.html` and the manifest so PWA installability passes browser audits.
 - Audit `src/ui/` and `src/core/` to ensure settings/preferences (like locale `en`/`de`) are encapsulated cleanly (e.g., safe storage wrapper with in-memory fallback) rather than scattered raw `localStorage` calls, keeping Webview compatibility intact.
 

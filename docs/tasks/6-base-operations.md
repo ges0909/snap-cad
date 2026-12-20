@@ -2,7 +2,7 @@
 
 ## Context & Goal
 
-**Snapline CAD** is inspired by the interaction model and drafting workflow of **DraftBoard CAD** (predictive Drafting Assistant, control-point editing, seamless mouse + numeric precision input).
+**SnapCAD** is inspired by the interaction model and drafting workflow of **DraftBoard CAD** (predictive Drafting Assistant, control-point editing, seamless mouse + numeric precision input).
 
 We want to ensure all core object operations from DraftBoard are available, consistent, and cleanly integrated across `src/core/`, `src/canvas/`, and `src/ui/`:
 
@@ -51,7 +51,7 @@ Every transformation tool must work interactively with **Drafting Assistant snap
 ### 4. Structure, Z-Order & Object Properties
 
 - **Group / Ungroup (`Ctrl+G` / `Ctrl+Shift+G`):** Ensure grouped entities transform, select, and copy as a cohesive unit while allowing ungroup back to individual entities.
-- **Z-Order (`bringToFront`, `sendToBack`):** Reorder entity draw order in the document scene (accessible via context menu / toolbar) and persist order in `.snapline.json`.
+- **Z-Order (`bringToFront`, `sendToBack`):** Reorder entity draw order in the document scene (accessible via context menu / toolbar) and persist order in `.snap`.
 - **Properties Editing:** Allow inspecting and editing numeric properties of selected entities (e.g., line length/angle, circle radius/diameter, layer assignment, line style/weight) with associative dimension updates.
 
 ### 5. UI, Icons (`Icon.svelte`), Undo/Redo & Localization
@@ -68,7 +68,7 @@ Every transformation tool must work interactively with **Drafting Assistant snap
 - [x] Phase 1 audit report clearly maps existing vs. missing DraftBoard operations.
 - [x] All geometric transformations (Move, Copy, Rotate, Mirror, Scale) work with both Drafting Assistant snapping and numeric HUD input.
 - [ ] Edge/topology tools (Trim, Extend, Corner Trim, Split, Fillet, Chamfer) handle geometric intersections accurately in `src/core/math/` with unit tests.
-- [ ] Z-Order (Bring to Front / Send to Back), Grouping, Control-Point dragging, and Property editing work reliably and persist in `.snapline.json`.
+- [ ] Z-Order (Bring to Front / Send to Back), Grouping, Control-Point dragging, and Property editing work reliably and persist in `.snap`.
 - [ ] All operations integrate cleanly with Undo/Redo and update associative dimensions.
 - [ ] `npm run check`, `npm test -- --run`, and `npm run build` pass without errors.
 - [ ] Follow `.agents/skills/conventional-commit-messages` if creating commits.

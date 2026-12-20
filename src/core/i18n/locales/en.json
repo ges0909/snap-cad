@@ -1,11 +1,10 @@
 {
   "app": {
-    "name": "Snapline CAD",
+    "name": "SnapCAD",
     "untitled": "Untitled Drawing",
     "description": "A direct, precise 2D drafting workspace."
   },
   "canvas": {
-    "nothingSelected": "Nothing selected",
     "dimension": "Dimension",
     "drawingTools": "Drawing tools",
     "drawingCanvas": "CAD drawing canvas",
@@ -79,7 +78,6 @@
     "invalid": "Invalid values or path."
   },
   "hints": {
-    "select": "Click entity to select, or drag window",
     "lineStart": "Click start point or type coordinates",
     "lineNext": "Click next point, or enter Length / Angle (Tab)",
     "rectStart": "Click first corner",
@@ -170,7 +168,6 @@
     "sendToBack": "Send backward",
     "fill": "Fill",
     "hatch": "Hatch…",
-    "selected": "objects selected",
     "fit": "Fit"
   },
   "status": {

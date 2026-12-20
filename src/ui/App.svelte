@@ -4,7 +4,7 @@
   import { bringToFront, sendToBack } from '../core/entities/zorder';
   import { boundaryLoop, getHatchPattern, HATCH_PATTERNS } from '../core/entities/hatch';
   import type { HatchEntityData } from '../core/storage/DocumentSchema';
-  import type { SnaplineDocument, LineStyle } from '../core/storage/DocumentSchema';
+  import type { SnapCadDocument, LineStyle } from '../core/storage/DocumentSchema';
   import { SceneCanvas } from '../canvas/SceneCanvas';
   import { OverlayCanvas } from '../canvas/OverlayCanvas';
   import { SnapEngine } from '../core/assistant/SnapEngine';
@@ -34,7 +34,6 @@
   let overlayElement: HTMLCanvasElement;
   let scene: SceneCanvas;
   let overlay: OverlayCanvas;
-  let selection = $state(tr('canvas.nothingSelected'));
   let selectedEntityIds = $state<string[]>([]);
   let selectedGroup = $state(false);
   let zoomPercent = $state('100%');
@@ -132,7 +131,7 @@
   let opPathStep = $state(10);
   let opRotateToPath = $state(false);
   let contextMenu = $state<{ x: number; y: number; target: 'canvas' | 'entity' } | null>(null);
-  let layersOpen = $state(true);
+  let layersOpen = $state(false);
   let editingLayerId = $state<string | null>(null);
   let layerNameDraft = $state('');
   let layerNameInput = $state<HTMLInputElement>();
@@ -166,7 +165,7 @@
     syncHistoryButtons();
     isDirty = true;
   }
-  function replaceDrawing(next: SnaplineDocument, resetHistory = false) {
+  function replaceDrawing(next: SnapCadDocument, resetHistory = false) {
     drawing = next;
     transformBasePoint = null;
     gripDrag = null;
@@ -174,7 +173,6 @@
     chainEntityIds = [];
     selectedEntityIds = [];
     selectedGroup = false;
-    selection = tr('canvas.nothingSelected');
     selectedPoints = [];
     pointsDrag = null;
     selectedDimensionIds = [];
@@ -208,7 +206,6 @@
     scene.clearSelection();
     selectedEntityIds = [];
     selectedGroup = false;
-    selection = tr('canvas.nothingSelected');
     transformBasePoint = null;
     gripDrag = null;
     lastCreatedEntity = null;
@@ -487,21 +484,6 @@
       return !!dimension && !!layer?.visible && !layer.locked && (dimension.lineStyle ?? layer.lineStyle) !== 'hidden';
     });
     selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
-    const selected = selectedEntityIds.length === 1
-      ? drawing.entities.find(candidate => candidate.id === selectedEntityIds[0])
-      : undefined;
-    const selectedDimension = selectedEntityIds.length === 0 && selectedDimensionIds.length === 1
-      ? drawing.dimensions.find(candidate => candidate.id === selectedDimensionIds[0])
-      : undefined;
-    selection = selectedEntityIds.length > 1
-      ? `${selectedEntityIds.length} ${tr('menu.selected')}`
-      : selected
-        ? `${entityLabel(selected.type)} · ${selected.id}`
-        : selectedDimension
-          ? `${tr('canvas.dimension')} · ${selectedDimension.id}`
-          : selectedDimensionIds.length > 1
-            ? `${selectedDimensionIds.length} ${tr('menu.selected')}`
-            : tr('canvas.nothingSelected');
   }
 
   function selectAllEntities() {
@@ -546,7 +528,6 @@
       scene.setDocument(drawing);
     }
     selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
-    selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : `${entityLabel(selected[0]!.type)} · ${selectedEntityIds[0]}`;
     syncSelectionFromScene();
     clearTransformState();
   }
@@ -570,7 +551,6 @@
       scene.setDocument(drawing);
     }
     selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
-    selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : `${entityLabel(selected[0]!.type)} · ${selectedEntityIds[0]}`;
     syncSelectionFromScene();
     clearTransformState();
   }
@@ -616,6 +596,47 @@
     if (activeTool === 'scale') return transformBasePoint ? ['factor'] : [];
     if (isDrawingTool(activeTool) && !toolMachine.isActive) return ['x', 'y'];
     return toolMachine.inputFields;
+  }
+
+  let statusFields = $derived.by(() => {
+    // toolMachine is not reactive; operationActive drives drawing-field changes.
+    void operationActive;
+    if (isDimensionTool(activeTool)) return dimensionDistanceReady() ? ['distance'] : [];
+    return activeInputFields();
+  });
+
+  function liveStatusValue(field: string): number | undefined {
+    if (field === 'x' || field === 'y') {
+      const base = activeTool === 'move' || activeTool === 'copy' ? transformBasePoint : null;
+      return base ? cursorPosition[field] - base[field] : cursorPosition[field];
+    }
+    const anchor = toolMachine.activeAnchor;
+    if (!anchor || isDimensionTool(activeTool)) return undefined;
+    const dx = cursorPosition.x - anchor.x;
+    const dy = cursorPosition.y - anchor.y;
+    const length = Math.hypot(dx, dy);
+    if ((activeTool === 'line' || activeTool === 'polyline') && field === 'length') return length;
+    if ((activeTool === 'line' || activeTool === 'polyline') && field === 'angle') return Math.atan2(dy, dx) * 180 / Math.PI;
+    if (activeTool === 'rectangle' && field === 'width') return Math.abs(dx);
+    if (activeTool === 'rectangle' && field === 'height') return Math.abs(dy);
+    if ((activeTool === 'circle' || activeTool === 'arc') && field === 'radius') return length;
+    if (activeTool === 'circle' && field === 'diameter') return length * 2;
+    return undefined;
+  }
+
+  function statusFieldValue(field: string): string {
+    const draft = hudValues[field];
+    if (draft !== undefined) return draft;
+    const value = liveStatusValue(field);
+    return value === undefined ? '' : value.toFixed(drawing.precision);
+  }
+
+  function contextMessage(): string | null {
+    if (isDimensionTool(activeTool)) return tr(dimensionHintKey());
+    if (activeTool === 'trim') return tr(trimRelimit ? 'hints.relimit' : 'hints.trim');
+    if (isDrawingTool(activeTool)) return tr(drawingHintKey());
+    if (isTransformTool(activeTool)) return tr(`hints.${activeTool}` as TranslationKey);
+    return null;
   }
 
   function selectionGrips() {
@@ -796,7 +817,6 @@
     selectedDimensionIds = [];
     selectedPoints = [];
     selectedGroup = false;
-    selection = tr('canvas.nothingSelected');
   }
 
   function showCanvasContextMenu(event: MouseEvent) {
@@ -811,7 +831,6 @@
       selectedPoints = [];
     }
     selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
-    selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : hit ? `${entityLabel(hit.type)} · ${hit.id}` : selectedEntityIds.length === 0 ? tr('canvas.nothingSelected') : selection;
     const bounds = sceneElement.parentElement!.getBoundingClientRect();
     const menuHeight = hit ? 560 : selectedEntityIds.length > 0 ? 900 : 450;
     contextMenu = {
@@ -953,12 +972,6 @@
     locale = next;
     setLocale(next);
     clearStatusMessage();
-    if (selectedEntityIds.length === 0) selection = tr('canvas.nothingSelected');
-    else if (selectedEntityIds.length > 1) selection = `${selectedEntityIds.length} ${tr('menu.selected')}`;
-    else {
-      const selected = drawing.entities.find(entity => entity.id === selectedEntityIds[0]);
-      if (selected) selection = `${entityLabel(selected.type)} · ${selected.id}`;
-    }
   }
 
   function makeDimensionAnchor(point: { x: number; y: number }, snap: import('../core/assistant/SnapTypes').SnapResult | null) {
@@ -1090,17 +1103,18 @@
     }
     operationActive = toolMachine.isActive;
     hudValues = {};
-    selection = `${entityLabel(entity.type)} · ${entity.id}`;
   }
 
   function commitHud(copyModifier = false) {
     if (isDimensionTool(activeTool)) { commitDimensionDistance(); return; }
     const input: ExactInput & { x?: number; y?: number; factor?: number } = {};
-    for (const [field, value] of Object.entries(hudValues)) {
-      if (value.trim() === '') continue;
-      const number = evaluateExpression(value, drawing.units);
-      if (number === null) { setStatusMessage(tr('statusMessage.invalidInput')); return; }
-      if (field === 'x' || field === 'y' || field === 'length' || field === 'distance' || field === 'angle' || field === 'width' || field === 'height' || field === 'radius' || field === 'diameter' || field === 'factor') input[field] = number;
+    for (const field of statusFields) {
+      const draft = hudValues[field];
+      if (draft !== undefined && draft.trim() === '') continue;
+      const value = draft === undefined ? liveStatusValue(field) : evaluateExpression(draft, drawing.units);
+      if (value === undefined) continue;
+      if (value === null || !Number.isFinite(value)) { setStatusMessage(tr('statusMessage.invalidInput')); return; }
+      if (field === 'x' || field === 'y' || field === 'length' || field === 'distance' || field === 'angle' || field === 'width' || field === 'height' || field === 'radius' || field === 'diameter' || field === 'factor') input[field] = value;
     }
     if ((activeTool === 'move' || activeTool === 'copy') && !transformBasePoint) return;
     if ((activeTool === 'move' || activeTool === 'copy') && transformBasePoint) {
@@ -1207,7 +1221,6 @@
     overlay.clear();
     selectedEntityIds = [];
     selectedGroup = false;
-    selection = tr('canvas.nothingSelected');
     assistant.reset();
     clearStatusMessage();
     fileMenuOpen = false;
@@ -1215,8 +1228,8 @@
 
   async function saveDrawing(saveAs = false) {
     try {
-      const result = await storage.saveFile(serializeDocument(drawing), currentName ?? 'untitled.snapline.json',
-        [{ name: 'Snapline Drawing', extensions: ['snapline.json'] }], saveAs ? undefined : currentPath);
+      const result = await storage.saveFile(serializeDocument(drawing), currentName ?? 'untitled.snap',
+        [{ name: 'SnapCAD Drawing', extensions: ['snap'] }], saveAs ? undefined : currentPath);
       if (result) {
         if (saveAs || !currentPath) currentName = result.name;
         if (result.confirmed && result.path) {
@@ -1233,7 +1246,7 @@
 
   async function openDrawing() {
     try {
-      const result = await storage.openFile([{ name: 'Snapline Drawing', extensions: ['snapline.json', 'json'] }]);
+      const result = await storage.openFile([{ name: 'SnapCAD Drawing', extensions: ['snap', 'json'] }]);
       if (!result) return;
       const opened = parseDocument(result.content);
       if (!confirmDiscardChanges()) return;
@@ -1371,12 +1384,12 @@
     gridOriginY = origin.y;
   }
 
-  let drawing = $state<SnaplineDocument>(createEmptyDocument({ geometry: tr('layers.drawingName'), dimensions: tr('layers.dimensionsName') }));
+  let drawing = $state<SnapCadDocument>(createEmptyDocument({ geometry: tr('layers.drawingName'), dimensions: tr('layers.dimensionsName') }));
 
-  let cachedSnapSource: SnaplineDocument['entities'] | null = null;
+  let cachedSnapSource: SnapCadDocument['entities'] | null = null;
   let cachedLayerVisibility = '';
   let cachedSnapMaskKey = '';
-  let cachedSnapEntities: SnaplineDocument['entities'] = [];
+  let cachedSnapEntities: SnapCadDocument['entities'] = [];
   function visibleSnapEntities() {
     const visibility = drawing.layers.map(layer => `${layer.id}:${layer.visible}:${layer.color}`).join('|');
     const maskKey = selectionMaskActive ? JSON.stringify([maskTypes, maskLayers, maskColors]) : '';
@@ -1552,10 +1565,9 @@
       }
       if (event.button === 0 && isTransformTool(activeTool)) {
         if (activeTool === 'move' && event.shiftKey && !transformBasePoint) {
-          const hit = scene.selectAt(cursor, true);
+          scene.selectAt(cursor, true);
           selectedEntityIds = scene.getSelectedIds();
           selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
-          selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : hit ? `${entityLabel(hit.type)} · ${hit.id}` : selectedEntityIds.length === 0 ? tr('canvas.nothingSelected') : selection;
           activePointer = null;
           return;
         }
@@ -1775,7 +1787,6 @@
             selectedPoints = [];
             selectedDimensionIds = [dimensionId];
             selectedGroup = false;
-            selection = `${tr('canvas.dimension')} · ${dimensionId}`;
             const dimension = drawing.dimensions.find(candidate => candidate.id === dimensionId);
             dimensionTextDraft = dimension?.textOverride ?? '#';
             dimTolUpperDraft = dimension?.toleranceUpper?.toString() ?? '';
@@ -1785,7 +1796,6 @@
             selectedEntityIds = scene.getSelectedIds();
             selectedPoints = moved && pointerStartScreen ? pointsInRectangle(pointerStartScreen, screen, additive) : [];
             selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
-            selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : hit ? `${entityLabel(hit.type)} · ${hit.id}` : tr('canvas.nothingSelected');
           }
         } else if (!moved && activeTool === 'trim') {
           const hit = scene.selectAt(screen);
@@ -1805,7 +1815,6 @@
               scene.clearSelection();
               selectedEntityIds = [];
               selectedGroup = false;
-              selection = tr('canvas.nothingSelected');
               scene.setDocument(drawing);
               assistant.clearWakePoints();
             } else if (!relimit && hit.type === 'line') {
@@ -2109,7 +2118,7 @@
         const primary = fields[0];
         if (primary) {
           hudFieldIndex = 0;
-          hudValues[activeInputFields()[0]!] = event.key;
+          hudValues[statusFields[0]!] = event.key;
           primary.value = event.key;
           primary.focus();
         }
@@ -2173,8 +2182,8 @@
 
 <main class={`workspace ${layersOpen ? 'layers-open' : ''}`} data-font-size={fontSize}>
   <header class="topbar">
-    <div class="brand"><span class="brand-mark">S</span><strong>Snapline</strong><span class="edition">CAD</span></div>
-    <div class="file-menu-wrap"><button class={{ 'menu-trigger': true, open: fileMenuOpen }} aria-expanded={fileMenuOpen} onclick={() => fileMenuOpen = !fileMenuOpen}><ToolIcon name="fileMenu" /><span>{tr('menu.file')}</span><span class="menu-chevron" aria-hidden="true">⌄</span></button>
+    <div class="brand"><span class="brand-mark">S</span><strong>SnapCAD</strong></div>
+    <div class="file-menu-wrap"><button class={{ 'menu-trigger': true, open: fileMenuOpen }} aria-label={tr('menu.file')} title={tr('menu.file')} aria-expanded={fileMenuOpen} onclick={() => fileMenuOpen = !fileMenuOpen}><ToolIcon name="fileMenu" /><span class="menu-chevron" aria-hidden="true">⌄</span></button>
       {#if fileMenuOpen}<div class="file-menu" role="menu" tabindex="-1">
         <button role="menuitem" onclick={newDrawing}><ToolIcon name="newFile" /><span>{tr('menu.new')}</span></button>
         <button role="menuitem" onclick={openDrawing}><ToolIcon name="openFile" /><span>{tr('menu.open')}</span></button>
@@ -2186,7 +2195,8 @@
         <button role="menuitem" onclick={exportDrawingDxf}><ToolIcon name="exportFile" /><span>{tr('menu.exportDxf')}</span></button>
       </div>{/if}
     </div>
-    <div class="help-menu-wrap"><button class={{ 'menu-trigger': true, open: helpMenuOpen }} aria-expanded={helpMenuOpen} onclick={() => helpMenuOpen = !helpMenuOpen}><ToolIcon name="help" /><span>{tr('menu.help')}</span><span class="menu-chevron" aria-hidden="true">⌄</span></button>
+    <button class={{ 'menu-trigger': true, open: settingsOpen }} aria-label={tr('settings.title')} title={tr('settings.title')} aria-expanded={settingsOpen} onclick={() => settingsOpen = !settingsOpen}><ToolIcon name="settings" /></button>
+    <div class="help-menu-wrap"><button class={{ 'menu-trigger': true, open: helpMenuOpen }} aria-label={tr('menu.help')} title={tr('menu.help')} aria-expanded={helpMenuOpen} onclick={() => helpMenuOpen = !helpMenuOpen}><ToolIcon name="help" /><span class="menu-chevron" aria-hidden="true">⌄</span></button>
       {#if helpMenuOpen}<div class="help-menu" role="menu" tabindex="-1">
         <button role="menuitem" onclick={openKeyboardShortcuts}><span>{tr('menu.keyboardShortcuts')}</span></button>
       </div>{/if}
@@ -2219,7 +2229,9 @@
       <canvas bind:this={sceneElement} class={activeTool === 'select' ? (selectHoverMove ? 'scene select-mode move-cursor' : 'scene select-mode') : 'scene'} aria-label={tr('canvas.drawingCanvas')}></canvas>
       <canvas bind:this={overlayElement} class="overlay" aria-hidden="true"></canvas>
     </div>
-    <div class="canvas-label"><span class="live-dot"></span>{selection}</div>
+    {#if contextMessage()}
+      <div class="canvas-message" role="status">{contextMessage()}</div>
+    {/if}
     {#if contextMenu}
       <div class="canvas-context-menu" role="menu" tabindex="-1" style={`left:${contextMenu.x}px;top:${contextMenu.y}px`} onpointerdown={(event) => event.stopPropagation()}>
         {#if contextMenu.target === 'canvas'}
@@ -2270,7 +2282,7 @@
         {/if}
       </div>
     {/if}
-    <div class="view-controls"><button aria-label={tr('canvas.zoomOut')} onclick={() => zoomBy(1 / 1.2)}>−</button><button aria-label={tr('canvas.zoomIn')} onclick={() => zoomBy(1.2)}>+</button><span class="control-divider"></span><button title={tr('menu.fit')} onclick={fitDrawing}>{tr('menu.fit')}</button></div>
+    <div class="view-controls"><button aria-label={tr('canvas.zoomOut')} title={tr('canvas.zoomOut')} onclick={() => zoomBy(1 / 1.2)}>−</button><button aria-label={tr('canvas.zoomIn')} title={tr('canvas.zoomIn')} onclick={() => zoomBy(1.2)}>+</button><span class="control-divider"></span><button title={tr('menu.fit')} onclick={fitDrawing}>{tr('menu.fit')}</button></div>
     {#if activeTool === 'select' && selectedDimensionIds.length === 1}
       <div class="context-hud" role="group" aria-label={tr('canvas.dimension')}>
         <label class="hud-field"><span>{tr('hud.text')}</span><input type="text" autocomplete="off" bind:value={dimensionTextDraft} aria-label={tr('hud.text')} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); applyDimensionText(); } }} /></label>
@@ -2280,7 +2292,7 @@
         <span class="hud-shortcut"># = {tr('hud.associative')}</span>
       </div>
     {/if}
-    {#if operationActive || isDimensionTool(activeTool) || isDrawingTool(activeTool) || activeTool === 'trim' || (activeTool === 'select' && selectedDimensionIds.length !== 1) || activeTool === 'move' || activeTool === 'copy' || activeTool === 'rotate' || activeTool === 'mirror' || activeTool === 'scale'}
+    {#if isDimensionTool(activeTool) || activeTool === 'trim' || activeTool === 'arc'}
       <div class="context-hud" role="group" aria-label={tr(`tools.${activeTool}` as 'tools.line')}>
         {#if isDimensionTool(activeTool)}
           <div class="hud-modes">
@@ -2294,31 +2306,19 @@
               <button class={dimensionRadialMode === 'diameter' ? 'hud-mode active' : 'hud-mode'} aria-pressed={dimensionRadialMode === 'diameter'} onclick={() => dimensionRadialMode = 'diameter'}>Ø</button>
             </div>
           {/if}
-          <span class="hud-hint">{tr(dimensionHintKey())}</span>
-          {#if dimensionDistanceReady()}
-            <label class="hud-field"><span>{tr('hud.distance')}</span><input type="text" inputmode="decimal" autocomplete="off" placeholder="—" bind:value={hudValues.distance} aria-label={tr('hud.distance')} /></label>
-          {/if}
         {:else}
           {#if activeTool === 'trim'}
-            <span class="hud-hint">{tr(trimRelimit ? 'hints.relimit' : 'hints.trim')}</span>
             <div class="hud-modes">
               <button class={!trimRelimit ? 'hud-mode active' : 'hud-mode'} aria-pressed={!trimRelimit} onclick={() => trimRelimit = false}>{tr('tools.trim')}</button>
               <button class={trimRelimit ? 'hud-mode active' : 'hud-mode'} aria-pressed={trimRelimit} onclick={() => trimRelimit = true}>{tr('tools.relimit')}</button>
             </div>
           {/if}
-          {#if isDrawingTool(activeTool)}<span class="hud-hint">{tr(drawingHintKey())}</span>{/if}
-          {#if activeTool === 'select'}<span class="hud-hint">{tr('hints.select')}</span>{/if}
           {#if activeTool === 'arc'}
             <div class="hud-modes">
               <button class={arcCounterClockwise ? 'hud-mode active' : 'hud-mode'} aria-pressed={arcCounterClockwise} onclick={() => setArcDirection(true)}>{tr('hud.ccw')}</button>
               <button class={!arcCounterClockwise ? 'hud-mode active' : 'hud-mode'} aria-pressed={!arcCounterClockwise} onclick={() => setArcDirection(false)}>{tr('hud.cw')}</button>
             </div>
           {/if}
-          {#if isTransformTool(activeTool)}<span class="hud-hint">{tr(`hints.${activeTool}` as TranslationKey)}</span>{/if}
-          {#each activeInputFields() as field, index}
-            <label class="hud-field"><span>{tr(`hud.${field}` as 'hud.length')}</span><input type="text" inputmode="decimal" autocomplete="off" placeholder="—" bind:value={hudValues[field]} aria-label={tr(`hud.${field}` as 'hud.length')} onfocus={() => hudFieldIndex = index} /></label>
-          {/each}
-          {#if activeInputFields().length > 0}<span class="hud-shortcut">{tr('hud.legend')}</span>{/if}
         {/if}
       </div>
     {/if}
@@ -2369,7 +2369,15 @@
   {/if}
   <footer class="statusbar">
     <div class="status-left"><span class="coordinate">X&nbsp; {cursorPosition.x.toFixed(drawing.precision)}</span><span class="coordinate">Y&nbsp; {cursorPosition.y.toFixed(drawing.precision)}</span><span class="units">{drawing.units.toUpperCase()}</span>{#if statusMessage}<span class="status-message">{statusMessage}</span>{/if}</div>
-    <div class="status-right"><select class="status-layer-select" aria-label={tr('layers.title')} value={drawing.activeLayerId} onchange={(event) => setActiveLayer(event.currentTarget.value)}>{#each drawing.layers as layer (layer.id)}<option value={layer.id} disabled={layer.locked || !layer.visible}>{layer.name}</option>{/each}</select><button class={gridEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={gridEnabled} onclick={() => gridEnabled = !gridEnabled}>{tr('status.grid')}</button><button class={snapEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={snapEnabled} onclick={() => { snapEnabled = !snapEnabled; if (!snapEnabled) overlay.clear(); }}>{tr('status.snap')}</button><button class={snapModesOpen ? 'status-toggle snap-settings-trigger on' : 'status-toggle snap-settings-trigger'} aria-label={tr('status.snapSettings')} title={tr('status.snapSettings')} aria-expanded={snapModesOpen} onclick={() => snapModesOpen = !snapModesOpen}><ToolIcon name="snap" /><span>⌄</span></button><button class={settingsOpen ? 'status-toggle on' : 'status-toggle'} aria-label={tr('settings.title')} title={tr('settings.title')} aria-expanded={settingsOpen} onclick={() => settingsOpen = !settingsOpen}><ToolIcon name="settings" /></button><span class="zoom-readout">{zoomPercent}</span></div>
+    {#if statusFields.length > 0}
+      <div class="status-inputs" role="group" aria-label={tr(`tools.${activeTool}` as 'tools.line')}>
+        {#each statusFields as field, index}
+          <label class="hud-field"><span>{tr(`hud.${field}` as 'hud.length')}</span><input type="text" inputmode="decimal" autocomplete="off" placeholder="—" value={statusFieldValue(field)} oninput={(event) => hudValues[field] = event.currentTarget.value} aria-label={tr(`hud.${field}` as 'hud.length')} onfocus={() => hudFieldIndex = index} /></label>
+        {/each}
+        <span class="hud-shortcut">{tr('hud.legend')}</span>
+      </div>
+    {/if}
+    <div class="status-right"><select class="status-layer-select" aria-label={tr('layers.title')} value={drawing.activeLayerId} onchange={(event) => setActiveLayer(event.currentTarget.value)}>{#each drawing.layers as layer (layer.id)}<option value={layer.id} disabled={layer.locked || !layer.visible}>{layer.name}</option>{/each}</select><button class={gridEnabled ? 'status-toggle on' : 'status-toggle'} aria-label={tr('status.grid')} title={tr('status.grid')} aria-pressed={gridEnabled} onclick={() => gridEnabled = !gridEnabled}>{tr('status.grid')}</button><button class={snapEnabled ? 'status-toggle on' : 'status-toggle'} aria-label={tr('status.snap')} title={tr('status.snap')} aria-pressed={snapEnabled} onclick={() => { snapEnabled = !snapEnabled; if (!snapEnabled) overlay.clear(); }}>{tr('status.snap')}</button><button class={snapModesOpen ? 'status-toggle snap-settings-trigger on' : 'status-toggle snap-settings-trigger'} aria-label={tr('status.snapSettings')} title={tr('status.snapSettings')} aria-expanded={snapModesOpen} onclick={() => snapModesOpen = !snapModesOpen}><ToolIcon name="snap" /><span>⌄</span></button><span class="zoom-readout">{zoomPercent}</span></div>
     {#if snapModesOpen}
       <div class="snap-settings" role="group" aria-label={tr('status.snapSettings')}>
         <strong>{tr('status.snapSettings')}</strong>
@@ -2388,7 +2396,7 @@
   <dialog class="keyboard-dialog" bind:this={hatchDialog} aria-labelledby="hatch-dialog-title">
     <div class="keyboard-dialog-heading">
       <h2 id="hatch-dialog-title">{tr('hatch.title')}</h2>
-      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} onclick={() => hatchDialog.close()}>×</button>
+      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} title={tr('shortcuts.close')} onclick={() => hatchDialog.close()}>×</button>
     </div>
     <div class="shortcut-grid">
       <span>{tr('hatch.pattern')}</span>
@@ -2406,7 +2414,7 @@
   <dialog class="keyboard-dialog shortcuts-dialog" bind:this={keyboardDialog} aria-labelledby="keyboard-shortcuts-title">
     <div class="keyboard-dialog-heading">
       <h2 id="keyboard-shortcuts-title">{tr('shortcuts.title')}</h2>
-      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} onclick={() => keyboardDialog.close()}>×</button>
+      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} title={tr('shortcuts.close')} onclick={() => keyboardDialog.close()}>×</button>
     </div>
     <div class="shortcut-grid shortcut-grid-2col">
       <span>{tr('menu.save')}</span><kbd>Ctrl+S</kbd>
@@ -2453,7 +2461,7 @@
   <dialog class="keyboard-dialog" bind:this={editDialog} aria-labelledby="edit-objects-title">
     <div class="keyboard-dialog-heading">
       <h2 id="edit-objects-title">{tr('menu.editObjects')}</h2>
-      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} onclick={() => editDialog.close()}>×</button>
+      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} title={tr('shortcuts.close')} onclick={() => editDialog.close()}>×</button>
     </div>
     <div class="shortcut-grid">
       <span>{tr('layers.title')}</span>
@@ -2473,7 +2481,7 @@
   <dialog class="keyboard-dialog" bind:this={operationDialog} aria-labelledby="operation-dialog-title">
     <div class="keyboard-dialog-heading">
       <h2 id="operation-dialog-title">{tr(operationTitleKey(operationKind))}</h2>
-      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} onclick={() => operationDialog.close()}>×</button>
+      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} title={tr('shortcuts.close')} onclick={() => operationDialog.close()}>×</button>
     </div>
     <div class="shortcut-grid">
       {#if operationKind === 'linear'}
@@ -2510,7 +2518,7 @@
   <dialog class="keyboard-dialog" bind:this={selectionMaskDialog} aria-labelledby="selection-mask-title">
     <div class="keyboard-dialog-heading">
       <h2 id="selection-mask-title">{tr('shortcuts.selectionMask')}</h2>
-      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} onclick={() => selectionMaskDialog.close()}>×</button>
+      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} title={tr('shortcuts.close')} onclick={() => selectionMaskDialog.close()}>×</button>
     </div>
     <div class="shortcut-grid">
       <span>{tr('shortcuts.maskTypes')}</span>
@@ -2584,7 +2592,7 @@
   .top-actions { display: flex; gap: 7px; margin-left: auto; }
   .file-menu-wrap { position: relative; margin-left: 22px; }
   .help-menu-wrap { position: relative; margin-left: 6px; }
-  .menu-trigger { display: flex; align-items: center; gap: 9px; height: var(--sl-button-height); padding: 0 11px; font-size: var(--sl-font-md); font-weight: 550; }
+  .menu-trigger { display: flex; align-items: center; justify-content: center; gap: 9px; min-width: var(--sl-button-height); height: var(--sl-button-height); padding: 0 11px; font-size: var(--sl-font-md); font-weight: 550; }
   .menu-trigger :global(svg) { width: 18px; height: 18px; }
   .menu-chevron { font-size: var(--sl-font-sm); transition: transform 120ms ease; }
   .menu-trigger.open .menu-chevron { transform: rotate(180deg); }
@@ -2626,7 +2634,6 @@
   .scene.select-mode { cursor: default; }
   .scene.select-mode.move-cursor { cursor: move; }
   .overlay { pointer-events: none; }
-  .canvas-label { position: absolute; bottom: 17px; left: 19px; display: flex; align-items: center; gap: 8px; color: var(--sl-text-muted); font-size: 9px; font-weight: 700; letter-spacing: .1em; pointer-events: none; }
   .canvas-context-menu { position: absolute; z-index: 5; display: grid; min-width: 210px; max-height: calc(100% - 8px); overflow: auto; padding: 5px; font-size: var(--sl-menu-font-size); }
   .canvas-context-menu button { display: flex; align-items: center; gap: 9px; min-height: var(--sl-menu-item-height); padding: 5px 9px; text-align: left; font-size: var(--sl-menu-font-size); }
   .canvas-context-menu button :global(svg) { width: 18px; height: 18px; }
@@ -2652,20 +2659,23 @@
   .layer-properties label input { width: 100%; }
   .layer-properties label.layer-color { align-items: center; text-align: center; }
   .layer-properties label.layer-color input { width: 32px; }
-  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sl-accent); box-shadow: 0 0 9px var(--sl-accent); }
   .view-controls { position: absolute; right: 18px; bottom: 14px; display: flex; align-items: center; gap: 9px; padding: 5px 7px; border: 1px solid var(--sl-border); border-radius: 8px; background: var(--sl-bg-elevated); color: var(--sl-text-muted); font-size: 10px; }
   .view-controls button { min-width: 20px; height: 20px; }
+  .canvas-message { position: absolute; z-index: 3; left: 18px; bottom: 14px; max-width: calc(100% - 190px); padding: 5px 9px; border: 1px solid var(--sl-border); border-radius: 7px; background: var(--sl-overlay-bg); color: var(--sl-text-muted); font-size: var(--sl-font-xs); pointer-events: none; }
   .context-hud { position: absolute; top: 18px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 9px; max-width: calc(100% - 24px); padding: 9px 11px; transform: translateX(-50%); border: 1px solid var(--sl-border); border-radius: 9px; background: var(--sl-overlay-bg); box-shadow: 0 8px 26px var(--sl-shadow); }
   .hud-field { display: grid; gap: 5px; color: var(--sl-text-muted); font-size: 9px; }
-  .hud-hint { align-self: center; color: var(--sl-text-muted); font-size: var(--sl-font-xs); white-space: nowrap; }
   .hud-modes { display: flex; align-items: center; gap: 3px; padding: 2px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-input-bg); }
   .hud-mode { height: 24px; padding: 0 8px; font-size: var(--sl-font-xs); white-space: nowrap; }
   .hud-field input { width: 82px; outline: none; font-family: var(--sl-font-mono); }
   .hud-field input:focus { border-color: var(--sl-accent); box-shadow: 0 0 0 2px var(--sl-accent); }
   .hud-shortcut { padding: 0 2px 7px; color: var(--sl-text-muted); font-size: 9px; white-space: nowrap; }
   .control-divider { width: 1px; height: 14px; background: var(--sl-border); }
-  .statusbar { position: relative; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 13px 0 70px; border-top: 1px solid var(--sl-border); background: var(--sl-bg-secondary); color: var(--sl-text-muted); font-size: var(--sl-font-sm); }
+  .statusbar { position: relative; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 13px 0 70px; border-top: 1px solid var(--sl-border); background: var(--sl-bg-secondary); color: var(--sl-text-muted); font-size: var(--sl-font-sm); }
   .status-left, .status-right { display: flex; align-items: center; }
+  .status-inputs { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+  .status-inputs .hud-field { display: flex; align-items: center; gap: 5px; }
+  .status-inputs .hud-field input { width: 72px; }
+  .status-inputs .hud-shortcut { padding: 0; }
   .status-left { gap: 15px; }
   .status-right { gap: 7px; }
   .coordinate { font-variant-numeric: tabular-nums; }
@@ -2692,6 +2702,7 @@
   :global(.workspace .settings-dialog), :global(.workspace .keyboard-dialog), :global(.workspace .layer-panel), :global(.workspace .snap-settings), :global(.workspace .file-menu), :global(.workspace .help-menu), :global(.workspace .canvas-context-menu) { border: 1px solid var(--sl-border-strong); border-radius: 10px; background: var(--sl-bg-elevated); color: var(--sl-text-primary); box-shadow: 0 16px 50px var(--sl-shadow); }
   :global(.workspace .settings-dialog), :global(.workspace .keyboard-dialog), :global(.workspace .layer-panel), :global(.workspace .snap-settings) { padding: 16px; }
   :global(.workspace button) { font: inherit; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-surface); color: var(--sl-text-primary); cursor: pointer; }
+  :global(.workspace button:has(> svg:only-child)) { display: inline-flex; align-items: center; justify-content: center; }
   :global(.workspace button:focus), :global(.workspace select:focus) { outline: none; }
   :global(html.kb-focus .workspace button:focus), :global(html.kb-focus .workspace select:focus) { outline: 2px solid var(--sl-accent); outline-offset: 1px; }
   :global(.workspace button:hover) { background: var(--sl-surface-hover); }

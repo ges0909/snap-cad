@@ -133,8 +133,8 @@ export interface HatchEntityData extends BaseEntityData {
   boundaries: string[]; // ids of closed boundary entities (polyline/rectangle/circle)
 }
 
-export interface SnaplineDocument {
-  format: 'snapline-cad';
+export interface SnapCadDocument {
+  format: 'snapcad';
   version: 1;
   units: UnitSystem;
   precision: number;

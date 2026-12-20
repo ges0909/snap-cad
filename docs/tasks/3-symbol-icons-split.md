@@ -2,7 +2,7 @@
 
 ## Overview
 
-All UI icons in Snapline CAD are rendered via a single, centralized Svelte 5 component (`Icon.svelte`) using inline SVGs.
+All UI icons in SnapCAD are rendered via a single, centralized Svelte 5 component (`Icon.svelte`) using inline SVGs.
 
 ### Key Design Properties
 

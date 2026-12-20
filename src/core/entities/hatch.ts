@@ -1,4 +1,4 @@
-import type { GeometryEntityData, HatchEntityData, Point2D, SnaplineDocument } from '../storage/DocumentSchema';
+import type { GeometryEntityData, HatchEntityData, Point2D, SnapCadDocument } from '../storage/DocumentSchema';
 import { rectangleCorners } from './geometry';
 
 export interface HatchPattern {
@@ -38,7 +38,7 @@ export function boundaryLoop(entity: GeometryEntityData): Point2D[] | null {
 }
 
 /** Resolves the current boundary loops of a hatch from its referenced entities. */
-export function hatchLoops(document: SnaplineDocument, hatch: HatchEntityData): Point2D[][] {
+export function hatchLoops(document: SnapCadDocument, hatch: HatchEntityData): Point2D[][] {
   const loops: Point2D[][] = [];
   for (const id of hatch.boundaries) {
     const entity = document.entities.find(candidate => candidate.id === id);
