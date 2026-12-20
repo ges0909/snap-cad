@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { createDefaultLayer, LayerManager } from './LayerManager';
+import { createDefaultLayer, createEmptyDocument, dimensionLayerId, DIMENSIONS_LAYER_ID, GEOMETRY_LAYER_ID, LayerManager, removeLayer, reassignToLayer } from './LayerManager';
+import type { SnaplineDocument } from '../storage/DocumentSchema';
 
 describe('LayerManager', () => {
   it('starts with the default layer and copies returned values', () => {
@@ -26,5 +27,52 @@ describe('LayerManager', () => {
     manager.setActive('other');
     manager.remove('other');
     expect(manager.activeLayerId).toBe('layer-0');
+  });
+});
+
+describe('default layers and document helpers', () => {
+  const names = { geometry: 'Drawing', dimensions: 'Dimensions' };
+
+  it('creates a new drawing with geometry and dimensions layers', () => {
+    const document = createEmptyDocument(names);
+    expect(document.layers.map(layer => layer.id)).toEqual([GEOMETRY_LAYER_ID, DIMENSIONS_LAYER_ID]);
+    expect(document.activeLayerId).toBe(GEOMETRY_LAYER_ID);
+    expect(document.layers[1]).toMatchObject({ name: 'Dimensions', visible: true, locked: false });
+    expect(document.layers[1]!.lineWidth).toBeLessThan(document.layers[0]!.lineWidth);
+  });
+
+  it('routes dimensions to the dimensions layer and falls back to the active layer', () => {
+    const document = createEmptyDocument(names);
+    expect(dimensionLayerId(document.layers, GEOMETRY_LAYER_ID)).toBe(DIMENSIONS_LAYER_ID);
+    expect(dimensionLayerId(document.layers.filter(layer => layer.id !== DIMENSIONS_LAYER_ID), 'custom')).toBe('custom');
+  });
+
+  it('protects the geometry layer and reassigns orphans on removal', () => {
+    const document = createEmptyDocument(names);
+    const withContent: SnaplineDocument = {
+      ...document,
+      activeLayerId: DIMENSIONS_LAYER_ID,
+      entities: [{ id: 'line', type: 'line', layerId: DIMENSIONS_LAYER_ID, start: { x: 0, y: 0 }, end: { x: 1, y: 1 } }],
+      dimensions: [{ id: 'dim', type: 'dimension_aligned', layerId: DIMENSIONS_LAYER_ID,
+        anchor1: { entityId: 'line', anchorType: 'endpoint_start', fallbackPoint: { x: 0, y: 0 } },
+        anchor2: { entityId: 'line', anchorType: 'endpoint_end', fallbackPoint: { x: 1, y: 1 } }, offsetDistance: 2 }],
+    };
+    expect(removeLayer(withContent, GEOMETRY_LAYER_ID)).toBeNull();
+    const next = removeLayer(withContent, DIMENSIONS_LAYER_ID)!;
+    expect(next.layers.map(layer => layer.id)).toEqual([GEOMETRY_LAYER_ID]);
+    expect(next.activeLayerId).toBe(GEOMETRY_LAYER_ID);
+    expect(next.entities[0]!.layerId).toBe(GEOMETRY_LAYER_ID);
+    expect(next.dimensions[0]!.layerId).toBe(GEOMETRY_LAYER_ID);
+  });
+
+  it('reassigns selected entities and dimensions to another layer', () => {
+    const document = createEmptyDocument(names);
+    const withContent: SnaplineDocument = {
+      ...document,
+      entities: [{ id: 'line', type: 'line', layerId: GEOMETRY_LAYER_ID, start: { x: 0, y: 0 }, end: { x: 1, y: 1 } }],
+    };
+    const next = reassignToLayer(withContent, new Set(['line']), new Set(), DIMENSIONS_LAYER_ID);
+    expect(next.entities[0]!.layerId).toBe(DIMENSIONS_LAYER_ID);
+    expect(reassignToLayer(withContent, new Set(['line']), new Set(), 'missing')).toBe(withContent);
   });
 });

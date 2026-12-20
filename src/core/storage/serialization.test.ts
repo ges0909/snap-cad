@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { parseDocument, serializeDocument } from './serialization';
 import { exportDxf, importDxf } from './dxf';
 import type { SnaplineDocument } from './DocumentSchema';
+import { createEmptyDocument } from '../layers/LayerManager';
 
 const sample: SnaplineDocument = {
   format: 'snapline-cad', version: 1, units: 'mm', precision: 2, activeLayerId: 'layer-0',
@@ -23,6 +24,11 @@ describe('document serialization', () => {
     const text = serializeDocument(sample);
     expect(text).toContain('\n  "format"');
     expect(parseDocument(text)).toEqual(sample);
+  });
+
+  it('round trips default geometry and dimensions layers', () => {
+    const document = createEmptyDocument({ geometry: 'Drawing', dimensions: 'Dimensions' });
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
   });
 
   it('rejects invalid formats and unresolved active layers', () => {

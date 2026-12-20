@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
+  import { createEmptyDocument, dimensionLayerId, GEOMETRY_LAYER_ID, removeLayer, reassignToLayer } from '../core/layers/LayerManager';
   import type { SnaplineDocument, LineStyle } from '../core/storage/DocumentSchema';
   import { SceneCanvas } from '../canvas/SceneCanvas';
   import { OverlayCanvas } from '../canvas/OverlayCanvas';
@@ -126,7 +127,6 @@
   let contextMenu = $state<{ x: number; y: number; target: 'canvas' | 'entity' } | null>(null);
   let layersOpen = $state(false);
   let editingLayerId = $state<string | null>(null);
-  let editingLayerLocation = $state<'title' | 'row' | null>(null);
   let layerNameDraft = $state('');
   let layerNameInput = $state<HTMLInputElement>();
   let activeLayer = $derived(drawing.layers.find(layer => layer.id === drawing.activeLayerId) ?? drawing.layers[0]!);
@@ -241,10 +241,9 @@
     }
     scene.setDocument(drawing);
   }
-  async function beginLayerRename(event: MouseEvent, layer: import('../core/storage/DocumentSchema').LayerData, location: 'title' | 'row' = 'row') {
+  async function beginLayerRename(event: MouseEvent, layer: import('../core/storage/DocumentSchema').LayerData) {
     event.stopPropagation();
     editingLayerId = layer.id;
-    editingLayerLocation = location;
     layerNameDraft = layer.name;
     await tick();
     layerNameInput?.focus();
@@ -254,7 +253,6 @@
     const name = layerNameDraft.trim();
     if (commit && name && name !== layer.name) updateLayer(layer.id, { name });
     editingLayerId = null;
-    editingLayerLocation = null;
   }
   function setActiveLayer(id: string) {
     const target = drawing.layers.find(layer => layer.id === id);
@@ -265,18 +263,42 @@
   }
   function addLayer() {
     const id = createId();
-    const layer = { id, name: `${tr('layers.defaultName')} ${drawing.layers.length}`, color: '#e2e8f0', lineWidth: 1, lineStyle: 'solid' as const, visible: true, locked: false };
+    const layer = { id, name: `${tr('layers.defaultName')} ${drawing.layers.length + 1}`, color: '#e2e8f0', lineWidth: 1, lineStyle: 'solid' as const, visible: true, locked: false };
     recordChange();
     drawing.layers = [...drawing.layers, layer];
     drawing.activeLayerId = id;
     scene.setDocument(drawing);
   }
   function deleteLayer(id: string) {
-    if (drawing.layers.length <= 1 || drawing.entities.some(entity => entity.layerId === id) || drawing.dimensions.some(dimension => dimension.layerId === id)) return;
+    const next = removeLayer(drawing, id);
+    if (!next) return;
     recordChange();
-    drawing.layers = drawing.layers.filter(layer => layer.id !== id);
-    if (drawing.activeLayerId === id) drawing.activeLayerId = drawing.layers.find(layer => !layer.locked && layer.visible)?.id ?? drawing.layers[0]!.id;
+    drawing = next;
     scene.setDocument(drawing);
+  }
+  function moveSelectionToLayer(layerId: string) {
+    const entityIds = new Set(selectedEntityIds);
+    const dimensionIds = new Set(selectedDimensionIds);
+    if (entityIds.size === 0 && dimensionIds.size === 0) return;
+    const next = reassignToLayer(drawing, entityIds, dimensionIds, layerId);
+    if (next === drawing) return;
+    recordChange();
+    drawing = next;
+    scene.setDocument(drawing);
+  }
+  function selectionLayerLabel(): string {
+    const layerIds = new Set<string>();
+    for (const id of selectedEntityIds) {
+      const entity = drawing.entities.find(candidate => candidate.id === id);
+      if (entity) layerIds.add(entity.layerId);
+    }
+    for (const id of selectedDimensionIds) {
+      const dimension = drawing.dimensions.find(candidate => candidate.id === id);
+      if (dimension) layerIds.add(dimension.layerId);
+    }
+    if (layerIds.size === 0) return '—';
+    if (layerIds.size > 1) return tr('layers.mixed');
+    return drawing.layers.find(layer => layer.id === [...layerIds][0]!)?.name ?? '—';
   }
 
   function chooseTool(tool: ActiveTool) {
@@ -867,14 +889,14 @@
       const first = dimensionPoints[0]!, second = dimensionPoints[1]!;
       const orientation = linearOrientationForPlacement(first, second, place);
       return {
-        id, type: 'dimension_linear', layerId: drawing.activeLayerId, orientation,
+        id, type: 'dimension_linear', layerId: dimensionLayerId(drawing.layers, drawing.activeLayerId), orientation,
         anchor1: dimensionAnchors[0]!, anchor2: dimensionAnchors[1]!,
         offsetDistance: distanceOverride ?? (orientation === 'horizontal' ? place.y - first.y : place.x - first.x),
       };
     }
     if (activeTool === 'dimensionAligned' && dimensionPoints.length === 2 && dimensionAnchors.length === 2) {
       return {
-        id, type: 'dimension_aligned', layerId: drawing.activeLayerId,
+        id, type: 'dimension_aligned', layerId: dimensionLayerId(drawing.layers, drawing.activeLayerId),
         anchor1: dimensionAnchors[0]!, anchor2: dimensionAnchors[1]!,
         offsetDistance: distanceOverride ?? alignedOffsetDistance(dimensionPoints[0]!, dimensionPoints[1]!, place),
       };
@@ -884,7 +906,7 @@
       if (!entity || (entity.type !== 'circle' && entity.type !== 'arc')) return null;
       const dx = place.x - entity.center.x, dy = place.y - entity.center.y;
       return {
-        id, type: 'dimension_radial', layerId: drawing.activeLayerId, mode: dimensionRadialMode,
+        id, type: 'dimension_radial', layerId: dimensionLayerId(drawing.layers, drawing.activeLayerId), mode: dimensionRadialMode,
         targetEntityId: entity.id, leaderAngle: Math.atan2(dy, dx), leaderLength: distanceOverride ?? Math.max(0, Math.hypot(dx, dy) - entity.radius),
       };
     }
@@ -895,7 +917,7 @@
       const center = lineIntersection(first.start, first.end, second.start, second.end);
       if (!center) return null;
       return {
-        id, type: 'dimension_angular', layerId: drawing.activeLayerId,
+        id, type: 'dimension_angular', layerId: dimensionLayerId(drawing.layers, drawing.activeLayerId),
         line1EntityId: first.id, line2EntityId: second.id,
         arcRadius: Math.max(1, distanceOverride ?? Math.hypot(place.x - center.x, place.y - center.y)),
       };
@@ -1039,8 +1061,7 @@
 
   function newDrawing() {
     if (!confirmDiscardChanges()) return;
-    const newLayer = { id: 'layer-0', name: tr('layers.defaultName'), color: '#e2e8f0', lineWidth: 1.2, lineStyle: 'solid' as const, visible: true, locked: false };
-    replaceDrawing({ format: 'snapline-cad', version: 1, units: 'mm', precision: 2, activeLayerId: newLayer.id, layers: [newLayer], entities: [], dimensions: [] }, true);
+    replaceDrawing(createEmptyDocument({ geometry: tr('layers.drawingName'), dimensions: tr('layers.dimensionsName') }), true);
     currentPath = undefined;
     currentName = undefined;
     scene.clearSelection();
@@ -1186,14 +1207,7 @@
     gridOriginY = origin.y;
   }
 
-  let drawing = $state<SnaplineDocument>({
-    format: 'snapline-cad', version: 1, units: 'mm', precision: 2, activeLayerId: 'layer-0',
-    layers: [
-      { id: 'layer-0', name: 'Layer 0', color: '#e2e8f0', lineWidth: 1.2, lineStyle: 'solid', visible: true, locked: false },
-    ],
-    entities: [],
-    dimensions: [],
-  });
+  let drawing = $state<SnaplineDocument>(createEmptyDocument({ geometry: tr('layers.drawingName'), dimensions: tr('layers.dimensionsName') }));
 
   let cachedSnapSource: SnaplineDocument['entities'] | null = null;
   let cachedLayerVisibility = '';
@@ -1280,7 +1294,7 @@
       const linesVisible = assistantActive && !constructionGuidesSuppressed;
       const contextGuide = linesVisible && activeAnchor && currentSnap && (currentSnap.type === 'tangent' || currentSnap.type === 'perpendicular')
         ? { start: activeAnchor, end: currentSnap.point } : undefined;
-      overlay.drawAssistant(scene.camera, assistantActive ? assistant.getWakePoints() : [], linesVisible ? assistant.getConstructionLines(activeAnchor, parsedBaseAngles(), parsedAdditionalAngles()) : [], currentSnap, cursor, preview, contextGuide, dimensionPreview ?? selectedDimensionGeometry, selectionGrips(), gripDrag?.index ?? -1, selectedPointPositions());
+      overlay.drawAssistant(scene.camera, assistantActive ? assistant.getWakePoints() : [], linesVisible ? assistant.getConstructionLines(activeAnchor, parsedBaseAngles(), parsedAdditionalAngles()) : [], currentSnap, cursor, preview, contextGuide, dimensionPreview ?? selectedDimensionGeometry, selectionGrips(), gripDrag?.index ?? -1, selectedPointPositions(), !transformBasePoint && operationActive ? activeLayer.color : undefined);
       if (assistantActive && scheduleWake && !constructionGuidesSuppressed) {
         wakeTimer = setTimeout(() => { wakeTimer = undefined; updateAssistant(event, false); }, 301);
       }
@@ -1687,6 +1701,7 @@
       updateAssistant(new PointerEvent('pointermove', { clientX: event.clientX, clientY: event.clientY }));
     };
     const keyDown = (event: KeyboardEvent) => {
+      globalThis.document.documentElement.classList.add('kb-focus');
       if (settingsOpen) {
         if (event.key === 'Escape') { event.preventDefault(); settingsOpen = false; }
         return;
@@ -1924,6 +1939,7 @@
       }
     };
     const closeContextMenu = (event: PointerEvent) => {
+      globalThis.document.documentElement.classList.remove('kb-focus');
       contextMenu = null;
       const target = event.target instanceof Element ? event.target : null;
       if (!target?.closest('.file-menu-wrap')) fileMenuOpen = false;
@@ -2052,27 +2068,21 @@
     {#if layersOpen}
       <aside class="layer-panel" aria-label={tr('layers.title')}>
         <div class="layer-panel-heading">
-          {#if editingLayerId === activeLayer.id && editingLayerLocation === 'title'}
-            <input class="layer-panel-title-input" bind:this={layerNameInput} bind:value={layerNameDraft} aria-label={`${tr('layers.rename')}: ${activeLayer.name}`} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); finishLayerRename(activeLayer, true); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finishLayerRename(activeLayer, false); } }} onblur={() => finishLayerRename(activeLayer, true)} />
-          {:else}
-            <button class="layer-panel-title" aria-label={`${tr('layers.rename')}: ${activeLayer.name}`} title={tr('layers.rename')} onclick={(event) => beginLayerRename(event, activeLayer, 'title')}>{activeLayer.name}</button>
-          {/if}
+          <span>{tr('layers.title')}</span>
           <button aria-label={tr('layers.add')} title={tr('layers.add')} onclick={addLayer}>+</button>
         </div>
         {#each drawing.layers as layer (layer.id)}
           <div class={{ 'layer-row': true, 'active-layer': layer.id === drawing.activeLayerId }}>
             <div class="layer-select"><span class="layer-swatch" style={`background:${layer.color}`}></span>
-              {#if editingLayerId === layer.id && editingLayerLocation === 'row'}
+              {#if editingLayerId === layer.id}
                 <input class="layer-name-input" bind:this={layerNameInput} bind:value={layerNameDraft} aria-label={`${tr('layers.rename')}: ${layer.name}`} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); finishLayerRename(layer, true); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finishLayerRename(layer, false); } }} onblur={() => finishLayerRename(layer, true)} />
-              {:else if layer.id === activeLayer.id}
-                <span class="active-layer-label">{tr('layers.active')}</span>
               {:else}
                 <button class="layer-name" aria-pressed={layer.id === drawing.activeLayerId} title={tr('layers.renameHint')} onclick={() => setActiveLayer(layer.id)} ondblclick={(event) => beginLayerRename(event, layer)}>{layer.name}</button>
               {/if}
             </div>
             <label title={tr('layers.visible')}><input type="checkbox" checked={layer.visible} aria-label={`${tr('layers.visible')}: ${layer.name}`} onchange={(event) => updateLayer(layer.id, { visible: event.currentTarget.checked })}>◉</label>
             <label title={tr('layers.locked')}><input type="checkbox" checked={layer.locked} aria-label={`${tr('layers.locked')}: ${layer.name}`} onchange={(event) => updateLayer(layer.id, { locked: event.currentTarget.checked })}>⌑</label>
-            <button class="layer-remove" aria-label={`${tr('layers.delete')}: ${layer.name}`} title={tr('layers.delete')} disabled={drawing.layers.length <= 1 || drawing.entities.some(entity => entity.layerId === layer.id) || drawing.dimensions.some(dimension => dimension.layerId === layer.id)} onclick={() => deleteLayer(layer.id)}>×</button>
+            <button class="layer-remove" aria-label={`${tr('layers.delete')}: ${layer.name}`} title={tr('layers.delete')} disabled={drawing.layers.length <= 1 || layer.id === GEOMETRY_LAYER_ID} onclick={() => deleteLayer(layer.id)}>×</button>
             {#if layer.id === activeLayer.id}
               <div class="layer-properties">
                 <input aria-label={`${tr('layers.color')}: ${layer.name}`} title={tr('layers.color')} type="color" value={layer.color} onchange={(event) => updateLayer(layer.id, { color: event.currentTarget.value })}>
@@ -2084,6 +2094,15 @@
             {/if}
           </div>
         {/each}
+        {#if selectedEntityIds.length > 0 || selectedDimensionIds.length > 0}
+          <div class="layer-move-selection">
+            <span>{selectionLayerLabel()}</span>
+            <select aria-label={tr('layers.moveTo')} value="" onchange={(event) => { moveSelectionToLayer(event.currentTarget.value); event.currentTarget.value = ''; }}>
+              <option value="">{tr('layers.moveTo')}</option>
+              {#each drawing.layers as layer (layer.id)}<option value={layer.id}>{layer.name}</option>{/each}
+            </select>
+          </div>
+        {/if}
       </aside>
     {/if}
     <div class="view-controls"><button aria-label={tr('canvas.zoomOut')} onclick={() => zoomBy(1 / 1.2)}>−</button><button aria-label={tr('canvas.zoomIn')} onclick={() => zoomBy(1.2)}>+</button><span class="control-divider"></span><button title={tr('menu.fit')} onclick={fitDrawing}>{tr('menu.fit')}</button></div>
@@ -2142,7 +2161,7 @@
 
   <footer class="statusbar">
     <div class="status-left"><span class="coordinate">X&nbsp; {cursorPosition.x.toFixed(drawing.precision)}</span><span class="coordinate">Y&nbsp; {cursorPosition.y.toFixed(drawing.precision)}</span><span class="units">{drawing.units.toUpperCase()}</span>{#if statusMessage}<span class="status-message">{statusMessage}</span>{/if}</div>
-    <div class="status-right"><button class={gridEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={gridEnabled} onclick={() => gridEnabled = !gridEnabled}>{tr('status.grid')}</button><button class={snapEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={snapEnabled} onclick={() => { snapEnabled = !snapEnabled; if (!snapEnabled) overlay.clear(); }}>{tr('status.snap')}</button><button class={snapModesOpen ? 'status-toggle snap-settings-trigger on' : 'status-toggle snap-settings-trigger'} aria-label={tr('status.snapSettings')} title={tr('status.snapSettings')} aria-expanded={snapModesOpen} onclick={() => snapModesOpen = !snapModesOpen}><ToolIcon name="snap" /><span>⌄</span></button><button class={settingsOpen ? 'status-toggle on' : 'status-toggle'} aria-label={tr('settings.title')} title={tr('settings.title')} aria-expanded={settingsOpen} onclick={() => settingsOpen = !settingsOpen}><ToolIcon name="settings" /></button><span class="zoom-readout">{zoomPercent}</span></div>
+    <div class="status-right"><select class="status-layer-select" aria-label={tr('layers.title')} value={drawing.activeLayerId} onchange={(event) => setActiveLayer(event.currentTarget.value)}>{#each drawing.layers as layer (layer.id)}<option value={layer.id} disabled={layer.locked || !layer.visible}>{layer.name}</option>{/each}</select><button class={gridEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={gridEnabled} onclick={() => gridEnabled = !gridEnabled}>{tr('status.grid')}</button><button class={snapEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={snapEnabled} onclick={() => { snapEnabled = !snapEnabled; if (!snapEnabled) overlay.clear(); }}>{tr('status.snap')}</button><button class={snapModesOpen ? 'status-toggle snap-settings-trigger on' : 'status-toggle snap-settings-trigger'} aria-label={tr('status.snapSettings')} title={tr('status.snapSettings')} aria-expanded={snapModesOpen} onclick={() => snapModesOpen = !snapModesOpen}><ToolIcon name="snap" /><span>⌄</span></button><button class={settingsOpen ? 'status-toggle on' : 'status-toggle'} aria-label={tr('settings.title')} title={tr('settings.title')} aria-expanded={settingsOpen} onclick={() => settingsOpen = !settingsOpen}><ToolIcon name="settings" /></button><span class="zoom-readout">{zoomPercent}</span></div>
     {#if snapModesOpen}
       <div class="snap-settings" role="group" aria-label={tr('status.snapSettings')}>
         <strong>{tr('status.snapSettings')}</strong>
@@ -2386,13 +2405,13 @@
   .layer-panel { position: absolute; z-index: 2; top: 14px; right: 14px; display: grid; gap: 8px; width: min(330px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; font-size: var(--sl-font-sm); }
   .layer-panel-heading, .layer-row { display: flex; align-items: center; gap: 7px; }
   .layer-panel-heading { justify-content: space-between; padding-bottom: 5px; border-bottom: 1px solid var(--sl-border); }
-  .layer-panel button.layer-panel-title { min-width: 0; padding: 3px 4px; overflow: hidden; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sl-font-xs); font-weight: 700; }
-  .layer-panel .layer-panel-title-input { flex: 1; min-width: 0; border-color: var(--sl-accent); outline: none; }
+  .layer-panel-heading > span { font-weight: 700; }
+  .layer-move-selection { display: flex; align-items: center; gap: 7px; }
+  .layer-move-selection > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .layer-row { flex-wrap: wrap; padding: 5px; border-radius: 5px; }
   .layer-row.active-layer { background: var(--sl-surface-active); }
   .layer-select { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 90px; padding: 5px; text-align: left; }
   .layer-panel button.layer-name { flex: 1; min-width: 0; overflow: hidden; padding: 5px 3px; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sl-font-sm); }
-  .active-layer-label { flex: 1; color: var(--sl-accent); font-size: 10px; font-weight: 700; }
   .layer-name-input { flex: 1; min-width: 0; border-color: var(--sl-accent); outline: none; }
   .layer-swatch { width: 11px; height: 11px; flex: none; border: 1px solid var(--sl-text-muted); border-radius: 50%; }
   .layer-row label { display: flex; align-items: center; gap: 4px; color: var(--sl-text-muted); font-size: 9px; }
@@ -2420,6 +2439,8 @@
   .coordinate { font-variant-numeric: tabular-nums; }
   .units { padding-left: 12px; border-left: 1px solid var(--sl-border); color: var(--sl-text-primary); font-size: 8px; font-weight: 700; letter-spacing: .1em; }
   .status-message { color: #f0ad4e; font-size: var(--sl-font-xs); }
+  .status-layer-select { min-width: 90px; max-width: 160px; height: var(--sl-button-height); padding: 4px 8px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-surface); color: var(--sl-text-primary); font-size: var(--sl-font-xs); }
+  .status-layer-select:hover { background: var(--sl-surface-hover); }
   .status-toggle { min-height: var(--sl-button-height); padding: 4px 8px; font-size: var(--sl-font-xs); }
   .status-toggle :global(svg) { width: 18px; height: 18px; }
   .status-toggle.snap-settings-trigger { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 42px; }
@@ -2439,6 +2460,8 @@
   :global(.workspace .settings-dialog), :global(.workspace .keyboard-dialog), :global(.workspace .layer-panel), :global(.workspace .snap-settings), :global(.workspace .file-menu), :global(.workspace .help-menu), :global(.workspace .canvas-context-menu) { border: 1px solid var(--sl-border-strong); border-radius: 10px; background: var(--sl-bg-elevated); color: var(--sl-text-primary); box-shadow: 0 16px 50px var(--sl-shadow); }
   :global(.workspace .settings-dialog), :global(.workspace .keyboard-dialog), :global(.workspace .layer-panel), :global(.workspace .snap-settings) { padding: 16px; }
   :global(.workspace button) { font: inherit; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-surface); color: var(--sl-text-primary); cursor: pointer; }
+  :global(.workspace button:focus), :global(.workspace select:focus) { outline: none; }
+  :global(html.kb-focus .workspace button:focus), :global(html.kb-focus .workspace select:focus) { outline: 2px solid var(--sl-accent); outline-offset: 1px; }
   :global(.workspace button:hover) { background: var(--sl-surface-hover); }
   :global(.workspace button:disabled) { opacity: .85; cursor: default; }
   :global(.workspace button.active), :global(.workspace button.open), :global(.workspace button.on), :global(.workspace button[aria-pressed='true']) { background: var(--sl-surface-active); color: var(--sl-accent); }

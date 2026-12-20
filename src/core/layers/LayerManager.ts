@@ -1,4 +1,4 @@
-import type { LayerData } from '../storage/DocumentSchema';
+import type { LayerData, SnaplineDocument } from '../storage/DocumentSchema';
 
 export function createDefaultLayer(id = 'layer-0'): LayerData {
   return { id, name: 'Layer 0', color: '#e2e8f0', lineWidth: 1, lineStyle: 'solid', visible: true, locked: false };
@@ -44,4 +44,51 @@ export class LayerManager {
     this.layers.delete(id);
     if (this.activeId === id) this.activeId = this.layers.keys().next().value!;
   }
+}
+
+export const GEOMETRY_LAYER_ID = 'layer-0';
+export const DIMENSIONS_LAYER_ID = 'layer-dimensions';
+
+export function createDefaultLayers(names: { geometry: string; dimensions: string }): LayerData[] {
+  return [
+    { id: GEOMETRY_LAYER_ID, name: names.geometry, color: '#e2e8f0', lineWidth: 1.2, lineStyle: 'solid', visible: true, locked: false },
+    { id: DIMENSIONS_LAYER_ID, name: names.dimensions, color: '#7fa8c9', lineWidth: 0.8, lineStyle: 'solid', visible: true, locked: false },
+  ];
+}
+
+export function createEmptyDocument(names: { geometry: string; dimensions: string }): SnaplineDocument {
+  return {
+    format: 'snapline-cad', version: 1, units: 'mm', precision: 2,
+    activeLayerId: GEOMETRY_LAYER_ID,
+    layers: createDefaultLayers(names),
+    entities: [],
+    dimensions: [],
+  };
+}
+
+/** Routes new dimensions to the dedicated dimensions layer when present. */
+export function dimensionLayerId(layers: readonly LayerData[], activeLayerId: string): string {
+  return layers.some(layer => layer.id === DIMENSIONS_LAYER_ID) ? DIMENSIONS_LAYER_ID : activeLayerId;
+}
+
+/** Removes a layer and reassigns its entities/dimensions to the geometry layer (or first remaining). */
+export function removeLayer(document: SnaplineDocument, id: string): SnaplineDocument | null {
+  if (id === GEOMETRY_LAYER_ID || document.layers.length <= 1 || !document.layers.some(layer => layer.id === id)) return null;
+  const fallback = document.layers.find(layer => layer.id === GEOMETRY_LAYER_ID) ?? document.layers.find(layer => layer.id !== id)!;
+  return {
+    ...document,
+    layers: document.layers.filter(layer => layer.id !== id),
+    activeLayerId: document.activeLayerId === id ? fallback.id : document.activeLayerId,
+    entities: document.entities.map(entity => entity.layerId === id ? { ...entity, layerId: fallback.id } : entity),
+    dimensions: document.dimensions.map(dimension => dimension.layerId === id ? { ...dimension, layerId: fallback.id } : dimension),
+  };
+}
+
+export function reassignToLayer(document: SnaplineDocument, entityIds: ReadonlySet<string>, dimensionIds: ReadonlySet<string>, layerId: string): SnaplineDocument {
+  if (!document.layers.some(layer => layer.id === layerId)) return document;
+  return {
+    ...document,
+    entities: document.entities.map(entity => entityIds.has(entity.id) ? { ...entity, layerId } : entity),
+    dimensions: document.dimensions.map(dimension => dimensionIds.has(dimension.id) ? { ...dimension, layerId } : dimension),
+  };
 }

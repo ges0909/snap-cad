@@ -54,7 +54,7 @@ export class OverlayCanvas {
     result: SnapResult | null, cursor: { x: number; y: number } | null, preview: GeometryEntityData | readonly GeometryEntityData[] | null = null,
     contextGuide?: { start: { x: number; y: number }; end: { x: number; y: number } }, dimensionPreview: DimensionGeometry | null = null,
     grips: readonly { x: number; y: number }[] = [], activeGripIndex = -1,
-    selectedPoints: readonly { x: number; y: number }[] = []): void {
+    selectedPoints: readonly { x: number; y: number }[] = [], previewColor?: string): void {
     this.clear();
     const context = this.context;
     if (!context) return;
@@ -124,7 +124,7 @@ export class OverlayCanvas {
     }
 
     if (preview) {
-      for (const entity of Array.isArray(preview) ? preview : [preview]) this.drawPreview(context, camera, entity);
+      for (const entity of Array.isArray(preview) ? preview : [preview]) this.drawPreview(context, camera, entity, previewColor);
     }
     if (dimensionPreview) this.drawDimensionPreview(context, camera, dimensionPreview);
 
@@ -188,12 +188,12 @@ export class OverlayCanvas {
     }
   }
 
-  private drawPreview(context: CanvasRenderingContext2D, camera: ViewportCamera, entity: GeometryEntityData): void {
+  private drawPreview(context: CanvasRenderingContext2D, camera: ViewportCamera, entity: GeometryEntityData, color?: string): void {
     const toScreen = (p: { x: number; y: number }) => camera.worldToScreen(p);
     const line = (p: { x: number; y: number }) => { const s = toScreen(p); context.lineTo(s.x, s.y); };
     context.save();
     context.globalAlpha = .6;
-    context.strokeStyle = this.theme.tokens.preview;
+    context.strokeStyle = color ? (color.toLowerCase() === '#e2e8f0' ? this.theme.tokens.defaultLayer : color) : this.theme.tokens.preview;
     context.lineWidth = 1.1;
     context.setLineDash([5, 5]);
     context.beginPath();
