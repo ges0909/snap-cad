@@ -1,12 +1,12 @@
 # Snapline CAD (`snapline`)
 
-**Snapline CAD** is a fast, intuitive, zero-friction 2D CAD drafting application whose interaction model follows the Graphite v13SE user guide in [`docs/reference/Graphite_v13SE_UG.pdf`](docs/reference/Graphite_v13SE_UG.pdf). Built with **TypeScript**, **Svelte 5**, **HTML5 Canvas**, and **Vite PWA**, it combines predictive snapping (**Drafting Assistant**) with context-sensitive precision input, multi-layer organization, and associative dimensioning.
+**Snapline CAD** is a fast, intuitive, zero-friction 2D CAD drafting application whose interaction model follows the product guides in [`docs/guides/`](docs/guides/), available in English and German. Built with **TypeScript**, **Svelte 5**, **HTML5 Canvas**, and **Vite PWA**, it combines predictive snapping (**Drafting Assistant**) with context-sensitive precision input, multi-layer organization, and associative dimensioning.
 
 ---
 
 ## ✨ Key Features
 
-- **Predictive Drafting Assistant:** Graphite-guided geometric inference and construction assistance, implemented according to the referenced user guide.
+- **Predictive Drafting Assistant:** Guide-based geometric inference and construction assistance.
 - **Context-Sensitive Precision Input (HUD):** Draw freely with the mouse or type exact dimensions (`Length`, `Angle`, `Radius`, `Diameter`, `Width`, `Height`) at any time using `Tab` and `Enter`—without clicking into separate toolbars.
 - **Multi-Layer Management:** Organize drawings across customizable layers with independent visibility, locking, colors, line weights, and line styles (`solid`, `dashed`, `center`, `hidden`).
 - **Selection Editing:** Move or copy selected geometry with snapping and exact X/Y delta input.
@@ -64,7 +64,7 @@ Create a production build with `npm run build`, then serve `dist/` from any stat
 
 ```text
 snapline/
-├── docs/reference/             # Graphite v13SE user guide and product reference
+├── docs/guides/                # Product guides and reference manuals (English/German)
 ├── public/                     # PWA icons and static assets
 ├── src/
 │   ├── core/                   # 100% pure TypeScript (no DOM, Svelte, or host-specific dependencies)

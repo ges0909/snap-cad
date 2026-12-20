@@ -2,11 +2,11 @@
 
 ## 1. Vision & Core Principles
 
-**Snapline CAD** is a fast, direct 2D CAD drafting tool whose interaction model follows the Graphite v13SE user guide at `docs/reference/Graphite_v13SE_UG.pdf`.
+**Snapline CAD** is a fast, direct 2D CAD drafting tool whose interaction model follows the product guides in `docs/guides/`, available in English and German.
 
 - **Model Space:** Coordinates and dimensions always represent real drawing units at 1:1. Zoom and pan affect only the viewport; model space is unbounded.
 - **Target Platforms:** Primary: portable **Web / PWA**. Secondary (future): **VS Code Extension** (Custom Webview Editor) sharing core, canvas, and UI code.
-- **Reference Precedence:** `docs/reference/Graphite_v13SE_UG.pdf` is authoritative for interaction model, terminology, and drafting workflow. Where this file conflicts with the guide, follow the guide.
+- **Product Guides:** The guides in `docs/guides/` describe the same product in different languages and editions. Consult them together for interaction, terminology, and drafting workflow; do not treat one title or language as the sole authority.
 
 ---
 
@@ -28,7 +28,7 @@
 
 ```text
 snapline/
-├── docs/reference/             # Graphite_v13SE_UG.pdf (21.6 MB)
+├── docs/guides/                # Product guides and reference manuals (English/German)
 ├── public/                     # PWA icons and static assets
 └── src/
     ├── core/                   # 100% pure TypeScript (ZERO DOM, Canvas, Svelte, or host-specific imports)
@@ -65,9 +65,9 @@ snapline/
 ## 5. Core Functional Contracts
 
 ### Drafting Assistant
-- Follow Graphite v13SE for predictive snapping, wake points, construction guides, and precision input.
+- Follow the product guides in `docs/guides/` for predictive snapping, wake points, construction guides, and precision input.
 - Default screen-space capture radius: `12px`; release radius: `14px`. Keep snap filtering and localized point labels working.
-- **Graphite Quick Index** (Chapter 10, *Editing Objects*): `10-6` Move Tool (`Shift` = Select, `Ctrl`/`Option` = Copy, Status Line `X`/`Y`); `10-8`–`10-15` Duplicate & Offset; `10-16`–`10-17` Selection-tool drag-move & Nudge; `10-18`–`10-19` Copy with Selection/Geometry/Transformation tools; `10-19`–`10-20` Sizing with Move Tool; `10-21`–`10-23` Cut/Copy/Paste.
+- **Editing Quick Index** (Graphite v13SE, Chapter 10, *Editing Objects*): `10-6` Move Tool (`Shift` = Select, `Ctrl`/`Option` = Copy, Status Line `X`/`Y`); `10-8`–`10-15` Duplicate & Offset; `10-16`–`10-17` Selection-tool drag-move & Nudge; `10-18`–`10-19` Copy with Selection/Geometry/Transformation tools; `10-19`–`10-20` Sizing with Move Tool; `10-21`–`10-23` Cut/Copy/Paste.
 
 ### Context Input HUD & Editing Shortcuts
 - Numeric typing focuses the primary HUD field (`0-9`, `.`, `,`, `+`, `-`); `Tab` cycles fields; `Enter` commits; `Esc` cancels and returns to `select`.
