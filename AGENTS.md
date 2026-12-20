@@ -41,7 +41,7 @@ snapline/
     │   ├── i18n/               # Typed t() helper + locales/{en,de}.json
     │   ├── theme/              # ThemeDefinition tokens, built-in light/dark/monokai themes & registry
     │   └── storage/            # DocumentSchema, FileStorageProvider, serialization, dxf
-    ├── adapters/               # BrowserStorage.ts; future VsCodeStorage.ts
+    ├── adapters/               # BrowserStorage.ts, UserPreferences.ts; future VsCodeStorage.ts
     ├── canvas/                 # SceneCanvas, OverlayCanvas, ViewportCamera
     └── ui/                     # App.svelte, ToolIcon.svelte
 ```

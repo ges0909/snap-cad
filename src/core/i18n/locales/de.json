@@ -160,8 +160,6 @@
     "ungroup": "Gruppierung aufheben",
     "deleteSelection": "Auswahl löschen",
     "selected": "Objekte ausgewählt",
-    "snapSettings": "Fangmodi",
-    "language": "Sprache",
     "fit": "Einpassen"
   },
   "status": {
@@ -171,7 +169,6 @@
   },
   "theme": {
     "selector": "Design",
-    "import": "Design importieren...",
     "light": "Hell",
     "dark": "Dunkel",
     "monokai": "Monokai",
@@ -182,6 +179,20 @@
     "solarizedLight": "Solarized Light",
     "oneLight": "One Light",
     "invalid": "Ungültige Design-Datei."
+  },
+  "settings": {
+    "title": "Einstellungen",
+    "general": "Allgemein",
+    "appearance": "Darstellung",
+    "language": "Sprache",
+    "fontSize": "Schriftgröße",
+    "fontSizeCompact": "Kompakt",
+    "fontSizeStandard": "Standard",
+    "fontSizeLarge": "Groß",
+    "theme": "Design",
+    "importTheme": "Design importieren...",
+    "removeTheme": "Entfernen",
+    "customThemes": "Eigene Designs"
   },
   "assistant": {
     "gridSpacing": "Rasterabstand",

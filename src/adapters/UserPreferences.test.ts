@@ -1,0 +1,61 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadUserPreferences, saveUserPreferences, type UserPreferences } from './UserPreferences';
+
+const store = new Map<string, string>();
+
+afterEach(() => {
+  store.clear();
+  vi.unstubAllGlobals();
+});
+
+function stubLocalStorage() {
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
+    removeItem: (key: string) => store.delete(key),
+    clear: () => store.clear(),
+  });
+}
+
+describe('UserPreferences', () => {
+  it('round-trips theme, custom themes and language', () => {
+    stubLocalStorage();
+    saveUserPreferences({ themeId: 'nord', language: 'de', customThemes: [{ id: 'solar', name: 'Solar' }] });
+    expect(loadUserPreferences()).toEqual({ themeId: 'nord', language: 'de', customThemes: [{ id: 'solar', name: 'Solar' }] });
+  });
+
+  it('returns empty preferences when nothing is stored or JSON is invalid', () => {
+    stubLocalStorage();
+    expect(loadUserPreferences()).toEqual({});
+    store.set('snapline.preferences', '{invalid');
+    expect(loadUserPreferences()).toEqual({});
+  });
+
+  it('drops invalid values and filters invalid custom themes', () => {
+    stubLocalStorage();
+    store.set('snapline.preferences', JSON.stringify({
+      themeId: 42, language: 'fr',
+      customThemes: [{ id: 'ok', name: 'Ok' }, { id: 7 }, null],
+    }));
+    expect(loadUserPreferences()).toEqual({ customThemes: [{ id: 'ok', name: 'Ok' }] });
+  });
+
+  it('round-trips grid, snap and angle settings', () => {
+    stubLocalStorage();
+    const preferences: UserPreferences = {
+      gridEnabled: false, snapEnabled: false, gridSpacing: 5, percentPoint: 25, fontSize: 'large',
+      snapFilter: { endpoint: false, grid: false }, baseAngles: '0;90;180', additionalAngles: '45',
+    };
+    saveUserPreferences(preferences);
+    expect(loadUserPreferences()).toEqual(preferences);
+  });
+
+  it('drops invalid grid, snap and angle values', () => {
+    stubLocalStorage();
+    store.set('snapline.preferences', JSON.stringify({
+      gridEnabled: 'yes', snapEnabled: 1, gridSpacing: -5, percentPoint: 200, fontSize: 'huge',
+      snapFilter: { endpoint: 'no', bogus: true, grid: false }, baseAngles: 42, additionalAngles: null,
+    }));
+    expect(loadUserPreferences()).toEqual({ snapFilter: { grid: false } });
+  });
+});

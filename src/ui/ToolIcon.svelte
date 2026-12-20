@@ -1,5 +1,5 @@
 <script lang="ts">
-  type IconName = 'select' | 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc' | 'dimension' | 'trim' | 'move' | 'copy' | 'rotate' | 'mirror' | 'scale' | 'duplicateLinear' | 'duplicatePolar' | 'offset' | 'copyPath' | 'group' | 'delete' | 'snap' | 'layers' | 'fileMenu' | 'help' | 'newFile' | 'openFile' | 'saveFile' | 'saveAs' | 'importFile' | 'exportFile' | 'undo' | 'redo';
+  type IconName = 'select' | 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc' | 'dimension' | 'trim' | 'move' | 'copy' | 'rotate' | 'mirror' | 'scale' | 'duplicateLinear' | 'duplicatePolar' | 'offset' | 'copyPath' | 'group' | 'delete' | 'snap' | 'layers' | 'settings' | 'fileMenu' | 'help' | 'newFile' | 'openFile' | 'saveFile' | 'saveAs' | 'importFile' | 'exportFile' | 'undo' | 'redo';
   let { name }: { name: IconName } = $props();
 </script>
 
@@ -62,6 +62,8 @@
     <circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.33c-.8.4-.9 1-.9 1.67" /><path d="M12 17h.01" />
   {:else if name === 'layers'}
     <path d="m12 2 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5" /><path d="m3 17 9 5 9-5" />
+  {:else if name === 'settings'}
+    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" />
   {:else if name === 'undo'}
     <path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
   {:else if name === 'redo'}

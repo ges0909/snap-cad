@@ -160,8 +160,6 @@
     "ungroup": "Ungroup",
     "deleteSelection": "Delete selection",
     "selected": "objects selected",
-    "snapSettings": "Snap Modes",
-    "language": "Language",
     "fit": "Fit"
   },
   "status": {
@@ -171,7 +169,6 @@
   },
   "theme": {
     "selector": "Theme",
-    "import": "Import theme...",
     "light": "Light",
     "dark": "Dark",
     "monokai": "Monokai",
@@ -182,6 +179,20 @@
     "solarizedLight": "Solarized Light",
     "oneLight": "One Light",
     "invalid": "Invalid theme file."
+  },
+  "settings": {
+    "title": "Settings",
+    "general": "General",
+    "appearance": "Appearance",
+    "language": "Language",
+    "fontSize": "Font size",
+    "fontSizeCompact": "Compact",
+    "fontSizeStandard": "Standard",
+    "fontSizeLarge": "Large",
+    "theme": "Theme",
+    "importTheme": "Import theme...",
+    "removeTheme": "Remove",
+    "customThemes": "Custom themes"
   },
   "assistant": {
     "gridSpacing": "Grid spacing",
