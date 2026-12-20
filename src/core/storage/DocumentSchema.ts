@@ -124,6 +124,15 @@ export type DimensionEntityData =
   | RadialDimensionData
   | AngularDimensionData;
 
+export interface HatchEntityData extends BaseEntityData {
+  type: 'hatch';
+  kind: 'pattern' | 'solid';
+  pattern: string; // pattern id, e.g. from HATCH_PATTERNS
+  spacing: number; // document units
+  angle: number; // radians
+  boundaries: string[]; // ids of closed boundary entities (polyline/rectangle/circle)
+}
+
 export interface SnaplineDocument {
   format: 'snapline-cad';
   version: 1;
@@ -133,4 +142,5 @@ export interface SnaplineDocument {
   layers: LayerData[];
   entities: GeometryEntityData[];
   dimensions: DimensionEntityData[];
+  hatches?: HatchEntityData[];
 }

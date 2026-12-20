@@ -31,6 +31,14 @@ describe('document serialization', () => {
     expect(parseDocument(serializeDocument(document))).toEqual(document);
   });
 
+  it('round trips hatch entities', () => {
+    const document: SnaplineDocument = {
+      ...sample,
+      hatches: [{ id: 'hatch', type: 'hatch', kind: 'pattern', pattern: 'lines-45', spacing: 2, angle: Math.PI / 4, layerId: 'layer-0', boundaries: ['line'] }],
+    };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+  });
+
   it('rejects invalid formats and unresolved active layers', () => {
     expect(() => parseDocument('{')).toThrow('not valid JSON');
     expect(() => serializeDocument({ ...sample, format: 'other' } as unknown as SnaplineDocument)).toThrow('Unsupported document format');

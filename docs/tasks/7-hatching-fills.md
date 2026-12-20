@@ -73,3 +73,13 @@ Snapline CAD currently has **no hatch or fill entities** in `DocumentSchema`. Th
 - [ ] Hatch/fill updates when boundary geometry changes (associativity)
 - [ ] `npm run check`, `npm test -- --run`, and `npm run build` pass with unit tests for the new core logic
 - [ ] Follow `.agents/skills/conventional-commit-messages` if creating commits
+
+---
+
+## Status
+
+**Stage 1 (Core) erledigt:** `HatchEntityData` + optionales `hatches`-Array in `DocumentSchema`, Validierung und Roundtrip in `serialization.ts`, Core-Geometrie in `src/core/entities/hatch.ts` (Boundary-Loops für geschlossene Polylines/Rechtecke/Kreise, Hatch-Segmente mit Even-Odd-Regel inkl. Löcher, Starter-Muster `HATCH_PATTERNS`). 143 Tests grün.
+
+**Stage 2 erledigt:** Rendering in `SceneCanvas` (Solid Fill mit Even-Odd, Pattern-Segmente, Layer-Farben/Sichtbarkeit), Commands **Fill (`Ctrl+B`)** und **Hatch (`Ctrl+H`)** plus Crosshatch-Dialog (Muster/Abstand/Winkel), Kontextmenü-Einträge mit Icons, i18n en/de. Fehlende Boundary-Entities werden beim Rendering übersprungen.
+
+**Weiter offen:** Linien/Bögen als Boundaries, vollständige DIN/ISO-Musterbibliothek, Tracer, DXF-`HATCH`.

@@ -1,5 +1,5 @@
 <script lang="ts">
-  type IconName = 'select' | 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc' | 'dimension' | 'trim' | 'move' | 'copy' | 'rotate' | 'mirror' | 'scale' | 'duplicateLinear' | 'duplicatePolar' | 'offset' | 'copyPath' | 'group' | 'delete' | 'snap' | 'layers' | 'settings' | 'fileMenu' | 'help' | 'newFile' | 'openFile' | 'saveFile' | 'saveAs' | 'importFile' | 'exportFile' | 'undo' | 'redo' | 'bringToFront' | 'sendToBack';
+  type IconName = 'select' | 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc' | 'dimension' | 'trim' | 'move' | 'copy' | 'rotate' | 'mirror' | 'scale' | 'duplicateLinear' | 'duplicatePolar' | 'offset' | 'copyPath' | 'group' | 'delete' | 'snap' | 'layers' | 'settings' | 'fileMenu' | 'help' | 'newFile' | 'openFile' | 'saveFile' | 'saveAs' | 'importFile' | 'exportFile' | 'undo' | 'redo' | 'bringToFront' | 'sendToBack' | 'hatch' | 'fill' | 'visible' | 'locked' | 'deleteLayer' | 'chevronUp' | 'chevronDown';
   let { name }: { name: IconName } = $props();
 </script>
 
@@ -72,5 +72,19 @@
     <path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z" /><path d="m4 12 8 4.5 8-4.5" /><path d="M12 21v-5m-3 3 3-3 3 3" />
   {:else if name === 'sendToBack'}
     <path d="M12 3v5m-3-3 3 3 3-3" /><path d="m12 10 8 4.5-8 4.5-8-4.5L12 10Z" /><path d="m4 19 8 4.5 8-4.5" />
+  {:else if name === 'hatch'}
+    <rect x="4" y="4" width="16" height="16" rx="1" /><path d="M4 12 12 4M4 20 20 4M12 20 20 12" />
+  {:else if name === 'fill'}
+    <rect x="4" y="4" width="16" height="16" rx="1" fill="currentColor" stroke="none" />
+  {:else if name === 'visible'}
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />
+  {:else if name === 'locked'}
+    <rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  {:else if name === 'deleteLayer'}
+    <path d="M6 6l12 12M18 6 6 18" />
+  {:else if name === 'chevronUp'}
+    <path d="m6 15 6-6 6 6" />
+  {:else if name === 'chevronDown'}
+    <path d="m6 9 6 6 6-6" />
   {/if}
 </svg>

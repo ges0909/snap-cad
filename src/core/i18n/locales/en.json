@@ -20,7 +20,8 @@
     "exported": "DXF exported",
     "discardChanges": "Discard unsaved changes?",
     "activeLayerUnavailable": "The active layer is locked or hidden. Choose a visible, unlocked layer.",
-    "invalidInput": "Invalid input — check the expression and units."
+    "invalidInput": "Invalid input — check the expression and units.",
+    "selectClosedBoundaries": "Select closed boundary entities first."
   },
   "snap": {
     "endpoint": "endpoint",
@@ -166,6 +167,8 @@
     "deleteSelection": "Delete selection",
     "bringToFront": "Bring forward",
     "sendToBack": "Send backward",
+    "fill": "Fill",
+    "hatch": "Hatch…",
     "selected": "objects selected",
     "fit": "Fit"
   },
@@ -200,6 +203,12 @@
     "importTheme": "Import theme...",
     "removeTheme": "Remove",
     "customThemes": "Custom themes"
+  },
+  "hatch": {
+    "title": "Crosshatch",
+    "pattern": "Pattern",
+    "spacing": "Spacing",
+    "angle": "Angle (deg)"
   },
   "assistant": {
     "gridSpacing": "Grid spacing",

@@ -63,6 +63,7 @@ export function createEmptyDocument(names: { geometry: string; dimensions: strin
     layers: createDefaultLayers(names),
     entities: [],
     dimensions: [],
+    hatches: [],
   };
 }
 

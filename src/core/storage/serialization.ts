@@ -83,4 +83,20 @@ export function validateDocument(value: unknown): asserts value is SnaplineDocum
     if (!validDimension) throw new Error(`Dimension ${value.id} contains invalid geometry`);
     dimensionIds.add(value.id);
   }
+  if (document.hatches !== undefined) {
+    if (!Array.isArray(document.hatches)) throw new Error('Document hatches must be an array');
+    const hatchIds = new Set<string>();
+    for (const value of document.hatches as unknown[]) {
+      if (!isRecord(value) || typeof value.id !== 'string' || typeof value.layerId !== 'string' || !layerIds.has(value.layerId) || hatchIds.has(value.id)) {
+        throw new Error('Document contains an invalid hatch or layer reference');
+      }
+      if (value.type !== 'hatch' || (value.kind !== 'pattern' && value.kind !== 'solid') || typeof value.pattern !== 'string' ||
+        typeof value.spacing !== 'number' || !Number.isFinite(value.spacing) || value.spacing <= 0 ||
+        typeof value.angle !== 'number' || !Number.isFinite(value.angle)) throw new Error('Document contains an invalid hatch');
+      if (!Array.isArray(value.boundaries) || !value.boundaries.every((boundary: unknown) => typeof boundary === 'string')) {
+        throw new Error('Document contains invalid hatch boundaries');
+      }
+      hatchIds.add(value.id);
+    }
+  }
 }

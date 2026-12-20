@@ -1,9 +1,10 @@
-import type { GeometryEntityData, LayerData, SnaplineDocument } from '../core/storage/DocumentSchema';
+import type { GeometryEntityData, LayerData, Point2D, SnaplineDocument } from '../core/storage/DocumentSchema';
 import { arcContainsAngle, rectangleCorners } from '../core/entities/geometry';
 import { SpatialIndex } from '../core/spatial/SpatialIndex';
 import { entityBounds, marqueeMatches } from '../core/entities/geometry';
 import { distance, projectPointToSegment } from '../core/math/Vector2';
 import { resolveDimension } from '../core/entities/DimensionGeometry';
+import { getHatchPattern, hatchLoops, hatchSegments, type HatchSegment } from '../core/entities/hatch';
 import { getBuiltInTheme, type ResolvedTheme } from '../core/theme/ThemeDefinition';
 import { ViewportCamera } from './ViewportCamera';
 
@@ -144,6 +145,20 @@ export class SceneCanvas {
     context.clearRect(0, 0, width, height);
     if (!document) return;
     const layers = new Map(document.layers.map(layer => [layer.id, layer]));
+    for (const hatch of document.hatches ?? []) {
+      const layer = layers.get(hatch.layerId);
+      if (!layer?.visible || (hatch.lineStyle ?? layer.lineStyle) === 'hidden') continue;
+      const loops = hatchLoops(document, hatch);
+      if (loops.length === 0) continue;
+      const color = this.displayColor(hatch.color && hatch.color !== 'BY_LAYER' ? hatch.color : layer.color);
+      if (hatch.kind === 'solid') {
+        this.drawSolidHatch(context, loops, color);
+      } else {
+        const pattern = getHatchPattern(hatch.pattern);
+        const segments = hatchSegments(loops, hatch.spacing, hatch.angle, pattern?.cross ?? false);
+        this.drawHatchSegments(context, segments, color, Math.max(0.7, hatch.lineWidth ?? layer.lineWidth));
+      }
+    }
     for (const entity of document.entities) {
       const layer = layers.get(entity.layerId);
       if (!layer?.visible || (entity.lineStyle ?? layer.lineStyle) === 'hidden') continue;
@@ -204,6 +219,37 @@ export class SceneCanvas {
     const edges = entity.vertices.slice(1).map((vertex, index) => [entity.vertices[index]!, vertex] as const);
     if (entity.closed && entity.vertices.length > 1) edges.push([entity.vertices.at(-1)!, entity.vertices[0]!] as const);
     return edges.some(([start, end]) => segmentHit(start, end));
+  }
+
+  private drawSolidHatch(context: CanvasRenderingContext2D, loops: Point2D[][], color: string): void {
+    context.save();
+    context.fillStyle = color;
+    context.beginPath();
+    for (const loop of loops) {
+      loop.forEach((point, index) => {
+        const screen = this.camera.worldToScreen(point);
+        if (index === 0) context.moveTo(screen.x, screen.y); else context.lineTo(screen.x, screen.y);
+      });
+      context.closePath();
+    }
+    context.fill('evenodd');
+    context.restore();
+  }
+
+  private drawHatchSegments(context: CanvasRenderingContext2D, segments: HatchSegment[], color: string, lineWidth: number): void {
+    context.save();
+    context.strokeStyle = color;
+    context.lineWidth = Math.max(0.65, lineWidth * this.camera.scale);
+    context.setLineDash([]);
+    context.beginPath();
+    for (const segment of segments) {
+      const start = this.camera.worldToScreen(segment.start);
+      const end = this.camera.worldToScreen(segment.end);
+      context.moveTo(start.x, start.y);
+      context.lineTo(end.x, end.y);
+    }
+    context.stroke();
+    context.restore();
   }
 
   private drawDimension(context: CanvasRenderingContext2D, geometry: ReturnType<typeof resolveDimension>, color: string, lineWidth: number): void {

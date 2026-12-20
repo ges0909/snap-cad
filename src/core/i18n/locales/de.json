@@ -20,7 +20,8 @@
     "exported": "DXF exportiert",
     "discardChanges": "Ungespeicherte Änderungen verwerfen?",
     "activeLayerUnavailable": "Der aktive Layer ist gesperrt oder unsichtbar. Wähle einen sichtbaren, entsperrten Layer.",
-    "invalidInput": "Ungültige Eingabe — Ausdruck und Einheiten prüfen."
+    "invalidInput": "Ungültige Eingabe — Ausdruck und Einheiten prüfen.",
+    "selectClosedBoundaries": "Zuerst geschlossene Begrenzungs-Entities auswählen."
   },
   "snap": {
     "endpoint": "Endpunkt",
@@ -166,6 +167,8 @@
     "deleteSelection": "Auswahl löschen",
     "bringToFront": "Nach vorn",
     "sendToBack": "Nach hinten",
+    "fill": "Füllen",
+    "hatch": "Schraffieren…",
     "selected": "Objekte ausgewählt",
     "fit": "Einpassen"
   },
@@ -200,6 +203,12 @@
     "importTheme": "Design importieren...",
     "removeTheme": "Entfernen",
     "customThemes": "Eigene Designs"
+  },
+  "hatch": {
+    "title": "Schraffur",
+    "pattern": "Muster",
+    "spacing": "Abstand",
+    "angle": "Winkel (Grad)"
   },
   "assistant": {
     "gridSpacing": "Rasterabstand",

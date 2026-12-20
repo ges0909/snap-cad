@@ -2,6 +2,8 @@
   import { onMount, tick } from 'svelte';
   import { createEmptyDocument, dimensionLayerId, GEOMETRY_LAYER_ID, removeLayer, reassignToLayer, reorderLayer } from '../core/layers/LayerManager';
   import { bringToFront, sendToBack } from '../core/entities/zorder';
+  import { boundaryLoop, getHatchPattern, HATCH_PATTERNS } from '../core/entities/hatch';
+  import type { HatchEntityData } from '../core/storage/DocumentSchema';
   import type { SnaplineDocument, LineStyle } from '../core/storage/DocumentSchema';
   import { SceneCanvas } from '../canvas/SceneCanvas';
   import { OverlayCanvas } from '../canvas/OverlayCanvas';
@@ -108,6 +110,10 @@
   let editLineWidth = $state(1);
   let editLineStyle = $state<LineStyle>('solid');
   let operationDialog: HTMLDialogElement;
+  let hatchDialog: HTMLDialogElement;
+  let hatchPatternId = $state('lines-45');
+  let hatchSpacing = $state(2);
+  let hatchAngleDeg = $state(45);
   type OperationKind = 'linear' | 'polar' | 'offset' | 'path';
   let operationKind = $state<OperationKind>('linear');
   let operationError = $state(false);
@@ -778,6 +784,34 @@
     return { linear: 'tools.duplicateLinear', polar: 'tools.duplicatePolar', offset: 'tools.offset', path: 'tools.copyPath' }[kind];
   }
 
+  function closedBoundaryIds(): string[] {
+    return selectedEntityIds.filter(id => {
+      const entity = drawing.entities.find(candidate => candidate.id === id);
+      return !!entity && boundaryLoop(entity) !== null;
+    });
+  }
+  function createHatch(kind: 'pattern' | 'solid', patternId = 'lines-45', spacing = 2, angleDeg = 45) {
+    const boundaries = closedBoundaryIds();
+    if (boundaries.length === 0) { setStatusMessage(tr('statusMessage.selectClosedBoundaries')); return; }
+    const pattern = getHatchPattern(patternId) ?? HATCH_PATTERNS[0]!;
+    recordChange();
+    const hatch: HatchEntityData = {
+      id: createId(), type: 'hatch', kind, pattern: pattern.id,
+      spacing: kind === 'solid' ? pattern.spacing : spacing,
+      angle: kind === 'solid' ? pattern.angle : angleDeg * Math.PI / 180,
+      layerId: drawing.activeLayerId, boundaries,
+    };
+    drawing.hatches = [...(drawing.hatches ?? []), hatch];
+    scene.setDocument(drawing);
+  }
+  function openHatchDialog() {
+    if (closedBoundaryIds().length === 0) { setStatusMessage(tr('statusMessage.selectClosedBoundaries')); return; }
+    hatchDialog?.showModal();
+  }
+  function applyHatchDialog() {
+    createHatch('pattern', hatchPatternId, hatchSpacing, hatchAngleDeg);
+    hatchDialog?.close();
+  }
   function openOperationDialog(kind: OperationKind) {
     if (!canTransformSelection()) return;
     contextMenu = null;
@@ -1742,6 +1776,10 @@
         }
         return;
       }
+      if (hatchDialog?.open) {
+        if (event.key === 'Escape') { event.preventDefault(); hatchDialog.close(); }
+        return;
+      }
       if (operationDialog?.open) {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -1792,6 +1830,12 @@
       }
       if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') {
         event.preventDefault(); newDrawing(); return;
+      }
+      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b') {
+        event.preventDefault(); createHatch('solid'); return;
+      }
+      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'h') {
+        event.preventDefault(); openHatchDialog(); return;
       }
       if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'l') {
         event.preventDefault(); layersOpen = !layersOpen; return;
@@ -2081,6 +2125,8 @@
           <button role="menuitem" onclick={() => { deleteSelected(); contextMenu = null; }}><ToolIcon name="delete" /><span>{tr('menu.deleteSelection')}</span></button>
           <button role="menuitem" onclick={() => { bringSelectionToFront(); contextMenu = null; }}><ToolIcon name="bringToFront" /><span>{tr('menu.bringToFront')}</span></button>
           <button role="menuitem" onclick={() => { sendSelectionToBack(); contextMenu = null; }}><ToolIcon name="sendToBack" /><span>{tr('menu.sendToBack')}</span></button>
+          <button role="menuitem" disabled={closedBoundaryIds().length === 0} onclick={() => { createHatch('solid'); contextMenu = null; }}><ToolIcon name="fill" /><span>{tr('menu.fill')}</span><kbd>Ctrl+B</kbd></button>
+          <button role="menuitem" disabled={closedBoundaryIds().length === 0} onclick={() => { openHatchDialog(); contextMenu = null; }}><ToolIcon name="hatch" /><span>{tr('menu.hatch')}</span><kbd>Ctrl+H</kbd></button>
           <span class="context-menu-divider"></span>
           <button role="menuitem" disabled={!canTransformSelection()} onclick={() => openOperationDialog('linear')}><ToolIcon name="duplicateLinear" /><span>{tr('tools.duplicateLinear')}</span></button>
           <button role="menuitem" disabled={!canTransformSelection()} onclick={() => openOperationDialog('polar')}><ToolIcon name="duplicatePolar" /><span>{tr('tools.duplicatePolar')}</span></button>
@@ -2104,11 +2150,11 @@
                 <button class="layer-name" aria-pressed={layer.id === drawing.activeLayerId} title={tr('layers.renameHint')} onclick={() => setActiveLayer(layer.id)} ondblclick={(event) => beginLayerRename(event, layer)}>{layer.name}</button>
               {/if}
             </div>
-            <label title={tr('layers.visible')}><input type="checkbox" checked={layer.visible} aria-label={`${tr('layers.visible')}: ${layer.name}`} onchange={(event) => updateLayer(layer.id, { visible: event.currentTarget.checked })}>◉</label>
-            <label title={tr('layers.locked')}><input type="checkbox" checked={layer.locked} aria-label={`${tr('layers.locked')}: ${layer.name}`} onchange={(event) => updateLayer(layer.id, { locked: event.currentTarget.checked })}>⌑</label>
-            <button class="layer-move" aria-label={`${tr('layers.moveUp')}: ${layer.name}`} title={tr('layers.moveUp')} disabled={index === 0} onclick={() => moveLayer(layer.id, -1)}>▲</button>
-            <button class="layer-move" aria-label={`${tr('layers.moveDown')}: ${layer.name}`} title={tr('layers.moveDown')} disabled={index === drawing.layers.length - 1} onclick={() => moveLayer(layer.id, 1)}>▼</button>
-            <button class="layer-remove" aria-label={`${tr('layers.delete')}: ${layer.name}`} title={tr('layers.delete')} disabled={drawing.layers.length <= 1 || layer.id === GEOMETRY_LAYER_ID} onclick={() => deleteLayer(layer.id)}>×</button>
+            <button class="layer-move" aria-label={`${tr('layers.moveUp')}: ${layer.name}`} title={tr('layers.moveUp')} disabled={index === 0} onclick={() => moveLayer(layer.id, -1)}><ToolIcon name="chevronUp" /></button>
+            <button class="layer-move" aria-label={`${tr('layers.moveDown')}: ${layer.name}`} title={tr('layers.moveDown')} disabled={index === drawing.layers.length - 1} onclick={() => moveLayer(layer.id, 1)}><ToolIcon name="chevronDown" /></button>
+            <button class="layer-toggle" aria-pressed={layer.visible} aria-label={`${tr('layers.visible')}: ${layer.name}`} title={tr('layers.visible')} onclick={() => updateLayer(layer.id, { visible: !layer.visible })}><ToolIcon name="visible" /></button>
+            <button class="layer-toggle" aria-pressed={layer.locked} aria-label={`${tr('layers.locked')}: ${layer.name}`} title={tr('layers.locked')} onclick={() => updateLayer(layer.id, { locked: !layer.locked })}><ToolIcon name="locked" /></button>
+            <button class="layer-remove" aria-label={`${tr('layers.delete')}: ${layer.name}`} title={tr('layers.delete')} disabled={drawing.layers.length <= 1 || layer.id === GEOMETRY_LAYER_ID} onclick={() => deleteLayer(layer.id)}><ToolIcon name="deleteLayer" /></button>
             {#if layer.id === activeLayer.id}
               <div class="layer-properties">
                 <input aria-label={`${tr('layers.color')}: ${layer.name}`} title={tr('layers.color')} type="color" value={layer.color} onchange={(event) => updateLayer(layer.id, { color: event.currentTarget.value })}>
@@ -2203,6 +2249,24 @@
       </div>
     {/if}
   </footer>
+  <dialog class="keyboard-dialog" bind:this={hatchDialog} aria-labelledby="hatch-dialog-title">
+    <div class="keyboard-dialog-heading">
+      <h2 id="hatch-dialog-title">{tr('hatch.title')}</h2>
+      <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} onclick={() => hatchDialog.close()}>×</button>
+    </div>
+    <div class="shortcut-grid">
+      <span>{tr('hatch.pattern')}</span>
+      <select bind:value={hatchPatternId} aria-label={tr('hatch.pattern')}>{#each HATCH_PATTERNS as pattern}<option value={pattern.id}>{pattern.name}</option>{/each}</select>
+      <span>{tr('hatch.spacing')}</span>
+      <input type="number" min="0.001" step="0.5" bind:value={hatchSpacing} aria-label={tr('hatch.spacing')} />
+      <span>{tr('hatch.angle')}</span>
+      <input type="number" step="1" bind:value={hatchAngleDeg} aria-label={tr('hatch.angle')} />
+    </div>
+    <div class="edit-objects-actions">
+      <button onclick={applyHatchDialog}>{tr('menu.apply')}</button>
+      <button onclick={() => hatchDialog.close()}>{tr('shortcuts.close')}</button>
+    </div>
+  </dialog>
   <dialog class="keyboard-dialog shortcuts-dialog" bind:this={keyboardDialog} aria-labelledby="keyboard-shortcuts-title">
     <div class="keyboard-dialog-heading">
       <h2 id="keyboard-shortcuts-title">{tr('shortcuts.title')}</h2>
@@ -2436,15 +2500,14 @@
   .layer-panel-heading > span { font-weight: 700; }
   .layer-move-selection { display: flex; align-items: center; gap: 7px; }
   .layer-move-selection > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .layer-row { flex-wrap: wrap; padding: 5px; border-radius: 5px; }
+  .layer-row { flex-wrap: wrap; gap: 4px; padding: 5px; border-radius: 5px; }
   .layer-row.active-layer { background: var(--sl-surface-active); }
   .layer-select { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 90px; padding: 5px; text-align: left; }
   .layer-panel button.layer-name { flex: 1; min-width: 0; overflow: hidden; padding: 5px 3px; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sl-font-sm); }
   .layer-name-input { flex: 1; min-width: 0; border-color: var(--sl-accent); outline: none; }
   .layer-swatch { width: 11px; height: 11px; flex: none; border: 1px solid var(--sl-text-muted); border-radius: 50%; }
-  .layer-row label { display: flex; align-items: center; gap: 4px; color: var(--sl-text-muted); font-size: 9px; }
-  .layer-remove { width: 21px; height: 21px; font-size: var(--sl-font-xl); }
-  .layer-move { width: 21px; height: 21px; font-size: var(--sl-font-sm); }
+  .layer-toggle, .layer-remove, .layer-move { width: 24px; height: 24px; padding: 0; display: grid; place-items: center; }
+  :global(.layer-toggle svg), :global(.layer-remove svg), :global(.layer-move svg) { width: 16px; height: 16px; }
   .layer-properties { display: grid; grid-template-columns: 34px 1fr 1fr; gap: 6px; width: 100%; padding: 4px 3px 1px; border-top: 1px solid var(--sl-border); }
   .layer-properties input, .layer-properties select { min-width: 0; }
   .layer-properties input[type="color"] { width: 32px; }
