@@ -1,5 +1,5 @@
 <script lang="ts">
-  type IconName = 'select' | 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc' | 'dimension' | 'trim' | 'move' | 'copy' | 'rotate' | 'mirror' | 'scale' | 'duplicateLinear' | 'duplicatePolar' | 'offset' | 'copyPath' | 'group' | 'delete' | 'snap' | 'layers' | 'settings' | 'fileMenu' | 'help' | 'newFile' | 'openFile' | 'saveFile' | 'saveAs' | 'importFile' | 'exportFile' | 'undo' | 'redo';
+  type IconName = 'select' | 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc' | 'dimension' | 'trim' | 'move' | 'copy' | 'rotate' | 'mirror' | 'scale' | 'duplicateLinear' | 'duplicatePolar' | 'offset' | 'copyPath' | 'group' | 'delete' | 'snap' | 'layers' | 'settings' | 'fileMenu' | 'help' | 'newFile' | 'openFile' | 'saveFile' | 'saveAs' | 'importFile' | 'exportFile' | 'undo' | 'redo' | 'bringToFront' | 'sendToBack';
   let { name }: { name: IconName } = $props();
 </script>
 
@@ -68,5 +68,9 @@
     <path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
   {:else if name === 'redo'}
     <path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
+  {:else if name === 'bringToFront'}
+    <path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z" /><path d="m4 12 8 4.5 8-4.5" /><path d="M12 21v-5m-3 3 3-3 3 3" />
+  {:else if name === 'sendToBack'}
+    <path d="M12 3v5m-3-3 3 3 3-3" /><path d="m12 10 8 4.5-8 4.5-8-4.5L12 10Z" /><path d="m4 19 8 4.5 8-4.5" />
   {/if}
 </svg>

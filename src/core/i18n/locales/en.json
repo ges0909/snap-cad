@@ -162,6 +162,8 @@
     "group": "Group",
     "ungroup": "Ungroup",
     "deleteSelection": "Delete selection",
+    "bringToFront": "Bring forward",
+    "sendToBack": "Send backward",
     "selected": "objects selected",
     "fit": "Fit"
   },

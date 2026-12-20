@@ -162,6 +162,8 @@
     "group": "Gruppieren",
     "ungroup": "Gruppierung aufheben",
     "deleteSelection": "Auswahl löschen",
+    "bringToFront": "Nach vorn",
+    "sendToBack": "Nach hinten",
     "selected": "Objekte ausgewählt",
     "fit": "Einpassen"
   },

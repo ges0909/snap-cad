@@ -215,3 +215,8 @@ export function scaleEntity(entity: GeometryEntityData, anchor: Vector2, factor:
   }
   return { ...entity, vertices: entity.vertices.map(resize) };
 }
+
+export function marqueeMatches(bounds: Bounds, area: Bounds, crossing: boolean): boolean {
+  if (crossing) return bounds.minX <= area.maxX && bounds.maxX >= area.minX && bounds.minY <= area.maxY && bounds.maxY >= area.minY;
+  return bounds.minX >= area.minX && bounds.maxX <= area.maxX && bounds.minY >= area.minY && bounds.maxY <= area.maxY;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyGrip, cloneEntities, entityBounds, entityGrips, entityPoints, entityReferencePoint, mirrorEntity, moveEntityPoints, rectangleCorners, rotateEntity, scaleEntity, translateEntity } from './geometry';
+import { applyGrip, cloneEntities, entityBounds, entityGrips, entityPoints, entityReferencePoint, marqueeMatches, mirrorEntity, moveEntityPoints, rectangleCorners, rotateEntity, scaleEntity, translateEntity } from './geometry';
 import { Arc, Circle, Line, Rectangle } from './Entities';
 
 const base = { id: 'e1', layerId: 'layer-0' };
@@ -250,5 +250,17 @@ describe('entity transformations', () => {
     expect(scaleEntity(line, { x: 0, y: 0 }, -2)).toBeNull();
     expect(scaleEntity(line, { x: 0, y: 0 }, NaN)).toBeNull();
     expect(scaleEntity(line, { x: 0, y: 0 }, Infinity)).toBeNull();
+  });
+});
+
+describe('marqueeMatches', () => {
+  const area = { minX: 0, minY: 0, maxX: 10, maxY: 10 };
+  it('enclosed selection requires full containment', () => {
+    expect(marqueeMatches({ minX: 2, minY: 2, maxX: 5, maxY: 5 }, area, false)).toBe(true);
+    expect(marqueeMatches({ minX: -2, minY: 2, maxX: 5, maxY: 5 }, area, false)).toBe(false);
+  });
+  it('crossing selection also matches intersecting bounds', () => {
+    expect(marqueeMatches({ minX: -2, minY: 2, maxX: 5, maxY: 5 }, area, true)).toBe(true);
+    expect(marqueeMatches({ minX: 20, minY: 20, maxX: 30, maxY: 30 }, area, true)).toBe(false);
   });
 });

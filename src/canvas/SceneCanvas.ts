@@ -1,7 +1,7 @@
 import type { GeometryEntityData, LayerData, SnaplineDocument } from '../core/storage/DocumentSchema';
 import { arcContainsAngle, rectangleCorners } from '../core/entities/geometry';
 import { SpatialIndex } from '../core/spatial/SpatialIndex';
-import { entityBounds } from '../core/entities/geometry';
+import { entityBounds, marqueeMatches } from '../core/entities/geometry';
 import { distance, projectPointToSegment } from '../core/math/Vector2';
 import { resolveDimension } from '../core/entities/DimensionGeometry';
 import { getBuiltInTheme, type ResolvedTheme } from '../core/theme/ThemeDefinition';
@@ -111,7 +111,7 @@ export class SceneCanvas {
       const layer = this.document?.layers.find(candidate => candidate.id === entity.layerId);
       if (!layer?.visible || layer.locked || !this.matchesSelectionFilter(entity)) continue;
       const bounds = entityBounds(entity);
-      const matches = bounds.minX >= area.minX && bounds.maxX <= area.maxX && bounds.minY >= area.minY && bounds.maxY <= area.maxY;
+      const matches = marqueeMatches(bounds, area, end.x < start.x);
       if (!matches) continue;
       const members = entity.groupId
         ? this.document!.entities.filter(member => member.groupId === entity.groupId)

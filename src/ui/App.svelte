@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from 'svelte';
   import { createEmptyDocument, dimensionLayerId, GEOMETRY_LAYER_ID, removeLayer, reassignToLayer } from '../core/layers/LayerManager';
+  import { bringToFront, sendToBack } from '../core/entities/zorder';
   import type { SnaplineDocument, LineStyle } from '../core/storage/DocumentSchema';
   import { SceneCanvas } from '../canvas/SceneCanvas';
   import { OverlayCanvas } from '../canvas/OverlayCanvas';
@@ -301,6 +302,20 @@
     return drawing.layers.find(layer => layer.id === [...layerIds][0]!)?.name ?? '—';
   }
 
+  function bringSelectionToFront() {
+    if (selectedEntityIds.length === 0 && selectedDimensionIds.length === 0) return;
+    recordChange();
+    drawing.entities = bringToFront(drawing.entities, new Set(selectedEntityIds));
+    drawing.dimensions = bringToFront(drawing.dimensions, new Set(selectedDimensionIds));
+    scene.setDocument(drawing);
+  }
+  function sendSelectionToBack() {
+    if (selectedEntityIds.length === 0 && selectedDimensionIds.length === 0) return;
+    recordChange();
+    drawing.entities = sendToBack(drawing.entities, new Set(selectedEntityIds));
+    drawing.dimensions = sendToBack(drawing.dimensions, new Set(selectedDimensionIds));
+    scene.setDocument(drawing);
+  }
   function chooseTool(tool: ActiveTool) {
     if (isTransformTool(tool) && !canTransformSelection()) return;
     activeTool = tool;
@@ -2057,6 +2072,8 @@
           <button role="menuitem" disabled={selectedEntityIds.length < 2} onclick={() => { groupSelected(); contextMenu = null; }}><ToolIcon name="group" /><span>{tr('menu.group')}</span></button>
           <button role="menuitem" disabled={!selectedEntityIds.some(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined)} onclick={() => { ungroupSelected(); contextMenu = null; }}><ToolIcon name="group" /><span>{tr('menu.ungroup')}</span></button>
           <button role="menuitem" onclick={() => { deleteSelected(); contextMenu = null; }}><ToolIcon name="delete" /><span>{tr('menu.deleteSelection')}</span></button>
+          <button role="menuitem" onclick={() => { bringSelectionToFront(); contextMenu = null; }}><ToolIcon name="bringToFront" /><span>{tr('menu.bringToFront')}</span></button>
+          <button role="menuitem" onclick={() => { sendSelectionToBack(); contextMenu = null; }}><ToolIcon name="sendToBack" /><span>{tr('menu.sendToBack')}</span></button>
           <span class="context-menu-divider"></span>
           <button role="menuitem" disabled={!canTransformSelection()} onclick={() => openOperationDialog('linear')}><ToolIcon name="duplicateLinear" /><span>{tr('tools.duplicateLinear')}</span></button>
           <button role="menuitem" disabled={!canTransformSelection()} onclick={() => openOperationDialog('polar')}><ToolIcon name="duplicatePolar" /><span>{tr('tools.duplicatePolar')}</span></button>
@@ -2336,6 +2353,8 @@
     --sl-input-bg: #0c1114; --sl-overlay-bg: rgba(17, 23, 28, .96); --sl-shadow: rgba(0, 0, 0, .5);
     --sl-canvas-bg: #10141a; --sl-grid-minor: #28313c; --sl-grid-major: #35404d;
     --sl-button-height: 36px;
+    --sl-menu-item-height: 28px;
+    --sl-menu-font-size: var(--sl-font-sm);
     --sl-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
     --sl-font-xs: 11px; --sl-font-sm: 12px; --sl-font-md: 13px; --sl-font-lg: 14px; --sl-font-xl: 16px;
   }
@@ -2360,12 +2379,12 @@
   .menu-chevron { font-size: var(--sl-font-sm); transition: transform 120ms ease; }
   .menu-trigger.open .menu-chevron { transform: rotate(180deg); }
   .file-menu { position: absolute; z-index: 4; top: 43px; left: 0; display: grid; min-width: 220px; padding: 6px; }
-  .file-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 9px; min-width: 0; height: 32px; min-height: 32px; padding: 6px 9px; text-align: left; font-size: var(--sl-font-xs); white-space: nowrap; }
+  .file-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 9px; min-width: 0; height: var(--sl-menu-item-height); min-height: var(--sl-menu-item-height); padding: 5px 9px; text-align: left; font-size: var(--sl-menu-font-size); white-space: nowrap; }
   .file-menu button :global(svg) { width: 16px; height: 16px; flex: none; }
   .file-menu kbd { margin-left: auto; }
   .file-menu-divider { height: 1px; margin: 4px 5px; background: var(--sl-border); }
   .help-menu { position: absolute; z-index: 4; top: 43px; left: 6px; display: grid; min-width: 210px; padding: 6px; }
-  .help-menu button { display: flex; align-items: center; height: 32px; padding: 6px 9px; text-align: left; font-size: var(--sl-font-sm); }
+  .help-menu button { display: flex; align-items: center; height: var(--sl-menu-item-height); padding: 5px 9px; text-align: left; font-size: var(--sl-menu-font-size); }
   .keyboard-dialog { width: min(520px, calc(100% - 32px)); }
   .keyboard-dialog::backdrop { background: #05070a99; }
   .keyboard-dialog-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -2383,7 +2402,7 @@
   .edit-objects-actions { display: flex; gap: 8px; margin-top: 14px; }
   .edit-objects-actions button { padding: 6px 12px; }
   .top-actions button { min-width: var(--sl-button-height); height: var(--sl-button-height); }
-  .file-menu-wrap .file-menu button { min-width: 0; height: 32px; min-height: 32px; font-size: var(--sl-font-sm); }
+  .file-menu-wrap .file-menu button { min-width: 0; height: var(--sl-menu-item-height); min-height: var(--sl-menu-item-height); font-size: var(--sl-menu-font-size); }
   .top-actions :global(svg) { width: 18px; height: 18px; flex: none; vertical-align: middle; }
   .toolrail { z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 14px 0; border-right: 1px solid var(--sl-border); background: var(--sl-bg-secondary); }
   .tool { display: grid; place-items: center; width: var(--sl-button-height); height: var(--sl-button-height); }
@@ -2398,8 +2417,8 @@
   .scene.select-mode.move-cursor { cursor: move; }
   .overlay { pointer-events: none; }
   .canvas-label { position: absolute; bottom: 17px; left: 19px; display: flex; align-items: center; gap: 8px; color: var(--sl-text-muted); font-size: 9px; font-weight: 700; letter-spacing: .1em; pointer-events: none; }
-  .canvas-context-menu { position: absolute; z-index: 5; display: grid; min-width: 210px; max-height: calc(100% - 8px); overflow: auto; padding: 5px; }
-  .canvas-context-menu button { display: flex; align-items: center; gap: 9px; min-height: var(--sl-button-height); padding: 7px 10px; text-align: left; font-size: var(--sl-font-md); }
+  .canvas-context-menu { position: absolute; z-index: 5; display: grid; min-width: 210px; max-height: calc(100% - 8px); overflow: auto; padding: 5px; font-size: var(--sl-menu-font-size); }
+  .canvas-context-menu button { display: flex; align-items: center; gap: 9px; min-height: var(--sl-menu-item-height); padding: 5px 9px; text-align: left; font-size: var(--sl-menu-font-size); }
   .canvas-context-menu button :global(svg) { width: 18px; height: 18px; }
   .context-menu-divider { height: 1px; margin: 4px 2px; background: var(--sl-border); }
   .layer-panel { position: absolute; z-index: 2; top: 14px; right: 14px; display: grid; gap: 8px; width: min(330px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; font-size: var(--sl-font-sm); }
