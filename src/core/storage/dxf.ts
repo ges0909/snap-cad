@@ -1,6 +1,6 @@
 import type { AlignedDimensionData, DimensionEntityData, GeometryEntityData, LayerData, Point2D, SnaplineDocument } from './DocumentSchema';
 import { createDefaultLayer } from '../layers/LayerManager';
-import { resolveAnchor, resolveDimension } from '../entities/DimensionGeometry';
+import { alignedOffsetDistance, resolveAnchor, resolveDimension } from '../entities/DimensionGeometry';
 import { validateDocument } from './serialization';
 
 interface Pair { code: number; value: string }
@@ -56,6 +56,7 @@ export function exportDxf(document: SnaplineDocument): string {
     lines.push('0', 'DIMENSION', '8', layer, '70', dimension.type === 'dimension_aligned' ? '1' : '0',
       '13', String(first.x), '23', String(first.y), '33', '0', '14', String(second.x), '24', String(second.y), '34', '0',
       '10', String(geometry.textPosition.x), '20', String(geometry.textPosition.y), '30', '0', '1', geometry.text);
+    if (dimension.type === 'dimension_linear') lines.push('50', dimension.orientation === 'vertical' ? '90' : '0');
   }
   lines.push('0', 'ENDSEC', '0', 'EOF');
   return `${lines.join('\n')}\n`;
@@ -92,6 +93,12 @@ export function importDxf(contents: string): SnaplineDocument {
       if (!Number.isFinite(parsed)) throw new Error(`Invalid numeric DXF group ${code}: ${rawValue}`);
       return parsed;
     };
+    const optionalNumber = (code: number): number | null => {
+      const rawValue = group.find(pair => pair.code === code)?.value;
+      if (rawValue === undefined || rawValue.trim() === '') return null;
+      const parsed = Number(rawValue);
+      return Number.isFinite(parsed) ? parsed : null;
+    };
     const layerName = value(8, '0');
     let layer = layerByName.get(layerName.toLowerCase());
     if (!layer) {
@@ -113,12 +120,14 @@ export function importDxf(contents: string): SnaplineDocument {
           ...(group.some(pair => pair.code === 1 && pair.value !== '') ? { textOverride: value(1, '') } : {}),
         };
         if (aligned) {
-          const dx = second.x - first.x, dy = second.y - first.y;
-          const side = Math.sign(dx * (textPoint.y - first.y) - dy * (textPoint.x - first.x)) || 1;
-          dimensions.push({ ...base, type: 'dimension_aligned', offsetDistance: side * Math.hypot(textPoint.x - first.x, textPoint.y - first.y) });
+          dimensions.push({ ...base, type: 'dimension_aligned', offsetDistance: alignedOffsetDistance(first, second, textPoint) });
+        } else {
+          const rotation = optionalNumber(50);
+          const orientation = (rotation === null ? null : linearOrientationFromRotation(rotation))
+            ?? (Math.abs(second.x - first.x) >= Math.abs(second.y - first.y) ? 'horizontal' : 'vertical');
+          dimensions.push({ ...base, type: 'dimension_linear', orientation,
+            offsetDistance: orientation === 'horizontal' ? textPoint.y - first.y : textPoint.x - first.x });
         }
-        else dimensions.push({ ...base, type: 'dimension_linear', orientation: Math.abs(second.x - first.x) >= Math.abs(second.y - first.y) ? 'horizontal' : 'vertical',
-          offsetDistance: Math.abs(second.x - first.x) >= Math.abs(second.y - first.y) ? textPoint.y - first.y : textPoint.x - first.x });
       }
       continue;
     }
@@ -152,6 +161,16 @@ export function importDxf(contents: string): SnaplineDocument {
   const document: SnaplineDocument = { format: 'snapline-cad', version: 1, units, precision: 2, activeLayerId: fallbackLayer.id, layers, entities, dimensions };
   validateDocument(document);
   return document;
+}
+
+const ROTATION_TOLERANCE_DEG = 1e-6;
+
+/** Orientation of a linear dimension from its DXF group 50 rotation (degrees), or null when not axis-aligned. */
+function linearOrientationFromRotation(rotation: number): 'horizontal' | 'vertical' | null {
+  const normalized = ((rotation % 180) + 180) % 180;
+  if (normalized <= ROTATION_TOLERANCE_DEG || 180 - normalized <= ROTATION_TOLERANCE_DEG) return 'horizontal';
+  if (Math.abs(normalized - 90) <= ROTATION_TOLERANCE_DEG) return 'vertical';
+  return null;
 }
 
 function requireGroups(group: Pair[], codes: number[]): void {

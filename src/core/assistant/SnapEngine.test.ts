@@ -114,6 +114,50 @@ describe('SnapEngine', () => {
     expect(lines.map(line => line.angle)).toEqual([0, Math.PI / 2, Math.PI / 4, Math.PI / 4 + Math.PI / 2]);
   });
 
+  it('offers on-segment and percent snaps along rectangle edges', () => {
+    const engine = new SnapEngine();
+    const entities: GeometryEntityData[] = [
+      { id: 'rect', layerId: 'layer-0', type: 'rectangle', origin: { x: 0, y: 0 }, width: 10, height: 10, rotation: 0 },
+    ];
+    // Bottom edge (0,0)-(10,0): 25% point is (2.5, 0), projection of (5, 3) is (5, 0).
+    expect(engine.solve({ x: 2.5, y: 0.5 }, entities, 1, 0, { snapOverride: 'percent', percentPoint: 0.25 }))
+      .toMatchObject({ type: 'percent', point: { x: 2.5, y: 0 }, entityIds: ['rect'] });
+    expect(engine.solve({ x: 5, y: 3 }, entities, 1, 0, { snapOverride: 'on' }))
+      .toMatchObject({ type: 'on', point: { x: 5, y: 0 }, entityIds: ['rect'] });
+  });
+
+  it('caps pairwise tests to the nearest entities when many are in range', () => {
+    const engine = new SnapEngine();
+    const entities: GeometryEntityData[] = [
+      line('tall', { x: 0.5, y: -0.5 }, { x: 0.5, y: 11.5 }),
+      ...Array.from({ length: 99 }, (_, index) => line(`short-${index}`, { x: 2 + index * 0.08, y: -0.5 }, { x: 2 + index * 0.08, y: 0.5 })),
+      // 101st nearest by bounds distance; crosses 'tall' at (0.5, 11), inside the snap radius.
+      line('far', { x: -1, y: 11 }, { x: 1, y: 11 }),
+    ];
+    const result = engine.solve({ x: 0, y: 0 }, entities, 1, 0, {
+      showConstructionLines: false,
+      filter: { vertex: false, midpoint: false, center: false, quadrant: false, perpendicular: false, tangent: false, align: false, on: false, percent: false, origin: false, grid: false },
+    });
+    // Without the cap, 'far' would add an intersection snap (highest priority) at (0.5, 11).
+    expect(result?.type).toBe('endpoint');
+    expect(result?.entityIds).toEqual(['tall']);
+    expect(result?.point).toEqual({ x: 0.5, y: -0.5 });
+  });
+
+  it('caps pairwise segment tests for a huge polyline', () => {
+    const vertices = Array.from({ length: 502 }, (_, index) => ({ x: index % 2 === 0 ? -1 : 1, y: 0 }));
+    vertices[501] = { x: -1, y: 1 };
+    const polyline: GeometryEntityData = { id: 'huge', layerId: 'layer-0', type: 'polyline', vertices, closed: false };
+    const reference = line('reference', { x: -2, y: 0 }, { x: 2, y: 0 });
+    const result = new SnapEngine().solve({ x: -1, y: 0 }, [reference, polyline], 1, 0, {
+      showConstructionLines: false,
+      filter: { vertex: false, midpoint: false, center: false, quadrant: false, endpoint: false, perpendicular: false,
+        tangent: false, align: false, on: false, percent: false, origin: false, grid: false },
+    });
+    // The crossing segment is segment 501 and falls outside the 500-segment cap.
+    expect(result).toBeNull();
+  });
+
   it('finds perpendicular and tangent references from an active anchor', () => {
     const engine = new SnapEngine();
     const entities: GeometryEntityData[] = [

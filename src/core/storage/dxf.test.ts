@@ -1,0 +1,111 @@
+import { describe, expect, it } from 'vitest';
+import { exportDxf, importDxf } from './dxf';
+import { resolveDimension } from '../entities/DimensionGeometry';
+import type { AlignedDimensionData, SnaplineDocument } from './DocumentSchema';
+
+function dimensionDxf(groups: Array<[number, string]>): string {
+  return ['0', 'SECTION', '2', 'ENTITIES', '0', 'DIMENSION',
+    ...groups.flatMap(([code, value]) => [String(code), value]),
+    '0', 'ENDSEC', '0', 'EOF'].join('\n');
+}
+
+const layer: SnaplineDocument['layers'][number] = { id: 'layer-0', name: 'Layer 0', color: '#123456', lineWidth: 1, lineStyle: 'solid', visible: true, locked: false };
+
+function linearDocument(dimensions: SnaplineDocument['dimensions']): SnaplineDocument {
+  return { format: 'snapline-cad', version: 1, units: 'mm', precision: 2, activeLayerId: layer.id, layers: [layer], entities: [], dimensions };
+}
+
+function asAligned(dimension: SnaplineDocument['dimensions'][number]): AlignedDimensionData {
+  if (dimension.type !== 'dimension_aligned') throw new Error(`expected aligned dimension, got ${dimension.type}`);
+  return dimension;
+}
+
+describe('DXF dimension import', () => {
+  it('computes the signed perpendicular offset of an aligned dimension, not the Euclidean text distance', () => {
+    // Anchors on the X axis, text point shifted both along (3) and perpendicular (2) to the anchor line.
+    const imported = importDxf(dimensionDxf([[70, '1'], [13, '0'], [23, '0'], [14, '4'], [24, '0'], [10, '3'], [20, '2']]));
+    expect(asAligned(imported.dimensions[0]!).offsetDistance).toBeCloseTo(2);
+    const [offsetA, offsetB] = resolveDimension(imported.dimensions[0]!, imported).segments[2]!;
+    expect(offsetA.x).toBeCloseTo(0);
+    expect(offsetA.y).toBeCloseTo(2);
+    expect(offsetB.x).toBeCloseTo(4);
+    expect(offsetB.y).toBeCloseTo(2);
+  });
+
+  it('keeps the sign of the aligned offset when the text point is on the opposite side', () => {
+    const imported = importDxf(dimensionDxf([[70, '1'], [13, '0'], [23, '0'], [14, '4'], [24, '0'], [10, '3'], [20, '-2']]));
+    expect(asAligned(imported.dimensions[0]!).offsetDistance).toBeCloseTo(-2);
+  });
+
+  it('computes the perpendicular offset of a slanted aligned dimension', () => {
+    // Anchor direction (3,4)/5, perpendicular (-0.8,0.6); text point (-2.5,5) has perpendicular component 5.
+    const imported = importDxf(dimensionDxf([[70, '1'], [13, '0'], [23, '0'], [14, '3'], [24, '4'], [10, '-2.5'], [20, '5']]));
+    expect(asAligned(imported.dimensions[0]!).offsetDistance).toBeCloseTo(5);
+  });
+
+  it('derives linear orientation and offset from group 50 instead of the anchor delta', () => {
+    // Vertical anchor delta, but group 50 = 0 declares a horizontal dimension line.
+    const imported = importDxf(dimensionDxf([[70, '0'], [13, '0'], [23, '0'], [14, '0'], [24, '4'], [10, '3'], [20, '2'], [50, '0']]));
+    expect(imported.dimensions[0]).toMatchObject({ type: 'dimension_linear', orientation: 'horizontal', offsetDistance: 2 });
+  });
+
+  it('derives a vertical linear dimension from group 50 = 90', () => {
+    const imported = importDxf(dimensionDxf([[70, '0'], [13, '0'], [23, '0'], [14, '4'], [24, '0'], [10, '3'], [20, '2'], [50, '90']]));
+    expect(imported.dimensions[0]).toMatchObject({ type: 'dimension_linear', orientation: 'vertical', offsetDistance: 3 });
+  });
+
+  it('treats group 50 angles modulo 180 degrees', () => {
+    const imported = importDxf(dimensionDxf([[70, '0'], [13, '0'], [23, '0'], [14, '4'], [24, '0'], [10, '3'], [20, '2'], [50, '270']]));
+    expect(imported.dimensions[0]).toMatchObject({ type: 'dimension_linear', orientation: 'vertical' });
+  });
+
+  it('treats empty and non-finite group 50 values as missing', () => {
+    for (const value of ['', 'not-a-number', 'Infinity']) {
+      const imported = importDxf(dimensionDxf([[70, '0'], [13, '0'], [23, '0'], [14, '0'], [24, '4'], [10, '3'], [20, '2'], [50, value]]));
+      expect(imported.dimensions[0]).toMatchObject({ type: 'dimension_linear', orientation: 'vertical', offsetDistance: 3 });
+    }
+  });
+
+  it('falls back to the anchor delta when group 50 is missing or not axis-aligned', () => {
+    const horizontal = importDxf(dimensionDxf([[70, '0'], [13, '0'], [23, '0'], [14, '4'], [24, '0'], [10, '2'], [20, '3']]));
+    expect(horizontal.dimensions[0]).toMatchObject({ type: 'dimension_linear', orientation: 'horizontal', offsetDistance: 3 });
+    const skewed = importDxf(dimensionDxf([[70, '0'], [13, '0'], [23, '0'], [14, '0'], [24, '4'], [10, '3'], [20, '2'], [50, '45']]));
+    expect(skewed.dimensions[0]).toMatchObject({ type: 'dimension_linear', orientation: 'vertical', offsetDistance: 3 });
+  });
+});
+
+describe('DXF dimension export', () => {
+  it('writes group 50 rotation for linear dimensions', () => {
+    const dxf = exportDxf(linearDocument([
+      { id: 'dim-h', type: 'dimension_linear', layerId: layer.id, orientation: 'horizontal', offsetDistance: 3,
+        anchor1: { entityId: '', anchorType: 'endpoint_start', fallbackPoint: { x: 0, y: 0 } },
+        anchor2: { entityId: '', anchorType: 'endpoint_start', fallbackPoint: { x: 4, y: 0 } } },
+      { id: 'dim-v', type: 'dimension_linear', layerId: layer.id, orientation: 'vertical', offsetDistance: 5,
+        anchor1: { entityId: '', anchorType: 'endpoint_start', fallbackPoint: { x: 0, y: 0 } },
+        anchor2: { entityId: '', anchorType: 'endpoint_start', fallbackPoint: { x: 0, y: 4 } } },
+    ]));
+    expect(dxf).toMatch(/\n50\n0\n/);
+    expect(dxf).toMatch(/\n50\n90\n/);
+  });
+});
+
+describe('DXF dimension roundtrip', () => {
+  it('preserves linear orientation/offset and aligned perpendicular offset', () => {
+    const document = linearDocument([
+      { id: 'dim-h', type: 'dimension_linear', layerId: layer.id, orientation: 'horizontal', offsetDistance: 3,
+        anchor1: { entityId: '', anchorType: 'endpoint_start', fallbackPoint: { x: 0, y: 0 } },
+        anchor2: { entityId: '', anchorType: 'endpoint_start', fallbackPoint: { x: 4, y: 0 } } },
+      { id: 'dim-v', type: 'dimension_linear', layerId: layer.id, orientation: 'vertical', offsetDistance: 5,
+        anchor1: { entityId: '', anchorType: 'endpoint_start', fallbackPoint: { x: 0, y: 0 } },
+        anchor2: { entityId: '', anchorType: 'endpoint_start', fallbackPoint: { x: 0, y: 4 } } },
+      { id: 'dim-a', type: 'dimension_aligned', layerId: layer.id, offsetDistance: 5,
+        anchor1: { entityId: '', anchorType: 'endpoint_start', fallbackPoint: { x: 0, y: 0 } },
+        anchor2: { entityId: '', anchorType: 'endpoint_start', fallbackPoint: { x: 3, y: 4 } } },
+    ]);
+    const imported = importDxf(exportDxf(document));
+    expect(imported.dimensions).toHaveLength(3);
+    expect(imported.dimensions[0]).toMatchObject({ type: 'dimension_linear', orientation: 'horizontal', offsetDistance: 3 });
+    expect(imported.dimensions[1]).toMatchObject({ type: 'dimension_linear', orientation: 'vertical', offsetDistance: 5 });
+    expect(asAligned(imported.dimensions[2]!).offsetDistance).toBeCloseTo(5);
+  });
+});

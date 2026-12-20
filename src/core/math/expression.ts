@@ -36,7 +36,7 @@ const FUNCTIONS: Record<string, (x: number) => number> = {
 const NUMBER_RE = /^(?:\d+(?:[,.]\d+)?|[,.]\d+)(?:[eE][+-]?\d+)?/;
 const IDENT_RE = /^[a-z]+/;
 // Inch amount following a foot literal: CAD notation 1'12'' or 1'12".
-const INCH_AFTER_FOOT_RE = /^(?:\d+(?:[,.]\d+)?|[,.]\d+)\s*(?:"|'')/;
+const INCH_AFTER_FOOT_RE = /^\s*(?:\d+(?:[,.]\d+)?|[,.]\d+)\s*(?:"|'')/;
 
 class Parser {
   private pos = 0;

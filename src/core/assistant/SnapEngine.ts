@@ -6,7 +6,7 @@ import {
   subtract, tangentPoints, type Vector2,
 } from '../math/Vector2';
 import { constructionLineIntersection, projectConstructionLines } from './ConstructionLines';
-import { entityBounds } from '../entities/geometry';
+import { entityBounds, type Bounds } from '../entities/geometry';
 import { SpatialIndex } from '../spatial/SpatialIndex';
 import {
   MAX_WAKE_POINTS, SNAP_PRIORITY, SNAP_RADIUS_PX, SNAP_RELEASE_RADIUS_PX, WAKE_DWELL_MS,
@@ -32,9 +32,18 @@ export interface SnapOptions {
 }
 
 const WAKEABLE = new Set<SnapType>(['intersection', 'endpoint', 'vertex', 'midpoint', 'center', 'quadrant']);
+// Cap on nearby entities kept for candidate collection; pair tests are quadratic in this count.
+const MAX_NEARBY_ENTITIES = 100;
+const MAX_SNAP_SEGMENTS = 500;
 const eligible = (filter: SnapFilter | undefined, type: SnapType) => filter?.[type] !== false;
 const candidateKey = (candidate: SnapCandidate) => `${candidate.type}:${(candidate.entityIds ?? []).join(',')}:${candidate.point.x.toFixed(7)}:${candidate.point.y.toFixed(7)}`;
 const pointAt = (center: Vector2, radius: number, radians: number) => add(center, fromAngle(radians, radius));
+// Distance from a point to an axis-aligned bounds rectangle (0 when the point is inside).
+const boundsDistance = (p: Vector2, b: Bounds): number => {
+  const dx = Math.max(b.minX - p.x, 0, p.x - b.maxX);
+  const dy = Math.max(b.minY - p.y, 0, p.y - b.maxY);
+  return Math.hypot(dx, dy);
+};
 // Direction of an edge, undefined for degenerate (zero-length) segments.
 const edgeAngle = (a: Vector2, b: Vector2): number | undefined => {
   const direction = subtract(b, a);
@@ -79,8 +88,13 @@ export class SnapEngine {
       this.spatialIndex.load(entities.map(value => ({ ...entityBounds(value), value })));
       this.indexedEntities = entities;
     }
-    const nearbyEntities = this.spatialIndex.search({ minX: cursor.x - queryRadius, minY: cursor.y - queryRadius,
+    const found = this.spatialIndex.search({ minX: cursor.x - queryRadius, minY: cursor.y - queryRadius,
       maxX: cursor.x + queryRadius, maxY: cursor.y + queryRadius });
+    // At low zoom the query radius covers many entities; keep only the nearest ones so pair tests stay bounded.
+    const nearbyEntities = found.length > MAX_NEARBY_ENTITIES
+      ? found.map(entity => ({ entity, d: boundsDistance(cursor, entityBounds(entity)) }))
+        .sort((a, b) => a.d - b.d).slice(0, MAX_NEARBY_ENTITIES).map(entry => entry.entity)
+      : found;
     const candidates = this.collectCandidates(cursor, nearbyEntities, worldRadius, options);
     if (!options.snapOverride) this.updateWakeQueue(cursor, candidates, worldRadius, now);
 
@@ -137,8 +151,16 @@ export class SnapEngine {
     if (Number.isFinite(gridSpacing) && gridSpacing > 0) {
       push('grid', { x: Math.round(cursor.x / gridSpacing) * gridSpacing, y: Math.round(cursor.y / gridSpacing) * gridSpacing });
     }
-    const segments = this.segments(entities);
-    const circles = this.circles(entities);
+    let segments = this.segments(entities);
+    let circles = this.circles(entities);
+    if (segments.length > MAX_SNAP_SEGMENTS) {
+      segments = segments.map(segment => ({ segment, d: distance(cursor, projectPointToSegment(cursor, segment.start, segment.end)) }))
+        .sort((a, b) => a.d - b.d).slice(0, MAX_SNAP_SEGMENTS).map(entry => entry.segment);
+    }
+    if (circles.length > MAX_NEARBY_ENTITIES) {
+      circles = circles.map(circle => ({ circle, d: Math.max(0, distance(cursor, circle.center) - circle.radius) }))
+        .sort((a, b) => a.d - b.d).slice(0, MAX_NEARBY_ENTITIES).map(entry => entry.circle);
+    }
 
     for (const entity of entities) {
       if (entity.type === 'line') {
@@ -177,6 +199,9 @@ export class SnapEngine {
           const edge = edgeAngle(corner, next);
           push('vertex', corner, [entity.id], undefined, edge);
           push('midpoint', { x: (corner.x + next.x) / 2, y: (corner.y + next.y) / 2 }, [entity.id], undefined, edge);
+          const percent = Math.max(0, Math.min(1, options.percentPoint ?? 0.5));
+          push('percent', { x: corner.x + (next.x - corner.x) * percent, y: corner.y + (next.y - corner.y) * percent }, [entity.id]);
+          push('on', projectPointToSegment(cursor, corner, next), [entity.id]);
         });
       } else if (entity.type === 'polyline') {
         entity.vertices.forEach((vertex, index) => {

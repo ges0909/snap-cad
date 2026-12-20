@@ -26,7 +26,9 @@
   let themeFileInput: HTMLInputElement;
   let hasCustomThemes = $derived(customThemes.length > 0);
 
-  function tr(key: TranslationKey): string { return t(key); }
+  // Reading the language prop keeps translations reactive to locale changes,
+  // same pattern as App.svelte's tr().
+  function tr(key: TranslationKey): string { void language; return t(key); }
 
   $effect(() => {
     if (!dialog) return;

@@ -16,6 +16,7 @@
     "fileError": "Dateizugriff fehlgeschlagen.",
     "opened": "Zeichnung geöffnet",
     "saved": "Zeichnung gespeichert",
+    "downloadStarted": "Download gestartet — die heruntergeladene Datei zum Speichern auswählen.",
     "imported": "DXF importiert",
     "exported": "DXF exportiert",
     "discardChanges": "Ungespeicherte Änderungen verwerfen?",

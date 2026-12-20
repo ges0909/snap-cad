@@ -56,6 +56,8 @@ describe('default layers and document helpers', () => {
       dimensions: [{ id: 'dim', type: 'dimension_aligned', layerId: DIMENSIONS_LAYER_ID,
         anchor1: { entityId: 'line', anchorType: 'endpoint_start', fallbackPoint: { x: 0, y: 0 } },
         anchor2: { entityId: 'line', anchorType: 'endpoint_end', fallbackPoint: { x: 1, y: 1 } }, offsetDistance: 2 }],
+      hatches: [{ id: 'hatch', type: 'hatch', kind: 'solid', pattern: 'lines-45', spacing: 2, angle: Math.PI / 4,
+        layerId: DIMENSIONS_LAYER_ID, boundaries: ['line'] }],
     };
     expect(removeLayer(withContent, GEOMETRY_LAYER_ID)).toBeNull();
     const next = removeLayer(withContent, DIMENSIONS_LAYER_ID)!;
@@ -63,6 +65,7 @@ describe('default layers and document helpers', () => {
     expect(next.activeLayerId).toBe(GEOMETRY_LAYER_ID);
     expect(next.entities[0]!.layerId).toBe(GEOMETRY_LAYER_ID);
     expect(next.dimensions[0]!.layerId).toBe(GEOMETRY_LAYER_ID);
+    expect(next.hatches?.[0]?.layerId).toBe(GEOMETRY_LAYER_ID);
   });
 
   it('reorders layers while preserving active layer and content', () => {

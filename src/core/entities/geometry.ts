@@ -128,7 +128,12 @@ export function applyGrip(entity: GeometryEntityData, index: number, target: Vec
   }
   if (index === 0) return { ...entity, center: { ...target } };
   if (index !== 1 && index !== 2) return null;
-  const radians = angle(subtract(target, point(entity.center)));
+  const center = point(entity.center);
+  if (distance(target, center) < 1e-10) return null;
+  const radians = angle(subtract(target, center));
+  const otherAngle = index === 1 ? entity.endAngle : entity.startAngle;
+  const difference = Math.atan2(Math.sin(radians - otherAngle), Math.cos(radians - otherAngle));
+  if (Math.abs(difference) < 1e-9) return null;
   return index === 1 ? { ...entity, startAngle: radians } : { ...entity, endAngle: radians };
 }
 

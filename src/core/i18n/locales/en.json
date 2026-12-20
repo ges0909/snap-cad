@@ -16,6 +16,7 @@
     "fileError": "Could not access the file.",
     "opened": "Drawing opened",
     "saved": "Drawing saved",
+    "downloadStarted": "Download started — choose the downloaded file to keep it.",
     "imported": "DXF imported",
     "exported": "DXF exported",
     "discardChanges": "Discard unsaved changes?",

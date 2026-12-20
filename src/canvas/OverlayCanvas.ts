@@ -203,7 +203,7 @@ export class OverlayCanvas {
       const center = toScreen(entity.center); context.arc(center.x, center.y, entity.radius * camera.scale, 0, Math.PI * 2);
     } else if (entity.type === 'arc') {
       const center = toScreen(entity.center);
-      context.arc(center.x, center.y, entity.radius * camera.scale, -entity.startAngle, -entity.endAngle, entity.counterClockwise === true);
+      context.arc(center.x, center.y, entity.radius * camera.scale, -entity.startAngle, -entity.endAngle, entity.counterClockwise !== false);
     } else if (entity.type === 'rectangle') {
       const corners = rectangleCorners(entity.origin, entity.width, entity.height, entity.rotation);
       const start = toScreen(corners[0]!); context.moveTo(start.x, start.y);
@@ -217,6 +217,7 @@ export class OverlayCanvas {
   }
 
   private drawDimensionPreview(context: CanvasRenderingContext2D, camera: ViewportCamera, geometry: DimensionGeometry): void {
+    if (geometry.segments.length === 0 && !geometry.arc) return;
     const toScreen = (p: { x: number; y: number }) => camera.worldToScreen(p);
     context.save();
     context.globalAlpha = .75;

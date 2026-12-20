@@ -31,12 +31,13 @@ describe('BrowserStorage', () => {
     const opened = await storage.openFile(filters);
     expect(opened).toMatchObject({ path: 'browser:1', name: 'opened.snapline.json', content: 'drawing' });
 
-    await storage.saveFile('updated', 'untitled.snapline.json', filters, opened?.path);
+    const overwritten = await storage.saveFile('updated', 'untitled.snapline.json', filters, opened?.path);
+    expect(overwritten).toMatchObject({ path: 'browser:1', name: 'opened.snapline.json', confirmed: true });
     expect(write).toHaveBeenCalledWith('updated');
     expect(showSaveFilePicker).not.toHaveBeenCalled();
 
-    const savedAsPath = await storage.saveFile('copy', 'copy.snapline.json', filters);
-    expect(savedAsPath).toBe('browser:2');
+    const savedAs = await storage.saveFile('copy', 'copy.snapline.json', filters);
+    expect(savedAs).toMatchObject({ path: 'browser:2', name: 'copy.snapline.json', confirmed: true });
     expect(showSaveFilePicker).toHaveBeenCalledOnce();
     expect(write).toHaveBeenLastCalledWith('copy');
   });
@@ -46,34 +47,171 @@ describe('BrowserStorage', () => {
     const input = {
       type: '',
       accept: '',
+      style: {} as Record<string, string>,
       files: [file],
       onchange: null as ((event: Event) => void) | null,
       oncancel: null as ((event: Event) => void) | null,
       click: vi.fn(),
+      remove: vi.fn(),
     };
     const link = { href: '', download: '', click: vi.fn(), remove: vi.fn() };
     const createElement = vi.fn((tag: string) => tag === 'input' ? input : link);
     const createObjectURL = vi.fn().mockReturnValue('blob:download');
     const revokeObjectURL = vi.fn();
-    vi.stubGlobal('window', {} as Window);
+    const appendChild = vi.fn();
+    vi.stubGlobal('window', { removeEventListener: vi.fn() } as unknown as Window);
     vi.stubGlobal('document', {
       createElement,
-      body: { appendChild: vi.fn() },
+      body: { appendChild },
     } as unknown as Document);
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
     vi.useFakeTimers();
 
     const storage = new BrowserStorage();
     const openedPromise = storage.openFile(filters);
+    expect(appendChild).toHaveBeenCalledWith(input);
     input.onchange?.(new Event('change'));
     expect(await openedPromise).toMatchObject({ name: 'import.dxf', content: 'dxf data' });
     expect(input.accept).toBe('.snapline.json,.json,.dxf');
+    expect(input.remove).toHaveBeenCalledOnce();
 
-    await storage.saveFile('dxf data', 'drawing.dxf', [{ name: 'DXF drawing', extensions: ['dxf'] }]);
+    const downloaded = await storage.saveFile('dxf data', 'drawing.dxf', [{ name: 'DXF drawing', extensions: ['dxf'] }]);
+    expect(downloaded).toEqual({ name: 'drawing.dxf', confirmed: false });
     expect(link.download).toBe('drawing.dxf');
     expect(link.click).toHaveBeenCalledOnce();
     expect(createObjectURL.mock.calls[0]?.[0]).toMatchObject({ type: 'application/dxf;charset=utf-8' });
     vi.runOnlyPendingTimers();
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:download');
+  });
+
+  it('resolves null when the fallback file input is cancelled', async () => {
+    const input = {
+      type: '',
+      accept: '',
+      style: {} as Record<string, string>,
+      files: [] as unknown as FileList,
+      onchange: null as ((event: Event) => void) | null,
+      oncancel: null as ((event: Event) => void) | null,
+      click: vi.fn(),
+      remove: vi.fn(),
+    };
+    const removeEventListener = vi.fn();
+    vi.stubGlobal('window', { removeEventListener } as unknown as Window);
+    vi.stubGlobal('document', {
+      createElement: vi.fn(() => input),
+      body: { appendChild: vi.fn() },
+    } as unknown as Document);
+
+    const storage = new BrowserStorage();
+    const openedPromise = storage.openFile(filters);
+    input.oncancel?.(new Event('cancel'));
+    expect(await openedPromise).toBeNull();
+    expect(input.remove).toHaveBeenCalledOnce();
+    expect(removeEventListener).toHaveBeenCalledWith('focus', expect.any(Function));
+  });
+
+  it('uses window focus as cancel fallback when oncancel is unsupported', async () => {
+    const input = {
+      type: '',
+      accept: '',
+      style: {} as Record<string, string>,
+      files: [] as unknown as FileList,
+      onchange: null as ((event: Event) => void) | null,
+      click: vi.fn(),
+      remove: vi.fn(),
+    };
+    let focusHandler: (() => void) | undefined;
+    let blurHandler: (() => void) | undefined;
+    const addEventListener = vi.fn((event: string, handler: () => void) => {
+      if (event === 'focus') focusHandler = handler;
+      if (event === 'blur') blurHandler = handler;
+    });
+    const removeEventListener = vi.fn();
+    vi.stubGlobal('window', { addEventListener, removeEventListener } as unknown as Window);
+    vi.stubGlobal('document', {
+      createElement: vi.fn(() => input),
+      body: { appendChild: vi.fn() },
+    } as unknown as Document);
+    vi.useFakeTimers();
+
+    const storage = new BrowserStorage();
+    const openedPromise = storage.openFile(filters);
+    expect(addEventListener).toHaveBeenCalledWith('focus', expect.any(Function));
+
+    // Cancel: the window loses focus to the picker and regains it with no file chosen.
+    blurHandler?.();
+    focusHandler?.();
+    vi.runOnlyPendingTimers();
+    expect(await openedPromise).toBeNull();
+    expect(input.remove).toHaveBeenCalledOnce();
+    expect(removeEventListener).toHaveBeenCalledWith('focus', expect.any(Function));
+  });
+
+  it('ignores focus without a preceding window blur', async () => {
+    const input = {
+      type: '', accept: '', style: {} as Record<string, string>, files: [] as unknown as FileList,
+      onchange: null as ((event: Event) => void) | null, click: vi.fn(), remove: vi.fn(),
+    };
+    let focusHandler: (() => void) | undefined;
+    let blurHandler: (() => void) | undefined;
+    vi.stubGlobal('window', {
+      addEventListener: vi.fn((event: string, handler: () => void) => {
+        if (event === 'focus') focusHandler = handler;
+        if (event === 'blur') blurHandler = handler;
+      }),
+      removeEventListener: vi.fn(),
+    } as unknown as Window);
+    vi.stubGlobal('document', { createElement: vi.fn(() => input), body: { appendChild: vi.fn() } } as unknown as Document);
+    vi.useFakeTimers();
+
+    const storage = new BrowserStorage();
+    const openedPromise = storage.openFile(filters);
+    const resolved = vi.fn();
+    void openedPromise.then(resolved);
+    focusHandler?.();
+    vi.runOnlyPendingTimers();
+    await Promise.resolve();
+    expect(resolved).not.toHaveBeenCalled();
+
+    blurHandler?.();
+    focusHandler?.();
+    vi.runOnlyPendingTimers();
+    expect(await openedPromise).toBeNull();
+  });
+
+  it('does not cancel the fallback pick when focus fires before change', async () => {
+    const file = { name: 'import.dxf', text: vi.fn().mockResolvedValue('dxf data') };
+    const input = {
+      type: '',
+      accept: '',
+      style: {} as Record<string, string>,
+      files: [file] as unknown as FileList,
+      onchange: null as ((event: Event) => void) | null,
+      click: vi.fn(),
+      remove: vi.fn(),
+    };
+    let focusHandler: (() => void) | undefined;
+    let blurHandler: (() => void) | undefined;
+    vi.stubGlobal('window', {
+      addEventListener: vi.fn((event: string, handler: () => void) => {
+        if (event === 'focus') focusHandler = handler;
+        if (event === 'blur') blurHandler = handler;
+      }),
+      removeEventListener: vi.fn(),
+    } as unknown as Window);
+    vi.stubGlobal('document', {
+      createElement: vi.fn(() => input),
+      body: { appendChild: vi.fn() },
+    } as unknown as Document);
+    vi.useFakeTimers();
+
+    const storage = new BrowserStorage();
+    const openedPromise = storage.openFile(filters);
+    // Focus fires first; the deferred check must see the chosen file.
+    blurHandler?.();
+    focusHandler?.();
+    vi.runOnlyPendingTimers();
+    input.onchange?.(new Event('change'));
+    expect(await openedPromise).toMatchObject({ name: 'import.dxf', content: 'dxf data' });
   });
 });

@@ -107,10 +107,13 @@ export class DrawingToolMachine {
     } else if (this.activeTool === 'arc') {
       const radius = input.radius ?? distance(anchor, this.cursor);
       const startAngle = Math.atan2(this.cursor.y - anchor.y, this.cursor.x - anchor.x);
-      const sweep = (input.angle ?? 90) * Math.PI / 180;
-      if (radius > 0 && Number.isFinite(radius) && Number.isFinite(sweep) && sweep !== 0) {
+      const requested = input.angle ?? 90;
+      const sweep = Math.abs(requested) * Math.PI / 180;
+      // A negative angle flips the direction instead of sweeping the complementary arc.
+      const counterClockwise = requested < 0 ? !this.counterClockwise : this.counterClockwise;
+      if (radius > 0 && Number.isFinite(radius) && Number.isFinite(sweep) && sweep > 0) {
         result = { id, layerId, type: 'arc', center: toPoint(anchor), radius, startAngle,
-          endAngle: startAngle + (this.counterClockwise ? sweep : -sweep), counterClockwise: this.counterClockwise };
+          endAngle: startAngle + (counterClockwise ? sweep : -sweep), counterClockwise };
       }
     }
     if (result && (this.activeTool === 'rectangle' || this.activeTool === 'circle' || this.activeTool === 'arc')) this.cancel();

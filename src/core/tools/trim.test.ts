@@ -14,6 +14,21 @@ describe('trimLineAtPoint', () => {
     ]);
   });
 
+  it('uses arc containment when circle cutters cross the target', () => {
+    const target = { id: 'target', layerId: 'layer-0', type: 'line' as const, start: { x: 0, y: 0 }, end: { x: 10, y: 0 } };
+    const arc = { id: 'arc', layerId: 'layer-0', type: 'arc' as const, center: { x: 5, y: 0 }, radius: 2,
+      startAngle: 0, endAngle: Math.PI, counterClockwise: true };
+    const result = trimLineAtPoint(target, [target, arc], { x: 5, y: 0 }, 0.1, () => 'new');
+    expect(result).toHaveLength(2);
+    expect(result![0]!.end.x).toBeCloseTo(3);
+    expect(result![1]!.start.x).toBeCloseTo(7);
+
+    const partialArc = { ...arc, startAngle: Math.PI / 2 };
+    const partial = trimLineAtPoint(target, [target, partialArc], { x: 5, y: 0 }, 0.1, () => 'new');
+    expect(partial).toHaveLength(1);
+    expect(partial![0]!.end.x).toBeCloseTo(3);
+  });
+
   it('does not trim when the target has no cutter intersections', () => {
     const target = { id: 'target', layerId: 'layer-0', type: 'line' as const, start: { x: 0, y: 0 }, end: { x: 10, y: 0 } };
     expect(trimLineAtPoint(target, [target], { x: 5, y: 0 }, 0.1, () => 'new')).toBeNull();

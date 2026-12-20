@@ -38,7 +38,7 @@ export function resolveAnchor(reference: DimensionAnchorRef, entities: readonly 
       }
       if (entity.type === 'rectangle') {
         const corners = rectangleCorners(entity.origin, entity.width, entity.height, entity.rotation);
-        const index = reference.segmentIndex ?? nearestMidpointIndex(corners, reference.fallbackPoint);
+        const index = Math.max(0, Math.min(3, reference.segmentIndex ?? nearestMidpointIndex(corners, reference.fallbackPoint)));
         return midpoint(corners[index]!, corners[(index + 1) % 4]!);
       }
       if (entity.type === 'polyline' && entity.vertices.length > 1) {
@@ -105,8 +105,12 @@ export function resolveDimension(dimension: DimensionEntityData, document: Pick<
   }
   if (dimension.type === 'dimension_radial') {
     const entity = document.entities.find(candidate => candidate.id === dimension.targetEntityId);
-    const center = entity && (entity.type === 'circle' || entity.type === 'arc') ? asVector(entity.center) : { x: 0, y: 0 };
-    const radius = entity && (entity.type === 'circle' || entity.type === 'arc') ? entity.radius : 0;
+    if (!entity || (entity.type !== 'circle' && entity.type !== 'arc')) {
+      // Missing target: no phantom leader geometry at the origin, mirroring the angular fallback.
+      return { dimensionId: dimension.id, segments: [], text: dimensionText(dimension.textOverride, ''), textPosition: { x: 0, y: 0 } };
+    }
+    const center = asVector(entity.center);
+    const radius = entity.radius;
     const radial = fromAngle(dimension.leaderAngle, radius);
     const circlePoint = { x: center.x + radial.x, y: center.y + radial.y };
     const leaderEnd = { x: center.x + fromAngle(dimension.leaderAngle, radius + dimension.leaderLength).x, y: center.y + fromAngle(dimension.leaderAngle, radius + dimension.leaderLength).y };
@@ -207,8 +211,9 @@ export function dimensionHitAt(dimensions: readonly DimensionEntityData[], docum
   let best: { id: string; distance: number } | null = null;
   for (const dimension of dimensions) {
     const layer = document.layers.find(candidate => candidate.id === dimension.layerId);
-    if (!layer?.visible || layer.locked) continue;
+    if (!layer?.visible || layer.locked || (dimension.lineStyle ?? layer.lineStyle) === 'hidden') continue;
     const geometry = resolveDimension(dimension, document);
+    if (geometry.segments.length === 0 && !geometry.arc) continue;
     let bestDistance = distance(point, geometry.textPosition);
     for (const [start, end] of geometry.segments) {
       bestDistance = Math.min(bestDistance, distance(point, projectPointToSegment(point, start, end)));

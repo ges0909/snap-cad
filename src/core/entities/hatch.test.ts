@@ -35,6 +35,12 @@ describe('hatchSegments', () => {
     expect(atY4[1]).toEqual({ start: { x: 6, y: 4 }, end: { x: 10, y: 4 } });
   });
 
+  it('bounds scans for extremely small spacing', () => {
+    const segments = hatchSegments([square('sq', 0, 10).vertices], Number.MIN_VALUE, 0);
+    expect(segments.length).toBeGreaterThan(0);
+    expect(segments.length).toBeLessThanOrEqual(10_000);
+  });
+
   it('adds a second line family for crosshatch patterns', () => {
     const loops = [square('sq', 0, 10).vertices];
     expect(hatchSegments(loops, 2, Math.PI / 4, true).length).toBeGreaterThan(hatchSegments(loops, 2, Math.PI / 4, false).length);

@@ -77,8 +77,12 @@ function scanLoops(loops: Point2D[][], spacing: number, angle: number): HatchSeg
     }
   }
   const segments: HatchSegment[] = [];
-  const startY = Math.ceil(minY / spacing) * spacing;
-  for (let y = startY; y < maxY; y += spacing) {
+  const maxIterations = 10_000;
+  const extent = maxY - minY;
+  const effectiveSpacing = Math.max(spacing, extent / maxIterations,
+    Number.EPSILON * Math.max(1, Math.abs(minY), Math.abs(maxY)) * 4);
+  const startY = Math.ceil(minY / effectiveSpacing) * effectiveSpacing;
+  for (let y = startY, count = 0; y < maxY && count < maxIterations; y += effectiveSpacing, count++) {
     const intersections: number[] = [];
     for (const loop of rotated) {
       for (let index = 0; index < loop.length; index++) {

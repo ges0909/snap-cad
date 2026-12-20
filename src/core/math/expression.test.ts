@@ -43,6 +43,7 @@ describe('evaluateExpression', () => {
     // (35.4 would only be face-value addition without unit conversion).
     expect(evaluateExpression('10" + 25.4 cm', 'mm')).toBe(508);
     expect(evaluateExpression("1'", 'mm')).toBeCloseTo(304.8, 10);
+    expect(evaluateExpression('1\' 12"', 'mm')).toBeCloseTo(609.6, 10);
     expect(evaluateExpression('1m', 'mm')).toBe(1000);
     expect(evaluateExpression('1in', 'inch')).toBe(1);
     // Unitless literals pass through unchanged in both document units.

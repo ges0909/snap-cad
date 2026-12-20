@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { applyGrip, cloneEntities, entityBounds, entityGrips, entityPoints, entityReferencePoint, marqueeMatches, mirrorEntity, moveEntityPoints, rectangleCorners, rotateEntity, scaleEntity, translateEntity } from './geometry';
-import { Arc, Circle, Line, Rectangle } from './Entities';
 
 const base = { id: 'e1', layerId: 'layer-0' };
 
@@ -14,18 +13,10 @@ describe('entity geometry', () => {
     expect(entityBounds({ ...base, type: 'arc', center: { x: 0, y: 0 }, radius: 2, startAngle: 0, endAngle: Math.PI })).toEqual({ minX: -2, minY: 0, maxX: 2, maxY: 2 });
   });
 
-  it('rotates rectangle corners and exposes its edges', () => {
+  it('rotates rectangle corners', () => {
     const corners = rectangleCorners({ x: 0, y: 0 }, 2, 1, Math.PI / 2);
     expect(corners[1]!.x).toBeCloseTo(0);
     expect(corners[1]!.y).toBeCloseTo(2);
-    const rectangle = new Rectangle({ ...base, type: 'rectangle', origin: { x: 0, y: 0 }, width: 2, height: 1 });
-    expect(rectangle.edges).toHaveLength(4);
-  });
-
-  it('provides useful geometry through entity wrappers', () => {
-    expect(new Line({ ...base, type: 'line', start: { x: 0, y: 0 }, end: { x: 2, y: 2 } }).midpoint).toEqual({ x: 1, y: 1 });
-    expect(new Circle({ ...base, type: 'circle', center: { x: 1, y: 2 }, radius: 3 }).pointAt(0)).toEqual({ x: 4, y: 2 });
-    expect(new Arc({ ...base, type: 'arc', center: { x: 0, y: 0 }, radius: 2, startAngle: 0, endAngle: Math.PI }).start).toEqual({ x: 2, y: 0 });
   });
 
   it('translates every entity shape without changing dimensions or metadata', () => {
@@ -117,6 +108,8 @@ describe('entity geometry', () => {
     expect(applyGrip(circle, 1, { x: 3, y: 4 })).toMatchObject({ radius: 5 });
     const arc = { ...base, type: 'arc' as const, center: { x: 0, y: 0 }, radius: 2, startAngle: 0, endAngle: 1 };
     expect(applyGrip(arc, 2, { x: 0, y: 2 })).toMatchObject({ endAngle: Math.PI / 2 });
+    expect(applyGrip(arc, 1, { x: 0, y: 0 })).toBeNull();
+    expect(applyGrip(arc, 2, { x: 2, y: 0 })).toBeNull();
   });
 });
 

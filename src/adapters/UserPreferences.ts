@@ -27,10 +27,16 @@ const SNAP_TYPES: readonly SnapType[] = [
   'perpendicular', 'tangent', 'align', 'on', 'percent', 'origin', 'grid',
 ];
 
+// Must accept only definitions that resolveTheme() can merge without throwing,
+// so corrupt localStorage can never crash theme resolution in the UI.
 function isThemeDefinition(item: unknown): item is ThemeDefinition {
-  return !!item && typeof item === 'object'
-    && typeof (item as ThemeDefinition).id === 'string'
-    && typeof (item as ThemeDefinition).name === 'string';
+  if (!item || typeof item !== 'object') return false;
+  const { id, name, tokens } = item as ThemeDefinition;
+  if (typeof id !== 'string' || !id.trim()) return false;
+  if (typeof name !== 'string' || !name.trim()) return false;
+  if (tokens === undefined) return true;
+  if (!tokens || typeof tokens !== 'object' || Array.isArray(tokens)) return false;
+  return Object.values(tokens).every(value => typeof value === 'string');
 }
 
 function parseSnapFilter(value: unknown): SnapFilter | undefined {

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resolveThemeById } from '../core/theme/ThemeDefinition';
 import { loadUserPreferences, saveUserPreferences, type UserPreferences } from './UserPreferences';
 
 const store = new Map<string, string>();
@@ -57,5 +58,39 @@ describe('UserPreferences', () => {
       snapFilter: { endpoint: 'no', bogus: true, grid: false }, baseAngles: 42, additionalAngles: null,
     }));
     expect(loadUserPreferences()).toEqual({ snapFilter: { grid: false } });
+  });
+
+  it('drops custom themes whose tokens would crash theme resolution', () => {
+    stubLocalStorage();
+    store.set('snapline.preferences', JSON.stringify({
+      customThemes: [
+        { id: 'ok', name: 'Ok', tokens: { accent: '#ffffff' } },
+        { id: 'tokensString', name: 'Bad', tokens: 'not-an-object' },
+        { id: 'tokensArray', name: 'Bad', tokens: ['#ffffff'] },
+        { id: 'tokensNull', name: 'Bad', tokens: null },
+        { id: 'tokenValueNumber', name: 'Bad', tokens: { accent: 42 } },
+        { id: 'tokenValueNull', name: 'Bad', tokens: { accent: null } },
+        { id: '   ', name: 'Blank id' },
+        { id: 'blankName', name: '' },
+      ],
+    }));
+    expect(loadUserPreferences()).toEqual({
+      customThemes: [{ id: 'ok', name: 'Ok', tokens: { accent: '#ffffff' } }],
+    });
+  });
+
+  it('loads only custom themes that resolve without throwing', () => {
+    stubLocalStorage();
+    store.set('snapline.preferences', JSON.stringify({
+      customThemes: [
+        { id: 'ok', name: 'Ok', tokens: { accent: '#ffffff' } },
+        { id: 'broken', name: 'Broken', tokens: { accent: 42 } },
+      ],
+    }));
+    const { customThemes = [] } = loadUserPreferences();
+    expect(customThemes).toHaveLength(1);
+    for (const theme of customThemes) {
+      expect(() => resolveThemeById(theme.id, customThemes)).not.toThrow();
+    }
   });
 });

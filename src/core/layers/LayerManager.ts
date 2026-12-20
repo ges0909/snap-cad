@@ -82,6 +82,7 @@ export function removeLayer(document: SnaplineDocument, id: string): SnaplineDoc
     activeLayerId: document.activeLayerId === id ? fallback.id : document.activeLayerId,
     entities: document.entities.map(entity => entity.layerId === id ? { ...entity, layerId: fallback.id } : entity),
     dimensions: document.dimensions.map(dimension => dimension.layerId === id ? { ...dimension, layerId: fallback.id } : dimension),
+    ...(document.hatches ? { hatches: document.hatches.map(hatch => hatch.layerId === id ? { ...hatch, layerId: fallback.id } : hatch) } : {}),
   };
 }
 

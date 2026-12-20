@@ -53,6 +53,26 @@ describe('associative dimensions', () => {
     expect(resolveAnchor({ entityId: 'poly', anchorType: 'midpoint', segmentIndex: 1, fallbackPoint: { x: 10, y: 5 } }, entities)).toEqual({ x: 10, y: 5 });
   });
 
+  it('clamps the rectangle midpoint segment index to the valid edge range', () => {
+    const entities: GeometryEntityData[] = [
+      { id: 'rect', type: 'rectangle', layerId: 'layer-0', origin: { x: 0, y: 0 }, width: 4, height: 2, rotation: 0 },
+    ];
+    // Corners (0,0), (4,0), (4,2), (0,2); edge midpoints (2,0), (4,1), (2,2), (0,1).
+    expect(resolveAnchor({ entityId: 'rect', anchorType: 'midpoint', segmentIndex: 7, fallbackPoint: { x: 0, y: 0 } }, entities)).toEqual({ x: 0, y: 1 });
+    expect(resolveAnchor({ entityId: 'rect', anchorType: 'midpoint', segmentIndex: -2, fallbackPoint: { x: 0, y: 0 } }, entities)).toEqual({ x: 2, y: 0 });
+  });
+
+  it('returns empty geometry without a phantom value when the radial target is missing', () => {
+    const radial = { id: 'radial', layerId: 'layer-0', type: 'dimension_radial' as const, mode: 'radius' as const, targetEntityId: 'deleted', leaderAngle: 0, leaderLength: 4 };
+    const missing = resolveDimension(radial, document);
+    expect(missing.segments).toEqual([]);
+    expect(missing.textPosition).toEqual({ x: 0, y: 0 });
+    expect(missing.text).toBe('');
+    // A target that exists but is not a circle or arc behaves the same way.
+    expect(resolveDimension({ ...radial, targetEntityId: 'line-a' }, document).segments).toEqual([]);
+    expect(resolveDimension({ ...radial, textOverride: 'fix' }, document).text).toBe('fix');
+  });
+
   it('keeps linear dimension lines strictly horizontal or vertical for diagonal anchors', () => {
     const horizontal = resolveDimension({
       id: 'h', layerId: 'layer-0', type: 'dimension_linear', orientation: 'horizontal', offsetDistance: 6,
@@ -95,6 +115,15 @@ describe('associative dimensions', () => {
     expect(dimensionHitAt(doc.dimensions, doc, { x: 2, y: 10 }, 0.5)).toBeNull();
     const locked = { ...doc, layers: [{ ...doc.layers[0]!, locked: true }] };
     expect(dimensionHitAt(locked.dimensions, locked, { x: 2, y: 6 }, 0.5)).toBeNull();
+  });
+
+  it('skips hidden and empty dimensions during hit testing', () => {
+    const radial = { id: 'radial', layerId: 'layer-0', type: 'dimension_radial' as const, mode: 'radius' as const,
+      targetEntityId: 'circle', leaderAngle: 0, leaderLength: 4 };
+    const hiddenDoc = { ...document, layers: [{ ...document.layers[0]!, lineStyle: 'hidden' as const }], dimensions: [radial] };
+    expect(dimensionHitAt(hiddenDoc.dimensions, hiddenDoc, { x: 11, y: 5 }, 1)).toBeNull();
+    const missingDoc = { ...document, dimensions: [{ ...radial, targetEntityId: 'deleted' }] };
+    expect(dimensionHitAt(missingDoc.dimensions, missingDoc, { x: 0, y: 0 }, 1)).toBeNull();
   });
 
   it('chooses linear orientation from placement and computes exact signed aligned offset', () => {

@@ -90,6 +90,27 @@ describe('DrawingToolMachine', () => {
     });
   });
 
+  it('flips the arc direction for negative exact angles instead of the complementary arc', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('arc');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-1');
+    machine.updateCursor({ x: 10, y: 0 });
+    expect(machine.commitExact({ radius: 10, angle: -90 }, 'layer-0', 'arc-1')).toMatchObject({
+      type: 'arc', startAngle: 0, endAngle: -Math.PI / 2, counterClockwise: false,
+    });
+    machine.setTool('arc');
+    machine.setArcDirection(false);
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-2');
+    machine.updateCursor({ x: 10, y: 0 });
+    expect(machine.commitExact({ radius: 10, angle: -90 }, 'layer-0', 'arc-2')).toMatchObject({
+      type: 'arc', startAngle: 0, endAngle: Math.PI / 2, counterClockwise: true,
+    });
+    machine.setTool('arc');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-3');
+    machine.updateCursor({ x: 10, y: 0 });
+    expect(machine.commitExact({ radius: 10, angle: 0 }, 'layer-0', 'arc-3')).toBeNull();
+  });
+
   it('builds arcs clockwise when the direction is set', () => {
     const machine = new DrawingToolMachine();
     machine.setTool('arc');

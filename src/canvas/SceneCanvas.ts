@@ -15,6 +15,7 @@ export class SceneCanvas {
   private document: SnaplineDocument | null = null;
   private readonly selected = new Set<string>();
   private readonly index = new SpatialIndex<GeometryEntityData>();
+  private readonly entityOrder = new Map<string, number>();
   private selectionFilter: ((entity: GeometryEntityData) => boolean) | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -25,6 +26,13 @@ export class SceneCanvas {
   setDocument(document: SnaplineDocument): void {
     this.document = document;
     this.index.load(document.entities.map(value => ({ ...entityBounds(value), value })));
+    this.entityOrder.clear();
+    document.entities.forEach((entity, index) => this.entityOrder.set(entity.id, index));
+    const entities = new Map(document.entities.map(entity => [entity.id, entity]));
+    for (const id of this.selected) {
+      const entity = entities.get(id);
+      if (!entity || !this.isSelectable(entity)) this.selected.delete(id);
+    }
     this.render();
   }
 
@@ -35,6 +43,13 @@ export class SceneCanvas {
 
   private matchesSelectionFilter(entity: GeometryEntityData): boolean {
     return !this.selectionFilter || this.selectionFilter(entity);
+  }
+
+  /** Selectability mirrors rendering: invisible layers and hidden line styles stay unselectable. */
+  private isSelectable(entity: GeometryEntityData): boolean {
+    const layer = this.document?.layers.find(candidate => candidate.id === entity.layerId);
+    return !!layer?.visible && !layer.locked &&
+      (entity.lineStyle ?? layer.lineStyle) !== 'hidden' && this.matchesSelectionFilter(entity);
   }
 
   resize(): void {
@@ -53,11 +68,16 @@ export class SceneCanvas {
 
   fitToContent(): void {
     if (!this.document) return;
-    const visibleLayers = new Set(this.document.layers.filter(layer => layer.visible).map(layer => layer.id));
-    const bounds = this.document.entities.filter(entity => visibleLayers.has(entity.layerId)).map(entityBounds);
+    const layers = new Map(this.document.layers.map(layer => [layer.id, layer]));
+    const bounds = this.document.entities.filter(entity => {
+      const layer = layers.get(entity.layerId);
+      return !!layer?.visible && (entity.lineStyle ?? layer.lineStyle) !== 'hidden';
+    }).map(entityBounds);
     for (const dimension of this.document.dimensions) {
-      if (!visibleLayers.has(dimension.layerId)) continue;
+      const layer = layers.get(dimension.layerId);
+      if (!layer?.visible || (dimension.lineStyle ?? layer.lineStyle) === 'hidden') continue;
       const geometry = resolveDimension(dimension, this.document);
+      if (geometry.segments.length === 0 && !geometry.arc) continue;
       const points = [geometry.textPosition, ...geometry.segments.flatMap(segment => segment)];
       if (geometry.arc) {
         const { center, radius } = geometry.arc;
@@ -81,10 +101,7 @@ export class SceneCanvas {
     if (!additive) this.selected.clear();
     if (hit) {
       const ids = hit.groupId
-        ? this.document!.entities.filter(entity => {
-          const layer = this.document?.layers.find(candidate => candidate.id === entity.layerId);
-          return entity.groupId === hit.groupId && layer?.visible && !layer.locked && this.matchesSelectionFilter(entity);
-        }).map(entity => entity.id)
+        ? this.document!.entities.filter(entity => entity.groupId === hit.groupId && this.isSelectable(entity)).map(entity => entity.id)
         : [hit.id];
       const alreadySelected = ids.every(id => this.selected.has(id));
       if (additive && alreadySelected) ids.forEach(id => this.selected.delete(id));
@@ -97,11 +114,10 @@ export class SceneCanvas {
   hitAt(screenPoint: { x: number; y: number }): GeometryEntityData | null {
     const world = this.camera.screenToWorld(screenPoint);
     const tolerance = 8 / this.camera.scale;
-    const candidates = this.index.search({ minX: world.x - tolerance, minY: world.y - tolerance, maxX: world.x + tolerance, maxY: world.y + tolerance });
-    return [...candidates].reverse().find(entity => {
-      const layer = this.document?.layers.find(candidate => candidate.id === entity.layerId);
-      return layer?.visible && !layer.locked && this.matchesSelectionFilter(entity) && this.hitEntity(entity, world, tolerance);
-    }) ?? null;
+    const order = this.entityOrder;
+    const candidates = this.index.search({ minX: world.x - tolerance, minY: world.y - tolerance, maxX: world.x + tolerance, maxY: world.y + tolerance })
+      .sort((a, b) => (order.get(b.id) ?? -1) - (order.get(a.id) ?? -1));
+    return candidates.find(entity => this.isSelectable(entity) && this.hitEntity(entity, world, tolerance)) ?? null;
   }
 
   selectInRectangle(start: { x: number; y: number }, end: { x: number; y: number }, additive = false): void {
@@ -109,8 +125,7 @@ export class SceneCanvas {
     const area = { minX: Math.min(first.x, last.x), minY: Math.min(first.y, last.y), maxX: Math.max(first.x, last.x), maxY: Math.max(first.y, last.y) };
     if (!additive) this.selected.clear();
     for (const entity of this.index.search(area)) {
-      const layer = this.document?.layers.find(candidate => candidate.id === entity.layerId);
-      if (!layer?.visible || layer.locked || !this.matchesSelectionFilter(entity)) continue;
+      if (!this.isSelectable(entity)) continue;
       const bounds = entityBounds(entity);
       const matches = marqueeMatches(bounds, area, end.x < start.x);
       if (!matches) continue;
@@ -118,8 +133,7 @@ export class SceneCanvas {
         ? this.document!.entities.filter(member => member.groupId === entity.groupId)
         : [entity];
       for (const member of members) {
-        const memberLayer = this.document?.layers.find(candidate => candidate.id === member.layerId);
-        if (memberLayer?.visible && !memberLayer.locked && this.matchesSelectionFilter(member)) this.selected.add(member.id);
+        if (this.isSelectable(member)) this.selected.add(member.id);
       }
     }
     this.render();
@@ -131,7 +145,7 @@ export class SceneCanvas {
     const entities = new Map(this.document?.entities.map(entity => [entity.id, entity]));
     ids.forEach(id => {
       const entity = entities.get(id);
-      if (entity && this.matchesSelectionFilter(entity)) this.selected.add(id);
+      if (entity && this.isSelectable(entity)) this.selected.add(id);
     });
     this.render();
   }
@@ -189,7 +203,7 @@ export class SceneCanvas {
       const center = this.camera.worldToScreen(entity.center);
       const start = -entity.startAngle;
       const end = -entity.endAngle;
-      context.arc(center.x, center.y, entity.radius * this.camera.scale, start, end, entity.counterClockwise === true);
+      context.arc(center.x, center.y, entity.radius * this.camera.scale, start, end, entity.counterClockwise !== false);
     } else if (entity.type === 'rectangle') {
       const corners = rectangleCorners(entity.origin, entity.width, entity.height, entity.rotation);
       corners.forEach((corner, index) => index === 0 ? this.moveTo(context, corner) : this.lineTo(context, corner));
@@ -253,6 +267,7 @@ export class SceneCanvas {
   }
 
   private drawDimension(context: CanvasRenderingContext2D, geometry: ReturnType<typeof resolveDimension>, color: string, lineWidth: number): void {
+    if (geometry.segments.length === 0 && !geometry.arc) return;
     const toScreen = (point: { x: number; y: number }) => this.camera.worldToScreen(point);
     context.save();
     context.strokeStyle = color;

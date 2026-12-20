@@ -156,6 +156,7 @@
   let maskLayers = $state<Record<string, boolean>>({});
   let maskColors = $state<Record<string, boolean>>({});
   let selectionMaskActive = $state(false);
+  let resetPointerInteraction: (() => void) | undefined;
 
   function syncHistoryButtons() { canUndo = undoStack.length > 0; canRedo = redoStack.length > 0; }
   function recordChange() {
@@ -167,6 +168,8 @@
   }
   function replaceDrawing(next: SnaplineDocument, resetHistory = false) {
     drawing = next;
+    transformBasePoint = null;
+    gripDrag = null;
     lastCreatedEntity = null;
     chainEntityIds = [];
     selectedEntityIds = [];
@@ -175,10 +178,25 @@
     selectedPoints = [];
     pointsDrag = null;
     selectedDimensionIds = [];
+    operationActive = false;
+    dimensionPoints = [];
+    dimensionAnchors = [];
+    dimensionRadialTargetId = null;
+    dimensionAngularLines = [];
+    hudValues = {};
+    constructionGuidesSuppressed = false;
+    guideSuppressionPosition = null;
+    snapOverride = null;
     selectionMaskActive = false;
     scene.setSelectionFilter(null);
     cachedSnapSource = null;
+    toolMachine.cancel();
+    resetPointerInteraction?.();
+    if (isTransformTool(activeTool)) activeTool = 'select';
+    scene.clearSelection();
     scene.setDocument(drawing);
+    overlay.clear();
+    assistant.reset();
     if (resetHistory) {
       undoStack = []; redoStack = []; savedContent = serializeDocument(drawing); isDirty = false;
     }
@@ -247,6 +265,8 @@
       if (visible) drawing.activeLayerId = visible.id;
     }
     scene.setDocument(drawing);
+    scene.setSelectedIds(scene.getSelectedIds());
+    syncSelectionFromScene();
   }
   async function beginLayerRename(event: MouseEvent, layer: import('../core/storage/DocumentSchema').LayerData) {
     event.stopPropagation();
@@ -282,8 +302,12 @@
     recordChange();
     drawing = next;
     scene.setDocument(drawing);
+    scene.setSelectedIds(scene.getSelectedIds());
+    syncSelectionFromScene();
   }
   function moveSelectionToLayer(layerId: string) {
+    const target = drawing.layers.find(layer => layer.id === layerId);
+    if (!target || target.locked || !target.visible) return;
     const entityIds = new Set(selectedEntityIds);
     const dimensionIds = new Set(selectedDimensionIds);
     if (entityIds.size === 0 && dimensionIds.size === 0) return;
@@ -292,6 +316,8 @@
     recordChange();
     drawing = next;
     scene.setDocument(drawing);
+    scene.setSelectedIds(scene.getSelectedIds());
+    syncSelectionFromScene();
   }
   function selectionLayerLabel(): string {
     const layerIds = new Set<string>();
@@ -400,12 +426,15 @@
     if (!drawing.entities.some(entity => entity.layerId === CONSTRUCTION_LAYER_ID)) return;
     recordChange();
     drawing.entities = drawing.entities.filter(entity => entity.layerId !== CONSTRUCTION_LAYER_ID);
+    pruneOrphanedHatches();
+    pruneOrphanedDimensions();
     selectedEntityIds = selectedEntityIds.filter(id => {
       const entity = drawing.entities.find(candidate => candidate.id === id);
       return !!entity && entity.layerId !== CONSTRUCTION_LAYER_ID;
     });
-    scene.setSelectedIds(selectedEntityIds);
     scene.setDocument(drawing);
+    scene.setSelectedIds(selectedEntityIds);
+    syncSelectionFromScene();
   }
   function effectiveEntityColor(entity: import('../core/storage/DocumentSchema').GeometryEntityData): string {
     const layer = drawing.layers.find(candidate => candidate.id === entity.layerId);
@@ -430,6 +459,7 @@
     });
     selectedPoints = [];
     scene.setSelectedIds(selectedEntityIds);
+    syncSelectionFromScene();
     cachedSnapSource = null;
     selectionMaskDialog?.close();
   }
@@ -448,6 +478,32 @@
     selectionMaskDialog?.showModal();
   }
 
+  function syncSelectionFromScene() {
+    selectedEntityIds = scene.getSelectedIds();
+    selectedPoints = [];
+    selectedDimensionIds = selectedDimensionIds.filter(id => {
+      const dimension = drawing.dimensions.find(candidate => candidate.id === id);
+      const layer = drawing.layers.find(candidate => candidate.id === dimension?.layerId);
+      return !!dimension && !!layer?.visible && !layer.locked && (dimension.lineStyle ?? layer.lineStyle) !== 'hidden';
+    });
+    selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
+    const selected = selectedEntityIds.length === 1
+      ? drawing.entities.find(candidate => candidate.id === selectedEntityIds[0])
+      : undefined;
+    const selectedDimension = selectedEntityIds.length === 0 && selectedDimensionIds.length === 1
+      ? drawing.dimensions.find(candidate => candidate.id === selectedDimensionIds[0])
+      : undefined;
+    selection = selectedEntityIds.length > 1
+      ? `${selectedEntityIds.length} ${tr('menu.selected')}`
+      : selected
+        ? `${entityLabel(selected.type)} · ${selected.id}`
+        : selectedDimension
+          ? `${tr('canvas.dimension')} · ${selectedDimension.id}`
+          : selectedDimensionIds.length > 1
+            ? `${selectedDimensionIds.length} ${tr('menu.selected')}`
+            : tr('canvas.nothingSelected');
+  }
+
   function selectAllEntities() {
     const predicate = selectionMaskPredicate();
     const selectableIds = drawing.entities
@@ -457,16 +513,9 @@
       })
       .map(entity => entity.id);
     scene.setSelectedIds(selectableIds);
-    selectedEntityIds = scene.getSelectedIds();
-    selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
-    const selected = selectedEntityIds.length === 1
-      ? drawing.entities.find(candidate => candidate.id === selectedEntityIds[0])
-      : undefined;
-    selection = selectedEntityIds.length > 1
-      ? `${selectedEntityIds.length} ${tr('menu.selected')}`
-      : selected
-        ? `${entityLabel(selected.type)} · ${selected.id}`
-        : tr('canvas.nothingSelected');
+    selectedDimensionIds = [];
+    selectedPoints = [];
+    syncSelectionFromScene();
   }
 
   function clearTransformState() {
@@ -488,6 +537,8 @@
       const copies = cloneEntities(selected, delta, createId);
       drawing.entities = [...drawing.entities, ...copies];
       selectedEntityIds = copies.map(entity => entity.id);
+      selectedDimensionIds = [];
+      selectedPoints = [];
       scene.setDocument(drawing);
       scene.setSelectedIds(selectedEntityIds);
     } else {
@@ -496,6 +547,7 @@
     }
     selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
     selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : `${entityLabel(selected[0]!.type)} · ${selectedEntityIds[0]}`;
+    syncSelectionFromScene();
     clearTransformState();
   }
 
@@ -509,6 +561,8 @@
       const copies = cloneEntities(selected, { x: 0, y: 0 }, createId).map(transform);
       drawing.entities = [...drawing.entities, ...copies];
       selectedEntityIds = copies.map(entity => entity.id);
+      selectedDimensionIds = [];
+      selectedPoints = [];
       scene.setDocument(drawing);
       scene.setSelectedIds(selectedEntityIds);
     } else {
@@ -517,6 +571,7 @@
     }
     selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
     selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : `${entityLabel(selected[0]!.type)} · ${selectedEntityIds[0]}`;
+    syncSelectionFromScene();
     clearTransformState();
   }
 
@@ -659,10 +714,11 @@
     recordChange();
     drawing.entities = [...drawing.entities, ...pasted];
     selectedEntityIds = pasted.map(entity => entity.id);
-    selectedGroup = selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
-    selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : `${entityLabel(pasted[0]!.type)} · ${pasted[0]!.id}`;
+    selectedDimensionIds = [];
+    selectedPoints = [];
     scene.setDocument(drawing);
     scene.setSelectedIds(selectedEntityIds);
+    syncSelectionFromScene();
   }
 
   // shortcut: fixed 1-unit nudge (doubled with Ctrl), add configurable preference when settings UI exists
@@ -710,11 +766,26 @@
     scene.setDocument(drawing);
   }
 
+  function pruneOrphanedHatches() {
+    if (!drawing.hatches) return;
+    const entityIds = new Set(drawing.entities.map(entity => entity.id));
+    drawing.hatches = drawing.hatches.filter(hatch => hatch.boundaries.every(id => entityIds.has(id)));
+  }
+  function pruneOrphanedDimensions() {
+    const entityIds = new Set(drawing.entities.map(entity => entity.id));
+    drawing.dimensions = drawing.dimensions.filter(dimension => {
+      if (dimension.type === 'dimension_radial') return entityIds.has(dimension.targetEntityId);
+      if (dimension.type === 'dimension_angular') return entityIds.has(dimension.line1EntityId) && entityIds.has(dimension.line2EntityId);
+      return true;
+    });
+  }
   function deleteSelected() {
     if (!selectedEntityIds.length && !selectedDimensionIds.length) return;
     const ids = new Set(selectedEntityIds);
     recordChange();
     drawing.entities = drawing.entities.filter(entity => !ids.has(entity.id));
+    pruneOrphanedHatches();
+    pruneOrphanedDimensions();
     if (selectedDimensionIds.length) {
       const dimensionIds = new Set(selectedDimensionIds);
       drawing.dimensions = drawing.dimensions.filter(dimension => !dimensionIds.has(dimension.id));
@@ -735,6 +806,10 @@
     const hit = scene.hitAt(screenPoint);
     if (hit && !scene.getSelectedIds().includes(hit.id)) scene.selectAt(screenPoint);
     selectedEntityIds = scene.getSelectedIds();
+    if (hit) {
+      selectedDimensionIds = [];
+      selectedPoints = [];
+    }
     selectedGroup = selectedEntityIds.length > 0 && selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
     selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : hit ? `${entityLabel(hit.type)} · ${hit.id}` : selectedEntityIds.length === 0 ? tr('canvas.nothingSelected') : selection;
     const bounds = sceneElement.parentElement!.getBoundingClientRect();
@@ -866,10 +941,11 @@
     recordChange();
     drawing.entities = [...drawing.entities, ...copies];
     selectedEntityIds = copies.map(entity => entity.id);
-    selectedGroup = selectedEntityIds.every(id => drawing.entities.find(entity => entity.id === id)?.groupId !== undefined);
-    selection = selectedEntityIds.length > 1 ? `${selectedEntityIds.length} ${tr('menu.selected')}` : `${entityLabel(copies[0]!.type)} · ${copies[0]!.id}`;
+    selectedDimensionIds = [];
+    selectedPoints = [];
     scene.setDocument(drawing);
     scene.setSelectedIds(selectedEntityIds);
+    syncSelectionFromScene();
     operationDialog.close();
   }
 
@@ -1067,8 +1143,10 @@
     drawing.entities = [...drawing.entities, ...copies];
     scene.setDocument(drawing);
     selectedEntityIds = copies.map(entity => entity.id);
-    selectedGroup = false;
-    selection = `${entityLabel(copies[0]!.type)} · ${copies[0]!.id}`;
+    selectedDimensionIds = [];
+    selectedPoints = [];
+    scene.setSelectedIds(selectedEntityIds);
+    syncSelectionFromScene();
     lastCreatedEntity = copies[0]!;
   }
 
@@ -1082,6 +1160,7 @@
   // Esc removes only the last segment of the current line/polyline chain.
   function removeLastChainSegment() {
     if (!toolMachine.removeLastSegment()) return;
+    recordChange();
     if (activeTool === 'polyline') {
       const id = chainEntityIds[0];
       if (toolMachine.pointCount >= 2 && id) {
@@ -1100,6 +1179,8 @@
         scene.setDocument(drawing);
       }
     }
+    pruneOrphanedHatches();
+    pruneOrphanedDimensions();
     operationActive = toolMachine.isActive;
     hudValues = {};
   }
@@ -1110,6 +1191,8 @@
       recordChange();
       const ids = new Set(chainEntityIds);
       drawing.entities = drawing.entities.filter(entity => !ids.has(entity.id));
+      pruneOrphanedHatches();
+      pruneOrphanedDimensions();
       scene.setDocument(drawing);
     }
     endChain();
@@ -1132,15 +1215,20 @@
 
   async function saveDrawing(saveAs = false) {
     try {
-      const path = await storage.saveFile(serializeDocument(drawing), 'untitled.snapline.json',
+      const result = await storage.saveFile(serializeDocument(drawing), currentName ?? 'untitled.snapline.json',
         [{ name: 'Snapline Drawing', extensions: ['snapline.json'] }], saveAs ? undefined : currentPath);
-      if (path) {
-        currentPath = path;
-        if (!path.startsWith('browser:')) currentName = path.split(/[\\/]/).pop() ?? currentName;
-        savedContent = serializeDocument(drawing); isDirty = false; setStatusMessage(tr('statusMessage.saved'));
+      if (result) {
+        if (saveAs || !currentPath) currentName = result.name;
+        if (result.confirmed && result.path) {
+          currentPath = result.path;
+          currentName = result.name;
+          savedContent = serializeDocument(drawing); isDirty = false; setStatusMessage(tr('statusMessage.saved'));
+        } else {
+          setStatusMessage(tr('statusMessage.downloadStarted'));
+        }
       }
     } catch { setStatusMessage(tr('statusMessage.fileError')); }
-    fileMenuOpen = false;
+    finally { fileMenuOpen = false; }
   }
 
   async function openDrawing() {
@@ -1158,7 +1246,7 @@
       scene.fitToContent();
       setStatusMessage(tr('statusMessage.opened'));
     } catch { setStatusMessage(tr('statusMessage.fileError')); }
-    fileMenuOpen = false;
+    finally { fileMenuOpen = false; }
   }
 
   async function importDrawingDxf() {
@@ -1167,30 +1255,50 @@
       if (!result) return;
       const imported = importDxf(result.content);
       const layerMap = new Map<string, string>();
+      const entityMap = new Map<string, string>();
       recordChange();
       for (const layer of imported.layers) {
         const newId = createId();
         layerMap.set(layer.id, newId);
         drawing.layers = [...drawing.layers, { ...layer, id: newId }];
       }
-      drawing.entities = [...drawing.entities, ...imported.entities.map(entity => ({
-        ...entity, id: createId(), layerId: layerMap.get(entity.layerId) ?? drawing.activeLayerId,
-      }))];
+      const importedEntities = imported.entities.map(entity => {
+        const newId = createId();
+        entityMap.set(entity.id, newId);
+        return { ...entity, id: newId, layerId: layerMap.get(entity.layerId) ?? drawing.activeLayerId };
+      });
+      drawing.entities = [...drawing.entities, ...importedEntities];
+      const importedDimensions = imported.dimensions.map(dimension => {
+        const layerId = layerMap.get(dimension.layerId) ?? drawing.activeLayerId;
+        if (dimension.type === 'dimension_linear' || dimension.type === 'dimension_aligned') {
+          return { ...dimension, id: createId(), layerId,
+            anchor1: { ...dimension.anchor1, entityId: entityMap.get(dimension.anchor1.entityId) ?? dimension.anchor1.entityId },
+            anchor2: { ...dimension.anchor2, entityId: entityMap.get(dimension.anchor2.entityId) ?? dimension.anchor2.entityId } };
+        }
+        if (dimension.type === 'dimension_radial') {
+          return { ...dimension, id: createId(), layerId, targetEntityId: entityMap.get(dimension.targetEntityId) ?? dimension.targetEntityId };
+        }
+        return { ...dimension, id: createId(), layerId,
+          line1EntityId: entityMap.get(dimension.line1EntityId) ?? dimension.line1EntityId,
+          line2EntityId: entityMap.get(dimension.line2EntityId) ?? dimension.line2EntityId };
+      });
+      drawing.dimensions = [...drawing.dimensions, ...importedDimensions];
       scene.setDocument(drawing);
       scene.fitToContent();
       assistant.reset();
       overlay.clear();
       setStatusMessage(tr('statusMessage.imported'));
     } catch { setStatusMessage(tr('statusMessage.fileError')); }
-    fileMenuOpen = false;
+    finally { fileMenuOpen = false; }
   }
 
   async function exportDrawingDxf() {
     try {
-      await storage.saveFile(exportDxf(drawing), 'drawing.dxf', [{ name: 'DXF drawing', extensions: ['dxf'] }]);
-      setStatusMessage(tr('statusMessage.exported'));
+      const result = await storage.saveFile(exportDxf(drawing), 'drawing.dxf', [{ name: 'DXF drawing', extensions: ['dxf'] }]);
+      if (result?.confirmed) setStatusMessage(tr('statusMessage.exported'));
+      else if (result) setStatusMessage(tr('statusMessage.downloadStarted'));
     } catch { setStatusMessage(tr('statusMessage.fileError')); }
-    fileMenuOpen = false;
+    finally { fileMenuOpen = false; }
   }
 
   function zoomBy(factor: number) {
@@ -1290,7 +1398,12 @@
     applyTheme(activeTheme);
     scene.setDocument(drawing);
     savedContent = serializeDocument(drawing);
-    const resizeObserver = new ResizeObserver(() => { scene.resize(); overlay.resize(); syncGridPattern(); });
+    const resizeObserver = new ResizeObserver(() => {
+      scene.resize(); overlay.resize(); syncGridPattern();
+      const cursor = scene.camera.worldToScreen(cursorPosition);
+      overlay.drawAssistant(scene.camera, assistant.getWakePoints(), [], currentSnap, cursor, null, undefined, null,
+        selectionGrips(), -1, selectedPointPositions());
+    });
     resizeObserver.observe(sceneElement.parentElement!);
     scene.resize();
     syncGridPattern();
@@ -1313,6 +1426,30 @@
     let tangentGestureStart: { point: { x: number; y: number }; center: { x: number; y: number }; entityId: string } | null = null;
     let lockedConstraint: { type: 'tangent' | 'perpendicular'; origin: { x: number; y: number }; direction: { x: number; y: number }; entityId: string } | undefined;
     let constructionGestureStart: { point: { x: number; y: number }; screen: { x: number; y: number } } | null = null;
+
+    resetPointerInteraction = () => {
+      if (activePointer !== null && sceneElement.hasPointerCapture(activePointer)) sceneElement.releasePointerCapture(activePointer);
+      activePointer = null;
+      lastPointerDown = null;
+      lastPointerEvent = null;
+      lastX = 0;
+      lastY = 0;
+      currentSnap = null;
+      selectDragCandidate = false;
+      selectDragMoving = false;
+      panGesture = false;
+      moved = false;
+      pointerStartWorld = null;
+      pointerStartScreen = null;
+      pointerHadDrawingOperation = false;
+      pointerStartedDrawingOperation = false;
+      snapOverride = null;
+      snapOverrideKey = null;
+      hudFieldIndex = 0;
+      lockedConstraint = undefined;
+      tangentGestureStart = null;
+      constructionGestureStart = null;
+    };
 
     const updateAssistant = (event: PointerEvent, scheduleWake = true) => {
       lastPointerEvent = event;
@@ -1653,12 +1790,18 @@
         } else if (!moved && activeTool === 'trim') {
           const hit = scene.selectAt(screen);
           selectedEntityIds = scene.getSelectedIds();
+          const trimEntities = drawing.entities.filter(entity => {
+            const layer = drawing.layers.find(candidate => candidate.id === entity.layerId);
+            return !!layer?.visible && !layer.locked && (entity.lineStyle ?? layer.lineStyle) !== 'hidden';
+          });
           const relimit = trimRelimit !== (event.ctrlKey || event.altKey);
           if (hit && (hit.type === 'line' || hit.type === 'polyline' || hit.type === 'rectangle')) {
-            const trimmed = trimEntityAtPoint(hit, drawing.entities, world, 8 / scene.camera.scale, createId, relimit ? 'relimit' : 'trim');
+            const trimmed = trimEntityAtPoint(hit, trimEntities, world, 8 / scene.camera.scale, createId, relimit ? 'relimit' : 'trim');
             if (trimmed) {
               recordChange();
               drawing.entities = [...drawing.entities.filter(entity => entity.id !== hit.id), ...trimmed];
+              pruneOrphanedHatches();
+              pruneOrphanedDimensions();
               scene.clearSelection();
               selectedEntityIds = [];
               selectedGroup = false;
@@ -1666,11 +1809,13 @@
               scene.setDocument(drawing);
               assistant.clearWakePoints();
             } else if (!relimit && hit.type === 'line') {
-              const corners = cornerTrimAtPoint(drawing.entities, world, 8 / scene.camera.scale);
+              const corners = cornerTrimAtPoint(trimEntities, world, 8 / scene.camera.scale);
               if (corners) {
                 recordChange();
                 const byId = new Map(corners.map(line => [line.id, line]));
                 drawing.entities = drawing.entities.map(entity => byId.get(entity.id) ?? entity);
+                pruneOrphanedHatches();
+                pruneOrphanedDimensions();
                 scene.setDocument(drawing);
                 assistant.clearWakePoints();
               }
@@ -1797,9 +1942,12 @@
         }
         return;
       }
+      const textEntry = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement;
+      const formControl = textEntry || event.target instanceof HTMLButtonElement;
+      const hudInput = event.target instanceof Element && !!event.target.closest('.hud-field input');
       if (event.key === 'Escape' && contextMenu) contextMenu = null;
       const snapKeys: Record<string, SnapType | 'none'> = { c: 'center', e: 'endpoint', g: 'grid', i: 'intersection', m: 'midpoint', n: 'none', o: 'on', p: 'perpendicular', q: 'quadrant', t: 'tangent', v: 'vertex', z: 'origin', '%': 'percent' };
-      if (activePointer !== null && !(event.target instanceof HTMLInputElement)) {
+      if (activePointer !== null && !textEntry) {
         if (event.key === ' ') {
           snapOverride = null; snapOverrideKey = null; event.preventDefault();
           if (lastPointerEvent) updateAssistant(lastPointerEvent, false);
@@ -1814,51 +1962,51 @@
           return;
         }
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') {
         event.preventDefault();
         if (event.shiftKey) redo(); else undo();
         return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') {
         event.preventDefault(); redo(); return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
         event.preventDefault(); void saveDrawing(); return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'o') {
         event.preventDefault(); void openDrawing(); return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'n') {
         event.preventDefault(); newDrawing(); return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b') {
         event.preventDefault(); createHatch('solid'); return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'h') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'h') {
         event.preventDefault(); openHatchDialog(); return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'l') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'l') {
         event.preventDefault(); layersOpen = !layersOpen; return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault(); createConstructionAtCursor(); return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault(); fitDrawing(); return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'i') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'i') {
         event.preventDefault(); openEditObjects(); return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'a') {
         event.preventDefault(); selectAllEntities(); return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.ctrlKey || event.metaKey)) {
+      if (!textEntry && (event.ctrlKey || event.metaKey)) {
         const lower = event.key.toLowerCase();
         if (lower === 'c') { event.preventDefault(); copySelectionToClipboard(); return; }
         if (lower === 'x') { event.preventDefault(); cutSelectionToClipboard(); return; }
         if (lower === 'v') { event.preventDefault(); pasteClipboard(); return; }
       }
-      if (!(event.target instanceof HTMLInputElement) && activePointer === null && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      if (!textEntry && activePointer === null && !event.ctrlKey && !event.metaKey && !event.altKey) {
         const key = event.key.toLowerCase();
         if (event.shiftKey) {
           const shiftedTools: Record<string, ActiveTool> = { r: 'rotate', m: 'mirror', s: 'scale' };
@@ -1876,19 +2024,19 @@
           if (tool) { event.preventDefault(); chooseTool(tool); return; }
         }
       }
-      if (!(event.target instanceof HTMLInputElement) && (activeTool === 'select' || activeTool === 'move') && selectedEntityIds.length > 0 &&
+      if (!textEntry && (activeTool === 'select' || activeTool === 'move') && selectedEntityIds.length > 0 &&
         ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
         event.preventDefault();
         const step = event.ctrlKey || event.metaKey ? 2 : 1;
         nudgeSelected(event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0, event.key === 'ArrowUp' ? step : event.key === 'ArrowDown' ? -step : 0);
         return;
       }
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'g') {
+      if (!textEntry && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'g') {
         event.preventDefault();
         if (event.shiftKey) ungroupSelected(); else groupSelected();
         return;
       }
-      if (!(event.target instanceof HTMLInputElement) && (event.key === 'Delete' || event.key === 'Backspace')) {
+      if (!textEntry && (event.key === 'Delete' || event.key === 'Backspace')) {
         if ((activeTool === 'line' || activeTool === 'polyline') && toolMachine.isActive) {
           event.preventDefault();
           deleteChain();
@@ -1914,22 +2062,9 @@
           pointsDrag = null;
           selectedPoints = [];
         }
-        if (activePointer !== null && sceneElement.hasPointerCapture(activePointer)) sceneElement.releasePointerCapture(activePointer);
-        activePointer = null;
-        panGesture = false;
-        moved = false;
-        pointerStartWorld = null;
-        pointerStartScreen = null;
-        pointerHadDrawingOperation = false;
-        pointerStartedDrawingOperation = false;
-        selectDragCandidate = false;
-        selectDragMoving = false;
-        lockedConstraint = undefined;
-        tangentGestureStart = null;
-        constructionGestureStart = null;
+        resetPointerInteraction?.();
         contextMenu = null;
         snapOverride = null;
-        snapOverrideKey = null;
         // Esc cancels the running operation but keeps the tool; when idle it returns to select.
         const cancelling = operationActive || toolMachine.isActive || transformBasePoint !== null ||
           dimensionPoints.length > 0 || dimensionRadialTargetId !== null || dimensionAngularLines.length > 0;
@@ -1953,22 +2088,22 @@
         overlay.drawAssistant(scene.camera, [], [], null, null, null, undefined, null, selectionGrips());
         return;
       }
-      if (activeTool === 'dimensionRadial' && event.key === 'Tab' && !(event.target instanceof HTMLInputElement)) {
+      if (activeTool === 'dimensionRadial' && event.key === 'Tab' && !formControl) {
         event.preventDefault();
         dimensionRadialMode = dimensionRadialMode === 'radius' ? 'diameter' : 'radius';
         if (lastPointerEvent) updateAssistant(lastPointerEvent, false);
         return;
       }
-      if ((operationActive || isDrawingTool(activeTool)) && event.key === 'Tab') {
+      if ((operationActive || isDrawingTool(activeTool)) && event.key === 'Tab' && (!formControl || hudInput)) {
         event.preventDefault();
         const fields = [...globalThis.document.querySelectorAll<HTMLInputElement>('.hud-field input')];
         if (!fields.length) return;
         hudFieldIndex = (hudFieldIndex + (event.shiftKey ? fields.length - 1 : 1)) % fields.length;
         fields[hudFieldIndex]?.focus();
-      } else if ((operationActive || isDrawingTool(activeTool) || (isDimensionTool(activeTool) && dimensionDistanceReady())) && event.key === 'Enter') {
+      } else if ((operationActive || isDrawingTool(activeTool) || (isDimensionTool(activeTool) && dimensionDistanceReady())) && event.key === 'Enter' && (!formControl || hudInput)) {
         event.preventDefault();
         commitHud(event.ctrlKey || event.altKey);
-      } else if ((operationActive || isDrawingTool(activeTool) || (isDimensionTool(activeTool) && dimensionDistanceReady())) && /^[0-9.,+-]$/.test(event.key) && !(event.target instanceof HTMLInputElement)) {
+      } else if ((operationActive || isDrawingTool(activeTool) || (isDimensionTool(activeTool) && dimensionDistanceReady())) && /^[0-9.,+-]$/.test(event.key) && !textEntry) {
         event.preventDefault();
         const fields = [...globalThis.document.querySelectorAll<HTMLInputElement>('.hud-field input')];
         const primary = fields[0];
@@ -2016,6 +2151,7 @@
     window.addEventListener('keyup', keyUp);
     window.addEventListener('pointerdown', closeContextMenu);
     return () => {
+      resetPointerInteraction = undefined;
       resizeObserver.disconnect();
       sceneElement.removeEventListener('pointerdown', pointerDown);
       sceneElement.removeEventListener('pointermove', pointerMove);
@@ -2157,7 +2293,7 @@
             <button class="layer-remove" aria-label={`${tr('layers.delete')}: ${layer.name}`} title={tr('layers.delete')} disabled={drawing.layers.length <= 1 || layer.id === GEOMETRY_LAYER_ID} onclick={() => deleteLayer(layer.id)}><ToolIcon name="deleteLayer" /></button>
             {#if layer.id === activeLayer.id}
               <div class="layer-properties">
-                <input aria-label={`${tr('layers.color')}: ${layer.name}`} title={tr('layers.color')} type="color" value={layer.color} onchange={(event) => updateLayer(layer.id, { color: event.currentTarget.value })}>
+                <label class="layer-color">{tr('layers.color')}<input aria-label={`${tr('layers.color')}: ${layer.name}`} title={tr('layers.color')} type="color" value={layer.color} onchange={(event) => updateLayer(layer.id, { color: event.currentTarget.value })}></label>
                 <label>{tr('layers.lineWidth')}<input type="number" min="0.1" step="0.1" value={layer.lineWidth} onchange={(event) => updateLayer(layer.id, { lineWidth: Math.max(0.1, Number(event.currentTarget.value) || 0.1) })}></label>
                 <label>{tr('layers.lineStyle')}<select aria-label={`${tr('layers.lineStyle')}: ${layer.name}`} value={layer.lineStyle} onchange={(event) => updateLayer(layer.id, { lineStyle: event.currentTarget.value as import('../core/storage/DocumentSchema').LineStyle })}>
                   {#each ['solid', 'dashed', 'center', 'hidden'] as style}<option value={style}>{tr(`layers.styles.${style}` as TranslationKey)}</option>{/each}
@@ -2508,12 +2644,13 @@
   .layer-swatch { width: 11px; height: 11px; flex: none; border: 1px solid var(--sl-text-muted); border-radius: 50%; }
   .layer-toggle, .layer-remove, .layer-move { width: 24px; height: 24px; padding: 0; display: grid; place-items: center; }
   :global(.layer-toggle svg), :global(.layer-remove svg), :global(.layer-move svg) { width: 16px; height: 16px; }
-  .layer-properties { display: grid; grid-template-columns: 34px 1fr 1fr; gap: 6px; width: 100%; padding: 4px 3px 1px; border-top: 1px solid var(--sl-border); }
+  .layer-properties { display: grid; grid-template-columns: 64px 96px 1fr; gap: 6px; width: 100%; padding: 4px 3px 1px; border-top: 1px solid var(--sl-border); }
   .layer-properties input, .layer-properties select { min-width: 0; }
-  .layer-properties input[type="color"] { width: 32px; }
+  .layer-properties input[type="color"] { width: 32px; align-self: center; justify-self: center; }
   .layer-properties label { display: flex; flex-direction: column; align-items: stretch; grid-column: span 1; gap: 2px; }
   .layer-properties label input { width: 100%; }
-  .layer-properties > input:last-child { grid-column: span 2; }
+  .layer-properties label.layer-color { align-items: center; text-align: center; }
+  .layer-properties label.layer-color input { width: 32px; }
   .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sl-accent); box-shadow: 0 0 9px var(--sl-accent); }
   .view-controls { position: absolute; right: 18px; bottom: 14px; display: flex; align-items: center; gap: 9px; padding: 5px 7px; border: 1px solid var(--sl-border); border-radius: 8px; background: var(--sl-bg-elevated); color: var(--sl-text-muted); font-size: 10px; }
   .view-controls button { min-width: 20px; height: 20px; }
@@ -2527,7 +2664,9 @@
   .hud-shortcut { padding: 0 2px 7px; color: var(--sl-text-muted); font-size: 9px; white-space: nowrap; }
   .control-divider { width: 1px; height: 14px; background: var(--sl-border); }
   .statusbar { position: relative; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 13px 0 70px; border-top: 1px solid var(--sl-border); background: var(--sl-bg-secondary); color: var(--sl-text-muted); font-size: var(--sl-font-sm); }
-  .status-left, .status-right { display: flex; align-items: center; gap: 15px; }
+  .status-left, .status-right { display: flex; align-items: center; }
+  .status-left { gap: 15px; }
+  .status-right { gap: 7px; }
   .coordinate { font-variant-numeric: tabular-nums; }
   .units { padding-left: 12px; border-left: 1px solid var(--sl-border); color: var(--sl-text-primary); font-size: 8px; font-weight: 700; letter-spacing: .1em; }
   .status-message { color: #f0ad4e; font-size: var(--sl-font-xs); }
@@ -2542,7 +2681,7 @@
   .snap-setting-number input { width: 76px; }
   .snap-filter-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .snap-filter-list label { display: flex; align-items: center; gap: 5px; }
-  .zoom-readout { padding-left: 5px; color: var(--sl-text-primary); font-variant-numeric: tabular-nums; }
+  .zoom-readout { color: var(--sl-text-primary); font-variant-numeric: tabular-nums; }
   :global(.workspace :where(input:not([type='checkbox']):not([type='color']), select)) { height: 28px; padding: 4px 7px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-input-bg); color: var(--sl-text-primary); font: inherit; font-size: var(--sl-font-sm); }
   :global(.workspace :where(input[type='color'])) { padding: 2px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-input-bg); }
   :global(.workspace :where(input[type='checkbox'])) { accent-color: var(--sl-accent); }
