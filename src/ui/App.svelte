@@ -132,7 +132,7 @@
   let opPathStep = $state(10);
   let opRotateToPath = $state(false);
   let contextMenu = $state<{ x: number; y: number; target: 'canvas' | 'entity' } | null>(null);
-  let layersOpen = $state(false);
+  let layersOpen = $state(true);
   let editingLayerId = $state<string | null>(null);
   let layerNameDraft = $state('');
   let layerNameInput = $state<HTMLInputElement>();
@@ -2146,7 +2146,6 @@
       if (!target?.closest('.file-menu-wrap')) fileMenuOpen = false;
       if (!target?.closest('.help-menu-wrap')) helpMenuOpen = false;
       if (!target?.closest('.snap-settings') && !target?.closest('.snap-settings-trigger')) snapModesOpen = false;
-      if (!target?.closest('.layer-panel') && !target?.closest('.layers-trigger')) layersOpen = false;
     };
     window.addEventListener('keyup', keyUp);
     window.addEventListener('pointerdown', closeContextMenu);
@@ -2172,7 +2171,7 @@
   <meta name="description" content={tr('app.description')} />
 </svelte:head>
 
-<main class="workspace" data-font-size={fontSize}>
+<main class={`workspace ${layersOpen ? 'layers-open' : ''}`} data-font-size={fontSize}>
   <header class="topbar">
     <div class="brand"><span class="brand-mark">S</span><strong>Snapline</strong><span class="edition">CAD</span></div>
     <div class="file-menu-wrap"><button class={{ 'menu-trigger': true, open: fileMenuOpen }} aria-expanded={fileMenuOpen} onclick={() => fileMenuOpen = !fileMenuOpen}><ToolIcon name="fileMenu" /><span>{tr('menu.file')}</span><span class="menu-chevron" aria-hidden="true">⌄</span></button>
@@ -2193,7 +2192,7 @@
       </div>{/if}
     </div>
     <div class="drawing-name">{currentName ?? tr('app.untitled')} <span class={{ 'saved-dot': true, unsaved: isDirty }}></span></div>
-    <div class="top-actions"><button aria-label={tr('menu.undo')} title={tr('menu.undo')} disabled={!canUndo} onclick={undo}><ToolIcon name="undo" /></button><button aria-label={tr('menu.redo')} title={tr('menu.redo')} disabled={!canRedo} onclick={redo}><ToolIcon name="redo" /></button><button title={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} aria-label={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} disabled={selectedEntityIds.length < 2} onclick={() => selectedGroup ? ungroupSelected() : groupSelected()}><ToolIcon name="group" /></button><button aria-label={tr('menu.deleteSelection')} title={tr('menu.deleteSelection')} disabled={selectedEntityIds.length === 0 && selectedDimensionIds.length === 0} onclick={deleteSelected}><ToolIcon name="delete" /></button><button class={{ active: layersOpen, 'layers-trigger': true }} aria-label={tr('layers.title')} title={tr('layers.title')} aria-expanded={layersOpen} onclick={() => layersOpen = !layersOpen}><ToolIcon name="layers" /></button></div>
+    <div class="top-actions"><button aria-label={tr('menu.undo')} title={tr('menu.undo')} disabled={!canUndo} onclick={undo}><ToolIcon name="undo" /></button><button aria-label={tr('menu.redo')} title={tr('menu.redo')} disabled={!canRedo} onclick={redo}><ToolIcon name="redo" /></button><button title={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} aria-label={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} disabled={selectedEntityIds.length < 2} onclick={() => selectedGroup ? ungroupSelected() : groupSelected()}><ToolIcon name="group" /></button><button aria-label={tr('menu.deleteSelection')} title={tr('menu.deleteSelection')} disabled={selectedEntityIds.length === 0 && selectedDimensionIds.length === 0} onclick={deleteSelected}><ToolIcon name="delete" /></button></div>
   </header>
 
   <aside class="toolrail" aria-label={tr('canvas.drawingTools')}>
@@ -2271,48 +2270,6 @@
         {/if}
       </div>
     {/if}
-    {#if layersOpen}
-      <aside class="layer-panel" aria-label={tr('layers.title')}>
-        <div class="layer-panel-heading">
-          <span>{tr('layers.title')}</span>
-          <button aria-label={tr('layers.add')} title={tr('layers.add')} onclick={addLayer}>+</button>
-        </div>
-        {#each drawing.layers as layer, index (layer.id)}
-          <div class={{ 'layer-row': true, 'active-layer': layer.id === drawing.activeLayerId }}>
-            <div class="layer-select"><span class="layer-swatch" style={`background:${layer.color}`}></span>
-              {#if editingLayerId === layer.id}
-                <input class="layer-name-input" bind:this={layerNameInput} bind:value={layerNameDraft} aria-label={`${tr('layers.rename')}: ${layer.name}`} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); finishLayerRename(layer, true); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finishLayerRename(layer, false); } }} onblur={() => finishLayerRename(layer, true)} />
-              {:else}
-                <button class="layer-name" aria-pressed={layer.id === drawing.activeLayerId} title={tr('layers.renameHint')} onclick={() => setActiveLayer(layer.id)} ondblclick={(event) => beginLayerRename(event, layer)}>{layer.name}</button>
-              {/if}
-            </div>
-            <button class="layer-move" aria-label={`${tr('layers.moveUp')}: ${layer.name}`} title={tr('layers.moveUp')} disabled={index === 0} onclick={() => moveLayer(layer.id, -1)}><ToolIcon name="chevronUp" /></button>
-            <button class="layer-move" aria-label={`${tr('layers.moveDown')}: ${layer.name}`} title={tr('layers.moveDown')} disabled={index === drawing.layers.length - 1} onclick={() => moveLayer(layer.id, 1)}><ToolIcon name="chevronDown" /></button>
-            <button class="layer-toggle" aria-pressed={layer.visible} aria-label={`${tr('layers.visible')}: ${layer.name}`} title={tr('layers.visible')} onclick={() => updateLayer(layer.id, { visible: !layer.visible })}><ToolIcon name="visible" /></button>
-            <button class="layer-toggle" aria-pressed={layer.locked} aria-label={`${tr('layers.locked')}: ${layer.name}`} title={tr('layers.locked')} onclick={() => updateLayer(layer.id, { locked: !layer.locked })}><ToolIcon name="locked" /></button>
-            <button class="layer-remove" aria-label={`${tr('layers.delete')}: ${layer.name}`} title={tr('layers.delete')} disabled={drawing.layers.length <= 1 || layer.id === GEOMETRY_LAYER_ID} onclick={() => deleteLayer(layer.id)}><ToolIcon name="deleteLayer" /></button>
-            {#if layer.id === activeLayer.id}
-              <div class="layer-properties">
-                <label class="layer-color">{tr('layers.color')}<input aria-label={`${tr('layers.color')}: ${layer.name}`} title={tr('layers.color')} type="color" value={layer.color} onchange={(event) => updateLayer(layer.id, { color: event.currentTarget.value })}></label>
-                <label>{tr('layers.lineWidth')}<input type="number" min="0.1" step="0.1" value={layer.lineWidth} onchange={(event) => updateLayer(layer.id, { lineWidth: Math.max(0.1, Number(event.currentTarget.value) || 0.1) })}></label>
-                <label>{tr('layers.lineStyle')}<select aria-label={`${tr('layers.lineStyle')}: ${layer.name}`} value={layer.lineStyle} onchange={(event) => updateLayer(layer.id, { lineStyle: event.currentTarget.value as import('../core/storage/DocumentSchema').LineStyle })}>
-                  {#each ['solid', 'dashed', 'center', 'hidden'] as style}<option value={style}>{tr(`layers.styles.${style}` as TranslationKey)}</option>{/each}
-                </select></label>
-              </div>
-            {/if}
-          </div>
-        {/each}
-        {#if selectedEntityIds.length > 0 || selectedDimensionIds.length > 0}
-          <div class="layer-move-selection">
-            <span>{selectionLayerLabel()}</span>
-            <select aria-label={tr('layers.moveTo')} value="" onchange={(event) => { moveSelectionToLayer(event.currentTarget.value); event.currentTarget.value = ''; }}>
-              <option value="">{tr('layers.moveTo')}</option>
-              {#each drawing.layers as layer (layer.id)}<option value={layer.id}>{layer.name}</option>{/each}
-            </select>
-          </div>
-        {/if}
-      </aside>
-    {/if}
     <div class="view-controls"><button aria-label={tr('canvas.zoomOut')} onclick={() => zoomBy(1 / 1.2)}>−</button><button aria-label={tr('canvas.zoomIn')} onclick={() => zoomBy(1.2)}>+</button><span class="control-divider"></span><button title={tr('menu.fit')} onclick={fitDrawing}>{tr('menu.fit')}</button></div>
     {#if activeTool === 'select' && selectedDimensionIds.length === 1}
       <div class="context-hud" role="group" aria-label={tr('canvas.dimension')}>
@@ -2367,6 +2324,49 @@
     {/if}
   </section>
 
+  <button class="layer-sidebar-handle" aria-label={tr('layers.title')} title={tr('layers.title')} aria-expanded={layersOpen} aria-controls="layer-sidebar" onclick={() => layersOpen = !layersOpen}><ToolIcon name="layers" /></button>
+  {#if layersOpen}
+    <aside id="layer-sidebar" class="layer-panel layer-sidebar" aria-label={tr('layers.title')}>
+      <div class="layer-panel-heading">
+        <span>{tr('layers.title')}</span>
+        <button aria-label={tr('layers.add')} title={tr('layers.add')} onclick={addLayer}>+</button>
+      </div>
+      {#each drawing.layers as layer, index (layer.id)}
+        <div class={{ 'layer-row': true, 'active-layer': layer.id === drawing.activeLayerId }}>
+          <div class="layer-select"><span class="layer-swatch" style={`background:${layer.color}`}></span>
+            {#if editingLayerId === layer.id}
+              <input class="layer-name-input" bind:this={layerNameInput} bind:value={layerNameDraft} aria-label={`${tr('layers.rename')}: ${layer.name}`} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); finishLayerRename(layer, true); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finishLayerRename(layer, false); } }} onblur={() => finishLayerRename(layer, true)} />
+            {:else}
+              <button class="layer-name" aria-pressed={layer.id === drawing.activeLayerId} title={tr('layers.renameHint')} onclick={() => setActiveLayer(layer.id)} ondblclick={(event) => beginLayerRename(event, layer)}>{layer.name}</button>
+            {/if}
+          </div>
+          <button class="layer-move" aria-label={`${tr('layers.moveUp')}: ${layer.name}`} title={tr('layers.moveUp')} disabled={index === 0} onclick={() => moveLayer(layer.id, -1)}><ToolIcon name="chevronUp" /></button>
+          <button class="layer-move" aria-label={`${tr('layers.moveDown')}: ${layer.name}`} title={tr('layers.moveDown')} disabled={index === drawing.layers.length - 1} onclick={() => moveLayer(layer.id, 1)}><ToolIcon name="chevronDown" /></button>
+          <button class="layer-toggle" aria-pressed={layer.visible} aria-label={`${tr('layers.visible')}: ${layer.name}`} title={tr('layers.visible')} onclick={() => updateLayer(layer.id, { visible: !layer.visible })}><ToolIcon name="visible" /></button>
+          <button class="layer-toggle" aria-pressed={layer.locked} aria-label={`${tr('layers.locked')}: ${layer.name}`} title={tr('layers.locked')} onclick={() => updateLayer(layer.id, { locked: !layer.locked })}><ToolIcon name="locked" /></button>
+          <button class="layer-remove" aria-label={`${tr('layers.delete')}: ${layer.name}`} title={tr('layers.delete')} disabled={drawing.layers.length <= 1 || layer.id === GEOMETRY_LAYER_ID} onclick={() => deleteLayer(layer.id)}><ToolIcon name="deleteLayer" /></button>
+          {#if layer.id === activeLayer.id}
+            <div class="layer-properties">
+              <label class="layer-color">{tr('layers.color')}<input aria-label={`${tr('layers.color')}: ${layer.name}`} title={tr('layers.color')} type="color" value={layer.color} onchange={(event) => updateLayer(layer.id, { color: event.currentTarget.value })}></label>
+              <label>{tr('layers.lineWidth')}<input type="number" min="0.1" step="0.1" value={layer.lineWidth} onchange={(event) => updateLayer(layer.id, { lineWidth: Math.max(0.1, Number(event.currentTarget.value) || 0.1) })}></label>
+              <label>{tr('layers.lineStyle')}<select aria-label={`${tr('layers.lineStyle')}: ${layer.name}`} value={layer.lineStyle} onchange={(event) => updateLayer(layer.id, { lineStyle: event.currentTarget.value as import('../core/storage/DocumentSchema').LineStyle })}>
+                {#each ['solid', 'dashed', 'center', 'hidden'] as style}<option value={style}>{tr(`layers.styles.${style}` as TranslationKey)}</option>{/each}
+              </select></label>
+            </div>
+          {/if}
+        </div>
+      {/each}
+      {#if selectedEntityIds.length > 0 || selectedDimensionIds.length > 0}
+        <div class="layer-move-selection">
+          <span>{selectionLayerLabel()}</span>
+          <select aria-label={tr('layers.moveTo')} value="" onchange={(event) => { moveSelectionToLayer(event.currentTarget.value); event.currentTarget.value = ''; }}>
+            <option value="">{tr('layers.moveTo')}</option>
+            {#each drawing.layers as layer (layer.id)}<option value={layer.id}>{layer.name}</option>{/each}
+          </select>
+        </div>
+      {/if}
+    </aside>
+  {/if}
   <footer class="statusbar">
     <div class="status-left"><span class="coordinate">X&nbsp; {cursorPosition.x.toFixed(drawing.precision)}</span><span class="coordinate">Y&nbsp; {cursorPosition.y.toFixed(drawing.precision)}</span><span class="units">{drawing.units.toUpperCase()}</span>{#if statusMessage}<span class="status-message">{statusMessage}</span>{/if}</div>
     <div class="status-right"><select class="status-layer-select" aria-label={tr('layers.title')} value={drawing.activeLayerId} onchange={(event) => setActiveLayer(event.currentTarget.value)}>{#each drawing.layers as layer (layer.id)}<option value={layer.id} disabled={layer.locked || !layer.visible}>{layer.name}</option>{/each}</select><button class={gridEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={gridEnabled} onclick={() => gridEnabled = !gridEnabled}>{tr('status.grid')}</button><button class={snapEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={snapEnabled} onclick={() => { snapEnabled = !snapEnabled; if (!snapEnabled) overlay.clear(); }}>{tr('status.snap')}</button><button class={snapModesOpen ? 'status-toggle snap-settings-trigger on' : 'status-toggle snap-settings-trigger'} aria-label={tr('status.snapSettings')} title={tr('status.snapSettings')} aria-expanded={snapModesOpen} onclick={() => snapModesOpen = !snapModesOpen}><ToolIcon name="snap" /><span>⌄</span></button><button class={settingsOpen ? 'status-toggle on' : 'status-toggle'} aria-label={tr('settings.title')} title={tr('settings.title')} aria-expanded={settingsOpen} onclick={() => settingsOpen = !settingsOpen}><ToolIcon name="settings" /></button><span class="zoom-readout">{zoomPercent}</span></div>
@@ -2570,7 +2570,8 @@
   :global(*) { box-sizing: border-box; }
   :global(html, body, #app) { margin: 0; width: 100%; height: 100%; overflow: hidden; }
   :global(body) { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--sl-bg-primary); color: var(--sl-text-primary); }
-  .workspace { display: grid; width: 100%; height: 100%; grid-template-columns: 66px 1fr; grid-template-rows: 60px 1fr 48px; background: var(--sl-bg-primary); font-size: var(--sl-font-md); }
+  .workspace { position: relative; display: grid; width: 100%; height: 100%; grid-template-columns: 66px minmax(0, 1fr) 0; grid-template-rows: 60px 1fr 48px; background: var(--sl-bg-primary); font-size: var(--sl-font-md); }
+  .workspace.layers-open { grid-template-columns: 66px minmax(0, 1fr) clamp(240px, 30vw, 330px); }
   .workspace[data-font-size='compact'] { --sl-font-xs: 10px; --sl-font-sm: 11px; --sl-font-md: 12px; --sl-font-lg: 13px; --sl-font-xl: 15px; }
   .workspace[data-font-size='large'] { --sl-font-xs: 12px; --sl-font-sm: 13px; --sl-font-md: 14px; --sl-font-lg: 15px; --sl-font-xl: 18px; }
   .topbar { grid-column: 1 / -1; display: flex; align-items: center; padding: 0 18px; border-bottom: 1px solid var(--sl-border); background: var(--sl-bg-secondary); }
@@ -2698,5 +2699,9 @@
   :global(.workspace button.active), :global(.workspace button.open), :global(.workspace button.on), :global(.workspace button[aria-pressed='true']) { background: var(--sl-surface-active); color: var(--sl-accent); }
   :global(.workspace button svg) { color: var(--sl-text-muted); }
   :global(.workspace button.active svg), :global(.workspace button.open svg), :global(.workspace button.on svg), :global(.workspace button[aria-pressed='true'] svg) { color: var(--sl-accent); }
-  @media (max-width: 680px) { .drawing-name { display: none; } .workspace { grid-template-columns: 56px 1fr; } .statusbar { padding-left: 55px; } .status-left { gap: 8px; } }
+  .layer-sidebar-handle { position: absolute; z-index: 6; top: 50%; right: 0; display: grid; place-items: center; width: var(--sl-button-height); height: var(--sl-button-height); padding: 0; transform: translateY(-50%); border-radius: 6px; }
+  .layer-sidebar-handle :global(svg) { width: 18px; height: 18px; }
+  .workspace.layers-open .layer-sidebar-handle { right: clamp(240px, 30vw, 330px); }
+  :global(.workspace .layer-panel.layer-sidebar) { position: relative; z-index: 1; grid-column: 3; grid-row: 2; top: auto; right: auto; bottom: auto; box-sizing: border-box; align-content: start; width: 100%; min-width: 0; max-width: none; max-height: none; height: 100%; padding: 14px; border: 0; border-left: 1px solid var(--sl-border); border-radius: 0; background: var(--sl-bg-secondary); box-shadow: none; }
+  @media (max-width: 680px) { .drawing-name { display: none; } .workspace { grid-template-columns: 56px minmax(0, 1fr) 0; } .workspace.layers-open { grid-template-columns: 56px minmax(0, 1fr) clamp(220px, 45vw, 280px); } .workspace.layers-open .layer-sidebar-handle { right: clamp(220px, 45vw, 280px); } .statusbar { padding-left: 55px; } .status-left { gap: 8px; } }
 </style>
