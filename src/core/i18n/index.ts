@@ -1,0 +1,49 @@
+import en from './locales/en.json';
+import de from './locales/de.json';
+
+export type Locale = 'en' | 'de';
+type Dictionary = typeof en;
+
+type NestedKeyOf<T> = {
+  [K in keyof T & string]: T[K] extends Record<string, unknown>
+    ? `${K}.${NestedKeyOf<T[K]>}`
+    : K;
+}[keyof T & string];
+
+export type TranslationKey = NestedKeyOf<Dictionary>;
+
+const dictionaries: Record<Locale, Dictionary> = { en, de };
+
+let currentLocale: Locale = detectInitialLocale();
+
+function detectInitialLocale(): Locale {
+  if (typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('de')) {
+    return 'de';
+  }
+  return 'en';
+}
+
+export function setLocale(locale: Locale): void {
+  if (dictionaries[locale]) {
+    currentLocale = locale;
+  }
+}
+
+export function getLocale(): Locale {
+  return currentLocale;
+}
+
+export function t(key: TranslationKey): string {
+  const parts = key.split('.');
+  let value: unknown = dictionaries[currentLocale];
+
+  for (const part of parts) {
+    if (value && typeof value === 'object' && part in value) {
+      value = (value as Record<string, unknown>)[part];
+    } else {
+      return key;
+    }
+  }
+
+  return typeof value === 'string' ? value : key;
+}

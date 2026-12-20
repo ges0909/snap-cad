@@ -1,0 +1,136 @@
+{
+  "app": {
+    "name": "Snapline CAD",
+    "untitled": "Untitled Drawing"
+  },
+  "canvas": {
+    "nothingSelected": "Nothing selected",
+    "drawingTools": "Drawing tools",
+    "drawingCanvas": "CAD drawing canvas",
+    "zoomOut": "Zoom out",
+    "zoomIn": "Zoom in",
+    "lightBackground": "Use light canvas background",
+    "darkBackground": "Use dark canvas background"
+  },
+  "statusMessage": {
+    "fileError": "Could not access the file.",
+    "opened": "Drawing opened",
+    "saved": "Drawing saved",
+    "imported": "DXF imported",
+    "exported": "DXF exported",
+    "discardChanges": "Discard unsaved changes?",
+    "activeLayerUnavailable": "The active layer is locked or hidden. Choose a visible, unlocked layer."
+  },
+  "snap": {
+    "endpoint": "endpoint",
+    "vertex": "vertex",
+    "midpoint": "midpoint",
+    "center": "center",
+    "intersection": "intersection",
+    "quadrant": "quadrant",
+    "perpendicular": "perpendicular",
+    "tangent": "tangent",
+    "align": "align",
+    "on": "on",
+    "percent": "percent point",
+    "grid": "grid"
+  },
+  "tools": {
+    "select": "Select",
+    "line": "Line",
+    "polyline": "Polyline",
+    "rectangle": "Rectangle",
+    "circle": "Circle",
+    "arc": "Arc",
+    "dimensionLinear": "Linear Dimension",
+    "dimensionAligned": "Aligned Dimension",
+    "dimensionRadial": "Radius / Diameter",
+    "dimensionAngular": "Angular Dimension",
+    "trim": "Trim",
+    "offset": "Offset",
+    "move": "Move",
+    "copy": "Copy"
+  },
+  "hints": {
+    "select": "Click entity to select, or drag window",
+    "lineStart": "Click start point or type coordinates",
+    "lineNext": "Click next point, or enter Length / Angle (Tab)",
+    "rectStart": "Click first corner",
+    "rectEnd": "Click opposite corner, or enter Width / Height (Tab)",
+    "circleCenter": "Click center point",
+    "circleRadius": "Click radius point, or enter Radius / Diameter (Tab)",
+    "arcStart": "Click start point of arc",
+    "move": "Set a base point, then choose the destination or enter X/Y (Shift = Select, Ctrl/Alt = Copy)",
+    "copy": "Set a base point, then place the copy or enter X/Y",
+    "dimFirst": "Click first dimension point",
+    "dimSecond": "Click second dimension point",
+    "dimPlace": "Move cursor to position dimension line and click",
+    "dimRadial": "Click a circle or arc (Tab: R/Ø)",
+    "dimRadialPlace": "Click to place radius/diameter leader (Tab: R/Ø)",
+    "dimAngularFirst": "Click first line",
+    "dimAngularSecond": "Click second non-parallel line",
+    "dimAngularPlace": "Move cursor to place angle arc and click"
+  },
+  "hud": {
+    "length": "Length",
+    "angle": "Angle",
+    "radius": "Radius",
+    "diameter": "Diameter",
+    "width": "Width",
+    "height": "Height",
+    "distance": "Distance",
+    "x": "X",
+    "y": "Y"
+  },
+  "layers": {
+    "title": "Layers",
+    "add": "New Layer",
+    "active": "Active",
+    "rename": "Rename layer",
+    "renameHint": "Double-click to rename",
+    "delete": "Delete Layer",
+    "defaultName": "Layer 0",
+    "visible": "Visible",
+    "locked": "Locked",
+    "color": "Color",
+    "lineWidth": "Line Weight",
+    "lineStyle": "Line Style",
+    "styles": {
+      "solid": "Solid",
+      "dashed": "Dashed",
+      "center": "Center",
+      "hidden": "Hidden"
+    }
+  },
+  "menu": {
+    "file": "File",
+    "new": "New",
+    "open": "Open...",
+    "save": "Save",
+    "saveAs": "Save As...",
+    "importDxf": "Import DXF...",
+    "exportDxf": "Export DXF...",
+    "exportSvg": "Export SVG...",
+    "edit": "Edit",
+    "undo": "Undo",
+    "redo": "Redo",
+    "delete": "Delete",
+    "group": "Group",
+    "ungroup": "Ungroup",
+    "deleteSelection": "Delete selection",
+    "selected": "objects selected",
+    "snapSettings": "Snap Modes",
+    "units": "Units",
+    "language": "Language",
+    "fit": "Fit"
+  },
+  "status": {
+    "grid": "Grid",
+    "snap": "Snap",
+    "snapSettings": "Snap modes"
+  },
+  "assistant": {
+    "gridSpacing": "Grid spacing",
+    "percentPoint": "Percent point (%)"
+  }
+}

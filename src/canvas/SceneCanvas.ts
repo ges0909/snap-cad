@@ -1,0 +1,245 @@
+import type { GeometryEntityData, LayerData, SnaplineDocument } from '../core/storage/DocumentSchema';
+import { arcContainsAngle, rectangleCorners } from '../core/entities/geometry';
+import { SpatialIndex } from '../core/spatial/SpatialIndex';
+import { entityBounds } from '../core/entities/geometry';
+import { distance, projectPointToSegment } from '../core/math/Vector2';
+import { resolveDimension } from '../core/entities/DimensionGeometry';
+import { ViewportCamera } from './ViewportCamera';
+
+const SELECT_COLOR = '#0EA5E9';
+
+export class SceneCanvas {
+  readonly camera = new ViewportCamera();
+  private theme: 'dark' | 'light' = 'dark';
+  private context: CanvasRenderingContext2D | null;
+  private document: SnaplineDocument | null = null;
+  private readonly selected = new Set<string>();
+  private readonly index = new SpatialIndex<GeometryEntityData>();
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    this.context = canvas.getContext('2d');
+    this.resize();
+  }
+
+  setDocument(document: SnaplineDocument): void {
+    this.document = document;
+    this.index.load(document.entities.map(value => ({ ...entityBounds(value), value })));
+    this.render();
+  }
+
+  setTheme(theme: 'dark' | 'light'): void { this.theme = theme; this.render(); }
+
+  resize(): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const ratio = window.devicePixelRatio || 1;
+    this.canvas.width = Math.round(rect.width * ratio);
+    this.canvas.height = Math.round(rect.height * ratio);
+    this.context = this.canvas.getContext('2d');
+    this.context?.setTransform(ratio, 0, 0, ratio, 0, 0);
+    this.camera.resize(rect.width, rect.height);
+    this.render();
+  }
+
+  panBy(dx: number, dy: number): void { this.camera.panBy(dx, dy); this.render(); }
+  zoomAt(point: { x: number; y: number }, factor: number): void { this.camera.zoomAt(point, factor); this.render(); }
+
+  fitToContent(): void {
+    if (!this.document) return;
+    const visibleLayers = new Set(this.document.layers.filter(layer => layer.visible).map(layer => layer.id));
+    const bounds = this.document.entities.filter(entity => visibleLayers.has(entity.layerId)).map(entityBounds);
+    for (const dimension of this.document.dimensions) {
+      if (!visibleLayers.has(dimension.layerId)) continue;
+      const geometry = resolveDimension(dimension, this.document);
+      const points = [geometry.textPosition, ...geometry.segments.flatMap(segment => segment)];
+      if (geometry.arc) {
+        const { center, radius } = geometry.arc;
+        points.push({ x: center.x - radius, y: center.y - radius }, { x: center.x + radius, y: center.y + radius });
+      }
+      if (points.length) bounds.push(points.reduce((result, point) => ({
+        minX: Math.min(result.minX, point.x), minY: Math.min(result.minY, point.y),
+        maxX: Math.max(result.maxX, point.x), maxY: Math.max(result.maxY, point.y),
+      }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }));
+    }
+    if (bounds.length === 0) return;
+    this.camera.fitBounds({
+      minX: Math.min(...bounds.map(bound => bound.minX)), minY: Math.min(...bounds.map(bound => bound.minY)),
+      maxX: Math.max(...bounds.map(bound => bound.maxX)), maxY: Math.max(...bounds.map(bound => bound.maxY)),
+    });
+    this.render();
+  }
+
+  selectAt(screenPoint: { x: number; y: number }, additive = false): GeometryEntityData | null {
+    const hit = this.hitAt(screenPoint);
+    if (!additive) this.selected.clear();
+    if (hit) {
+      const ids = hit.groupId
+        ? this.document!.entities.filter(entity => {
+          const layer = this.document?.layers.find(candidate => candidate.id === entity.layerId);
+          return entity.groupId === hit.groupId && layer?.visible && !layer.locked;
+        }).map(entity => entity.id)
+        : [hit.id];
+      const alreadySelected = ids.every(id => this.selected.has(id));
+      if (additive && alreadySelected) ids.forEach(id => this.selected.delete(id));
+      else ids.forEach(id => this.selected.add(id));
+    }
+    this.render();
+    return hit;
+  }
+
+  hitAt(screenPoint: { x: number; y: number }): GeometryEntityData | null {
+    const world = this.camera.screenToWorld(screenPoint);
+    const tolerance = 8 / this.camera.scale;
+    const candidates = this.index.search({ minX: world.x - tolerance, minY: world.y - tolerance, maxX: world.x + tolerance, maxY: world.y + tolerance });
+    return [...candidates].reverse().find(entity => {
+      const layer = this.document?.layers.find(candidate => candidate.id === entity.layerId);
+      return layer?.visible && !layer.locked && this.hitEntity(entity, world, tolerance);
+    }) ?? null;
+  }
+
+  selectInRectangle(start: { x: number; y: number }, end: { x: number; y: number }, additive = false): void {
+    const first = this.camera.screenToWorld(start), last = this.camera.screenToWorld(end);
+    const area = { minX: Math.min(first.x, last.x), minY: Math.min(first.y, last.y), maxX: Math.max(first.x, last.x), maxY: Math.max(first.y, last.y) };
+    if (!additive) this.selected.clear();
+    for (const entity of this.index.search(area)) {
+      const layer = this.document?.layers.find(candidate => candidate.id === entity.layerId);
+      if (!layer?.visible || layer.locked) continue;
+      const bounds = entityBounds(entity);
+      const matches = bounds.minX >= area.minX && bounds.maxX <= area.maxX && bounds.minY >= area.minY && bounds.maxY <= area.maxY;
+      if (!matches) continue;
+      const members = entity.groupId
+        ? this.document!.entities.filter(member => member.groupId === entity.groupId)
+        : [entity];
+      for (const member of members) {
+        const memberLayer = this.document?.layers.find(candidate => candidate.id === member.layerId);
+        if (memberLayer?.visible && !memberLayer.locked) this.selected.add(member.id);
+      }
+    }
+    this.render();
+  }
+
+  getSelectedIds(): string[] { return [...this.selected]; }
+  setSelectedIds(ids: readonly string[]): void { this.selected.clear(); ids.forEach(id => this.selected.add(id)); this.render(); }
+  clearSelection(): void { this.selected.clear(); this.render(); }
+
+  render(): void {
+    const context = this.context;
+    const document = this.document;
+    if (!context) return;
+    const { width, height } = this.canvas.getBoundingClientRect();
+    context.clearRect(0, 0, width, height);
+    if (!document) return;
+    const layers = new Map(document.layers.map(layer => [layer.id, layer]));
+    for (const entity of document.entities) {
+      const layer = layers.get(entity.layerId);
+      if (!layer?.visible || (entity.lineStyle ?? layer.lineStyle) === 'hidden') continue;
+      this.drawEntity(context, entity, layer);
+    }
+    for (const dimension of document.dimensions) {
+      const layer = layers.get(dimension.layerId);
+      if (!layer?.visible || (dimension.lineStyle ?? layer.lineStyle) === 'hidden') continue;
+      this.drawDimension(context, resolveDimension(dimension, document), this.displayColor(layer.color), Math.max(0.7, dimension.lineWidth ?? layer.lineWidth));
+    }
+  }
+
+  private drawEntity(context: CanvasRenderingContext2D, entity: GeometryEntityData, layer: LayerData): void {
+    const selected = this.selected.has(entity.id);
+    const style = entity.lineStyle ?? layer.lineStyle;
+    context.save();
+    context.strokeStyle = selected ? SELECT_COLOR : this.displayColor(entity.color && entity.color !== 'BY_LAYER' ? entity.color : layer.color);
+    context.lineWidth = Math.max(0.7, (entity.lineWidth ?? layer.lineWidth) * this.camera.scale);
+    context.setLineDash(style === 'dashed' ? [8, 5] : style === 'center' ? [12, 4, 2, 4] : []);
+    context.beginPath();
+
+    if (entity.type === 'line') {
+      this.moveTo(context, entity.start); this.lineTo(context, entity.end);
+    } else if (entity.type === 'circle') {
+      const center = this.camera.worldToScreen(entity.center);
+      context.arc(center.x, center.y, entity.radius * this.camera.scale, 0, Math.PI * 2);
+    } else if (entity.type === 'arc') {
+      const center = this.camera.worldToScreen(entity.center);
+      const start = -entity.startAngle;
+      const end = -entity.endAngle;
+      context.arc(center.x, center.y, entity.radius * this.camera.scale, start, end, entity.counterClockwise === true);
+    } else if (entity.type === 'rectangle') {
+      const corners = rectangleCorners(entity.origin, entity.width, entity.height, entity.rotation);
+      corners.forEach((corner, index) => index === 0 ? this.moveTo(context, corner) : this.lineTo(context, corner));
+      context.closePath();
+    } else {
+      entity.vertices.forEach((vertex, index) => index === 0 ? this.moveTo(context, vertex) : this.lineTo(context, vertex));
+      if (entity.closed) context.closePath();
+    }
+    context.stroke();
+    context.restore();
+  }
+
+  private hitEntity(entity: GeometryEntityData, point: { x: number; y: number }, tolerance: number): boolean {
+    const segmentHit = (start: { x: number; y: number }, end: { x: number; y: number }) =>
+      distance(point, projectPointToSegment(point, start, end)) <= tolerance;
+    if (entity.type === 'line') return segmentHit(entity.start, entity.end);
+    if (entity.type === 'circle') return Math.abs(distance(point, entity.center) - entity.radius) <= tolerance;
+    if (entity.type === 'arc') {
+      const angle = Math.atan2(point.y - entity.center.y, point.x - entity.center.x);
+      return Math.abs(distance(point, entity.center) - entity.radius) <= tolerance &&
+        arcContainsAngle(entity.startAngle, entity.endAngle, angle, entity.counterClockwise);
+    }
+    if (entity.type === 'rectangle') {
+      const corners = rectangleCorners(entity.origin, entity.width, entity.height, entity.rotation);
+      return corners.some((corner, index) => segmentHit(corner, corners[(index + 1) % corners.length]!));
+    }
+    const edges = entity.vertices.slice(1).map((vertex, index) => [entity.vertices[index]!, vertex] as const);
+    if (entity.closed && entity.vertices.length > 1) edges.push([entity.vertices.at(-1)!, entity.vertices[0]!] as const);
+    return edges.some(([start, end]) => segmentHit(start, end));
+  }
+
+  private drawDimension(context: CanvasRenderingContext2D, geometry: ReturnType<typeof resolveDimension>, color: string, lineWidth: number): void {
+    const toScreen = (point: { x: number; y: number }) => this.camera.worldToScreen(point);
+    context.save();
+    context.strokeStyle = color;
+    context.fillStyle = color;
+    context.lineWidth = Math.max(0.65, lineWidth * this.camera.scale);
+    context.setLineDash([]);
+    context.beginPath();
+    for (const [start, end] of geometry.segments) {
+      const a = toScreen(start), b = toScreen(end);
+      context.moveTo(a.x, a.y); context.lineTo(b.x, b.y);
+    }
+    if (geometry.arc) {
+      const center = toScreen(geometry.arc.center);
+      context.arc(center.x, center.y, geometry.arc.radius * this.camera.scale, -geometry.arc.startAngle, -geometry.arc.endAngle, true);
+    }
+    context.stroke();
+
+    const arrowSegment = geometry.segments.length >= 3 ? geometry.segments.at(-1) : undefined;
+    if (arrowSegment) {
+      for (const endpoint of arrowSegment) {
+        const screen = toScreen(endpoint);
+        context.save(); context.translate(screen.x, screen.y); context.rotate(Math.PI / 4);
+        context.beginPath(); context.moveTo(-4, 0); context.lineTo(4, 0); context.stroke(); context.restore();
+      }
+    }
+    const text = toScreen(geometry.textPosition);
+    context.font = '12px Inter, ui-sans-serif, system-ui, sans-serif';
+    const width = context.measureText(geometry.text).width;
+    context.textAlign = 'center';
+    context.textBaseline = 'bottom';
+    context.fillStyle = this.theme === 'light' ? '#f2f4f7' : '#10141a';
+    context.fillRect(text.x - width / 2 - 4, text.y - 17, width + 8, 16);
+    context.fillStyle = color;
+    context.fillText(geometry.text, text.x, text.y - 3);
+    context.restore();
+  }
+
+  private moveTo(context: CanvasRenderingContext2D, point: { x: number; y: number }): void {
+    const screen = this.camera.worldToScreen(point);
+    context.moveTo(screen.x, screen.y);
+  }
+
+  private lineTo(context: CanvasRenderingContext2D, point: { x: number; y: number }): void {
+    const screen = this.camera.worldToScreen(point);
+    context.lineTo(screen.x, screen.y);
+  }
+
+  private displayColor(color: string): string {
+    return this.theme === 'light' && color.toLowerCase() === '#e2e8f0' ? '#263241' : color;
+  }
+}

@@ -1,0 +1,83 @@
+import { describe, expect, it } from 'vitest';
+import { SnapEngine } from './SnapEngine';
+import type { GeometryEntityData } from '../storage/DocumentSchema';
+
+const line = (id: string, start: { x: number; y: number }, end: { x: number; y: number }): GeometryEntityData =>
+  ({ id, layerId: 'layer-0', type: 'line', start, end });
+
+describe('SnapEngine', () => {
+  it('uses the priority hierarchy and supports snap filters', () => {
+    const engine = new SnapEngine();
+    const entities = [
+      line('horizontal', { x: -10, y: 0 }, { x: 10, y: 0 }),
+      line('vertical', { x: 0, y: -10 }, { x: 0, y: 10 }),
+    ];
+    expect(engine.solve({ x: 0, y: 0 }, entities, 1, 0)?.type).toBe('intersection');
+    expect(engine.solve({ x: 0, y: 0 }, entities, 1, 1, { filter: { intersection: false } })?.type).toBe('endpoint');
+  });
+
+  it('keeps the previous snap through the 14px release radius', () => {
+    const engine = new SnapEngine();
+    const pointEntity = [line('point', { x: 0, y: 0 }, { x: 0, y: 0 })];
+    expect(engine.solve({ x: 0, y: 0 }, pointEntity, 1, 0)?.type).toBe('endpoint');
+    expect(engine.solve({ x: 13, y: 0 }, pointEntity, 1, 1)?.type).toBe('endpoint');
+  });
+
+  it('wakes hovered snap points after 300ms and keeps the last eight', () => {
+    const engine = new SnapEngine();
+    const entities = Array.from({ length: 11 }, (_, index) => line(`point-${index}`, { x: index * 10, y: 0 }, { x: index * 10, y: 0 }));
+    engine.solve({ x: 0, y: 0 }, entities, 1, 100);
+    expect(engine.getWakePoints()).toHaveLength(0);
+    engine.solve({ x: 0, y: 0 }, entities, 1, 399);
+    expect(engine.getWakePoints()).toHaveLength(0);
+    engine.solve({ x: 0, y: 0 }, entities, 1, 400);
+    expect(engine.getWakePoints()).toHaveLength(1);
+    expect(engine.getConstructionLines()).toHaveLength(2);
+
+    for (const [index, x] of [10, 20, 30, 40, 50, 60, 70, 80, 90].entries()) {
+      engine.solve({ x, y: 0 }, entities, 1, 500 + index * 400);
+      engine.solve({ x, y: 0 }, entities, 1, 800 + index * 400);
+    }
+    expect(engine.getWakePoints()).toHaveLength(8);
+    expect(engine.getWakePoints()[0]?.point.x).not.toBe(0);
+  });
+
+  it('generates virtual intersections between active construction lines', () => {
+    const engine = new SnapEngine();
+    const entities = [line('first', { x: 0, y: 0 }, { x: 1, y: 0 }), line('second', { x: 10, y: 10 }, { x: 11, y: 10 })];
+    engine.solve({ x: 0, y: 0 }, entities, 1, 0);
+    engine.solve({ x: 0, y: 0 }, entities, 1, 300);
+    engine.solve({ x: 10, y: 10 }, entities, 1, 400);
+    engine.solve({ x: 10, y: 10 }, entities, 1, 700);
+    expect(engine.solve({ x: 10, y: 0 }, entities, 2, 800)).toMatchObject({ type: 'intersection', point: { x: 10, y: 0 } });
+  });
+
+  it('adds alignment and creation guides through the active tool anchor', () => {
+    const lines = new SnapEngine().getConstructionLines({ x: 3, y: 4 });
+    expect(lines).toHaveLength(4);
+    expect(lines.map(line => line.angle)).toEqual([0, Math.PI / 2, Math.PI / 4, -Math.PI / 4]);
+    expect(lines.every(line => line.origin.x === 3 && line.origin.y === 4)).toBe(true);
+  });
+
+  it('extends the inferred-line capture range while shift lock is held', () => {
+    const engine = new SnapEngine();
+    const entities = [line('reference', { x: 0, y: 0 }, { x: 1, y: 0 })];
+    engine.solve({ x: 0, y: 0 }, entities, 1, 0);
+    engine.solve({ x: 0, y: 0 }, entities, 1, 300);
+    expect(engine.solve({ x: 100, y: 13 }, entities, 1, 301, { filter: { grid: false } })?.type).toBeUndefined();
+    expect(engine.solve({ x: 100, y: 13 }, entities, 1, 302, { shiftHeld: true, filter: { grid: false } })).toMatchObject({ type: 'align', point: { x: 100, y: 0 } });
+  });
+
+  it('finds perpendicular and tangent references from an active anchor', () => {
+    const engine = new SnapEngine();
+    const entities: GeometryEntityData[] = [
+      line('base', { x: -20, y: 5 }, { x: 10, y: 5 }),
+      { id: 'circle', layerId: 'layer-0', type: 'circle', center: { x: 10, y: 0 }, radius: 5 },
+    ];
+    expect(engine.solve({ x: 0, y: 0 }, entities, 1, 0, { anchor: { x: 0, y: 0 }, filter: { intersection: false, endpoint: false, midpoint: false, center: false, quadrant: false } }))
+      .toMatchObject({ type: 'perpendicular', point: { x: 0, y: 5 } });
+    expect(engine.solve({ x: 7.5, y: 4.3301270189 }, entities, 1, 1, {
+      anchor: { x: 0, y: 0 }, filter: { intersection: false, endpoint: false, midpoint: false, center: false, quadrant: false, perpendicular: false },
+    })?.type).toBe('tangent');
+  });
+});

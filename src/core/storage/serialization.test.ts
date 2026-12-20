@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { parseDocument, serializeDocument } from './serialization';
+import { exportDxf, importDxf } from './dxf';
+import type { SnaplineDocument } from './DocumentSchema';
+
+const sample: SnaplineDocument = {
+  format: 'snapline-cad', version: 1, units: 'mm', precision: 2, activeLayerId: 'layer-0',
+  layers: [{ id: 'layer-0', name: 'Layer 0', color: '#123456', lineWidth: 1, lineStyle: 'solid', visible: true, locked: false }],
+  entities: [
+    { id: 'line', type: 'line', layerId: 'layer-0', start: { x: 1, y: 2 }, end: { x: 3, y: 4 } },
+    { id: 'circle', type: 'circle', layerId: 'layer-0', center: { x: 5, y: 6 }, radius: 2 },
+    { id: 'arc', type: 'arc', layerId: 'layer-0', center: { x: 7, y: 8 }, radius: 3, startAngle: 0, endAngle: Math.PI },
+    { id: 'polyline', type: 'polyline', layerId: 'layer-0', vertices: [{ x: 0, y: 0 }, { x: 1, y: 2 }], closed: false },
+  ], dimensions: [{
+    id: 'dim', type: 'dimension_linear', layerId: 'layer-0', orientation: 'horizontal', offsetDistance: 3,
+    anchor1: { entityId: 'line', anchorType: 'endpoint_start', fallbackPoint: { x: 1, y: 2 } },
+    anchor2: { entityId: 'line', anchorType: 'endpoint_end', fallbackPoint: { x: 3, y: 4 } },
+  }],
+};
+
+describe('document serialization', () => {
+  it('round trips the native project format as readable JSON', () => {
+    const text = serializeDocument(sample);
+    expect(text).toContain('\n  "format"');
+    expect(parseDocument(text)).toEqual(sample);
+  });
+
+  it('rejects invalid formats and unresolved active layers', () => {
+    expect(() => parseDocument('{')).toThrow('not valid JSON');
+    expect(() => serializeDocument({ ...sample, format: 'other' } as unknown as SnaplineDocument)).toThrow('Unsupported document format');
+    expect(() => serializeDocument({ ...sample, activeLayerId: 'missing' })).toThrow('Active layer');
+    const malformed = { ...sample, entities: [{ id: 'bad-line', type: 'line', layerId: 'layer-0' }] };
+    expect(() => serializeDocument(malformed as unknown as SnaplineDocument)).toThrow('invalid geometry');
+  });
+});
+
+describe('ASCII DXF interchange', () => {
+  it('exports and imports supported geometry with layer names', () => {
+    const imported = importDxf(exportDxf(sample));
+    expect(imported.layers.map(layer => layer.name)).toEqual(['Layer 0']);
+    expect(imported.entities.map(entity => entity.type)).toEqual(['line', 'circle', 'arc', 'polyline']);
+    expect(imported.entities[0]).toMatchObject({ start: { x: 1, y: 2 }, end: { x: 3, y: 4 } });
+    expect(imported.entities[1]).toMatchObject({ center: { x: 5, y: 6 }, radius: 2 });
+    expect(imported.dimensions).toHaveLength(1);
+    expect(imported.dimensions[0]).toMatchObject({ type: 'dimension_linear', textOverride: '2.00', anchor1: { fallbackPoint: { x: 1, y: 2 } } });
+  });
+
+  it('preserves the path of clockwise arcs by reversing DXF start and end angles', () => {
+    const clockwise: SnaplineDocument = {
+      ...sample,
+      entities: [{ id: 'cw', type: 'arc', layerId: 'layer-0', center: { x: 0, y: 0 }, radius: 5, startAngle: Math.PI / 2, endAngle: 0, counterClockwise: false }],
+      dimensions: [],
+    };
+    const imported = importDxf(exportDxf(clockwise));
+    expect(imported.entities[0]).toMatchObject({ type: 'arc', startAngle: 0, endAngle: Math.PI / 2, counterClockwise: true });
+  });
+
+  it('does not leak the next DXF record name into a nameless LAYER entry', () => {
+    const dxf = ['0', 'SECTION', '2', 'TABLES', '0', 'TABLE', '2', 'LAYER', '0', 'LAYER', '70', '0', '0', 'LAYER', '2', 'Walls', '0', 'ENDTAB', '0', 'ENDSEC', '0', 'EOF'].join('\n');
+    expect(importDxf(dxf).layers.map(layer => layer.name)).toEqual(['Walls']);
+  });
+});

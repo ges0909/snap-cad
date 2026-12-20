@@ -1,0 +1,128 @@
+import type { GeometryEntityData, Point2D } from '../storage/DocumentSchema';
+import type { Vector2 } from '../math/Vector2';
+import { distance } from '../math/Vector2';
+
+export type DrawingTool = 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc';
+export interface ExactInput { length?: number; distance?: number; angle?: number; width?: number; height?: number; radius?: number; diameter?: number }
+const toPoint = (value: Vector2): Point2D => ({ x: value.x, y: value.y });
+
+export class DrawingToolMachine {
+  private activeTool: DrawingTool = 'line';
+  private points: Vector2[] = [];
+  private cursor: Vector2 = { x: 0, y: 0 };
+  private activePolylineId: string | null = null;
+
+  get tool(): DrawingTool { return this.activeTool; }
+  get isActive(): boolean { return this.points.length > 0; }
+  get activeAnchor(): Vector2 | undefined {
+    const anchor = this.activeTool === 'polyline' ? this.points.at(-1) : this.points[0];
+    return anchor ? { ...anchor } : undefined;
+  }
+  get inputFields(): readonly string[] {
+    if (!this.isActive) return [];
+    if (this.activeTool === 'line' || this.activeTool === 'polyline') return ['length', 'angle'];
+    if (this.activeTool === 'rectangle') return ['width', 'height'];
+    if (this.activeTool === 'circle') return ['radius', 'diameter'];
+    return ['radius', 'angle'];
+  }
+
+  setTool(tool: DrawingTool): void { this.activeTool = tool; this.cancel(); }
+  updateCursor(point: Vector2): void { this.cursor = { ...point }; }
+  replaceFirstPoint(point: Vector2): void {
+    if (this.points.length === 1) this.points[0] = { ...point };
+  }
+  cancel(): void { this.points = []; this.activePolylineId = null; }
+
+  click(point: Vector2, layerId: string, id: string): GeometryEntityData | null {
+    this.cursor = { ...point };
+    if (this.activeTool === 'polyline') this.activePolylineId ??= id;
+    this.points.push({ ...point });
+    if (this.activeTool === 'polyline' && this.points.length >= 2) {
+      this.activePolylineId ??= id;
+      return { id: this.activePolylineId, layerId, type: 'polyline', vertices: this.points.map(toPoint), closed: false };
+    }
+    const required = this.activeTool === 'arc' ? 3 : 2;
+    if (this.points.length < required) return null;
+    const entity = this.build(this.points, this.activeTool, layerId, id);
+    this.cancel();
+    return entity;
+  }
+
+  commitExact(input: ExactInput, layerId: string, id: string): GeometryEntityData | null {
+    if (!this.isActive) return null;
+    const anchor = this.points[0]!;
+    let result: GeometryEntityData | null = null;
+    if (this.activeTool === 'line' || this.activeTool === 'polyline') {
+      const current = { x: this.cursor.x - anchor.x, y: this.cursor.y - anchor.y };
+      const currentLength = Math.hypot(current.x, current.y);
+      const radians = input.angle !== undefined ? input.angle * Math.PI / 180 : Math.atan2(current.y, current.x);
+      const length = input.length ?? currentLength;
+      if (length > 0 && Number.isFinite(length) && Number.isFinite(radians)) {
+        const end = { x: anchor.x + Math.cos(radians) * length, y: anchor.y + Math.sin(radians) * length };
+        if (this.activeTool === 'polyline') {
+          this.activePolylineId ??= id;
+          const vertices = [...this.points.map(toPoint), end];
+          result = { id: this.activePolylineId, layerId, type: 'polyline', vertices, closed: false };
+          this.points.push(end);
+        } else result = { id, layerId, type: 'line', start: toPoint(anchor), end };
+      }
+    } else if (this.activeTool === 'rectangle') {
+      const dx = this.cursor.x - anchor.x, dy = this.cursor.y - anchor.y;
+      const width = input.width ?? Math.abs(dx), height = input.height ?? Math.abs(dy);
+      if (width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height)) {
+        const signedWidth = Math.sign(dx || 1) * width, signedHeight = Math.sign(dy || 1) * height;
+        result = { id, layerId, type: 'rectangle', origin: { x: Math.min(anchor.x, anchor.x + signedWidth), y: Math.min(anchor.y, anchor.y + signedHeight) }, width, height };
+      }
+    } else if (this.activeTool === 'circle') {
+      const radius = input.radius ?? (input.diameter !== undefined ? input.diameter / 2 : distance(anchor, this.cursor));
+      if (radius > 0 && Number.isFinite(radius)) result = { id, layerId, type: 'circle', center: toPoint(anchor), radius };
+    } else if (this.activeTool === 'arc') {
+      const radius = input.radius ?? distance(anchor, this.cursor);
+      const startAngle = Math.atan2(this.cursor.y - anchor.y, this.cursor.x - anchor.x);
+      const sweep = (input.angle ?? 90) * Math.PI / 180;
+      if (radius > 0 && Number.isFinite(radius) && Number.isFinite(sweep) && sweep !== 0) {
+        result = { id, layerId, type: 'arc', center: toPoint(anchor), radius, startAngle, endAngle: startAngle + sweep, counterClockwise: true };
+      }
+    }
+    if (result && this.activeTool !== 'polyline') this.cancel();
+    return result;
+  }
+
+  preview(layerId: string, id = 'preview'): GeometryEntityData | null {
+    if (!this.isActive) return null;
+    if (this.activeTool === 'arc' && this.points.length === 1) {
+      const radius = distance(this.points[0]!, this.cursor);
+      return radius > 0 ? { id, layerId, type: 'circle', center: toPoint(this.points[0]!), radius } : null;
+    }
+    const points = [...this.points, this.cursor];
+    return this.build(points, this.activeTool, layerId, id);
+  }
+
+  private build(points: readonly Vector2[], tool: DrawingTool, layerId: string, id: string): GeometryEntityData | null {
+    const start = points[0]!;
+    const end = points.at(-1)!;
+    if (tool === 'polyline') {
+      if (points.length < 2) return null;
+      return { id, layerId, type: 'polyline', vertices: points.map(toPoint), closed: false };
+    }
+    if (tool === 'line') return { id, layerId, type: 'line', start: toPoint(start), end: toPoint(end) };
+    if (tool === 'rectangle') {
+      const width = Math.abs(end.x - start.x), height = Math.abs(end.y - start.y);
+      if (width === 0 || height === 0) return null;
+      return { id, layerId, type: 'rectangle', origin: { x: Math.min(start.x, end.x), y: Math.min(start.y, end.y) }, width, height };
+    }
+    if (tool === 'circle') {
+      const radius = distance(start, end);
+      return radius > 0 ? { id, layerId, type: 'circle', center: toPoint(start), radius } : null;
+    }
+    if (points.length < 3) return null;
+    const arcStart = points[1]!;
+    const radius = distance(start, arcStart);
+    if (radius <= 0) return null;
+    return {
+      id, layerId, type: 'arc', center: toPoint(start), radius,
+      startAngle: Math.atan2(arcStart.y - start.y, arcStart.x - start.x),
+      endAngle: Math.atan2(end.y - start.y, end.x - start.x), counterClockwise: true,
+    };
+  }
+}

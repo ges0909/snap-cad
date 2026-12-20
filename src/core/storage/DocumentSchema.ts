@@ -1,0 +1,128 @@
+export type UnitSystem = 'mm' | 'inch';
+export type LineStyle = 'solid' | 'dashed' | 'center' | 'hidden';
+
+export interface Point2D {
+  x: number;
+  y: number;
+}
+
+export interface LayerData {
+  id: string;
+  name: string;
+  color: string;
+  lineWidth: number;
+  lineStyle: LineStyle;
+  visible: boolean;
+  locked: boolean;
+}
+
+export interface BaseEntityData {
+  id: string;
+  layerId: string;
+  groupId?: string;
+  color?: string; // undefined = BY_LAYER
+  lineWidth?: number; // undefined = BY_LAYER
+  lineStyle?: LineStyle; // undefined = BY_LAYER
+}
+
+export interface LineEntityData extends BaseEntityData {
+  type: 'line';
+  start: Point2D;
+  end: Point2D;
+}
+
+export interface CircleEntityData extends BaseEntityData {
+  type: 'circle';
+  center: Point2D;
+  radius: number;
+}
+
+export interface ArcEntityData extends BaseEntityData {
+  type: 'arc';
+  center: Point2D;
+  radius: number;
+  startAngle: number; // radians
+  endAngle: number;   // radians
+  counterClockwise?: boolean;
+}
+
+export interface RectangleEntityData extends BaseEntityData {
+  type: 'rectangle';
+  origin: Point2D; // bottom-left corner
+  width: number;
+  height: number;
+  rotation?: number; // radians
+}
+
+export interface PolylineEntityData extends BaseEntityData {
+  type: 'polyline';
+  vertices: Point2D[];
+  closed: boolean;
+}
+
+export type GeometryEntityData =
+  | LineEntityData
+  | CircleEntityData
+  | ArcEntityData
+  | RectangleEntityData
+  | PolylineEntityData;
+
+export interface DimensionAnchorRef {
+  entityId: string;
+  anchorType: 'endpoint_start' | 'endpoint_end' | 'midpoint' | 'center' | 'quadrant' | 'corner' | 'vertex';
+  cornerIndex?: number; // 0..3 for rectangle corners
+  vertexIndex?: number; // polyline vertex index
+  segmentIndex?: number; // segment whose midpoint is referenced
+  fallbackPoint: Point2D; // used if referenced entity is deleted
+}
+
+export interface LinearDimensionData extends BaseEntityData {
+  type: 'dimension_linear';
+  orientation: 'horizontal' | 'vertical';
+  anchor1: DimensionAnchorRef;
+  anchor2: DimensionAnchorRef;
+  offsetDistance: number;
+  textOverride?: string;
+}
+
+export interface AlignedDimensionData extends BaseEntityData {
+  type: 'dimension_aligned';
+  anchor1: DimensionAnchorRef;
+  anchor2: DimensionAnchorRef;
+  offsetDistance: number;
+  textOverride?: string;
+}
+
+export interface RadialDimensionData extends BaseEntityData {
+  type: 'dimension_radial';
+  mode: 'radius' | 'diameter';
+  targetEntityId: string;
+  leaderAngle: number; // radians
+  leaderLength: number;
+  textOverride?: string;
+}
+
+export interface AngularDimensionData extends BaseEntityData {
+  type: 'dimension_angular';
+  line1EntityId: string;
+  line2EntityId: string;
+  arcRadius: number;
+  textOverride?: string;
+}
+
+export type DimensionEntityData =
+  | LinearDimensionData
+  | AlignedDimensionData
+  | RadialDimensionData
+  | AngularDimensionData;
+
+export interface SnaplineDocument {
+  format: 'snapline-cad';
+  version: 1;
+  units: UnitSystem;
+  precision: number;
+  activeLayerId: string;
+  layers: LayerData[];
+  entities: GeometryEntityData[];
+  dimensions: DimensionEntityData[];
+}
