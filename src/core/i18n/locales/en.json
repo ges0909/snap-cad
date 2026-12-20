@@ -10,9 +10,7 @@
     "drawingTools": "Drawing tools",
     "drawingCanvas": "CAD drawing canvas",
     "zoomOut": "Zoom out",
-    "zoomIn": "Zoom in",
-    "lightBackground": "Use light canvas background",
-    "darkBackground": "Use dark canvas background"
+    "zoomIn": "Zoom in"
   },
   "statusMessage": {
     "fileError": "Could not access the file.",
@@ -154,19 +152,15 @@
     "saveAs": "Save As...",
     "importDxf": "Import DXF...",
     "exportDxf": "Export DXF...",
-    "exportSvg": "Export SVG...",
-    "edit": "Edit",
     "editObjects": "Edit Objects...",
     "apply": "Apply",
     "undo": "Undo",
     "redo": "Redo",
-    "delete": "Delete",
     "group": "Group",
     "ungroup": "Ungroup",
     "deleteSelection": "Delete selection",
     "selected": "objects selected",
     "snapSettings": "Snap Modes",
-    "units": "Units",
     "language": "Language",
     "fit": "Fit"
   },
@@ -174,6 +168,20 @@
     "grid": "Grid",
     "snap": "Snap",
     "snapSettings": "Snap modes"
+  },
+  "theme": {
+    "selector": "Theme",
+    "import": "Import theme...",
+    "light": "Light",
+    "dark": "Dark",
+    "monokai": "Monokai",
+    "dracula": "Dracula",
+    "nord": "Nord",
+    "oneDark": "One Dark",
+    "githubLight": "GitHub Light",
+    "solarizedLight": "Solarized Light",
+    "oneLight": "One Light",
+    "invalid": "Invalid theme file."
   },
   "assistant": {
     "gridSpacing": "Grid spacing",

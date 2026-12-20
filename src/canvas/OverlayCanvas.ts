@@ -3,10 +3,11 @@ import type { GeometryEntityData } from '../core/storage/DocumentSchema';
 import { rectangleCorners } from '../core/entities/geometry';
 import type { DimensionGeometry } from '../core/entities/DimensionGeometry';
 import { t } from '../core/i18n';
+import { getBuiltInTheme, type ResolvedTheme } from '../core/theme/ThemeDefinition';
 import type { ViewportCamera } from './ViewportCamera';
 
 export class OverlayCanvas {
-  private theme: 'dark' | 'light' = 'dark';
+  private theme: ResolvedTheme = getBuiltInTheme('dark')!;
   private context: CanvasRenderingContext2D | null;
   private visibleGuideIds = new Set<string>();
 
@@ -30,19 +31,21 @@ export class OverlayCanvas {
     this.context?.clearRect(0, 0, rect.width, rect.height);
   }
 
-  setTheme(theme: 'dark' | 'light'): void { this.theme = theme; }
+  setTheme(theme: ResolvedTheme): void { this.theme = theme; }
 
   drawSelectionRect(start: { x: number; y: number }, end: { x: number; y: number }): void {
     const context = this.context;
     if (!context) return;
     context.save();
-    context.strokeStyle = 'rgba(125, 180, 227, .8)';
-    context.fillStyle = 'rgba(125, 180, 227, .08)';
+    context.fillStyle = this.theme.tokens.selection;
+    context.strokeStyle = this.theme.tokens.selection;
     context.lineWidth = 1;
     context.setLineDash([5, 4]);
     context.beginPath();
     context.rect(start.x, start.y, end.x - start.x, end.y - start.y);
+    context.globalAlpha = .08;
     context.fill();
+    context.globalAlpha = .8;
     context.stroke();
     context.restore();
   }
@@ -81,8 +84,8 @@ export class OverlayCanvas {
       const screen = camera.worldToScreen(wake.point);
       if (cursor && Math.hypot(cursor.x - screen.x, cursor.y - screen.y) < 2) continue;
       context.save();
-      context.strokeStyle = '#66d9bd';
-      context.fillStyle = '#66d9bd';
+      context.strokeStyle = this.theme.tokens.guide;
+      context.fillStyle = this.theme.tokens.guide;
       context.lineWidth = 1;
       context.beginPath();
       context.moveTo(screen.x, screen.y - 4);
@@ -94,7 +97,8 @@ export class OverlayCanvas {
     }
 
     context.save();
-    context.strokeStyle = 'rgba(102, 217, 189, .43)';
+    context.globalAlpha = .43;
+    context.strokeStyle = this.theme.tokens.guide;
     context.lineWidth = 1;
     context.setLineDash([5, 5]);
     for (const line of visibleLines) {
@@ -112,7 +116,7 @@ export class OverlayCanvas {
       const start = camera.worldToScreen(contextGuide.start);
       const end = camera.worldToScreen(contextGuide.end);
       context.save();
-      context.strokeStyle = result?.type === 'tangent' ? '#d38aff' : '#ffbd66';
+      context.strokeStyle = result?.type === 'tangent' ? this.theme.tokens.tangentGuide : this.theme.tokens.contextGuide;
       context.lineWidth = 1.4;
       context.setLineDash([4, 3]);
       context.beginPath(); context.moveTo(start.x, start.y); context.lineTo(end.x, end.y); context.stroke();
@@ -127,10 +131,11 @@ export class OverlayCanvas {
     if (result) {
       const snapped = camera.worldToScreen(result.point);
       context.save();
-      context.strokeStyle = result.type === 'intersection' ? '#ffd37a' : '#7de3c0';
-      context.fillStyle = 'rgba(11, 14, 19, .9)';
+      context.strokeStyle = result.type === 'intersection' ? this.theme.tokens.snapIntersection : this.theme.tokens.snap;
+      context.fillStyle = this.theme.tokens.overlayBg;
       context.lineWidth = 1.5;
       context.beginPath(); context.arc(snapped.x, snapped.y, 6, 0, Math.PI * 2); context.fill(); context.stroke();
+      context.strokeStyle = this.theme.tokens.crosshair;
       context.beginPath(); context.moveTo(snapped.x - 9, snapped.y); context.lineTo(snapped.x + 9, snapped.y);
       context.moveTo(snapped.x, snapped.y - 9); context.lineTo(snapped.x, snapped.y + 9); context.stroke();
       context.restore();
@@ -147,11 +152,14 @@ export class OverlayCanvas {
         context.save();
         context.font = '11px Inter, ui-sans-serif, system-ui, sans-serif';
         const textWidth = context.measureText(label).width;
-        context.fillStyle = 'rgba(17, 21, 28, .96)';
-        context.strokeStyle = 'rgba(125, 227, 192, .45)';
+        context.fillStyle = this.theme.tokens.overlayBg;
+        context.beginPath(); context.roundRect(x, y - 17, textWidth + 16, 24, 5); context.fill();
+        context.globalAlpha = .45;
+        context.strokeStyle = this.theme.tokens.accent;
         context.lineWidth = 1;
-        context.beginPath(); context.roundRect(x, y - 17, textWidth + 16, 24, 5); context.fill(); context.stroke();
-        context.fillStyle = '#a4f3d9'; context.fillText(label, x + 8, y - 1);
+        context.stroke();
+        context.globalAlpha = 1;
+        context.fillStyle = this.theme.tokens.accentText; context.fillText(label, x + 8, y - 1);
         context.restore();
       }
     }
@@ -159,19 +167,22 @@ export class OverlayCanvas {
     for (const [index, grip] of grips.entries()) {
       const screen = camera.worldToScreen(grip);
       context.save();
-      context.strokeStyle = index === activeGripIndex ? '#ffd37a' : '#7de3c0';
-      context.fillStyle = this.theme === 'light' ? 'rgba(242, 244, 247, .9)' : 'rgba(11, 14, 19, .9)';
+      context.fillStyle = this.theme.tokens.canvasBackground;
+      context.strokeStyle = index === activeGripIndex ? this.theme.tokens.gripActive : this.theme.tokens.snap;
       context.lineWidth = 1.5;
       context.beginPath();
       context.rect(screen.x - 4, screen.y - 4, 8, 8);
-      context.fill(); context.stroke();
+      context.globalAlpha = .9;
+      context.fill();
+      context.globalAlpha = 1;
+      context.stroke();
       context.restore();
     }
 
     for (const point of selectedPoints) {
       const screen = camera.worldToScreen(point);
       context.save();
-      context.fillStyle = '#0EA5E9';
+      context.fillStyle = this.theme.tokens.selection;
       context.fillRect(screen.x - 3, screen.y - 3, 6, 6);
       context.restore();
     }
@@ -181,7 +192,8 @@ export class OverlayCanvas {
     const toScreen = (p: { x: number; y: number }) => camera.worldToScreen(p);
     const line = (p: { x: number; y: number }) => { const s = toScreen(p); context.lineTo(s.x, s.y); };
     context.save();
-    context.strokeStyle = this.theme === 'light' ? 'rgba(38, 63, 91, .8)' : 'rgba(125, 227, 192, .55)';
+    context.globalAlpha = .6;
+    context.strokeStyle = this.theme.tokens.preview;
     context.lineWidth = 1.1;
     context.setLineDash([5, 5]);
     context.beginPath();
@@ -207,7 +219,8 @@ export class OverlayCanvas {
   private drawDimensionPreview(context: CanvasRenderingContext2D, camera: ViewportCamera, geometry: DimensionGeometry): void {
     const toScreen = (p: { x: number; y: number }) => camera.worldToScreen(p);
     context.save();
-    context.strokeStyle = this.theme === 'light' ? 'rgba(38, 63, 91, .85)' : 'rgba(125, 227, 192, .75)';
+    context.globalAlpha = .75;
+    context.strokeStyle = this.theme.tokens.preview;
     context.lineWidth = 1;
     context.setLineDash([5, 4]);
     context.beginPath();
@@ -221,13 +234,14 @@ export class OverlayCanvas {
     }
     context.stroke();
     const text = toScreen(geometry.textPosition);
+    context.globalAlpha = 1;
     context.font = '12px Inter, ui-sans-serif, system-ui, sans-serif';
     const width = context.measureText(geometry.text).width;
     context.textAlign = 'center';
     context.textBaseline = 'bottom';
-    context.fillStyle = this.theme === 'light' ? 'rgba(242, 244, 247, .9)' : 'rgba(16, 20, 26, .9)';
+    context.fillStyle = this.theme.tokens.dimensionTextBg;
     context.fillRect(text.x - width / 2 - 4, text.y - 17, width + 8, 16);
-    context.fillStyle = this.theme === 'light' ? '#263f5b' : '#a4f3d9';
+    context.fillStyle = this.theme.tokens.dimensionText;
     context.fillText(geometry.text, text.x, text.y - 3);
     context.restore();
   }

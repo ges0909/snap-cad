@@ -1,5 +1,5 @@
 <script lang="ts">
-  type IconName = 'select' | 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc' | 'dimension' | 'trim' | 'move' | 'copy' | 'rotate' | 'mirror' | 'scale' | 'duplicateLinear' | 'duplicatePolar' | 'offset' | 'copyPath' | 'group' | 'delete' | 'snap' | 'fileMenu' | 'newFile' | 'openFile' | 'saveFile' | 'saveAs' | 'importFile' | 'exportFile' | 'sun' | 'moon';
+  type IconName = 'select' | 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc' | 'dimension' | 'trim' | 'move' | 'copy' | 'rotate' | 'mirror' | 'scale' | 'duplicateLinear' | 'duplicatePolar' | 'offset' | 'copyPath' | 'group' | 'delete' | 'snap' | 'layers' | 'fileMenu' | 'help' | 'newFile' | 'openFile' | 'saveFile' | 'saveAs' | 'importFile' | 'exportFile' | 'undo' | 'redo';
   let { name }: { name: IconName } = $props();
 </script>
 
@@ -17,7 +17,7 @@
   {:else if name === 'arc'}
     <path d="M5 18a9 9 0 0 1 13-13" /><path d="M5 15v3h3" />
   {:else if name === 'dimension'}
-    <path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.4 2.4 0 0 1 0-3.4l2.6-2.6a2.4 2.4 0 0 1 3.4 0Z" /><path d="m14.5 12.5 2-2m-5-1 2-2m-5-1 2-2m7 11 2-2" />
+    <path d="M4 6v12M20 6v12" /><path d="M4 12h5M15 12h5" /><path d="m7 10-3 2 3 2M17 10l3 2-3 2" />
   {:else if name === 'trim'}
     <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" />
   {:else if name === 'move'}
@@ -58,9 +58,13 @@
     <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" /><path d="M14 3v6h6M12 18v-6m-3 3 3-3 3 3" />
   {:else if name === 'exportFile'}
     <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" /><path d="M14 3v6h6M12 12v6m-3-3 3 3 3-3" />
-  {:else if name === 'sun'}
-    <circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
-  {:else if name === 'moon'}
-    <path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z" />
+  {:else if name === 'help'}
+    <circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.33c-.8.4-.9 1-.9 1.67" /><path d="M12 17h.01" />
+  {:else if name === 'layers'}
+    <path d="m12 2 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5" /><path d="m3 17 9 5 9-5" />
+  {:else if name === 'undo'}
+    <path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+  {:else if name === 'redo'}
+    <path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
   {/if}
 </svg>

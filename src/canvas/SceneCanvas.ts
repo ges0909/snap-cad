@@ -4,13 +4,12 @@ import { SpatialIndex } from '../core/spatial/SpatialIndex';
 import { entityBounds } from '../core/entities/geometry';
 import { distance, projectPointToSegment } from '../core/math/Vector2';
 import { resolveDimension } from '../core/entities/DimensionGeometry';
+import { getBuiltInTheme, type ResolvedTheme } from '../core/theme/ThemeDefinition';
 import { ViewportCamera } from './ViewportCamera';
-
-const SELECT_COLOR = '#0EA5E9';
 
 export class SceneCanvas {
   readonly camera = new ViewportCamera();
-  private theme: 'dark' | 'light' = 'dark';
+  private theme: ResolvedTheme = getBuiltInTheme('dark')!;
   private context: CanvasRenderingContext2D | null;
   private document: SnaplineDocument | null = null;
   private readonly selected = new Set<string>();
@@ -28,7 +27,7 @@ export class SceneCanvas {
     this.render();
   }
 
-  setTheme(theme: 'dark' | 'light'): void { this.theme = theme; this.render(); }
+  setTheme(theme: ResolvedTheme): void { this.theme = theme; this.render(); }
 
   /** Restricts hit-testing and selection to matching entities; rendering is unaffected. */
   setSelectionFilter(filter: ((entity: GeometryEntityData) => boolean) | null): void { this.selectionFilter = filter; }
@@ -161,7 +160,7 @@ export class SceneCanvas {
     const selected = this.selected.has(entity.id);
     const style = entity.lineStyle ?? layer.lineStyle;
     context.save();
-    context.strokeStyle = selected ? SELECT_COLOR : this.displayColor(entity.color && entity.color !== 'BY_LAYER' ? entity.color : layer.color);
+    context.strokeStyle = selected ? this.theme.tokens.selection : this.displayColor(entity.color && entity.color !== 'BY_LAYER' ? entity.color : layer.color);
     context.lineWidth = Math.max(0.7, (entity.lineWidth ?? layer.lineWidth) * this.camera.scale);
     context.setLineDash(style === 'dashed' ? [8, 5] : style === 'center' ? [12, 4, 2, 4] : []);
     context.beginPath();
@@ -238,7 +237,7 @@ export class SceneCanvas {
     const width = context.measureText(geometry.text).width;
     context.textAlign = 'center';
     context.textBaseline = 'bottom';
-    context.fillStyle = this.theme === 'light' ? '#f2f4f7' : '#10141a';
+    context.fillStyle = this.theme.tokens.dimensionTextBg;
     context.fillRect(text.x - width / 2 - 4, text.y - 17, width + 8, 16);
     context.fillStyle = color;
     context.fillText(geometry.text, text.x, text.y - 3);
@@ -256,6 +255,6 @@ export class SceneCanvas {
   }
 
   private displayColor(color: string): string {
-    return this.theme === 'light' && color.toLowerCase() === '#e2e8f0' ? '#263241' : color;
+    return color.toLowerCase() === '#e2e8f0' ? this.theme.tokens.defaultLayer : color;
   }
 }

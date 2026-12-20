@@ -16,6 +16,7 @@
   import { getLocale, setLocale, t, type Locale, type TranslationKey } from '../core/i18n';
   import { evaluateExpression } from '../core/math/expression';
   import { CONSTRUCTION_LAYER_ID, constructionLineEntity, strokeConstructionAngle, parseConstructionAngles } from '../core/assistant/PermanentConstruction';
+  import { BUILT_IN_THEMES, DEFAULT_THEME_ID, getBuiltInTheme, parseThemeJson, resolveThemeById, type ResolvedTheme, type ThemeDefinition } from '../core/theme/ThemeDefinition';
   import ToolIcon from './ToolIcon.svelte';
 
   let { storage }: { storage: FileStorageProvider } = $props();
@@ -73,7 +74,26 @@
   let gridStepPx = $state(20);
   let gridOriginX = $state(0);
   let gridOriginY = $state(0);
-  let canvasTheme = $state<'dark' | 'light'>('dark');
+  const THEME_STORAGE_KEY = 'snapline.theme';
+  const CUSTOM_THEMES_STORAGE_KEY = 'snapline.customThemes';
+  function readStorage(key: string): string | null {
+    try { return globalThis.localStorage?.getItem(key) ?? null; } catch { return null; }
+  }
+  function writeStorage(key: string, value: string): void {
+    try { globalThis.localStorage?.setItem(key, value); } catch { /* storage unavailable */ }
+  }
+  let customThemes = $state<ThemeDefinition[]>((() => {
+    try {
+      const raw = readStorage(CUSTOM_THEMES_STORAGE_KEY);
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((item): item is ThemeDefinition =>
+        !!item && typeof item === 'object' && typeof (item as ThemeDefinition).id === 'string' && typeof (item as ThemeDefinition).name === 'string') : [];
+    } catch { return []; }
+  })());
+  let activeThemeId = $state(readStorage(THEME_STORAGE_KEY) ?? DEFAULT_THEME_ID);
+  let allThemes = $derived([...BUILT_IN_THEMES, ...customThemes.map(definition => resolveThemeById(definition.id, customThemes))]);
+  let activeTheme = $derived(allThemes.find(theme => theme.id === activeThemeId) ?? getBuiltInTheme(DEFAULT_THEME_ID)!);
+  let themeFileInput: HTMLInputElement;
   let currentPath = $state<string | undefined>(undefined);
   let currentName = $state<string | undefined>(undefined);
   let statusMessage = $state('');
@@ -1123,10 +1143,43 @@
     overlay.drawAssistant(scene.camera, [], [], null, null, null, undefined, null, selectionGrips());
   }
 
-  function toggleCanvasTheme() {
-    canvasTheme = canvasTheme === 'dark' ? 'light' : 'dark';
-    scene.setTheme(canvasTheme);
-    overlay.setTheme(canvasTheme);
+  function applyTheme(theme: ResolvedTheme) {
+    const tokens = theme.tokens;
+    const root = globalThis.document?.documentElement;
+    if (root) {
+      const variables: Record<string, string> = {
+        '--sl-bg-primary': tokens.bgPrimary, '--sl-bg-secondary': tokens.bgSecondary, '--sl-bg-elevated': tokens.bgElevated,
+        '--sl-surface': tokens.surface, '--sl-surface-hover': tokens.surfaceHover, '--sl-surface-active': tokens.surfaceActive,
+        '--sl-border': tokens.border, '--sl-border-strong': tokens.borderStrong,
+        '--sl-text-primary': tokens.textPrimary, '--sl-text-muted': tokens.textMuted,
+        '--sl-accent': tokens.accent, '--sl-accent-contrast': tokens.accentContrast, '--sl-accent-text': tokens.accentText,
+        '--sl-input-bg': tokens.inputBg, '--sl-overlay-bg': tokens.overlayBg, '--sl-shadow': tokens.shadow,
+        '--sl-canvas-bg': tokens.canvasBackground, '--sl-grid-minor': tokens.gridMinor, '--sl-grid-major': tokens.gridMajor,
+      };
+      for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value);
+    }
+    scene?.setTheme(theme);
+    overlay?.setTheme(theme);
+    writeStorage(THEME_STORAGE_KEY, theme.id);
+  }
+
+  $effect(() => { applyTheme(activeTheme); });
+
+  function themeLabel(theme: ResolvedTheme): string {
+    return BUILT_IN_THEMES.some(builtIn => builtIn.id === theme.id) ? tr(`theme.${theme.id}` as TranslationKey) : theme.name;
+  }
+
+  async function importThemeFile(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    try {
+      const theme = parseThemeJson(await file.text());
+      customThemes = [...customThemes.filter(definition => definition.id !== theme.id), { id: theme.id, name: theme.name, tokens: theme.tokens }];
+      writeStorage(CUSTOM_THEMES_STORAGE_KEY, JSON.stringify(customThemes));
+      activeThemeId = theme.id;
+    } catch { setStatusMessage(tr('theme.invalid')); }
   }
 
   function syncGridPattern() {
@@ -1168,6 +1221,7 @@
   onMount(() => {
     scene = new SceneCanvas(sceneElement);
     overlay = new OverlayCanvas(overlayElement);
+    applyTheme(activeTheme);
     scene.setDocument(drawing);
     savedContent = serializeDocument(drawing);
     const resizeObserver = new ResizeObserver(() => { scene.resize(); overlay.resize(); syncGridPattern(); });
@@ -1896,7 +1950,7 @@
 <main class="workspace">
   <header class="topbar">
     <div class="brand"><span class="brand-mark">S</span><strong>Snapline</strong><span class="edition">CAD</span></div>
-    <div class="file-menu-wrap"><button class={{ 'file-menu-trigger': true, open: fileMenuOpen }} aria-expanded={fileMenuOpen} onclick={() => fileMenuOpen = !fileMenuOpen}><ToolIcon name="fileMenu" /><span>{tr('menu.file')}</span><span class="file-menu-chevron" aria-hidden="true">⌄</span></button>
+    <div class="file-menu-wrap"><button class={{ 'menu-trigger': true, open: fileMenuOpen }} aria-expanded={fileMenuOpen} onclick={() => fileMenuOpen = !fileMenuOpen}><ToolIcon name="fileMenu" /><span>{tr('menu.file')}</span><span class="menu-chevron" aria-hidden="true">⌄</span></button>
       {#if fileMenuOpen}<div class="file-menu" role="menu" tabindex="-1">
         <button role="menuitem" onclick={newDrawing}><ToolIcon name="newFile" /><span>{tr('menu.new')}</span></button>
         <button role="menuitem" onclick={openDrawing}><ToolIcon name="openFile" /><span>{tr('menu.open')}</span></button>
@@ -1908,13 +1962,13 @@
         <button role="menuitem" onclick={exportDrawingDxf}><ToolIcon name="exportFile" /><span>{tr('menu.exportDxf')}</span></button>
       </div>{/if}
     </div>
-    <div class="help-menu-wrap"><button class={{ 'help-menu-trigger': true, open: helpMenuOpen }} aria-expanded={helpMenuOpen} onclick={() => helpMenuOpen = !helpMenuOpen}>{tr('menu.help')}<span class="file-menu-chevron" aria-hidden="true">⌄</span></button>
+    <div class="help-menu-wrap"><button class={{ 'menu-trigger': true, open: helpMenuOpen }} aria-expanded={helpMenuOpen} onclick={() => helpMenuOpen = !helpMenuOpen}><ToolIcon name="help" /><span>{tr('menu.help')}</span><span class="menu-chevron" aria-hidden="true">⌄</span></button>
       {#if helpMenuOpen}<div class="help-menu" role="menu" tabindex="-1">
         <button role="menuitem" onclick={openKeyboardShortcuts}><span>{tr('menu.keyboardShortcuts')}</span></button>
       </div>{/if}
     </div>
     <div class="drawing-name">{currentName ?? tr('app.untitled')} <span class={{ 'saved-dot': true, unsaved: isDirty }}></span></div>
-    <div class="top-actions"><button aria-label={tr('menu.undo')} title={tr('menu.undo')} disabled={!canUndo} onclick={undo}>↶</button><button aria-label={tr('menu.redo')} title={tr('menu.redo')} disabled={!canRedo} onclick={redo}>↷</button><button title={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} aria-label={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} disabled={selectedEntityIds.length < 2} onclick={() => selectedGroup ? ungroupSelected() : groupSelected()}><ToolIcon name="group" /></button><button aria-label={tr('menu.deleteSelection')} title={tr('menu.deleteSelection')} disabled={selectedEntityIds.length === 0 && selectedDimensionIds.length === 0} onclick={deleteSelected}><ToolIcon name="delete" /></button><button aria-label={tr('layers.title')} title={tr('layers.title')} aria-expanded={layersOpen} onclick={() => layersOpen = !layersOpen}>▤</button></div>
+    <div class="top-actions"><button aria-label={tr('menu.undo')} title={tr('menu.undo')} disabled={!canUndo} onclick={undo}><ToolIcon name="undo" /></button><button aria-label={tr('menu.redo')} title={tr('menu.redo')} disabled={!canRedo} onclick={redo}><ToolIcon name="redo" /></button><button title={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} aria-label={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} disabled={selectedEntityIds.length < 2} onclick={() => selectedGroup ? ungroupSelected() : groupSelected()}><ToolIcon name="group" /></button><button aria-label={tr('menu.deleteSelection')} title={tr('menu.deleteSelection')} disabled={selectedEntityIds.length === 0 && selectedDimensionIds.length === 0} onclick={deleteSelected}><ToolIcon name="delete" /></button><button aria-label={tr('layers.title')} title={tr('layers.title')} aria-expanded={layersOpen} onclick={() => layersOpen = !layersOpen}><ToolIcon name="layers" /></button></div>
   </header>
 
   <aside class="toolrail" aria-label={tr('canvas.drawingTools')}>
@@ -1936,7 +1990,7 @@
     <button class={activeTool === 'trim' ? 'tool active' : 'tool'} title={tr('tools.trim')} aria-pressed={activeTool === 'trim'} onclick={() => chooseTool('trim')}><ToolIcon name="trim" /></button>
   </aside>
 
-  <section class={`drawing-area ${gridEnabled && gridStepPx >= 5 ? 'grid-visible' : ''} ${canvasTheme}`} style={`--grid-step:${gridStepPx}px;--grid-x:${gridOriginX}px;--grid-y:${gridOriginY}px`}>
+  <section class={`drawing-area ${gridEnabled && gridStepPx >= 5 ? 'grid-visible' : ''}`} style={`--grid-step:${gridStepPx}px;--grid-x:${gridOriginX}px;--grid-y:${gridOriginY}px`}>
     <div class="canvas-stack">
       <canvas bind:this={sceneElement} class={activeTool === 'select' ? (selectHoverMove ? 'scene select-mode move-cursor' : 'scene select-mode') : 'scene'} aria-label={tr('canvas.drawingCanvas')}></canvas>
       <canvas bind:this={overlayElement} class="overlay" aria-hidden="true"></canvas>
@@ -2081,7 +2135,7 @@
 
   <footer class="statusbar">
     <div class="status-left"><span class="coordinate">X&nbsp; {cursorPosition.x.toFixed(drawing.precision)}</span><span class="coordinate">Y&nbsp; {cursorPosition.y.toFixed(drawing.precision)}</span><span class="units">{drawing.units.toUpperCase()}</span>{#if statusMessage}<span class="status-message">{statusMessage}</span>{/if}</div>
-    <div class="status-right"><button class={gridEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={gridEnabled} onclick={() => gridEnabled = !gridEnabled}>{tr('status.grid')}</button><button class={snapEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={snapEnabled} onclick={() => { snapEnabled = !snapEnabled; if (!snapEnabled) overlay.clear(); }}>{tr('status.snap')}</button><button class={snapModesOpen ? 'status-toggle snap-settings-trigger on' : 'status-toggle snap-settings-trigger'} aria-label={tr('status.snapSettings')} title={tr('status.snapSettings')} aria-expanded={snapModesOpen} onclick={() => snapModesOpen = !snapModesOpen}><ToolIcon name="snap" /><span>⌄</span></button><button class="status-toggle language-toggle" aria-label={tr('menu.language')} title={tr('menu.language')} onclick={toggleLanguage}>{locale.toUpperCase()}</button><button class={canvasTheme === 'light' ? 'status-toggle on theme-toggle' : 'status-toggle theme-toggle'} aria-label={tr(canvasTheme === 'dark' ? 'canvas.lightBackground' : 'canvas.darkBackground')} title={tr(canvasTheme === 'dark' ? 'canvas.lightBackground' : 'canvas.darkBackground')} aria-pressed={canvasTheme === 'light'} onclick={toggleCanvasTheme}><ToolIcon name={canvasTheme === 'dark' ? 'sun' : 'moon'} /></button><span class="zoom-readout">{zoomPercent}</span></div>
+    <div class="status-right"><button class={gridEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={gridEnabled} onclick={() => gridEnabled = !gridEnabled}>{tr('status.grid')}</button><button class={snapEnabled ? 'status-toggle on' : 'status-toggle'} aria-pressed={snapEnabled} onclick={() => { snapEnabled = !snapEnabled; if (!snapEnabled) overlay.clear(); }}>{tr('status.snap')}</button><button class={snapModesOpen ? 'status-toggle snap-settings-trigger on' : 'status-toggle snap-settings-trigger'} aria-label={tr('status.snapSettings')} title={tr('status.snapSettings')} aria-expanded={snapModesOpen} onclick={() => snapModesOpen = !snapModesOpen}><ToolIcon name="snap" /><span>⌄</span></button><button class="status-toggle language-toggle" aria-label={tr('menu.language')} title={tr('menu.language')} onclick={toggleLanguage}>{locale.toUpperCase()}</button><label class="theme-select" title={tr('theme.selector')}><select bind:value={activeThemeId} aria-label={tr('theme.selector')}>{#each allThemes as theme (theme.id)}<option value={theme.id}>{themeLabel(theme)}</option>{/each}</select></label><button class="status-toggle" aria-label={tr('theme.import')} title={tr('theme.import')} onclick={() => themeFileInput.click()}><ToolIcon name="importFile" /></button><input bind:this={themeFileInput} type="file" accept="application/json,.json" onchange={importThemeFile} style="display:none" /><span class="zoom-readout">{zoomPercent}</span></div>
     {#if snapModesOpen}
       <div class="snap-settings" role="group" aria-label={tr('status.snapSettings')}>
         <strong>{tr('status.snapSettings')}</strong>
@@ -2097,12 +2151,12 @@
       </div>
     {/if}
   </footer>
-  <dialog class="keyboard-dialog" bind:this={keyboardDialog} aria-labelledby="keyboard-shortcuts-title">
+  <dialog class="keyboard-dialog shortcuts-dialog" bind:this={keyboardDialog} aria-labelledby="keyboard-shortcuts-title">
     <div class="keyboard-dialog-heading">
       <h2 id="keyboard-shortcuts-title">{tr('shortcuts.title')}</h2>
       <button class="keyboard-dialog-close" aria-label={tr('shortcuts.close')} onclick={() => keyboardDialog.close()}>×</button>
     </div>
-    <div class="shortcut-grid">
+    <div class="shortcut-grid shortcut-grid-2col">
       <span>{tr('menu.save')}</span><kbd>Ctrl+S</kbd>
       <span>{tr('menu.undo')}</span><kbd>Ctrl+Z</kbd>
       <span>{tr('menu.redo')}</span><kbd>Ctrl+Shift+Z / Ctrl+Y</kbd>
@@ -2245,144 +2299,152 @@
 </main>
 
 <style>
+  :root {
+    --sl-bg-primary: #0b0e13; --sl-bg-secondary: #11151c; --sl-bg-elevated: #171d25;
+    --sl-surface: #191f28; --sl-surface-hover: #27313b; --sl-surface-active: #19322f;
+    --sl-border: #202630; --sl-border-strong: #35404d;
+    --sl-text-primary: #e6eaf0; --sl-text-muted: #7f8a9a;
+    --sl-accent: #7de3c0; --sl-accent-contrast: #081014; --sl-accent-text: #a4f3d9;
+    --sl-input-bg: #0c1114; --sl-overlay-bg: rgba(17, 23, 28, .96); --sl-shadow: rgba(0, 0, 0, .5);
+    --sl-canvas-bg: #10141a; --sl-grid-minor: #28313c; --sl-grid-major: #35404d;
+    --sl-button-height: 36px;
+  }
   :global(*) { box-sizing: border-box; }
   :global(html, body, #app) { margin: 0; width: 100%; height: 100%; overflow: hidden; }
-  :global(body) { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #0b0e13; color: #e6eaf0; }
+  :global(body) { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--sl-bg-primary); color: var(--sl-text-primary); }
   button { color: inherit; font: inherit; border: 0; cursor: pointer; }
-  .workspace { display: grid; width: 100%; height: 100%; grid-template-columns: 66px 1fr; grid-template-rows: 60px 1fr 48px; background: #0b0e13; }
-  .topbar { grid-column: 1 / -1; display: flex; align-items: center; padding: 0 18px; border-bottom: 1px solid #202630; background: #11151c; }
+  .workspace { display: grid; width: 100%; height: 100%; grid-template-columns: 66px 1fr; grid-template-rows: 60px 1fr 48px; background: var(--sl-bg-primary); }
+  .topbar { grid-column: 1 / -1; display: flex; align-items: center; padding: 0 18px; border-bottom: 1px solid var(--sl-border); background: var(--sl-bg-secondary); }
   .brand { display: flex; align-items: center; gap: 9px; font-size: 14px; letter-spacing: -.02em; }
-  .brand-mark { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 7px; color: #081014; background: #7de3c0; font-size: 14px; font-weight: 800; }
-  .edition { color: #748091; font-size: 10px; font-weight: 700; letter-spacing: .12em; }
-  .drawing-name { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; color: #a4acb9; font-size: 14px; }
-  .saved-dot { width: 5px; height: 5px; border-radius: 50%; background: #677486; }
+  .brand-mark { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 7px; color: var(--sl-accent-contrast); background: var(--sl-accent); font-size: 14px; font-weight: 800; }
+  .edition { color: var(--sl-text-muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+  .drawing-name { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; color: var(--sl-text-muted); font-size: 14px; }
+  .saved-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--sl-text-muted); }
   .saved-dot.unsaved { background: #f0ad4e; }
   .top-actions { display: flex; gap: 7px; margin-left: auto; }
-  .file-menu-wrap { position: relative; }
-  .help-menu-wrap { position: relative; }
-  .file-menu-trigger { display: flex; align-items: center; gap: 9px; width: 104px; height: 36px; margin-left: 22px; padding: 0 11px; border: 1px solid #35404d; border-radius: 6px; background: #191f28; color: #d3dce7; font-size: 13px; font-weight: 550; }
-  .file-menu-trigger:hover, .file-menu-trigger.open { border-color: #536273; background: #222a35; color: #fff; }
-  .file-menu-trigger :global(svg) { width: 18px; height: 18px; color: #91a0b2; }
-  .file-menu-trigger.open :global(svg) { color: #8fe6c8; }
-  .file-menu-chevron { margin-left: auto; color: #8491a1; font-size: 12px; transition: transform 120ms ease; }
-  .file-menu-trigger.open .file-menu-chevron { transform: rotate(180deg); }
-  .file-menu { position: absolute; z-index: 4; top: 43px; left: 0; display: grid; min-width: 220px; padding: 6px; border: 1px solid #2b3540; border-radius: 8px; background: #171d25; box-shadow: 0 8px 26px #0007; }
-  .file-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 9px; min-width: 0; height: 32px; min-height: 32px; padding: 6px 9px; border-radius: 5px; background: transparent; color: #c3ccd8; text-align: left; font-size: 11px; white-space: nowrap; }
-  .file-menu button :global(svg) { width: 16px; height: 16px; flex: none; color: #aab4c2; }
-  .file-menu button:hover { background: #27313b; color: #fff; }
-  .file-menu kbd { margin-left: auto; color: #778393; font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .file-menu-divider { height: 1px; margin: 4px 5px; background: #303943; }
-  .help-menu-trigger { display: flex; align-items: center; gap: 8px; height: 36px; margin-left: 6px; padding: 0 10px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: #aab4c2; font-size: 13px; }
-  .help-menu-trigger:hover, .help-menu-trigger.open { border-color: #35404d; background: #191f28; color: #fff; }
-  .help-menu { position: absolute; z-index: 4; top: 43px; left: 6px; display: grid; min-width: 210px; padding: 6px; border: 1px solid #2b3540; border-radius: 8px; background: #171d25; box-shadow: 0 8px 26px #0007; }
-  .help-menu button { display: flex; align-items: center; height: 32px; padding: 6px 9px; border-radius: 5px; background: transparent; color: #c3ccd8; text-align: left; font-size: 12px; }
-  .help-menu button:hover { background: #27313b; color: #fff; }
-  .keyboard-dialog { width: min(520px, calc(100% - 32px)); padding: 16px; border: 1px solid #35404d; border-radius: 10px; background: #171d25; color: #d7dee8; box-shadow: 0 16px 50px #000b; }
+  .file-menu-wrap { position: relative; margin-left: 22px; }
+  .help-menu-wrap { position: relative; margin-left: 6px; }
+  .menu-trigger { display: flex; align-items: center; gap: 9px; height: var(--sl-button-height); padding: 0 11px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-surface); color: var(--sl-text-primary); font-size: 13px; font-weight: 550; }
+  .menu-trigger:hover { background: var(--sl-surface-hover); }
+  .menu-trigger.open { background: var(--sl-surface-active); color: var(--sl-accent); }
+  .menu-trigger :global(svg) { width: 18px; height: 18px; color: var(--sl-text-muted); }
+  .menu-trigger.open :global(svg) { color: var(--sl-accent); }
+  .menu-chevron { color: var(--sl-text-muted); font-size: 12px; transition: transform 120ms ease; }
+  .menu-trigger.open .menu-chevron { transform: rotate(180deg); }
+  .file-menu { position: absolute; z-index: 4; top: 43px; left: 0; display: grid; min-width: 220px; padding: 6px; border: 1px solid var(--sl-border-strong); border-radius: 8px; background: var(--sl-bg-elevated); box-shadow: 0 8px 26px var(--sl-shadow); }
+  .file-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 9px; min-width: 0; height: 32px; min-height: 32px; padding: 6px 9px; border-radius: 5px; background: transparent; color: var(--sl-text-primary); text-align: left; font-size: 11px; white-space: nowrap; }
+  .file-menu button :global(svg) { width: 16px; height: 16px; flex: none; color: var(--sl-text-muted); }
+  .file-menu button:hover { background: var(--sl-surface-hover); color: var(--sl-text-primary); }
+  .file-menu kbd { margin-left: auto; color: var(--sl-text-muted); font: 10px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .file-menu-divider { height: 1px; margin: 4px 5px; background: var(--sl-border); }
+  .help-menu { position: absolute; z-index: 4; top: 43px; left: 6px; display: grid; min-width: 210px; padding: 6px; border: 1px solid var(--sl-border-strong); border-radius: 8px; background: var(--sl-bg-elevated); box-shadow: 0 8px 26px var(--sl-shadow); }
+  .help-menu button { display: flex; align-items: center; height: 32px; padding: 6px 9px; border-radius: 5px; background: transparent; color: var(--sl-text-primary); text-align: left; font-size: 12px; }
+  .help-menu button:hover { background: var(--sl-surface-hover); color: var(--sl-text-primary); }
+  .keyboard-dialog { width: min(520px, calc(100% - 32px)); padding: 16px; border: 1px solid var(--sl-border-strong); border-radius: 10px; background: var(--sl-bg-elevated); color: var(--sl-text-primary); box-shadow: 0 16px 50px var(--sl-shadow); }
   .keyboard-dialog::backdrop { background: #05070a99; }
   .keyboard-dialog-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
   .keyboard-dialog-heading h2 { margin: 0; font-size: 16px; }
-  .keyboard-dialog-close { width: 32px; height: 32px; border-radius: 6px; background: transparent; color: #aab4c2; font-size: 20px; }
-  .keyboard-dialog-close:hover { background: #27313b; color: #fff; }
+  .keyboard-dialog-close { width: 32px; height: 32px; border-radius: 6px; background: transparent; color: var(--sl-text-muted); font-size: 20px; }
+  .keyboard-dialog-close:hover { background: var(--sl-surface-hover); color: var(--sl-text-primary); }
   .shortcut-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; row-gap: 6px; font-size: 12px; }
-  .shortcut-grid kbd { min-width: 42px; margin-left: 18px; padding: 4px 7px; border: 1px solid #394553; border-radius: 5px; background: #202731; color: #d8e0ea; text-align: center; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .shortcut-grid select, .shortcut-grid input { min-width: 90px; margin-left: 18px; padding: 4px 7px; border: 1px solid #394553; border-radius: 5px; background: #202731; color: #d8e0ea; font: 11px Inter, ui-sans-serif, system-ui, sans-serif; }
+  .shortcut-grid kbd { min-width: 42px; margin-left: 18px; padding: 4px 7px; border: 1px solid var(--sl-border-strong); border-radius: 5px; background: var(--sl-input-bg); color: var(--sl-text-primary); text-align: center; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .shortcut-grid select, .shortcut-grid input { min-width: 90px; margin-left: 18px; padding: 4px 7px; border: 1px solid var(--sl-border-strong); border-radius: 5px; background: var(--sl-input-bg); color: var(--sl-text-primary); font: 11px Inter, ui-sans-serif, system-ui, sans-serif; }
   .shortcut-grid input[type='color'] { min-width: 42px; padding: 2px; }
-  .shortcut-grid input[type='checkbox'] { min-width: 0; width: auto; accent-color: #7de3c0; }
+  .shortcut-grid input[type='checkbox'] { min-width: 0; width: auto; accent-color: var(--sl-accent); }
+  .shortcuts-dialog { width: min(860px, calc(100% - 32px)); }
+  .shortcut-grid-2col { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; column-gap: 16px; }
+  .shortcut-grid-2col kbd { margin-left: 0; }
   .operation-error { margin: 10px 0 0; color: #f0ad4e; font-size: 12px; }
   .edit-objects-actions { display: flex; gap: 8px; margin-top: 14px; }
-  .edit-objects-actions button { padding: 6px 12px; border-radius: 5px; background: #202731; color: #d8e0ea; }
-  .edit-objects-actions button:hover { background: #27313b; color: #fff; }
-  .top-actions button { min-width: 36px; height: 36px; border-radius: 6px; background: transparent; color: #c1cad6; font-size: 20px; }
+  .edit-objects-actions button { padding: 6px 12px; border-radius: 5px; background: var(--sl-input-bg); color: var(--sl-text-primary); }
+  .edit-objects-actions button:hover { background: var(--sl-surface-hover); color: var(--sl-text-primary); }
+  .top-actions button { min-width: var(--sl-button-height); height: var(--sl-button-height); border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-surface); color: var(--sl-text-primary); }
+  .top-actions button:hover { background: var(--sl-surface-hover); }
   .file-menu-wrap .file-menu button { min-width: 0; height: 32px; min-height: 32px; font-size: 12px; }
-  .top-actions button:hover { background: #242a34; color: #fff; }
-  .top-actions button:disabled { opacity: .72; color: #8d99a9; cursor: default; }
-  .top-actions :global(svg) { width: 22px; height: 22px; flex: none; vertical-align: middle; }
-  .file-menu-wrap .file-menu button :global(svg) { width: 15px; height: 15px; }
-  .toolrail { z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 14px 0; border-right: 1px solid #202630; background: #11151c; }
-  .tool { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 9px; background: transparent; color: #8792a3; }
-  .tool :global(svg) { width: 24px; height: 24px; }
-  .tool:hover { color: #e8edf5; background: #202630; }
-  .tool.active { color: #80e4c2; background: #19322f; }
-  .tool:disabled { opacity: .38; cursor: default; }
-  .divider { width: 30px; height: 1px; margin: 4px 0; background: #29303a; }
-  .drawing-area { position: relative; min-width: 0; min-height: 0; background-color: #10141a; }
-  .drawing-area.grid-visible { background-image: radial-gradient(#28313c 0.7px, transparent .7px); background-size: var(--grid-step) var(--grid-step); background-position: var(--grid-x) var(--grid-y); }
-  .drawing-area.light { background-color: #f2f4f7; }
-  .drawing-area.light.grid-visible { background-image: radial-gradient(#cbd3dd 0.7px, transparent .7px); }
+  .top-actions button:disabled { opacity: .85; cursor: default; }
+  .top-actions :global(svg) { width: 18px; height: 18px; flex: none; vertical-align: middle; color: var(--sl-text-muted); }
+  .toolrail { z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 14px 0; border-right: 1px solid var(--sl-border); background: var(--sl-bg-secondary); }
+  .tool { display: grid; place-items: center; width: var(--sl-button-height); height: var(--sl-button-height); border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-surface); color: var(--sl-text-muted); }
+  .tool :global(svg) { width: 20px; height: 20px; }
+  .tool:hover { color: var(--sl-text-primary); background: var(--sl-surface-hover); }
+  .tool.active { color: var(--sl-accent); background: var(--sl-surface-active); }
+  .tool:disabled { opacity: .85; cursor: default; }
+  .divider { width: 30px; height: 1px; margin: 4px 0; background: var(--sl-border); }
+  .drawing-area { position: relative; min-width: 0; min-height: 0; background-color: var(--sl-canvas-bg); }
+  .drawing-area.grid-visible { background-image: radial-gradient(var(--sl-grid-minor) 0.7px, transparent .7px), radial-gradient(var(--sl-grid-major) 0.9px, transparent .9px); background-size: var(--grid-step) var(--grid-step), calc(var(--grid-step) * 5) calc(var(--grid-step) * 5); background-position: var(--grid-x) var(--grid-y); }
   .canvas-stack { position: absolute; inset: 0; }
   canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
   .scene { touch-action: none; cursor: crosshair; }
   .scene.select-mode { cursor: default; }
   .scene.select-mode.move-cursor { cursor: move; }
   .overlay { pointer-events: none; }
-  .canvas-label { position: absolute; bottom: 17px; left: 19px; display: flex; align-items: center; gap: 8px; color: #798596; font-size: 9px; font-weight: 700; letter-spacing: .1em; pointer-events: none; }
-  .canvas-context-menu { position: absolute; z-index: 5; display: grid; min-width: 210px; max-height: calc(100% - 8px); overflow: auto; padding: 5px; border: 1px solid #35404d; border-radius: 7px; background: #171d25; color: #d7dee8; box-shadow: 0 8px 26px #0008; }
-  .canvas-context-menu button { display: flex; align-items: center; gap: 9px; min-height: 36px; padding: 7px 10px; border-radius: 4px; background: transparent; color: inherit; text-align: left; font-size: 13px; }
-  .canvas-context-menu button :global(svg) { width: 18px; height: 18px; color: #aab4c2; }
-  .canvas-context-menu button:hover { background: #27313b; color: #fff; }
+  .canvas-label { position: absolute; bottom: 17px; left: 19px; display: flex; align-items: center; gap: 8px; color: var(--sl-text-muted); font-size: 9px; font-weight: 700; letter-spacing: .1em; pointer-events: none; }
+  .canvas-context-menu { position: absolute; z-index: 5; display: grid; min-width: 210px; max-height: calc(100% - 8px); overflow: auto; padding: 5px; border: 1px solid var(--sl-border-strong); border-radius: 7px; background: var(--sl-bg-elevated); color: var(--sl-text-primary); box-shadow: 0 8px 26px var(--sl-shadow); }
+  .canvas-context-menu button { display: flex; align-items: center; gap: 9px; min-height: var(--sl-button-height); padding: 7px 10px; border-radius: 4px; background: transparent; color: inherit; text-align: left; font-size: 13px; }
+  .canvas-context-menu button :global(svg) { width: 18px; height: 18px; color: var(--sl-text-muted); }
+  .canvas-context-menu button:hover { background: var(--sl-surface-hover); color: var(--sl-text-primary); }
   .canvas-context-menu button:disabled { opacity: .42; cursor: default; }
   .canvas-context-menu button:disabled:hover { background: transparent; color: inherit; }
-  .context-menu-divider { height: 1px; margin: 4px 2px; background: #303943; }
-  .layer-panel { position: absolute; z-index: 2; top: 14px; right: 14px; display: grid; gap: 8px; width: min(330px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; padding: 11px; border: 1px solid #2a323e; border-radius: 8px; background: #171c24ed; color: #c5ccd6; box-shadow: 0 8px 26px #0005; font-size: 11px; }
+  .context-menu-divider { height: 1px; margin: 4px 2px; background: var(--sl-border); }
+  .layer-panel { position: absolute; z-index: 2; top: 14px; right: 14px; display: grid; gap: 8px; width: min(330px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; padding: 11px; border: 1px solid var(--sl-border); border-radius: 8px; background: var(--sl-bg-elevated); color: var(--sl-text-primary); box-shadow: 0 8px 26px var(--sl-shadow); font-size: 11px; }
   .layer-panel-heading, .layer-row { display: flex; align-items: center; gap: 7px; }
-  .layer-panel-heading { justify-content: space-between; padding-bottom: 5px; border-bottom: 1px solid #303743; }
-  .layer-panel button.layer-panel-title { min-width: 0; padding: 3px 4px; overflow: hidden; color: #d3dae4; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; }
-  .layer-panel .layer-panel-title-input { flex: 1; min-width: 0; height: 25px; padding: 3px 5px; border: 1px solid #67d7b4; border-radius: 4px; outline: none; background: #10141a; color: #e8fff7; font: inherit; }
-  .layer-panel button { border-radius: 4px; background: transparent; color: #aeb8c6; }
-  .layer-panel button:hover:not(:disabled) { background: #27313b; color: #fff; }
+  .layer-panel-heading { justify-content: space-between; padding-bottom: 5px; border-bottom: 1px solid var(--sl-border); }
+  .layer-panel button.layer-panel-title { min-width: 0; padding: 3px 4px; overflow: hidden; color: var(--sl-text-primary); text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 700; }
+  .layer-panel .layer-panel-title-input { flex: 1; min-width: 0; height: 25px; padding: 3px 5px; border: 1px solid var(--sl-accent); border-radius: 4px; outline: none; background: var(--sl-input-bg); color: var(--sl-text-primary); font: inherit; }
+  .layer-panel button { border-radius: 4px; background: transparent; color: var(--sl-text-muted); }
+  .layer-panel button:hover:not(:disabled) { background: var(--sl-surface-hover); color: var(--sl-text-primary); }
   .layer-panel button:disabled { opacity: .35; cursor: default; }
   .layer-row { flex-wrap: wrap; padding: 5px; border-radius: 5px; }
-  .layer-row.active-layer { background: #20302f; }
+  .layer-row.active-layer { background: var(--sl-surface-active); }
   .layer-select { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 90px; padding: 5px; text-align: left; }
-  .layer-panel button.layer-name { flex: 1; min-width: 0; overflow: hidden; padding: 5px 3px; color: #c5ccd6; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-  .active-layer-label { flex: 1; color: #7de3c0; font-size: 10px; font-weight: 700; }
-  .layer-name-input { flex: 1; min-width: 0; height: 27px; padding: 4px 6px; border: 1px solid #67d7b4; border-radius: 4px; outline: none; background: #10141a; color: #e8fff7; font: inherit; }
-  .layer-swatch { width: 11px; height: 11px; flex: none; border: 1px solid #8994a2; border-radius: 50%; }
-  .layer-row label { display: flex; align-items: center; gap: 4px; color: #9aa5b3; font-size: 9px; }
-  .layer-row input[type="checkbox"] { accent-color: #7de3c0; }
+  .layer-panel button.layer-name { flex: 1; min-width: 0; overflow: hidden; padding: 5px 3px; color: var(--sl-text-primary); text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  .active-layer-label { flex: 1; color: var(--sl-accent); font-size: 10px; font-weight: 700; }
+  .layer-name-input { flex: 1; min-width: 0; height: 27px; padding: 4px 6px; border: 1px solid var(--sl-accent); border-radius: 4px; outline: none; background: var(--sl-input-bg); color: var(--sl-text-primary); font: inherit; }
+  .layer-swatch { width: 11px; height: 11px; flex: none; border: 1px solid var(--sl-text-muted); border-radius: 50%; }
+  .layer-row label { display: flex; align-items: center; gap: 4px; color: var(--sl-text-muted); font-size: 9px; }
+  .layer-row input[type="checkbox"] { accent-color: var(--sl-accent); }
   .layer-remove { width: 21px; height: 21px; font-size: 16px; }
-  .layer-properties { display: grid; grid-template-columns: 34px 1fr 1fr; gap: 6px; width: 100%; padding: 4px 3px 1px; border-top: 1px solid #2a323e; }
-  .layer-properties input, .layer-properties select { min-width: 0; height: 25px; padding: 3px 5px; border: 1px solid #303c42; border-radius: 4px; background: #10141a; color: #d3dae4; font: inherit; }
+  .layer-properties { display: grid; grid-template-columns: 34px 1fr 1fr; gap: 6px; width: 100%; padding: 4px 3px 1px; border-top: 1px solid var(--sl-border); }
+  .layer-properties input, .layer-properties select { min-width: 0; height: 25px; padding: 3px 5px; border: 1px solid var(--sl-border); border-radius: 4px; background: var(--sl-input-bg); color: var(--sl-text-primary); font: inherit; }
   .layer-properties input[type="color"] { width: 32px; padding: 2px; }
   .layer-properties label { display: flex; flex-direction: column; align-items: stretch; grid-column: span 1; gap: 2px; }
   .layer-properties label input { width: 100%; }
   .layer-properties > input:last-child { grid-column: span 2; }
-  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: #7de3c0; box-shadow: 0 0 9px #7de3c080; }
-  .view-controls { position: absolute; right: 18px; bottom: 14px; display: flex; align-items: center; gap: 9px; padding: 5px 7px; border: 1px solid #2a323e; border-radius: 8px; background: #171c24eF; color: #96a0ae; font-size: 10px; }
-  .view-controls button { min-width: 20px; height: 20px; border-radius: 4px; background: transparent; color: #abb4c1; }
-  .view-controls button:hover { background: #2a323e; }
-  .context-hud { position: absolute; top: 18px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 9px; max-width: calc(100% - 24px); padding: 9px 11px; transform: translateX(-50%); border: 1px solid #33413f; border-radius: 9px; background: rgba(17, 23, 28, .96); box-shadow: 0 8px 26px #0005; }
-  .hud-field { display: grid; gap: 5px; color: #8c9a9d; font-size: 9px; }
-  .hud-hint { align-self: center; color: #aab4c2; font-size: 11px; white-space: nowrap; }
-  .hud-modes { display: flex; align-items: center; gap: 3px; padding: 2px; border: 1px solid #2b3540; border-radius: 6px; background: #0c1114; }
-  .hud-mode { height: 24px; padding: 0 8px; border-radius: 4px; background: transparent; color: #8c9a9d; font-size: 11px; white-space: nowrap; }
-  .hud-mode:hover { background: #1e2831; color: #e6eaf0; }
-  .hud-mode.active { background: #19322f; color: #80e4c2; }
-  .hud-field input { width: 82px; height: 28px; padding: 0 8px; border: 1px solid #303c42; border-radius: 5px; outline: none; background: #0c1114; color: #e8fff7; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .hud-field input:focus { border-color: #67d7b4; box-shadow: 0 0 0 2px #67d7b422; }
-  .hud-shortcut { padding: 0 2px 7px; color: #647274; font-size: 9px; white-space: nowrap; }
-  .control-divider { width: 1px; height: 14px; background: #333c49; }
-  .statusbar { position: relative; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 13px 0 70px; border-top: 1px solid #202630; background: #11151c; color: #7f8a9a; font-size: 12px; }
+  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sl-accent); box-shadow: 0 0 9px var(--sl-accent); }
+  .view-controls { position: absolute; right: 18px; bottom: 14px; display: flex; align-items: center; gap: 9px; padding: 5px 7px; border: 1px solid var(--sl-border); border-radius: 8px; background: var(--sl-bg-elevated); color: var(--sl-text-muted); font-size: 10px; }
+  .view-controls button { min-width: 20px; height: 20px; border-radius: 4px; background: transparent; color: var(--sl-text-primary); }
+  .view-controls button:hover { background: var(--sl-border); }
+  .context-hud { position: absolute; top: 18px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 9px; max-width: calc(100% - 24px); padding: 9px 11px; transform: translateX(-50%); border: 1px solid var(--sl-border); border-radius: 9px; background: var(--sl-overlay-bg); box-shadow: 0 8px 26px var(--sl-shadow); }
+  .hud-field { display: grid; gap: 5px; color: var(--sl-text-muted); font-size: 9px; }
+  .hud-hint { align-self: center; color: var(--sl-text-muted); font-size: 11px; white-space: nowrap; }
+  .hud-modes { display: flex; align-items: center; gap: 3px; padding: 2px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-input-bg); }
+  .hud-mode { height: 24px; padding: 0 8px; border-radius: 4px; background: transparent; color: var(--sl-text-muted); font-size: 11px; white-space: nowrap; }
+  .hud-mode:hover { background: var(--sl-surface-hover); color: var(--sl-text-primary); }
+  .hud-mode.active { background: var(--sl-surface-active); color: var(--sl-accent); }
+  .hud-field input { width: 82px; height: 28px; padding: 0 8px; border: 1px solid var(--sl-border); border-radius: 5px; outline: none; background: var(--sl-input-bg); color: var(--sl-text-primary); font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .hud-field input:focus { border-color: var(--sl-accent); box-shadow: 0 0 0 2px var(--sl-accent); }
+  .hud-shortcut { padding: 0 2px 7px; color: var(--sl-text-muted); font-size: 9px; white-space: nowrap; }
+  .control-divider { width: 1px; height: 14px; background: var(--sl-border); }
+  .statusbar { position: relative; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; padding: 0 13px 0 70px; border-top: 1px solid var(--sl-border); background: var(--sl-bg-secondary); color: var(--sl-text-muted); font-size: 12px; }
   .status-left, .status-right { display: flex; align-items: center; gap: 15px; }
   .coordinate { font-variant-numeric: tabular-nums; }
-  .units { padding-left: 12px; border-left: 1px solid #303743; color: #a5afbd; font-size: 8px; font-weight: 700; letter-spacing: .1em; }
+  .units { padding-left: 12px; border-left: 1px solid var(--sl-border); color: var(--sl-text-primary); font-size: 8px; font-weight: 700; letter-spacing: .1em; }
   .status-message { color: #f0ad4e; font-size: 11px; }
-  .status-toggle { min-height: 30px; padding: 4px 8px; border-radius: 5px; background: transparent; color: #707b8b; font-size: 11px; }
-  .status-toggle.on { color: #7de3c0; background: #18302d; }
-  .status-toggle.language-toggle { min-width: 38px; border: 1px solid #45515f; color: #d3dce7; font-size: 10px; font-weight: 700; }
-  .status-toggle.language-toggle:hover { border-color: #7de3c0; color: #9af0d0; background: #18302d; }
-  .status-toggle.snap-settings-trigger { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 42px; border: 1px solid #45515f; color: #d3dce7; }
-  .status-toggle.snap-settings-trigger:hover, .status-toggle.snap-settings-trigger[aria-expanded="true"] { border-color: #7de3c0; color: #9af0d0; background: #18302d; }
-  .snap-settings-trigger :global(svg) { width: 19px; height: 19px; }
+  .status-toggle { min-height: var(--sl-button-height); padding: 4px 8px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-surface); color: var(--sl-text-primary); font-size: 11px; }
+  .status-toggle:hover { background: var(--sl-surface-hover); }
+  .status-toggle.on { color: var(--sl-accent); background: var(--sl-surface-active); }
+  .status-toggle :global(svg) { width: 18px; height: 18px; color: var(--sl-text-muted); }
+  .status-toggle.on :global(svg) { color: var(--sl-accent); }
+  .status-toggle.language-toggle { min-width: 38px; font-weight: 700; }
+  .status-toggle.snap-settings-trigger { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 42px; }
   .snap-settings-trigger span { font-size: 12px; line-height: 1; }
-  .snap-settings { position: absolute; z-index: 4; right: 88px; bottom: 42px; display: grid; gap: 8px; width: 250px; padding: 11px; border: 1px solid #2a323e; border-radius: 8px; background: #171c24; color: #c5ccd6; box-shadow: 0 8px 26px #0007; font-size: 11px; }
+  .snap-settings { position: absolute; z-index: 4; right: 88px; bottom: 42px; display: grid; gap: 8px; width: 250px; padding: 11px; border: 1px solid var(--sl-border); border-radius: 8px; background: var(--sl-bg-elevated); color: var(--sl-text-primary); box-shadow: 0 8px 26px var(--sl-shadow); font-size: 11px; }
   .snap-setting-number { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .snap-setting-number input { width: 76px; height: 25px; padding: 3px 5px; border: 1px solid #303c42; border-radius: 4px; background: #10141a; color: #d3dae4; font: inherit; }
+  .snap-setting-number input { width: 76px; height: 25px; padding: 3px 5px; border: 1px solid var(--sl-border); border-radius: 4px; background: var(--sl-input-bg); color: var(--sl-text-primary); font: inherit; }
   .snap-filter-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .snap-filter-list label { display: flex; align-items: center; gap: 5px; }
-  .snap-filter-list input { accent-color: #7de3c0; }
-  .status-toggle.theme-toggle { display: grid; place-items: center; width: 25px; height: 23px; padding: 3px; }
-  .theme-toggle :global(svg) { width: 15px; height: 15px; }
-  .zoom-readout { padding-left: 5px; color: #abb4c1; font-variant-numeric: tabular-nums; }
+  .snap-filter-list input { accent-color: var(--sl-accent); }
+  .theme-select select { max-width: 110px; height: var(--sl-button-height); padding: 4px 8px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-surface); color: var(--sl-text-primary); font-size: 11px; }
+  .zoom-readout { padding-left: 5px; color: var(--sl-text-primary); font-variant-numeric: tabular-nums; }
   @media (max-width: 680px) { .drawing-name { display: none; } .workspace { grid-template-columns: 56px 1fr; } .tool { width: 40px; height: 40px; } .statusbar { padding-left: 55px; } .status-left { gap: 8px; } }
 </style>

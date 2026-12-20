@@ -10,9 +10,7 @@
     "drawingTools": "Zeichenwerkzeuge",
     "drawingCanvas": "CAD-Zeichenfläche",
     "zoomOut": "Verkleinern",
-    "zoomIn": "Vergrößern",
-    "lightBackground": "Hellen Zeichenflächenhintergrund verwenden",
-    "darkBackground": "Dunklen Zeichenflächenhintergrund verwenden"
+    "zoomIn": "Vergrößern"
   },
   "statusMessage": {
     "fileError": "Dateizugriff fehlgeschlagen.",
@@ -154,19 +152,15 @@
     "saveAs": "Speichern unter...",
     "importDxf": "DXF importieren...",
     "exportDxf": "DXF exportieren...",
-    "exportSvg": "SVG exportieren...",
-    "edit": "Bearbeiten",
     "editObjects": "Objekte bearbeiten...",
     "apply": "Ausführen",
     "undo": "Rückgängig",
     "redo": "Wiederholen",
-    "delete": "Löschen",
     "group": "Gruppieren",
     "ungroup": "Gruppierung aufheben",
     "deleteSelection": "Auswahl löschen",
     "selected": "Objekte ausgewählt",
     "snapSettings": "Fangmodi",
-    "units": "Einheiten",
     "language": "Sprache",
     "fit": "Einpassen"
   },
@@ -174,6 +168,20 @@
     "grid": "Raster",
     "snap": "Fang",
     "snapSettings": "Fangmodi"
+  },
+  "theme": {
+    "selector": "Design",
+    "import": "Design importieren...",
+    "light": "Hell",
+    "dark": "Dunkel",
+    "monokai": "Monokai",
+    "dracula": "Dracula",
+    "nord": "Nord",
+    "oneDark": "One Dark",
+    "githubLight": "GitHub Light",
+    "solarizedLight": "Solarized Light",
+    "oneLight": "One Light",
+    "invalid": "Ungültige Design-Datei."
   },
   "assistant": {
     "gridSpacing": "Rasterabstand",
