@@ -1,16 +1,16 @@
 import type { Locale } from '../core/i18n';
 import type { SnapFilter, SnapType } from '../core/assistant/SnapTypes';
-import type { ThemeDefinition } from '../core/theme/ThemeDefinition';
+import type { LayerStyleData } from '../core/storage/DocumentSchema';
 
-// User-level preferences live in localStorage, strictly separate from
-// .snap drawing files so project files stay portable and Git-friendly.
+// Application preferences and defaults for new drawings live in localStorage.
+// Current drawing settings are stored separately in .snap files.
 export type FontSizeSetting = 'compact' | 'standard' | 'large';
 
 export interface UserPreferences {
   themeId?: string;
-  customThemes?: ThemeDefinition[];
   language?: Locale;
   fontSize?: FontSizeSetting;
+  defaultLayerStyle?: LayerStyleData;
   gridEnabled?: boolean;
   snapEnabled?: boolean;
   gridSpacing?: number;
@@ -38,19 +38,6 @@ const SNAP_TYPES: readonly SnapType[] = [
   'grid',
 ];
 
-// Must accept only definitions that resolveTheme() can merge without throwing,
-// so corrupt localStorage can never crash theme resolution in the UI.
-function isThemeDefinition(item: unknown): item is ThemeDefinition {
-  if (!item || typeof item !== 'object') return false;
-  const { id, name, tokens } = item as ThemeDefinition;
-  if (typeof id !== 'string' || !id.trim()) return false;
-  if (typeof name !== 'string' || !name.trim()) return false;
-  if (tokens === undefined) return true;
-  if (!tokens || typeof tokens !== 'object' || Array.isArray(tokens))
-    return false;
-  return Object.values(tokens).every((value) => typeof value === 'string');
-}
-
 function parseSnapFilter(value: unknown): SnapFilter | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value))
     return undefined;
@@ -68,6 +55,25 @@ function parseSnapFilter(value: unknown): SnapFilter | undefined {
   return filter;
 }
 
+function parseLayerStyle(value: unknown): LayerStyleData | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const { color, lineWidth, lineStyle } = value as Record<string, unknown>;
+  if (
+    typeof color !== 'string' ||
+    !/^#[0-9a-f]{6}$/i.test(color) ||
+    typeof lineWidth !== 'number' ||
+    !Number.isFinite(lineWidth) ||
+    lineWidth <= 0 ||
+    !['solid', 'dashed', 'center', 'hidden'].includes(String(lineStyle))
+  )
+    return;
+  return {
+    color,
+    lineWidth,
+    lineStyle: lineStyle as LayerStyleData['lineStyle'],
+  };
+}
+
 export function loadUserPreferences(): UserPreferences {
   try {
     const raw = globalThis.localStorage?.getItem(STORAGE_KEY);
@@ -76,9 +82,9 @@ export function loadUserPreferences(): UserPreferences {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
     const {
       themeId,
-      customThemes,
       language,
       fontSize,
+      defaultLayerStyle,
       gridEnabled,
       snapEnabled,
       gridSpacing,
@@ -88,17 +94,16 @@ export function loadUserPreferences(): UserPreferences {
       additionalAngles,
     } = data as Record<string, unknown>;
     const parsedFilter = parseSnapFilter(snapFilter);
+    const parsedLayerStyle = parseLayerStyle(defaultLayerStyle);
     return {
       ...(typeof themeId === 'string' ? { themeId } : {}),
-      ...(Array.isArray(customThemes)
-        ? { customThemes: customThemes.filter(isThemeDefinition) }
-        : {}),
       ...(language === 'en' || language === 'de' ? { language } : {}),
       ...(fontSize === 'compact' ||
       fontSize === 'standard' ||
       fontSize === 'large'
         ? { fontSize }
         : {}),
+      ...(parsedLayerStyle ? { defaultLayerStyle: parsedLayerStyle } : {}),
       ...(typeof gridEnabled === 'boolean' ? { gridEnabled } : {}),
       ...(typeof snapEnabled === 'boolean' ? { snapEnabled } : {}),
       ...(typeof gridSpacing === 'number' &&

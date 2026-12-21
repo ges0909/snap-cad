@@ -1,4 +1,5 @@
 import type { SnapCadDocument } from './DocumentSchema';
+import { SNAP_PRIORITY } from '../assistant/SnapTypes';
 import { EPSILON } from '../math/Vector2';
 
 const TWO_PI = 2 * Math.PI;
@@ -80,6 +81,41 @@ export function validateDocument(
     Number.isFinite(item.x) &&
     typeof item.y === 'number' &&
     Number.isFinite(item.y);
+  if (document.drawingSettings !== undefined) {
+    const settings = document.drawingSettings;
+    if (
+      !isRecord(settings) ||
+      typeof settings.gridSpacing !== 'number' ||
+      !Number.isFinite(settings.gridSpacing) ||
+      settings.gridSpacing <= 0 ||
+      typeof settings.percentPoint !== 'number' ||
+      !Number.isFinite(settings.percentPoint) ||
+      settings.percentPoint < 1 ||
+      settings.percentPoint > 99 ||
+      typeof settings.baseAngles !== 'string' ||
+      typeof settings.additionalAngles !== 'string'
+    )
+      throw new Error('Document contains invalid drawing settings');
+    if (
+      !isRecord(settings.snapFilter) ||
+      !Object.entries(settings.snapFilter).every(
+        ([key, enabled]) =>
+          SNAP_PRIORITY.some((type) => type === key) &&
+          typeof enabled === 'boolean',
+      )
+    )
+      throw new Error('Document contains an invalid snap filter');
+    const style = settings.defaultLayerStyle;
+    if (
+      !isRecord(style) ||
+      typeof style.color !== 'string' ||
+      typeof style.lineWidth !== 'number' ||
+      !Number.isFinite(style.lineWidth) ||
+      style.lineWidth <= 0 ||
+      !['solid', 'dashed', 'center', 'hidden'].includes(String(style.lineStyle))
+    )
+      throw new Error('Document contains an invalid default layer style');
+  }
   const validOptionalStyle = (item: Record<string, unknown>) =>
     (item.groupId === undefined ||
       (typeof item.groupId === 'string' && item.groupId.length > 0)) &&

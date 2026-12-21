@@ -195,6 +195,8 @@ body {
   left: 0;
   display: grid;
   min-width: 220px;
+  max-height: calc(100vh - 56px);
+  overflow-y: auto;
   padding: var(--sl-space-6);
 }
 .file-menu button {
@@ -259,6 +261,73 @@ body {
   width: 32px;
   height: 32px;
   font-size: 20px;
+}
+.settings-dialog {
+  width: min(560px, calc(100% - 32px));
+  max-width: calc(100% - 32px);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.settings-dialog::backdrop {
+  background: #05070a99;
+}
+.settings-section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 16px;
+}
+.settings-section h3 {
+  margin: 0;
+  color: var(--sl-text-primary);
+}
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  min-width: 0;
+  font-size: var(--sl-font-sm);
+  color: var(--sl-text-primary);
+}
+.settings-row input,
+.settings-row select {
+  min-width: 0;
+  max-width: 100%;
+}
+.settings-row select {
+  min-width: 140px;
+}
+.drawing-settings-dialog {
+  width: min(680px, calc(100% - 32px));
+}
+.drawing-settings-snap-filter {
+  display: grid;
+  gap: 8px;
+}
+.drawing-settings-snap-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+.drawing-settings-snap-options label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--sl-font-sm);
+}
+@media (max-width: 480px) {
+  .settings-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .settings-row select {
+    min-width: 0;
+  }
+  .drawing-settings-snap-options {
+    grid-template-columns: 1fr;
+  }
 }
 .shortcut-grid {
   display: grid;
@@ -357,8 +426,8 @@ body {
 }
 .drawing-area.grid-visible {
   background-image:
-    radial-gradient(var(--sl-grid-minor) 0.7px, transparent 0.7px),
-    radial-gradient(var(--sl-grid-major) 0.9px, transparent 0.9px);
+    radial-gradient(var(--sl-grid-minor) 1px, transparent 1px),
+    radial-gradient(var(--sl-grid-major) 1.5px, transparent 1.5px);
   background-size:
     var(--grid-step) var(--grid-step),
     calc(var(--grid-step) * 5) calc(var(--grid-step) * 5);
@@ -716,46 +785,6 @@ canvas {
   width: 18px;
   height: 18px;
 }
-.status-toggle.snap-settings-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sl-space-5);
-  min-width: 42px;
-}
-.snap-settings-trigger span {
-  font-size: var(--sl-font-sm);
-  line-height: 1;
-}
-.snap-settings {
-  position: absolute;
-  z-index: 4;
-  right: 88px;
-  bottom: 42px;
-  display: grid;
-  gap: var(--sl-space-8);
-  width: 250px;
-  font-size: var(--sl-font-sm);
-}
-.snap-setting-number {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sl-space-8);
-}
-.snap-setting-number input {
-  width: 76px;
-}
-.snap-filter-list {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--sl-space-6);
-}
-.snap-filter-list label {
-  display: flex;
-  align-items: center;
-  gap: var(--sl-space-5);
-}
 .zoom-readout {
   color: var(--sl-text-primary);
   font-variant-numeric: tabular-nums;
@@ -798,7 +827,6 @@ canvas {
 .workspace .settings-dialog,
 .workspace .keyboard-dialog,
 .workspace .layer-panel,
-.workspace .snap-settings,
 .workspace .file-menu,
 .workspace .help-menu,
 .workspace .canvas-context-menu {
@@ -810,8 +838,7 @@ canvas {
 }
 .workspace .settings-dialog,
 .workspace .keyboard-dialog,
-.workspace .layer-panel,
-.workspace .snap-settings {
+.workspace .layer-panel {
   padding: var(--sl-space-16);
 }
 .workspace button {

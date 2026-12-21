@@ -48,7 +48,7 @@ npm test -- --run
 npm run build
 ```
 
-Create a production build with `npm run build`, then serve `dist/` from any static web host. The service worker precaches the app assets for offline use. Chrome and Edge offer installation from the address bar; Safari supports adding the app to the Dock on macOS or to the Home Screen on iOS. Use a secure context (HTTPS, or localhost for local development) for PWA installation and the File System Access API.
+Create a production build with `npm run build`, then serve `dist/` from any static web host. To preview it locally, run `npx vite preview --host` and open `http://localhost:4173/`. The service worker precaches the app assets for offline use. Chrome and Edge offer installation from the address bar; Safari supports adding the app to the Dock on macOS or to the Home Screen on iOS. Use a secure context (HTTPS, or localhost for local development) for PWA installation and the File System Access API.
 
 ---
 

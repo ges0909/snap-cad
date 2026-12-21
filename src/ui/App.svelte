@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import {
+    createDefaultLayer,
     createEmptyDocument,
+    normalizeDrawingSettings,
     dimensionLayerId,
     removeLayer,
     reassignToLayer,
@@ -18,8 +20,11 @@
   import type { HatchEntityData } from '../core/storage/DocumentSchema';
   import type {
     SnapCadDocument,
+    DrawingSettings,
     LineStyle,
     LayerData,
+    LayerStyleData,
+    UnitSystem,
   } from '../core/storage/DocumentSchema';
   import { SceneCanvas } from '../canvas/SceneCanvas';
   import { OverlayCanvas } from '../canvas/OverlayCanvas';
@@ -84,16 +89,14 @@
     BUILT_IN_THEMES,
     DEFAULT_THEME_ID,
     getBuiltInTheme,
-    parseThemeJson,
-    resolveThemeById,
     type ResolvedTheme,
-    type ThemeDefinition,
   } from '../core/theme/ThemeDefinition';
   import {
     loadUserPreferences,
     saveUserPreferences,
   } from '../adapters/UserPreferences';
   import SettingsDialog from './SettingsDialog.svelte';
+  import DrawingSettingsDialog from './DrawingSettingsDialog.svelte';
   import ToolIcon from './ToolIcon.svelte';
   import {
     DIMENSION_TOOLS,
@@ -116,6 +119,7 @@
 
   let { storage }: { storage: FileStorageProvider } = $props();
   const initialPreferences = loadUserPreferences();
+  const initialDrawingSettings = normalizeDrawingSettings(initialPreferences);
   if (initialPreferences.language) setLocale(initialPreferences.language);
   let locale = $state(getLocale());
   function tr(key: TranslationKey): string {
@@ -195,46 +199,29 @@
   let hudValues = $state<Record<string, string>>({});
   let hudFieldIndex = $state(0);
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
-  let snapModesOpen = $state(false);
   let snapFilter = $state<SnapFilter>({
-    intersection: true,
-    endpoint: true,
-    vertex: true,
-    midpoint: true,
-    center: true,
-    quadrant: true,
-    perpendicular: true,
-    tangent: true,
-    align: true,
-    on: true,
-    percent: true,
-    origin: true,
-    grid: true,
-    ...initialPreferences.snapFilter,
+    ...initialDrawingSettings.snapFilter,
   });
   let snapOverride = $state<SnapType | 'none' | null>(null);
   let gridEnabled = $state(initialPreferences.gridEnabled ?? true);
-  let gridSpacing = $state(initialPreferences.gridSpacing ?? 10);
-  let percentPoint = $state(initialPreferences.percentPoint ?? 50);
+  let gridSpacing = $state(initialDrawingSettings.gridSpacing);
+  let percentPoint = $state(initialDrawingSettings.percentPoint);
   let gridStepPx = $state(20);
   let gridOriginX = $state(0);
   let gridOriginY = $state(0);
-  let customThemes = $state<ThemeDefinition[]>(
-    initialPreferences.customThemes ?? [],
-  );
   let activeThemeId = $state(initialPreferences.themeId ?? DEFAULT_THEME_ID);
   let fontSize = $state(initialPreferences.fontSize ?? 'standard');
-  let allThemes = $derived([
-    ...BUILT_IN_THEMES,
-    ...customThemes.map((definition) =>
-      resolveThemeById(definition.id, customThemes),
-    ),
-  ]);
+  let defaultLayerStyle = $state<LayerStyleData>(
+    initialDrawingSettings.defaultLayerStyle,
+  );
+  let drawingDefaultLayerStyle = $state<LayerStyleData>({
+    ...initialDrawingSettings.defaultLayerStyle,
+  });
   let activeTheme = $derived(
-    allThemes.find((theme) => theme.id === activeThemeId) ??
-      getBuiltInTheme(DEFAULT_THEME_ID)!,
+    getBuiltInTheme(activeThemeId) ?? getBuiltInTheme(DEFAULT_THEME_ID)!,
   );
   let settingsOpen = $state(false);
+  let drawingSettingsOpen = $state(false);
   let currentPath = $state<string | undefined>(undefined);
   let currentName = $state<string | undefined>(undefined);
   let statusMessage = $state('');
@@ -292,10 +279,13 @@
     target: 'canvas' | 'entity';
   } | null>(null);
   let drawing = $state<SnapCadDocument>(
-    createEmptyDocument({
-      geometry: tr('layers.drawingName'),
-      dimensions: tr('layers.dimensionsName'),
-    }),
+    createEmptyDocument(
+      {
+        geometry: tr('layers.drawingName'),
+        dimensions: tr('layers.dimensionsName'),
+      },
+      initialDrawingSettings,
+    ),
   );
   let layersOpen = $state(false);
   let editingLayerId = $state<string | null>(null);
@@ -346,10 +336,16 @@
   let wakeTimer: ReturnType<typeof setTimeout> | undefined;
   let constructionGuidesSuppressed = false;
   let guideSuppressionPosition: { x: number; y: number } | null = null;
-  let baseAnglesInput = $state(initialPreferences.baseAngles ?? '0;90');
-  let additionalAnglesInput = $state(
-    initialPreferences.additionalAngles ?? '45;-45',
-  );
+  let baseAnglesInput = $state(initialDrawingSettings.baseAngles);
+  let additionalAnglesInput = $state(initialDrawingSettings.additionalAngles);
+  let drawingSettings = $derived<DrawingSettings>({
+    gridSpacing,
+    percentPoint,
+    snapFilter,
+    baseAngles: baseAnglesInput,
+    additionalAngles: additionalAnglesInput,
+    defaultLayerStyle: drawingDefaultLayerStyle,
+  });
   let selectionMaskOpen = $state(false);
   let maskTypes = $state<Record<string, boolean>>({
     line: true,
@@ -422,8 +418,50 @@
     syncToolPointCount();
     if (isTransformTool(activeTool)) activeTool = 'select';
   }
+  function applyDrawingSettings(settings: DrawingSettings) {
+    gridSpacing = settings.gridSpacing;
+    percentPoint = settings.percentPoint;
+    snapFilter = { ...settings.snapFilter };
+    baseAnglesInput = settings.baseAngles;
+    additionalAnglesInput = settings.additionalAngles;
+    drawingDefaultLayerStyle = { ...settings.defaultLayerStyle };
+  }
+  function updateDrawingSettings(changes: Partial<DrawingSettings>) {
+    const next = normalizeDrawingSettings({ ...drawingSettings, ...changes });
+    if (JSON.stringify(drawingSettings) === JSON.stringify(next)) return;
+    recordChange();
+    drawing = { ...drawing, drawingSettings: next };
+    applyDrawingSettings(next);
+    scene.setDocument(drawing);
+    syncGridPattern();
+  }
+  function updateDocumentUnits(units: UnitSystem) {
+    if (drawing.units === units) return;
+    recordChange();
+    drawing = { ...drawing, units };
+    scene.setDocument(drawing);
+  }
+  function updateDocumentPrecision(precision: number) {
+    if (!Number.isFinite(precision)) return;
+    const next = Math.max(0, Math.min(12, Math.round(precision)));
+    if (drawing.precision === next) return;
+    recordChange();
+    drawing = { ...drawing, precision: next };
+    scene.setDocument(drawing);
+  }
+  function applicationDrawingSettings(): DrawingSettings {
+    return normalizeDrawingSettings({
+      ...drawingSettings,
+      defaultLayerStyle,
+    });
+  }
   function replaceDrawing(next: SnapCadDocument, resetHistory = false) {
-    drawing = next;
+    const fallbackSettings = applicationDrawingSettings();
+    const settings = normalizeDrawingSettings(
+      next.drawingSettings ?? fallbackSettings,
+    );
+    drawing = { ...next, drawingSettings: settings };
+    applyDrawingSettings(settings);
     resetTransientInteractionState();
     resetPointerInteraction?.();
     scene.clearSelection();
@@ -439,7 +477,13 @@
     syncHistoryButtons();
   }
   function restoreDrawing(content: string) {
-    drawing = parseDocument(content);
+    const fallbackSettings = applicationDrawingSettings();
+    const restored = parseDocument(content);
+    const settings = normalizeDrawingSettings(
+      restored.drawingSettings ?? fallbackSettings,
+    );
+    drawing = { ...restored, drawingSettings: settings };
+    applyDrawingSettings(settings);
     scene.setDocument(drawing);
     scene.clearSelection();
     resetTransientInteractionState();
@@ -526,13 +570,9 @@
   function addLayer() {
     const id = createId();
     const layer = {
-      id,
+      ...createDefaultLayer(id),
       name: `${tr('layers.defaultName')} ${drawing.layers.length + 1}`,
-      color: '#e2e8f0',
-      lineWidth: 1,
-      lineStyle: 'solid' as const,
-      visible: true,
-      locked: false,
+      ...drawingDefaultLayerStyle,
     };
     recordChange();
     drawing.layers = [...drawing.layers, layer];
@@ -1308,6 +1348,17 @@
     selectedDimensionIds = [];
     selectedPoints = [];
     selectedGroup = false;
+    overlay.drawAssistant(
+      scene.camera,
+      [],
+      [],
+      null,
+      null,
+      null,
+      undefined,
+      null,
+      selectionGrips(),
+    );
   }
 
   function showCanvasContextMenu(event: MouseEvent) {
@@ -1645,14 +1696,8 @@
         )
       : [...drawing.entities, entity];
     scene.setDocument(drawing);
-    if (
-      toolMachine.isActive &&
-      (activeTool === 'line' || activeTool === 'polyline')
-    ) {
-      chainEntityIds =
-        activeTool === 'polyline'
-          ? [entity.id]
-          : [...chainEntityIds, entity.id];
+    if (toolMachine.isActive && activeTool === 'polyline') {
+      chainEntityIds = [entity.id];
     }
     if (!toolMachine.isActive) {
       assistant.clearWakePoints();
@@ -1866,10 +1911,13 @@
   function newDrawing() {
     if (!confirmDiscardChanges()) return;
     replaceDrawing(
-      createEmptyDocument({
-        geometry: tr('layers.drawingName'),
-        dimensions: tr('layers.dimensionsName'),
-      }),
+      createEmptyDocument(
+        {
+          geometry: tr('layers.drawingName'),
+          dimensions: tr('layers.dimensionsName'),
+        },
+        applicationDrawingSettings(),
+      ),
       true,
     );
     currentPath = undefined;
@@ -2050,13 +2098,12 @@
   $effect(() => {
     applyTheme(activeTheme);
   });
-  // Debounced: text inputs (construction angles) fire on every keystroke.
-  $effect(() => {
-    const preferences = {
-      themeId: activeThemeId,
-      customThemes,
+  function preferencesSnapshot(themeId = activeThemeId) {
+    return {
+      themeId,
       language: locale,
       fontSize,
+      defaultLayerStyle,
       gridEnabled,
       snapEnabled,
       gridSpacing,
@@ -2065,32 +2112,18 @@
       baseAngles: baseAnglesInput,
       additionalAngles: additionalAnglesInput,
     };
+  }
+
+  // Debounced preference persistence; the current document keeps its own settings.
+  $effect(() => {
+    const preferences = preferencesSnapshot();
     const timer = setTimeout(() => saveUserPreferences(preferences), 300);
     return () => clearTimeout(timer);
   });
 
-  function themeLabel(theme: ResolvedTheme): string {
-    return BUILT_IN_THEMES.some((builtIn) => builtIn.id === theme.id)
-      ? tr(`theme.${theme.id}` as TranslationKey)
-      : theme.name;
-  }
-
-  async function importThemeFile(file: File) {
-    try {
-      const theme = parseThemeJson(await file.text());
-      customThemes = [
-        ...customThemes.filter((definition) => definition.id !== theme.id),
-        { id: theme.id, name: theme.name, tokens: theme.tokens },
-      ];
-      activeThemeId = theme.id;
-    } catch {
-      setStatusMessage(tr('theme.invalid'));
-    }
-  }
-
-  function removeCustomTheme(id: string) {
-    customThemes = customThemes.filter((definition) => definition.id !== id);
-    if (activeThemeId === id) activeThemeId = DEFAULT_THEME_ID;
+  function setTheme(id: string) {
+    activeThemeId = id;
+    saveUserPreferences(preferencesSnapshot(id));
   }
 
   function syncGridPattern() {
@@ -2395,7 +2428,7 @@
         lastPointerDown = { time: now, x: event.clientX, y: event.clientY };
         if (
           isDoubleClick &&
-          (activeTool === 'line' || activeTool === 'polyline') &&
+          activeTool === 'polyline' &&
           toolMachine.isActive
         ) {
           // Double-click ends the chain; a degenerate segment from the first click is removed.
@@ -3116,6 +3149,7 @@
       globalThis.document.documentElement.classList.add('kb-focus');
       const dialogGates: [boolean, () => void, (() => void)?][] = [
         [settingsOpen, () => (settingsOpen = false)],
+        [drawingSettingsOpen, () => (drawingSettingsOpen = false)],
         [keyboardOpen, () => (keyboardOpen = false)],
         [editOpen, () => (editOpen = false)],
         [hatchOpen, () => (hatchOpen = false)],
@@ -3403,16 +3437,9 @@
       // running operation or clear the selection from a text field.
       if (!textEntry && event.key === 'Escape') {
         event.preventDefault();
-        if (
-          fileMenuOpen ||
-          helpMenuOpen ||
-          snapModesOpen ||
-          layersOpen ||
-          contextMenu
-        ) {
+        if (fileMenuOpen || helpMenuOpen || layersOpen || contextMenu) {
           fileMenuOpen = false;
           helpMenuOpen = false;
-          snapModesOpen = false;
           layersOpen = false;
           contextMenu = null;
           return;
@@ -3573,11 +3600,6 @@
       const target = event.target instanceof Element ? event.target : null;
       if (!target?.closest('.file-menu-wrap')) fileMenuOpen = false;
       if (!target?.closest('.help-menu-wrap')) helpMenuOpen = false;
-      if (
-        !target?.closest('.snap-settings') &&
-        !target?.closest('.snap-settings-trigger')
-      )
-        snapModesOpen = false;
     };
     window.addEventListener('keyup', keyUp);
     window.addEventListener('pointerdown', closeContextMenu);
@@ -3603,8 +3625,15 @@
     toggleFileMenu: () => {
       fileMenuOpen = !fileMenuOpen;
     },
-    toggleSettings: () => {
-      settingsOpen = !settingsOpen;
+    openApplicationSettings: () => {
+      drawingSettingsOpen = false;
+      settingsOpen = true;
+      fileMenuOpen = false;
+    },
+    openDrawingSettings: () => {
+      settingsOpen = false;
+      drawingSettingsOpen = true;
+      fileMenuOpen = false;
     },
     toggleHelp: () => {
       helpMenuOpen = !helpMenuOpen;
@@ -3664,25 +3693,6 @@
     toggleSnap: () => {
       snapEnabled = !snapEnabled;
       if (!snapEnabled) overlay.clear();
-    },
-    toggleSnapModes: () => {
-      snapModesOpen = !snapModesOpen;
-    },
-    gridSpacingChange: (value: number) => {
-      gridSpacing = value;
-      syncGridPattern();
-    },
-    percentPointChange: (value: number) => {
-      percentPoint = value;
-    },
-    baseAnglesChange: (value: string) => {
-      baseAnglesInput = value;
-    },
-    additionalAnglesChange: (value: string) => {
-      additionalAnglesInput = value;
-    },
-    snapFilterChange: (filter: SnapFilter) => {
-      snapFilter = filter;
     },
   };
   let statusInputItems = $derived(
@@ -3761,7 +3771,6 @@
   <Header
     language={locale}
     {fileMenuOpen}
-    {settingsOpen}
     {helpMenuOpen}
     {currentName}
     {isDirty}
@@ -3878,14 +3887,7 @@
     activeLayerId={drawing.activeLayerId}
     {gridEnabled}
     {snapEnabled}
-    {snapModesOpen}
     {zoomPercent}
-    {gridSpacing}
-    {percentPoint}
-    baseAngles={baseAnglesInput}
-    additionalAngles={additionalAnglesInput}
-    {snapTypes}
-    {snapFilter}
     language={locale}
     actions={statusActions}
   />
@@ -3953,17 +3955,27 @@
   />
   <SettingsDialog
     open={settingsOpen}
-    themes={allThemes}
+    themes={BUILT_IN_THEMES}
     {activeThemeId}
-    {customThemes}
     language={locale}
     {fontSize}
-    {themeLabel}
+    {defaultLayerStyle}
+    onDefaultLayerStyleChange={(value) => (defaultLayerStyle = value)}
     onClose={() => (settingsOpen = false)}
-    onThemeChange={(id) => (activeThemeId = id)}
+    onThemeChange={setTheme}
     onLanguageChange={setLanguage}
-    onImportTheme={importThemeFile}
-    onRemoveTheme={removeCustomTheme}
     onFontSizeChange={(value) => (fontSize = value)}
+  />
+  <DrawingSettingsDialog
+    open={drawingSettingsOpen}
+    language={locale}
+    units={drawing.units}
+    precision={drawing.precision}
+    settings={drawingSettings}
+    {snapTypes}
+    onClose={() => (drawingSettingsOpen = false)}
+    onUnitsChange={updateDocumentUnits}
+    onPrecisionChange={updateDocumentPrecision}
+    onSettingsChange={updateDrawingSettings}
   />
 </main>

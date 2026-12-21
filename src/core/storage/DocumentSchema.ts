@@ -1,3 +1,5 @@
+import type { SnapFilter } from '../assistant/SnapTypes';
+
 export type UnitSystem = 'mm' | 'inch';
 export type LineStyle = 'solid' | 'dashed' | 'center' | 'hidden';
 
@@ -6,14 +8,26 @@ export interface Point2D {
   y: number;
 }
 
-export interface LayerData {
-  id: string;
-  name: string;
+export interface LayerStyleData {
   color: string;
   lineWidth: number;
   lineStyle: LineStyle;
+}
+
+export interface LayerData extends LayerStyleData {
+  id: string;
+  name: string;
   visible: boolean;
   locked: boolean;
+}
+
+export interface DrawingSettings {
+  gridSpacing: number;
+  percentPoint: number;
+  snapFilter: SnapFilter;
+  baseAngles: string;
+  additionalAngles: string;
+  defaultLayerStyle: LayerStyleData;
 }
 
 export interface BaseEntityData {
@@ -145,6 +159,7 @@ export interface SnapCadDocument {
   version: 1;
   units: UnitSystem;
   precision: number;
+  drawingSettings?: DrawingSettings;
   activeLayerId: string;
   layers: LayerData[];
   entities: GeometryEntityData[];

@@ -34,9 +34,8 @@ export class DrawingToolMachine {
     return this.points.length;
   }
   get activeAnchor(): Vector2 | undefined {
-    const chained =
-      this.activeTool === 'line' || this.activeTool === 'polyline';
-    const anchor = chained ? this.points.at(-1) : this.points[0];
+    const anchor =
+      this.activeTool === 'polyline' ? this.points.at(-1) : this.points[0];
     return anchor ? { ...anchor } : undefined;
   }
   get inputFields(): readonly string[] {
@@ -72,11 +71,7 @@ export class DrawingToolMachine {
 
   // Removes the last vertex of a chain; returns false when no segment exists to remove.
   removeLastSegment(): boolean {
-    if (
-      (this.activeTool !== 'line' && this.activeTool !== 'polyline') ||
-      this.points.length < 2
-    )
-      return false;
+    if (this.activeTool !== 'polyline' || this.points.length < 2) return false;
     this.points.pop();
     return true;
   }
@@ -102,9 +97,9 @@ export class DrawingToolMachine {
     const required = this.activeTool === 'arc' ? 3 : 2;
     if (this.points.length < required) return null;
     if (this.activeTool === 'line') {
-      // Chains keep their full point history so the last segment can be removed again.
       const start = this.points[this.points.length - 2]!;
       const end = this.points[this.points.length - 1]!;
+      this.cancel();
       return {
         id,
         layerId,
@@ -134,9 +129,8 @@ export class DrawingToolMachine {
       }
       return null;
     }
-    const chained =
-      this.activeTool === 'line' || this.activeTool === 'polyline';
-    const anchor = chained ? this.points.at(-1)! : this.points[0]!;
+    const anchor =
+      this.activeTool === 'polyline' ? this.points.at(-1)! : this.points[0]!;
     let result: GeometryEntityData | null = null;
     if (this.activeTool === 'line' || this.activeTool === 'polyline') {
       const current = {
@@ -243,7 +237,8 @@ export class DrawingToolMachine {
     }
     if (
       result &&
-      (this.activeTool === 'rectangle' ||
+      (this.activeTool === 'line' ||
+        this.activeTool === 'rectangle' ||
         this.activeTool === 'circle' ||
         this.activeTool === 'arc')
     )

@@ -1,44 +1,39 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
-  import type {
-    ResolvedTheme,
-    ThemeDefinition,
-  } from '../core/theme/ThemeDefinition';
+  import type { ResolvedTheme } from '../core/theme/ThemeDefinition';
   import type { FontSizeSetting } from '../adapters/UserPreferences';
+  import type {
+    LayerStyleData,
+    LineStyle,
+  } from '../core/storage/DocumentSchema';
 
   let {
     open,
     themes,
     activeThemeId,
-    customThemes,
     language,
     fontSize,
-    themeLabel,
+    defaultLayerStyle,
     onClose,
     onThemeChange,
     onLanguageChange,
-    onImportTheme,
-    onRemoveTheme,
     onFontSizeChange,
+    onDefaultLayerStyleChange,
   }: {
     open: boolean;
     themes: readonly ResolvedTheme[];
     activeThemeId: string;
-    customThemes: readonly ThemeDefinition[];
     language: Locale;
     fontSize: FontSizeSetting;
-    themeLabel: (theme: ResolvedTheme) => string;
+    defaultLayerStyle: LayerStyleData;
     onClose: () => void;
     onThemeChange: (id: string) => void;
     onLanguageChange: (language: Locale) => void;
-    onImportTheme: (file: File) => void;
-    onRemoveTheme: (id: string) => void;
     onFontSizeChange: (value: FontSizeSetting) => void;
+    onDefaultLayerStyleChange: (value: LayerStyleData) => void;
   } = $props();
 
   let dialog = $state<HTMLDialogElement>();
-  let themeFileInput: HTMLInputElement;
-  let hasCustomThemes = $derived(customThemes.length > 0);
 
   // Reading the language prop keeps translations reactive to locale changes,
   // same pattern as App.svelte's tr().
@@ -72,10 +67,10 @@
   onclose={onClose}
   onclick={onBackdropClick}
 >
-  <div class="settings-dialog-heading">
-    <h2 id="settings-title">{tr('settings.title')}</h2>
+  <div class="keyboard-dialog-heading">
+    <h2 id="settings-title">{tr('settings.applicationTitle')}</h2>
     <button
-      class="settings-dialog-close"
+      class="keyboard-dialog-close"
       aria-label={tr('shortcuts.close')}
       title={tr('shortcuts.close')}
       onclick={() => dialog?.close()}
@@ -114,6 +109,56 @@
   </section>
 
   <section class="settings-section">
+    <h3>{tr('settings.newLayer')}</h3>
+    <label class="settings-row">
+      {tr('layers.color')}
+      <input
+        type="color"
+        value={defaultLayerStyle.color}
+        aria-label={tr('layers.color')}
+        onchange={(event) =>
+          onDefaultLayerStyleChange({
+            ...defaultLayerStyle,
+            color: event.currentTarget.value,
+          })}
+      />
+    </label>
+    <label class="settings-row">
+      {tr('layers.lineWidth')}
+      <input
+        type="number"
+        min="0.1"
+        step="0.1"
+        value={defaultLayerStyle.lineWidth}
+        aria-label={tr('layers.lineWidth')}
+        onchange={(event) =>
+          onDefaultLayerStyleChange({
+            ...defaultLayerStyle,
+            lineWidth: Math.max(0.1, Number(event.currentTarget.value) || 0.1),
+          })}
+      />
+    </label>
+    <label class="settings-row">
+      {tr('layers.lineStyle')}
+      <select
+        value={defaultLayerStyle.lineStyle}
+        aria-label={tr('layers.lineStyle')}
+        onchange={(event) =>
+          onDefaultLayerStyleChange({
+            ...defaultLayerStyle,
+            lineStyle: event.currentTarget.value as LineStyle,
+          })}
+      >
+        {#each ['solid', 'dashed', 'center', 'hidden'] as style}<option
+            value={style}
+          >
+            {tr(`layers.styles.${style}` as TranslationKey)}
+          </option>{/each}
+      </select>
+    </label>
+  </section>
+
+  <section class="settings-section">
     <h3>{tr('settings.appearance')}</h3>
     <label class="settings-row">
       {tr('settings.theme')}
@@ -123,106 +168,9 @@
         onchange={(event) => onThemeChange(event.currentTarget.value)}
       >
         {#each themes as theme (theme.id)}<option value={theme.id}>
-            {themeLabel(theme)}
+            {tr(`theme.${theme.id}` as TranslationKey)}
           </option>{/each}
       </select>
     </label>
-    <div class="settings-row settings-actions">
-      <button onclick={() => themeFileInput.click()}>
-        {tr('settings.importTheme')}
-      </button>
-      <input
-        bind:this={themeFileInput}
-        type="file"
-        accept="application/json,.json"
-        style="display:none"
-        onchange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          event.currentTarget.value = '';
-          if (file) onImportTheme(file);
-        }}
-      />
-    </div>
-    {#if hasCustomThemes}
-      <div class="settings-row settings-custom-themes">
-        <span>{tr('settings.customThemes')}</span>
-        {#each customThemes as theme (theme.id)}
-          <span class="settings-custom-theme">
-            {theme.name}<button
-              aria-label={`${tr('settings.removeTheme')}: ${theme.name}`}
-              title={tr('settings.removeTheme')}
-              onclick={() => onRemoveTheme(theme.id)}
-            >
-              ×
-            </button>
-          </span>
-        {/each}
-      </div>
-    {/if}
   </section>
 </dialog>
-
-<style>
-  .settings-dialog {
-    width: min(560px, calc(100% - 32px));
-  }
-  .settings-dialog::backdrop {
-    background: #05070a99;
-  }
-  .settings-dialog-heading {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 12px;
-  }
-  .settings-dialog-heading h2 {
-    margin: 0;
-  }
-  .settings-dialog-close {
-    width: 32px;
-    height: 32px;
-    font-size: 20px;
-  }
-  .settings-section {
-    display: grid;
-    gap: 10px;
-    margin-bottom: 16px;
-  }
-  .settings-section h3 {
-    margin: 0;
-    color: var(--sl-text-primary);
-  }
-  .settings-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    font-size: var(--sl-font-sm);
-    color: var(--sl-text-primary);
-  }
-  .settings-row select {
-    min-width: 140px;
-  }
-  .settings-actions {
-    justify-content: flex-start;
-  }
-  .settings-actions button {
-    padding: 6px 12px;
-  }
-  .settings-custom-themes {
-    flex-wrap: wrap;
-    justify-content: flex-start;
-  }
-  .settings-custom-theme {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 8px;
-    border: 1px solid var(--sl-border-strong);
-    border-radius: 6px;
-    background: var(--sl-surface);
-  }
-  .settings-custom-theme button {
-    font-size: var(--sl-font-lg);
-  }
-</style>

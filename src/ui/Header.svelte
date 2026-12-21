@@ -4,7 +4,8 @@
 
   type HeaderActions = {
     toggleFileMenu: () => void;
-    toggleSettings: () => void;
+    openApplicationSettings: () => void;
+    openDrawingSettings: () => void;
     toggleHelp: () => void;
     newDrawing: () => void;
     openDrawing: () => void;
@@ -21,7 +22,6 @@
   let {
     language,
     fileMenuOpen,
-    settingsOpen,
     helpMenuOpen,
     currentName,
     isDirty,
@@ -34,7 +34,6 @@
   }: {
     language: Locale;
     fileMenuOpen: boolean;
-    settingsOpen: boolean;
     helpMenuOpen: boolean;
     currentName: string | undefined;
     isDirty: boolean;
@@ -123,7 +122,10 @@
       aria-expanded={fileMenuOpen}
       onclick={actions.toggleFileMenu}
     >
-      <ToolIcon name="fileMenu" /><span class="menu-chevron" aria-hidden="true">
+      <ToolIcon name="fileMenu" /><span>{tr('menu.file')}</span><span
+        class="menu-chevron"
+        aria-hidden="true"
+      >
         ⌄
       </span>
     </button>
@@ -139,6 +141,15 @@
         </button>
         <button role="menuitem" onclick={actions.openDrawing}>
           <ToolIcon name="openFile" /><span>{tr('menu.open')}</span>
+        </button>
+        <span class="file-menu-divider"></span>
+        <button role="menuitem" onclick={actions.openApplicationSettings}>
+          <ToolIcon name="settings" /><span>
+            {tr('menu.applicationSettings')}
+          </span>
+        </button>
+        <button role="menuitem" onclick={actions.openDrawingSettings}>
+          <ToolIcon name="fileMenu" /><span>{tr('menu.drawingSettings')}</span>
         </button>
         <span class="file-menu-divider"></span>
         <button role="menuitem" onclick={() => actions.saveDrawing(false)}>
@@ -158,15 +169,6 @@
         </button>
       </div>{/if}
   </div>
-  <button
-    class={{ 'menu-trigger': true, open: settingsOpen }}
-    aria-label={tr('settings.title')}
-    title={tr('settings.title')}
-    aria-expanded={settingsOpen}
-    onclick={actions.toggleSettings}
-  >
-    <ToolIcon name="settings" />
-  </button>
   <div class="help-menu-wrap">
     <button
       class={{ 'menu-trigger': true, open: helpMenuOpen }}
@@ -175,7 +177,10 @@
       aria-expanded={helpMenuOpen}
       onclick={actions.toggleHelp}
     >
-      <ToolIcon name="help" /><span class="menu-chevron" aria-hidden="true">
+      <ToolIcon name="help" /><span>{tr('menu.help')}</span><span
+        class="menu-chevron"
+        aria-hidden="true"
+      >
         ⌄
       </span>
     </button>

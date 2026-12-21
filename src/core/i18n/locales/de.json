@@ -131,6 +131,7 @@
   },
   "layers": {
     "title": "Layer",
+    "select": "Layerauswahl",
     "add": "Neuer Layer",
     "rename": "Layer umbenennen",
     "renameHint": "Doppelklicken zum Umbenennen",
@@ -156,6 +157,8 @@
   },
   "menu": {
     "file": "Datei",
+    "applicationSettings": "Anwendungseinstellungen...",
+    "drawingSettings": "Zeichnungseinstellungen...",
     "help": "Hilfe",
     "keyboardShortcuts": "Tastaturbelegung",
     "new": "Neu",
@@ -179,8 +182,7 @@
   },
   "status": {
     "grid": "Raster",
-    "snap": "Fang",
-    "snapSettings": "Fangmodi"
+    "snap": "Fang"
   },
   "theme": {
     "selector": "Design",
@@ -192,22 +194,28 @@
     "oneDark": "One Dark",
     "githubLight": "GitHub Light",
     "solarizedLight": "Solarized Light",
-    "oneLight": "One Light",
-    "invalid": "Ungültige Design-Datei."
+    "oneLight": "One Light"
   },
   "settings": {
     "title": "Einstellungen",
+    "applicationTitle": "Anwendungseinstellungen",
     "general": "Allgemein",
+    "newLayer": "Neue Layer",
     "appearance": "Darstellung",
     "language": "Sprache",
     "fontSize": "Schriftgröße",
     "fontSizeCompact": "Kompakt",
     "fontSizeStandard": "Standard",
     "fontSizeLarge": "Groß",
-    "theme": "Design",
-    "importTheme": "Design importieren...",
-    "removeTheme": "Entfernen",
-    "customThemes": "Eigene Designs"
+    "theme": "Design"
+  },
+  "drawingSettings": {
+    "title": "Zeichnungseinstellungen",
+    "units": "Einheiten",
+    "precision": "Präzision",
+    "gridAndSnap": "Raster und Fang",
+    "snapFilter": "Fangtypen",
+    "defaultLayer": "Standard für neue Layer"
   },
   "hatch": {
     "title": "Schraffur",

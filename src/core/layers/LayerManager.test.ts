@@ -60,6 +60,21 @@ describe('default layers and document helpers', () => {
     );
   });
 
+  it('normalizes drawing settings and preserves partial snap filters', () => {
+    const document = createEmptyDocument(names, {
+      gridSpacing: 5,
+      snapFilter: { endpoint: false },
+    });
+    expect(document.drawingSettings).toMatchObject({
+      gridSpacing: 5,
+      percentPoint: 50,
+      baseAngles: '0;90',
+      additionalAngles: '45;-45',
+      snapFilter: { endpoint: false, grid: true },
+      defaultLayerStyle: { color: '#e2e8f0', lineWidth: 1 },
+    });
+  });
+
   it('routes dimensions to the dimensions layer and falls back to the active layer', () => {
     const document = createEmptyDocument(names);
     expect(dimensionLayerId(document.layers, GEOMETRY_LAYER_ID)).toBe(

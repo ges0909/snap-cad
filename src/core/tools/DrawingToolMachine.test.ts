@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DrawingToolMachine } from './DrawingToolMachine';
 
 describe('DrawingToolMachine', () => {
-  it('creates chained line entities from successive clicks', () => {
+  it('creates independent line entities from successive clicks', () => {
     const machine = new DrawingToolMachine();
     expect(machine.click({ x: 1, y: 2 }, 'layer-0', 'line-1')).toBeNull();
     expect(machine.click({ x: 4, y: 6 }, 'layer-0', 'line-1')).toEqual({
@@ -12,13 +12,14 @@ describe('DrawingToolMachine', () => {
       start: { x: 1, y: 2 },
       end: { x: 4, y: 6 },
     });
-    expect(machine.isActive).toBe(true);
-    expect(machine.click({ x: 8, y: 6 }, 'layer-0', 'line-2')).toEqual({
+    expect(machine.isActive).toBe(false);
+    expect(machine.click({ x: 8, y: 6 }, 'layer-0', 'line-2')).toBeNull();
+    expect(machine.click({ x: 12, y: 6 }, 'layer-0', 'line-2')).toEqual({
       id: 'line-2',
       layerId: 'layer-0',
       type: 'line',
-      start: { x: 4, y: 6 },
-      end: { x: 8, y: 6 },
+      start: { x: 8, y: 6 },
+      end: { x: 12, y: 6 },
     });
   });
 
@@ -42,6 +43,7 @@ describe('DrawingToolMachine', () => {
     expect(
       machine.commitExact({ length: 10, angle: 0 }, 'layer-0', 'line-1'),
     ).toMatchObject({ end: { x: 10, y: 0 } });
+    expect(machine.isActive).toBe(false);
   });
 
   it('commits exact circle diameter and supports three point arcs', () => {
@@ -87,11 +89,12 @@ describe('DrawingToolMachine', () => {
     });
   });
 
-  it('removes the last segment of a chain and keeps the history', () => {
+  it('removes the last segment of a polyline chain and keeps the history', () => {
     const machine = new DrawingToolMachine();
-    machine.click({ x: 0, y: 0 }, 'layer-0', 'l1');
-    machine.click({ x: 10, y: 0 }, 'layer-0', 'l1');
-    machine.click({ x: 10, y: 10 }, 'layer-0', 'l2');
+    machine.setTool('polyline');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'p1');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'p1');
+    machine.click({ x: 10, y: 10 }, 'layer-0', 'p1');
     expect(machine.pointCount).toBe(3);
     expect(machine.removeLastSegment()).toBe(true);
     expect(machine.getPoints()).toEqual([
@@ -103,14 +106,13 @@ describe('DrawingToolMachine', () => {
     expect(machine.removeLastSegment()).toBe(false);
   });
 
-  it('previews the next chained segment from the last point', () => {
+  it('previews a single line from the first point', () => {
     const machine = new DrawingToolMachine();
     machine.click({ x: 0, y: 0 }, 'layer-0', 'l1');
-    machine.click({ x: 10, y: 0 }, 'layer-0', 'l1');
     machine.updateCursor({ x: 10, y: 10 });
     expect(machine.preview('layer-0')).toMatchObject({
       type: 'line',
-      start: { x: 10, y: 0 },
+      start: { x: 0, y: 0 },
       end: { x: 10, y: 10 },
     });
   });

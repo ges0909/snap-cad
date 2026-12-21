@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { resolveThemeById } from '../core/theme/ThemeDefinition';
 import {
   loadUserPreferences,
   saveUserPreferences,
@@ -23,17 +22,15 @@ function stubLocalStorage() {
 }
 
 describe('UserPreferences', () => {
-  it('round-trips theme, custom themes and language', () => {
+  it('round-trips theme and language', () => {
     stubLocalStorage();
     saveUserPreferences({
       themeId: 'nord',
       language: 'de',
-      customThemes: [{ id: 'solar', name: 'Solar' }],
     });
     expect(loadUserPreferences()).toEqual({
       themeId: 'nord',
       language: 'de',
-      customThemes: [{ id: 'solar', name: 'Solar' }],
     });
   });
 
@@ -44,19 +41,13 @@ describe('UserPreferences', () => {
     expect(loadUserPreferences()).toEqual({});
   });
 
-  it('drops invalid values and filters invalid custom themes', () => {
+  it('drops invalid theme and language values', () => {
     stubLocalStorage();
     store.set(
       'snapcad.preferences',
-      JSON.stringify({
-        themeId: 42,
-        language: 'fr',
-        customThemes: [{ id: 'ok', name: 'Ok' }, { id: 7 }, null],
-      }),
+      JSON.stringify({ themeId: 42, language: 'fr' }),
     );
-    expect(loadUserPreferences()).toEqual({
-      customThemes: [{ id: 'ok', name: 'Ok' }],
-    });
+    expect(loadUserPreferences()).toEqual({});
   });
 
   it('round-trips grid, snap and angle settings', () => {
@@ -93,43 +84,28 @@ describe('UserPreferences', () => {
     expect(loadUserPreferences()).toEqual({ snapFilter: { grid: false } });
   });
 
-  it('drops custom themes whose tokens would crash theme resolution', () => {
+  it('round-trips default layer styles and drops invalid values', () => {
     stubLocalStorage();
-    store.set(
-      'snapcad.preferences',
-      JSON.stringify({
-        customThemes: [
-          { id: 'ok', name: 'Ok', tokens: { accent: '#ffffff' } },
-          { id: 'tokensString', name: 'Bad', tokens: 'not-an-object' },
-          { id: 'tokensArray', name: 'Bad', tokens: ['#ffffff'] },
-          { id: 'tokensNull', name: 'Bad', tokens: null },
-          { id: 'tokenValueNumber', name: 'Bad', tokens: { accent: 42 } },
-          { id: 'tokenValueNull', name: 'Bad', tokens: { accent: null } },
-          { id: '   ', name: 'Blank id' },
-          { id: 'blankName', name: '' },
-        ],
-      }),
-    );
-    expect(loadUserPreferences()).toEqual({
-      customThemes: [{ id: 'ok', name: 'Ok', tokens: { accent: '#ffffff' } }],
-    });
-  });
+    const preferences: UserPreferences = {
+      defaultLayerStyle: {
+        color: '#123456',
+        lineWidth: 0.8,
+        lineStyle: 'dashed',
+      },
+    };
+    saveUserPreferences(preferences);
+    expect(loadUserPreferences()).toEqual(preferences);
 
-  it('loads only custom themes that resolve without throwing', () => {
-    stubLocalStorage();
     store.set(
       'snapcad.preferences',
       JSON.stringify({
-        customThemes: [
-          { id: 'ok', name: 'Ok', tokens: { accent: '#ffffff' } },
-          { id: 'broken', name: 'Broken', tokens: { accent: 42 } },
-        ],
+        defaultLayerStyle: {
+          color: 'red',
+          lineWidth: -1,
+          lineStyle: 'bogus',
+        },
       }),
     );
-    const { customThemes = [] } = loadUserPreferences();
-    expect(customThemes).toHaveLength(1);
-    for (const theme of customThemes) {
-      expect(() => resolveThemeById(theme.id, customThemes)).not.toThrow();
-    }
+    expect(loadUserPreferences()).toEqual({});
   });
 });

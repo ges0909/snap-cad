@@ -131,6 +131,7 @@
   },
   "layers": {
     "title": "Layers",
+    "select": "Layer selection",
     "add": "New Layer",
     "rename": "Rename layer",
     "renameHint": "Double-click to rename",
@@ -156,6 +157,8 @@
   },
   "menu": {
     "file": "File",
+    "applicationSettings": "Application settings...",
+    "drawingSettings": "Drawing settings...",
     "help": "Help",
     "keyboardShortcuts": "Keyboard shortcuts",
     "new": "New",
@@ -179,8 +182,7 @@
   },
   "status": {
     "grid": "Grid",
-    "snap": "Snap",
-    "snapSettings": "Snap modes"
+    "snap": "Snap"
   },
   "theme": {
     "selector": "Theme",
@@ -192,22 +194,28 @@
     "oneDark": "One Dark",
     "githubLight": "GitHub Light",
     "solarizedLight": "Solarized Light",
-    "oneLight": "One Light",
-    "invalid": "Invalid theme file."
+    "oneLight": "One Light"
   },
   "settings": {
     "title": "Settings",
+    "applicationTitle": "Application settings",
     "general": "General",
+    "newLayer": "New layers",
     "appearance": "Appearance",
     "language": "Language",
     "fontSize": "Font size",
     "fontSizeCompact": "Compact",
     "fontSizeStandard": "Standard",
     "fontSizeLarge": "Large",
-    "theme": "Theme",
-    "importTheme": "Import theme...",
-    "removeTheme": "Remove",
-    "customThemes": "Custom themes"
+    "theme": "Theme"
+  },
+  "drawingSettings": {
+    "title": "Drawing settings",
+    "units": "Units",
+    "precision": "Precision",
+    "gridAndSnap": "Grid and snapping",
+    "snapFilter": "Snap types",
+    "defaultLayer": "Default for new layers"
   },
   "hatch": {
     "title": "Crosshatch",

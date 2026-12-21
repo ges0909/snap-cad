@@ -92,6 +92,40 @@ describe('document serialization', () => {
     expect(parseDocument(serializeDocument(document))).toEqual(document);
   });
 
+  it('round trips drawing settings and rejects invalid values', () => {
+    const document: SnapCadDocument = {
+      ...sample,
+      drawingSettings: {
+        gridSpacing: 5,
+        percentPoint: 25,
+        snapFilter: { endpoint: false, grid: false },
+        baseAngles: '0;45;90',
+        additionalAngles: '30;-30',
+        defaultLayerStyle: {
+          color: '#abcdef',
+          lineWidth: 0.8,
+          lineStyle: 'dashed',
+        },
+      },
+    };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+    expect(() =>
+      serializeDocument({
+        ...document,
+        drawingSettings: { ...document.drawingSettings!, gridSpacing: -1 },
+      }),
+    ).toThrow('invalid drawing settings');
+    expect(() =>
+      serializeDocument({
+        ...document,
+        drawingSettings: {
+          ...document.drawingSettings!,
+          snapFilter: { bogus: true },
+        },
+      } as unknown as SnapCadDocument),
+    ).toThrow('invalid snap filter');
+  });
+
   it('round trips hatch entities', () => {
     const document: SnapCadDocument = {
       ...sample,

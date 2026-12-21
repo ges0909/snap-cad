@@ -1,12 +1,54 @@
-import type { LayerData, SnapCadDocument } from '../storage/DocumentSchema';
+import type { SnapFilter } from '../assistant/SnapTypes';
+import type {
+  DrawingSettings,
+  LayerData,
+  LayerStyleData,
+  SnapCadDocument,
+} from '../storage/DocumentSchema';
+
+export const DEFAULT_LAYER_STYLE: LayerStyleData = {
+  color: '#e2e8f0',
+  lineWidth: 1,
+  lineStyle: 'solid',
+};
+
+export const DEFAULT_SNAP_FILTER: SnapFilter = {
+  intersection: true,
+  endpoint: true,
+  vertex: true,
+  midpoint: true,
+  center: true,
+  quadrant: true,
+  perpendicular: true,
+  tangent: true,
+  align: true,
+  on: true,
+  percent: true,
+  origin: true,
+  grid: true,
+};
+
+export function normalizeDrawingSettings(
+  settings: Partial<DrawingSettings> = {},
+): DrawingSettings {
+  return {
+    gridSpacing: settings.gridSpacing ?? 10,
+    percentPoint: settings.percentPoint ?? 50,
+    snapFilter: { ...DEFAULT_SNAP_FILTER, ...settings.snapFilter },
+    baseAngles: settings.baseAngles ?? '0;90',
+    additionalAngles: settings.additionalAngles ?? '45;-45',
+    defaultLayerStyle: {
+      ...DEFAULT_LAYER_STYLE,
+      ...settings.defaultLayerStyle,
+    },
+  };
+}
 
 export function createDefaultLayer(id = 'layer-0'): LayerData {
   return {
     id,
     name: 'Layer 0',
-    color: '#e2e8f0',
-    lineWidth: 1,
-    lineStyle: 'solid',
+    ...DEFAULT_LAYER_STYLE,
     visible: true,
     locked: false,
   };
@@ -97,15 +139,19 @@ export function createDefaultLayers(names: {
   ];
 }
 
-export function createEmptyDocument(names: {
-  geometry: string;
-  dimensions: string;
-}): SnapCadDocument {
+export function createEmptyDocument(
+  names: {
+    geometry: string;
+    dimensions: string;
+  },
+  drawingSettings: Partial<DrawingSettings> = {},
+): SnapCadDocument {
   return {
     format: 'snapcad',
     version: 1,
     units: 'mm',
     precision: 2,
+    drawingSettings: normalizeDrawingSettings(drawingSettings),
     activeLayerId: GEOMETRY_LAYER_ID,
     layers: createDefaultLayers(names),
     entities: [],
