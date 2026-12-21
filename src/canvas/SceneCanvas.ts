@@ -22,6 +22,7 @@ import {
 } from '../core/theme/ThemeDefinition';
 import { ViewportCamera } from './ViewportCamera';
 
+import { drawTerminators } from './dimensionTerminator';
 function lineDash(style: LineStyle, scale: number): number[] {
   return style === 'dashed'
     ? [8 * scale, 5 * scale]
@@ -548,21 +549,8 @@ export class SceneCanvas {
     }
     context.stroke();
 
-    const arrowSegment =
-      geometry.segments.length >= 3 ? geometry.segments.at(-1) : undefined;
-    if (arrowSegment) {
-      for (const endpoint of arrowSegment) {
-        const screen = toScreen(endpoint);
-        context.save();
-        context.translate(screen.x, screen.y);
-        context.rotate(Math.PI / 4);
-        context.beginPath();
-        context.moveTo(-4, 0);
-        context.lineTo(4, 0);
-        context.stroke();
-        context.restore();
-      }
-    }
+    context.setLineDash([]);
+    drawTerminators(context, geometry.terminators, toScreen);
     const text = toScreen(geometry.textPosition);
     context.font = '12px Inter, ui-sans-serif, system-ui, sans-serif';
     const width = context.measureText(geometry.text).width;

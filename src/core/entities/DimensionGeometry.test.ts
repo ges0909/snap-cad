@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import type { SnapResult } from '../assistant/SnapTypes';
+import type {
+  GeometryEntityData,
+  SnapCadDocument,
+} from '../storage/DocumentSchema';
 import {
   alignedOffsetDistance,
   buildActiveDimension,
@@ -8,11 +13,6 @@ import {
   resolveAnchor,
   resolveDimension,
 } from './DimensionGeometry';
-import type {
-  GeometryEntityData,
-  SnapCadDocument,
-} from '../storage/DocumentSchema';
-import type { SnapResult } from '../assistant/SnapTypes';
 
 const document: SnapCadDocument = {
   format: 'snapcad',
@@ -144,6 +144,65 @@ describe('associative dimensions', () => {
       { x: 3, y: 5 },
       { x: 7, y: 5 },
     ]);
+  });
+
+  it('places end marks on the dimension line ends of every dimension kind', () => {
+    const anchor = (
+      anchorType: 'endpoint_start' | 'endpoint_end',
+      fallbackPoint: { x: number; y: number },
+    ) => ({ entityId: 'line-a', anchorType, fallbackPoint });
+    const linear = resolveDimension(
+      {
+        id: 'linear',
+        layerId: 'layer-0',
+        type: 'dimension_linear',
+        orientation: 'horizontal',
+        offsetDistance: 3,
+        anchor1: anchor('endpoint_start', { x: 0, y: 0 }),
+        anchor2: anchor('endpoint_end', { x: 3, y: 4 }),
+      },
+      document,
+    );
+    expect(linear.terminators).toEqual([
+      { point: { x: 0, y: 3 }, direction: { x: 1, y: 0 } },
+      { point: { x: 3, y: 3 }, direction: { x: 1, y: 0 } },
+    ]);
+
+    const radial = {
+      id: 'radial',
+      layerId: 'layer-0',
+      type: 'dimension_radial' as const,
+      mode: 'diameter' as const,
+      targetEntityId: 'circle',
+      leaderAngle: 0,
+      leaderLength: 4,
+    };
+    expect(
+      resolveDimension(radial, document).terminators.map((t) => t.point),
+    ).toEqual([
+      { x: 7, y: 5 },
+      { x: 3, y: 5 },
+    ]);
+    expect(
+      resolveDimension({ ...radial, mode: 'radius' }, document).terminators,
+    ).toEqual([{ point: { x: 7, y: 5 }, direction: { x: 1, y: 0 } }]);
+
+    const angular = resolveDimension(
+      {
+        id: 'angle',
+        layerId: 'layer-0',
+        type: 'dimension_angular',
+        line1EntityId: 'line-b',
+        line2EntityId: 'line-a',
+        arcRadius: 2,
+      },
+      document,
+    );
+    expect(angular.terminators).toHaveLength(2);
+    expect(
+      resolveDimension({ ...radial, targetEntityId: 'missing' }, document)
+        .terminators,
+    ).toEqual([]);
   });
 
   it('calculates the enclosed angle of two lines', () => {

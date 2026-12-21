@@ -15,6 +15,7 @@ import {
 } from '../core/theme/ThemeDefinition';
 import type { ViewportCamera } from './ViewportCamera';
 
+import { drawTerminators } from './dimensionTerminator';
 interface ScreenSegment {
   start: { x: number; y: number };
   end: { x: number; y: number };
@@ -412,6 +413,8 @@ export class OverlayCanvas {
       );
     }
     context.stroke();
+    context.setLineDash([]);
+    drawTerminators(context, geometry.terminators, toScreen);
     const text = toScreen(geometry.textPosition);
     context.globalAlpha = 1;
     context.font = '12px Inter, ui-sans-serif, system-ui, sans-serif';

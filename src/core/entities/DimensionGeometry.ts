@@ -21,9 +21,16 @@ import {
 import type { SnapResult } from '../assistant/SnapTypes';
 import { dimensionLayerId } from '../layers/LayerManager';
 
+/** End mark on a dimension line: its position and the unit direction of the line it terminates. */
+export interface DimensionTerminator {
+  point: Vector2;
+  direction: Vector2;
+}
+
 export interface DimensionGeometry {
   dimensionId: string;
   segments: Array<[Vector2, Vector2]>;
+  terminators: DimensionTerminator[];
   arc?: {
     center: Vector2;
     radius: number;
@@ -195,6 +202,7 @@ export function resolveDimension(
         [extensionStart(second, offsetB), extensionEnd(second, offsetB)],
         [offsetA, offsetB],
       ],
+      terminators: lineTerminators(offsetA, offsetB),
       text: withTolerances(
         dimensionText(
           dimension.textOverride,
@@ -224,6 +232,7 @@ export function resolveDimension(
         [extensionStart(second, offsetB), extensionEnd(second, offsetB)],
         [offsetA, offsetB],
       ],
+      terminators: lineTerminators(offsetA, offsetB),
       text: withTolerances(
         dimensionText(
           dimension.textOverride,
@@ -244,6 +253,7 @@ export function resolveDimension(
       return {
         dimensionId: dimension.id,
         segments: [],
+        terminators: [],
         text: dimensionText(dimension.textOverride, ''),
         textPosition: { x: 0, y: 0 },
       };
@@ -265,8 +275,18 @@ export function resolveDimension(
         ? `R${radius.toFixed(document.precision)}`
         : `Ø${(radius * 2).toFixed(document.precision)}`;
     const isDiameter = dimension.mode === 'diameter';
+    const leaderDirection = fromAngle(dimension.leaderAngle, 1);
     return {
       dimensionId: dimension.id,
+      terminators: isDiameter
+        ? [
+            { point: circlePoint, direction: leaderDirection },
+            {
+              point: { x: center.x - radial.x, y: center.y - radial.y },
+              direction: leaderDirection,
+            },
+          ]
+        : [{ point: circlePoint, direction: leaderDirection }],
       segments: isDiameter
         ? [
             [circlePoint, leaderEnd],
@@ -297,6 +317,7 @@ export function resolveDimension(
     return {
       dimensionId: dimension.id,
       segments: [],
+      terminators: [],
       text: dimensionText(dimension.textOverride, '0°'),
       textPosition: { x: 0, y: 0 },
     };
@@ -326,6 +347,10 @@ export function resolveDimension(
   return {
     dimensionId: dimension.id,
     segments: [],
+    terminators: [startAngle, endAngle].map((arcAngle) => ({
+      point: pointAt(center, dimension.arcRadius, arcAngle),
+      direction: fromAngle(arcAngle + Math.PI / 2, 1),
+    })),
     arc: { center, radius: dimension.arcRadius, startAngle, endAngle },
     text: withTolerances(
       dimensionText(
@@ -337,6 +362,15 @@ export function resolveDimension(
     ),
     textPosition,
   };
+}
+
+function lineTerminators(a: Vector2, b: Vector2): DimensionTerminator[] {
+  const direction =
+    length(subtract(b, a)) > 0 ? normalize(subtract(b, a)) : { x: 1, y: 0 };
+  return [
+    { point: a, direction },
+    { point: b, direction },
+  ];
 }
 
 function midpoint(a: Point2D, b: Point2D): Vector2 {
