@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import {
     createDefaultLayer,
     createEmptyDocument,
@@ -15,7 +15,10 @@
     getHatchPattern,
     HATCH_PATTERNS,
   } from '../core/entities/hatch';
-  import { computeSelectedGroup } from '../core/entities/selection';
+  import {
+    computeSelectedGroup,
+    selectedLayerId,
+  } from '../core/entities/selection';
   import { mergeImportedDocument } from '../core/storage/importMerge';
   import type { HatchEntityData } from '../core/storage/DocumentSchema';
   import type {
@@ -583,7 +586,7 @@
     if (commit && name && name !== layer.name) updateLayer(layer.id, { name });
     editingLayerId = null;
   }
-  function setActiveLayer(id: string) {
+  function setActiveLayer(id: string, markDirty = true) {
     const target = drawing.layers.find((layer) => layer.id === id);
     if (
       id === drawing.activeLayerId ||
@@ -595,9 +598,10 @@
     // View state only: the canvas neither renders nor indexes by active layer,
     // so serializing the document or re-rendering would just cause lag.
     // No undo entry by design (recordChange serializes the whole document).
-    // Still mark dirty so closing without saving warns about the lost layer.
+    // Manual changes mark dirty so closing without saving warns about the lost
+    // layer; selection-driven changes stay view-only.
     drawing.activeLayerId = id;
-    isDirty = true;
+    if (markDirty) isDirty = true;
   }
   function addLayer() {
     const id = createId();
@@ -2221,6 +2225,19 @@
     const preferences = preferencesSnapshot();
     const timer = setTimeout(() => saveUserPreferences(preferences), 300);
     return () => clearTimeout(timer);
+  });
+
+  // Selecting objects activates their layer when the selection unambiguously
+  // belongs to one layer. untrack keeps manual layer changes from being
+  // reverted while the same selection remains active.
+  $effect(() => {
+    const layerId = selectedLayerId(
+      drawing.entities,
+      drawing.dimensions,
+      selectedEntityIds,
+      selectedDimensionIds,
+    );
+    if (layerId) untrack(() => setActiveLayer(layerId, false));
   });
 
   function setTheme(id: string) {

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { GeometryEntityData } from '../storage/DocumentSchema';
-import { computeSelectedGroup } from './selection';
+import type {
+  DimensionEntityData,
+  GeometryEntityData,
+} from '../storage/DocumentSchema';
+import { computeSelectedGroup, selectedLayerId } from './selection';
 
 function line(id: string, groupId?: string): GeometryEntityData {
   return {
@@ -38,5 +41,44 @@ describe('computeSelectedGroup', () => {
   it('returns false for unknown ids', () => {
     const entities = [line('a', 'g1')];
     expect(computeSelectedGroup(entities, ['a', 'missing'])).toBe(false);
+  });
+});
+
+function lineOnLayer(id: string, layerId: string): GeometryEntityData {
+  return { ...line(id), layerId };
+}
+
+function radialDimension(id: string, layerId: string): DimensionEntityData {
+  return {
+    id,
+    type: 'dimension_radial',
+    layerId,
+    mode: 'radius',
+    targetEntityId: 'a',
+    leaderAngle: 0,
+    leaderLength: 1,
+  };
+}
+
+describe('selectedLayerId', () => {
+  it('returns the layer of a single selected entity', () => {
+    const entities = [lineOnLayer('a', 'layer-1'), lineOnLayer('b', 'layer-2')];
+    expect(selectedLayerId(entities, [], ['a'], [])).toBe('layer-1');
+  });
+
+  it('returns the shared layer for a same-layer multi-selection', () => {
+    const entities = [lineOnLayer('a', 'layer-1'), lineOnLayer('b', 'layer-1')];
+    expect(selectedLayerId(entities, [], ['a', 'b'], [])).toBe('layer-1');
+  });
+
+  it('returns undefined for mixed layers or an empty selection', () => {
+    const entities = [lineOnLayer('a', 'layer-1'), lineOnLayer('b', 'layer-2')];
+    expect(selectedLayerId(entities, [], ['a', 'b'], [])).toBeUndefined();
+    expect(selectedLayerId(entities, [], [], [])).toBeUndefined();
+  });
+
+  it('includes selected dimensions', () => {
+    const dimensions = [radialDimension('d', 'layer-2')];
+    expect(selectedLayerId([], dimensions, [], ['d'])).toBe('layer-2');
   });
 });
