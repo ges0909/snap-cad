@@ -325,4 +325,49 @@ describe('SnapEngine', () => {
       })?.type,
     ).toBe('tangent');
   });
+
+  it('finds intersections among many segments and ignores crossing lines outside the segments', () => {
+    const engine = new SnapEngine();
+    const onlyIntersections = {
+      endpoint: false,
+      vertex: false,
+      midpoint: false,
+      center: false,
+      quadrant: false,
+      perpendicular: false,
+      tangent: false,
+      align: false,
+      on: false,
+      percent: false,
+      origin: false,
+      grid: false,
+    } as const;
+    // A vertical line crossing a grid of horizontal lines.
+    const horizontals = Array.from({ length: 20 }, (_, index) =>
+      line(`h-${index}`, { x: -10, y: index * 10 }, { x: 10, y: index * 10 }),
+    );
+    const vertical = line('v', { x: 0, y: -10 }, { x: 0, y: 200 });
+    const hit = engine.solve(
+      { x: 0, y: 50 },
+      [vertical, ...horizontals],
+      1,
+      0,
+      { filter: onlyIntersections, showConstructionLines: false },
+    );
+    expect(hit?.type).toBe('intersection');
+    expect(hit?.point).toEqual({ x: 0, y: 50 });
+
+    // The lines cross at (2, 0), but both finite segments end before that.
+    const disjoint = engine.solve(
+      { x: 2, y: 0 },
+      [
+        line('a', { x: 0, y: 0 }, { x: 1, y: 0 }),
+        line('b', { x: 2, y: -1 }, { x: 2, y: 1 }),
+      ],
+      1,
+      0,
+      { filter: onlyIntersections, showConstructionLines: false },
+    );
+    expect(disjoint).toBeNull();
+  });
 });

@@ -1,4 +1,13 @@
 import type { SnapCadDocument } from './DocumentSchema';
+import { EPSILON } from '../math/Vector2';
+
+const TWO_PI = 2 * Math.PI;
+
+/** True when two angles coincide modulo 2π, i.e. an arc between them would have zero sweep. */
+export function anglesCoincide(startAngle: number, endAngle: number): boolean {
+  const sweep = (((endAngle - startAngle) % TWO_PI) + TWO_PI) % TWO_PI;
+  return sweep <= EPSILON || TWO_PI - sweep <= EPSILON;
+}
 
 export function serializeDocument(document: SnapCadDocument): string {
   validateDocument(document);
@@ -112,6 +121,7 @@ export function validateDocument(
         Number.isFinite(value.startAngle) &&
         typeof value.endAngle === 'number' &&
         Number.isFinite(value.endAngle) &&
+        !anglesCoincide(value.startAngle, value.endAngle) &&
         (value.counterClockwise === undefined ||
           typeof value.counterClockwise === 'boolean');
     else if (value.type === 'rectangle')

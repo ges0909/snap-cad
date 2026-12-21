@@ -201,4 +201,45 @@ describe('DrawingToolMachine', () => {
       counterClockwise: false,
     });
   });
+
+  it('clamps arc sweeps of a full circle or more instead of an invisible arc', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('arc');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-1');
+    machine.updateCursor({ x: 10, y: 0 });
+    const arc = machine.commitExact(
+      { radius: 10, angle: 360 },
+      'layer-0',
+      'arc-1',
+    );
+    expect(arc).toMatchObject({ type: 'arc', startAngle: 0 });
+    if (arc?.type !== 'arc') throw new Error('expected arc');
+    const sweep = arc.endAngle - arc.startAngle;
+    // Clamped just below a full circle so endAngle never coincides with startAngle.
+    expect(sweep).toBeLessThan(2 * Math.PI);
+    expect(sweep).toBeGreaterThan(2 * Math.PI - 0.001);
+
+    machine.setTool('arc');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-2');
+    machine.updateCursor({ x: 10, y: 0 });
+    const wrapped = machine.commitExact(
+      { radius: 10, angle: 720 },
+      'layer-0',
+      'arc-2',
+    );
+    if (wrapped?.type !== 'arc') throw new Error('expected arc');
+    expect(wrapped.endAngle - wrapped.startAngle).toBeLessThan(2 * Math.PI);
+
+    machine.setTool('arc');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-3');
+    machine.updateCursor({ x: 10, y: 0 });
+    const negative = machine.commitExact(
+      { radius: 10, angle: -360 },
+      'layer-0',
+      'arc-3',
+    );
+    if (negative?.type !== 'arc') throw new Error('expected arc');
+    expect(negative.counterClockwise).toBe(false);
+    expect(negative.startAngle - negative.endAngle).toBeLessThan(2 * Math.PI);
+  });
 });

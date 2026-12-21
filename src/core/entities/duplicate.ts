@@ -6,6 +6,7 @@ import type {
 } from '../storage/DocumentSchema';
 import {
   add,
+  dot,
   EPSILON,
   normalize,
   rotate,
@@ -108,12 +109,20 @@ export function offsetEntity(
           if (normal) normals.push(normal);
         }
         if (normals.length === 0) return vertex;
+        // Miter join: offset along the averaged normal, lengthened by
+        // 1/cos(half angle) so the adjacent offset segments still meet
+        // exactly at the corner instead of under-offsetting it.
         const average = scale(
           normals.reduce(add, { x: 0, y: 0 }),
           1 / normals.length,
         );
-        // shortcut: no miter-length correction, just the normalized average normal
-        return add(point(vertex), scale(normalize(average), distance));
+        const miter = normalize(average);
+        const cosHalfAngle = dot(miter, normals[0]!);
+        // Nearly reversed segments (cos ≈ 0) have no well-defined miter:
+        // fall back to the uncorrected offset distance.
+        const offset =
+          cosHalfAngle <= EPSILON ? distance : distance / cosHalfAngle;
+        return add(point(vertex), scale(miter, offset));
       }),
     };
   }
@@ -144,7 +153,15 @@ export function linearDuplicateEntities(
   stepY: number,
   createId: () => string,
 ): GeometryEntityData[] {
-  if (countX <= 0 || countY <= 0) return [];
+  if (
+    !Number.isInteger(countX) ||
+    !Number.isInteger(countY) ||
+    countX < 1 ||
+    countY < 1 ||
+    !Number.isFinite(stepX) ||
+    !Number.isFinite(stepY)
+  )
+    return [];
   const copies: GeometryEntityData[] = [];
   for (let i = 0; i < countX; i++) {
     for (let j = 0; j < countY; j++) {
@@ -223,7 +240,12 @@ export function polarDuplicateEntities(
   rotateObjects: boolean,
   createId: () => string,
 ): GeometryEntityData[] {
-  if (count <= 1) return [];
+  if (
+    !Number.isInteger(count) ||
+    count <= 1 ||
+    !Number.isFinite(totalAngleRadians)
+  )
+    return [];
   const copies: GeometryEntityData[] = [];
   for (let i = 1; i < count; i++) {
     const theta = (i * totalAngleRadians) / (count - 1);

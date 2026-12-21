@@ -13,6 +13,9 @@ export interface ExactInput {
   diameter?: number;
 }
 const toPoint = (value: Vector2): Point2D => ({ x: value.x, y: value.y });
+// Largest arc sweep: a full circle (2π) would make endAngle coincide with
+// startAngle and render an invisible entity, so clamp just below it.
+const MAX_ARC_SWEEP = 2 * Math.PI - 1e-6;
 
 export class DrawingToolMachine {
   private activeTool: DrawingTool = 'line';
@@ -213,7 +216,10 @@ export class DrawingToolMachine {
         this.cursor.x - anchor.x,
       );
       const requested = input.angle ?? 90;
-      const sweep = (Math.abs(requested) * Math.PI) / 180;
+      const sweep = Math.min(
+        (Math.abs(requested) * Math.PI) / 180,
+        MAX_ARC_SWEEP,
+      );
       // A negative angle flips the direction instead of sweeping the complementary arc.
       const counterClockwise =
         requested < 0 ? !this.counterClockwise : this.counterClockwise;

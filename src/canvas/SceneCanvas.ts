@@ -158,10 +158,10 @@ export class SceneCanvas {
     }
     if (bounds.length === 0) return;
     this.camera.fitBounds({
-      minX: Math.min(...bounds.map((bound) => bound.minX)),
-      minY: Math.min(...bounds.map((bound) => bound.minY)),
-      maxX: Math.max(...bounds.map((bound) => bound.maxX)),
-      maxY: Math.max(...bounds.map((bound) => bound.maxY)),
+      minX: bounds.reduce((min, b) => Math.min(min, b.minX), Infinity),
+      minY: bounds.reduce((min, b) => Math.min(min, b.minY), Infinity),
+      maxX: bounds.reduce((max, b) => Math.max(max, b.maxX), -Infinity),
+      maxY: bounds.reduce((max, b) => Math.max(max, b.maxY), -Infinity),
     });
     this.render();
   }
@@ -334,8 +334,13 @@ export class SceneCanvas {
       0.7,
       (entity.lineWidth ?? layer.lineWidth) * this.camera.scale,
     );
+    const dashScale = this.camera.scale;
     context.setLineDash(
-      style === 'dashed' ? [8, 5] : style === 'center' ? [12, 4, 2, 4] : [],
+      style === 'dashed'
+        ? [8 * dashScale, 5 * dashScale]
+        : style === 'center'
+          ? [12 * dashScale, 4 * dashScale, 2 * dashScale, 4 * dashScale]
+          : [],
     );
     context.beginPath();
 

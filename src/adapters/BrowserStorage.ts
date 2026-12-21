@@ -10,8 +10,15 @@ interface BrowserFileHandle {
   createWritable(): Promise<{
     write(data: string): Promise<void>;
     close(): Promise<void>;
+    abort(): Promise<void>;
   }>;
   getFile(): Promise<File>;
+  queryPermission?(
+    descriptor: { mode: 'read' | 'readwrite' },
+  ): Promise<PermissionState>;
+  requestPermission?(
+    descriptor: { mode: 'read' | 'readwrite' },
+  ): Promise<PermissionState>;
 }
 
 type FilePickerWindow = Window & {
@@ -59,7 +66,9 @@ export class BrowserStorage implements FileStorageProvider {
 
       let settled = false;
       let windowBlurred = false;
+      let watchdog: ReturnType<typeof setTimeout> | undefined;
       const cleanup = () => {
+        if (watchdog !== undefined) clearTimeout(watchdog);
         input.remove();
         window.removeEventListener('blur', onWindowBlur);
         window.removeEventListener('focus', onWindowFocus);
@@ -96,9 +105,11 @@ export class BrowserStorage implements FileStorageProvider {
       };
       const onWindowFocus = () => {
         if (!windowBlurred) return;
+        // Give the browser a moment to populate input.files after the
+        // picker closes; onchange may fire right after focus.
         setTimeout(() => {
           if (!input.files?.length) finish(null);
-        }, 0);
+        }, 100);
       };
 
       document.body.appendChild(input);
@@ -109,6 +120,9 @@ export class BrowserStorage implements FileStorageProvider {
         window.addEventListener('focus', onWindowFocus);
       }
       input.click();
+      // Watchdog: if neither onchange nor blur/focus fires (edge-case
+      // browsers), resolve after a long timeout instead of hanging forever.
+      watchdog = setTimeout(() => finish(null), 300_000);
     });
   }
 
@@ -125,8 +139,24 @@ export class BrowserStorage implements FileStorageProvider {
         ? existingPath
         : defaultName);
     if (existingPath && existing) {
-      await writeHandle(existing, content);
-      return { path: existingPath, name: existing.name, confirmed: true };
+      try {
+        await writeHandle(existing, content);
+        return { path: existingPath, name: existing.name, confirmed: true };
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'NotAllowedError') {
+          // Permission may have been revoked; try to re-request, else fall
+          // through to the picker.
+          const granted =
+            (await existing.requestPermission?.({ mode: 'readwrite' })) ===
+            'granted';
+          if (granted) {
+            await writeHandle(existing, content);
+            return { path: existingPath, name: existing.name, confirmed: true };
+          }
+        } else {
+          throw error;
+        }
+      }
     }
 
     const picker = window as FilePickerWindow;
@@ -159,13 +189,18 @@ export class BrowserStorage implements FileStorageProvider {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setTimeout(() => URL.revokeObjectURL(url), 30_000);
     return { name: suggestedName, confirmed: false };
   }
 
   private rememberHandle(handle: BrowserFileHandle): string {
     const path = `browser:${++this.nextHandleId}`;
     this.handles.set(path, handle);
+    // FIFO eviction: Map preserves insertion order, first key is oldest.
+    if (this.handles.size > 50) {
+      const oldest = this.handles.keys().next().value;
+      if (oldest !== undefined) this.handles.delete(oldest);
+    }
     return path;
   }
 }
@@ -188,8 +223,13 @@ async function writeHandle(
   content: string,
 ): Promise<void> {
   const writable = await handle.createWritable();
-  await writable.write(content);
-  await writable.close();
+  try {
+    await writable.write(content);
+    await writable.close();
+  } catch (error) {
+    await writable.abort().catch(() => {});
+    throw error;
+  }
 }
 
 function isAbort(error: unknown): boolean {

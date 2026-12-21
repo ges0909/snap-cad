@@ -50,6 +50,46 @@
     void language;
     return t(key);
   }
+
+  let fileMenuEl = $state<HTMLDivElement>();
+  let helpMenuEl = $state<HTMLDivElement>();
+
+  // Move focus to the first item when a menu opens.
+  $effect(() => {
+    if (fileMenuOpen)
+      fileMenuEl
+        ?.querySelector<HTMLButtonElement>('button[role="menuitem"]')
+        ?.focus();
+  });
+  $effect(() => {
+    if (helpMenuOpen)
+      helpMenuEl
+        ?.querySelector<HTMLButtonElement>('button[role="menuitem"]')
+        ?.focus();
+  });
+
+  function onMenuKeydown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    // Keep App's window keydown (selection nudge) from also firing.
+    event.preventDefault();
+    event.stopPropagation();
+    const items = [
+      ...(
+        event.currentTarget as HTMLElement
+      ).querySelectorAll<HTMLButtonElement>(
+        'button[role="menuitem"]:not(:disabled)',
+      ),
+    ];
+    if (!items.length) return;
+    const current = items.indexOf(
+      globalThis.document.activeElement as HTMLButtonElement,
+    );
+    const next =
+      event.key === 'ArrowDown'
+        ? (current + 1) % items.length
+        : (current - 1 + items.length) % items.length;
+    items[next]?.focus();
+  }
 </script>
 
 <header class="topbar">
@@ -68,7 +108,13 @@
         ⌄
       </span>
     </button>
-    {#if fileMenuOpen}<div class="file-menu" role="menu" tabindex="-1">
+    {#if fileMenuOpen}<div
+        bind:this={fileMenuEl}
+        class="file-menu"
+        role="menu"
+        tabindex="-1"
+        onkeydown={onMenuKeydown}
+      >
         <button role="menuitem" onclick={actions.newDrawing}>
           <ToolIcon name="newFile" /><span>{tr('menu.new')}</span>
         </button>
@@ -114,14 +160,20 @@
         ⌄
       </span>
     </button>
-    {#if helpMenuOpen}<div class="help-menu" role="menu" tabindex="-1">
+    {#if helpMenuOpen}<div
+        bind:this={helpMenuEl}
+        class="help-menu"
+        role="menu"
+        tabindex="-1"
+        onkeydown={onMenuKeydown}
+      >
         <button role="menuitem" onclick={actions.openKeyboardShortcuts}>
           <span>{tr('menu.keyboardShortcuts')}</span>
         </button>
       </div>{/if}
   </div>
   <div class="drawing-name">
-    {currentName ?? tr('app.untitled')}
+    <span class="drawing-name-text">{currentName ?? tr('app.untitled')}</span>
     <span class={{ 'saved-dot': true, unsaved: isDirty }}></span>
   </div>
   <div class="top-actions">

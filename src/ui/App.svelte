@@ -362,6 +362,12 @@
   let maskColors = $state<Record<string, boolean>>({});
   let selectionMaskActive = $state(false);
   let resetPointerInteraction: (() => void) | undefined;
+  // toolMachine is not reactive; mirror its pointCount into state so the
+  // drawing hint re-evaluates whenever a point is added or removed.
+  let toolPointCount = $state(0);
+  function syncToolPointCount() {
+    toolPointCount = toolMachine.pointCount;
+  }
 
   function syncHistoryButtons() {
     canUndo = undoStack.length > 0;
@@ -413,6 +419,7 @@
     scene.setSelectionFilter(null);
     cachedSnapSource = null;
     toolMachine.cancel();
+    syncToolPointCount();
     if (isTransformTool(activeTool)) activeTool = 'select';
   }
   function replaceDrawing(next: SnapCadDocument, resetHistory = false) {
@@ -436,6 +443,7 @@
     scene.setDocument(drawing);
     scene.clearSelection();
     resetTransientInteractionState();
+    resetPointerInteraction?.();
     overlay.clear();
     assistant.reset();
     isDirty = serializeDocument(drawing) !== savedContent;
@@ -630,6 +638,7 @@
     if (['line', 'polyline', 'rectangle', 'circle', 'arc'].includes(tool))
       toolMachine.setTool(tool as DrawingTool);
     toolMachine.cancel();
+    syncToolPointCount();
     if (scene && overlay)
       overlay.drawAssistant(
         scene.camera,
@@ -1109,7 +1118,7 @@
   }
 
   function drawingHintKey(): TranslationKey {
-    const count = toolMachine.pointCount;
+    const count = toolPointCount;
     if (activeTool === 'line' || activeTool === 'polyline')
       return count === 0 ? 'hints.lineStart' : 'hints.lineNext';
     if (activeTool === 'rectangle')
@@ -1756,6 +1765,7 @@
       drawing.activeLayerId,
       createId(),
     );
+    syncToolPointCount();
     finishEntity(entity);
     operationActive = toolMachine.isActive;
     hudValues = {};
@@ -1793,6 +1803,7 @@
 
   function endChain() {
     toolMachine.cancel();
+    syncToolPointCount();
     operationActive = false;
     chainEntityIds = [];
     hudValues = {};
@@ -1801,6 +1812,7 @@
   // Esc removes only the last segment of the current line/polyline chain.
   function removeLastChainSegment() {
     if (!toolMachine.removeLastSegment()) return;
+    syncToolPointCount();
     recordChange();
     if (activeTool === 'polyline') {
       const id = chainEntityIds[0];
@@ -1875,8 +1887,8 @@
     try {
       const result = await storage.saveFile(
         serializeDocument(drawing),
-        currentName ?? 'untitled.snap',
-        [{ name: 'SnapCAD Drawing', extensions: ['snap'] }],
+        currentName ?? tr('files.untitledSnap'),
+        [{ name: tr('files.snapDrawing'), extensions: ['snap'] }],
         saveAs ? undefined : currentPath,
       );
       if (result) {
@@ -1901,7 +1913,7 @@
   async function openDrawing() {
     try {
       const result = await storage.openFile([
-        { name: 'SnapCAD Drawing', extensions: ['snap', 'json'] },
+        { name: tr('files.snapDrawing'), extensions: ['snap', 'json'] },
       ]);
       if (!result) return;
       const opened = parseDocument(result.content);
@@ -1924,7 +1936,7 @@
   async function importDrawingDxf() {
     try {
       const result = await storage.openFile([
-        { name: 'DXF drawing', extensions: ['dxf'] },
+        { name: tr('files.dxfDrawing'), extensions: ['dxf'] },
       ]);
       if (!result) return;
       const imported = importDxf(result.content);
@@ -1947,10 +1959,17 @@
 
   async function exportDrawingDxf() {
     try {
-      const result = await storage.saveFile(exportDxf(drawing), 'drawing.dxf', [
-        { name: 'DXF drawing', extensions: ['dxf'] },
-      ]);
-      if (result?.confirmed) setStatusMessage(tr('statusMessage.exported'));
+      let dxfWarning = false;
+      const result = await storage.saveFile(
+        exportDxf(drawing, () => {
+          dxfWarning = true;
+        }),
+        tr('files.drawingDxf'),
+        [{ name: tr('files.dxfDrawing'), extensions: ['dxf'] }],
+      );
+      if (dxfWarning) setStatusMessage(tr('statusMessage.dxfExportIncomplete'));
+      else if (result?.confirmed)
+        setStatusMessage(tr('statusMessage.exported'));
       else if (result) setStatusMessage(tr('statusMessage.downloadStarted'));
     } catch {
       setStatusMessage(tr('statusMessage.fileError'));
@@ -2031,8 +2050,9 @@
   $effect(() => {
     applyTheme(activeTheme);
   });
+  // Debounced: text inputs (construction angles) fire on every keystroke.
   $effect(() => {
-    saveUserPreferences({
+    const preferences = {
       themeId: activeThemeId,
       customThemes,
       language: locale,
@@ -2044,7 +2064,9 @@
       snapFilter,
       baseAngles: baseAnglesInput,
       additionalAngles: additionalAnglesInput,
-    });
+    };
+    const timer = setTimeout(() => saveUserPreferences(preferences), 300);
+    return () => clearTimeout(timer);
   });
 
   function themeLabel(theme: ResolvedTheme): string {
@@ -2176,12 +2198,15 @@
     } | null = null;
 
     resetPointerInteraction = () => {
-      if (
-        activePointer !== null &&
-        sceneElement.hasPointerCapture(activePointer)
-      )
-        sceneElement.releasePointerCapture(activePointer);
+      // Clear activePointer first so a synchronously fired lostpointercapture
+      // (caused by the release below) cannot re-enter this reset.
+      const releasedPointer = activePointer;
       activePointer = null;
+      if (
+        releasedPointer !== null &&
+        sceneElement.hasPointerCapture(releasedPointer)
+      )
+        sceneElement.releasePointerCapture(releasedPointer);
       lastPointerDown = null;
       lastPointerEvent = null;
       lastX = 0;
@@ -2349,6 +2374,7 @@
         drawing.activeLayerId,
         createId(),
       );
+      syncToolPointCount();
       operationActive = toolMachine.isActive;
       hudValues = {};
       if (entity) finishEntity(entity);
@@ -3053,6 +3079,22 @@
       selectDragCandidate = false;
       selectDragMoving = false;
     };
+    // Interrupted drags (pointercancel/lostpointercapture) must not hang:
+    // keep already-applied geometry, record history, drop pending transforms.
+    const pointerCancel = (event: PointerEvent) => {
+      if (activePointer !== event.pointerId) return;
+      if (gripDrag && serializeDocument(drawing) !== gripDrag.originalContent)
+        recordChangeWithContent(gripDrag.originalContent);
+      if (
+        pointsDrag &&
+        serializeDocument(drawing) !== pointsDrag.originalContent
+      )
+        recordChangeWithContent(pointsDrag.originalContent);
+      gripDrag = null;
+      pointsDrag = null;
+      if (transformBasePoint) clearTransformState();
+      resetPointerInteraction?.();
+    };
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       const bounds = sceneElement.getBoundingClientRect();
@@ -3357,7 +3399,9 @@
         }
         return;
       }
-      if (event.key === 'Escape') {
+      // Not while typing in HUD/dialog inputs: Escape must not cancel the
+      // running operation or clear the selection from a text field.
+      if (!textEntry && event.key === 'Escape') {
         event.preventDefault();
         if (
           fileMenuOpen ||
@@ -3511,6 +3555,8 @@
     sceneElement.addEventListener('pointerdown', pointerDown);
     sceneElement.addEventListener('pointermove', pointerMove);
     sceneElement.addEventListener('pointerup', pointerUp);
+    sceneElement.addEventListener('pointercancel', pointerCancel);
+    sceneElement.addEventListener('lostpointercapture', pointerCancel);
     sceneElement.addEventListener('contextmenu', showCanvasContextMenu);
     sceneElement.addEventListener('wheel', wheel, { passive: false });
     window.addEventListener('keydown', keyDown);
@@ -3541,6 +3587,8 @@
       sceneElement.removeEventListener('pointerdown', pointerDown);
       sceneElement.removeEventListener('pointermove', pointerMove);
       sceneElement.removeEventListener('pointerup', pointerUp);
+      sceneElement.removeEventListener('pointercancel', pointerCancel);
+      sceneElement.removeEventListener('lostpointercapture', pointerCancel);
       sceneElement.removeEventListener('contextmenu', showCanvasContextMenu);
       sceneElement.removeEventListener('wheel', wheel);
       window.removeEventListener('keydown', keyDown);

@@ -9,6 +9,7 @@ import {
   angle,
   circleIntersections,
   distance,
+  EPSILON,
   fromAngle,
   lengthSquared,
   lineCircleIntersections,
@@ -515,8 +516,47 @@ export class SnapEngine {
     circles: CircleGeometry[],
     push: (type: SnapType, p: Vector2, ids?: string[]) => void,
   ): void {
+    // Pair tests are quadratic in the (capped) segment/circle counts, so
+    // bounding boxes prune disjoint pairs before the expensive math. Boxes
+    // are padded conservatively so pruning never skips a pair that the
+    // intersection routines could still report within their tolerances.
+    const boxes = segments.map((segment) => {
+      const minX = Math.min(segment.start.x, segment.end.x);
+      const maxX = Math.max(segment.start.x, segment.end.x);
+      const minY = Math.min(segment.start.y, segment.end.y);
+      const maxY = Math.max(segment.start.y, segment.end.y);
+      const magnitude = Math.max(
+        1,
+        Math.abs(minX),
+        Math.abs(maxX),
+        Math.abs(minY),
+        Math.abs(maxY),
+      );
+      // Covers the segmentIntersection within-tolerance (16·Number.EPSILON·magnitude)
+      // and the segmentCircleIntersections parameter tolerance (EPSILON·length).
+      const pad = Math.max(
+        EPSILON,
+        32 * Number.EPSILON * magnitude,
+        EPSILON * distance(segment.start, segment.end),
+      );
+      return {
+        minX: minX - pad,
+        maxX: maxX + pad,
+        minY: minY - pad,
+        maxY: maxY + pad,
+      };
+    });
     for (let i = 0; i < segments.length; i++) {
       for (let j = i + 1; j < segments.length; j++) {
+        const boxA = boxes[i]!,
+          boxB = boxes[j]!;
+        if (
+          boxA.maxX < boxB.minX ||
+          boxB.maxX < boxA.minX ||
+          boxA.maxY < boxB.minY ||
+          boxB.maxY < boxA.minY
+        )
+          continue;
         const a = segments[i]!,
           b = segments[j]!;
         const hit = segmentIntersection(a.start, a.end, b.start, b.end);
@@ -524,8 +564,22 @@ export class SnapEngine {
           push('intersection', hit, [a.entityId, b.entityId].sort());
       }
     }
-    for (const segment of segments)
+    for (let i = 0; i < segments.length; i++) {
+      const segment = segments[i]!;
+      const box = boxes[i]!;
       for (const circle of circles) {
+        // Quick reject: circle center further than its radius from the box.
+        const dx = Math.max(
+          box.minX - circle.center.x,
+          0,
+          circle.center.x - box.maxX,
+        );
+        const dy = Math.max(
+          box.minY - circle.center.y,
+          0,
+          circle.center.y - box.maxY,
+        );
+        if (dx * dx + dy * dy > circle.radius * circle.radius) continue;
         for (const hit of segmentCircleIntersections(
           segment.start,
           segment.end,
@@ -541,6 +595,7 @@ export class SnapEngine {
             );
         }
       }
+    }
     for (let i = 0; i < circles.length; i++)
       for (let j = i + 1; j < circles.length; j++) {
         const a = circles[i]!,

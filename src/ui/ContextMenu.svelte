@@ -84,14 +84,48 @@
     void language;
     return t(key);
   }
+
+  let menuEl = $state<HTMLDivElement>();
+
+  // Move focus into the menu when it opens (component is recreated per open).
+  $effect(() => {
+    menuEl
+      ?.querySelector<HTMLButtonElement>(
+        'button[role="menuitem"]:not(:disabled)',
+      )
+      ?.focus();
+  });
+
+  function onMenuKeydown(event: KeyboardEvent) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    // Keep App's window keydown (selection nudge) from also firing.
+    event.preventDefault();
+    event.stopPropagation();
+    const items = [
+      ...(menuEl?.querySelectorAll<HTMLButtonElement>(
+        'button[role="menuitem"]:not(:disabled)',
+      ) ?? []),
+    ];
+    if (!items.length) return;
+    const current = items.indexOf(
+      globalThis.document.activeElement as HTMLButtonElement,
+    );
+    const next =
+      event.key === 'ArrowDown'
+        ? (current + 1) % items.length
+        : (current - 1 + items.length) % items.length;
+    items[next]?.focus();
+  }
 </script>
 
 <div
+  bind:this={menuEl}
   class="canvas-context-menu"
   role="menu"
   tabindex="-1"
   style={`left:${menu.x}px;top:${menu.y}px`}
   onpointerdown={(event) => event.stopPropagation()}
+  onkeydown={onMenuKeydown}
 >
   <button role="menuitem" onclick={() => actions.chooseTool('select')}>
     <ToolIcon name="select" /><span>{tr('tools.select')}</span>

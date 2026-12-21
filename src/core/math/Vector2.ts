@@ -93,11 +93,29 @@ export function segmentIntersection(
 ): Vector2 | null {
   const point = lineIntersection(a1, a2, b1, b2);
   if (!point) return null;
-  const within = (p: Vector2, start: Vector2, end: Vector2) =>
-    p.x >= Math.min(start.x, end.x) - EPSILON &&
-    p.x <= Math.max(start.x, end.x) + EPSILON &&
-    p.y >= Math.min(start.y, end.y) - EPSILON &&
-    p.y <= Math.max(start.y, end.y) + EPSILON;
+  // The tolerance grows with the coordinate magnitude: at large coordinates
+  // the computed intersection point can deviate by more than the absolute
+  // EPSILON (float rounding at that scale), which would discard valid
+  // intersections near segment endpoints. Below ~3e5 the absolute EPSILON
+  // dominates and behavior is unchanged.
+  const within = (p: Vector2, start: Vector2, end: Vector2) => {
+    const magnitude = Math.max(
+      1,
+      Math.abs(start.x),
+      Math.abs(start.y),
+      Math.abs(end.x),
+      Math.abs(end.y),
+      Math.abs(p.x),
+      Math.abs(p.y),
+    );
+    const tolerance = Math.max(EPSILON, 16 * Number.EPSILON * magnitude);
+    return (
+      p.x >= Math.min(start.x, end.x) - tolerance &&
+      p.x <= Math.max(start.x, end.x) + tolerance &&
+      p.y >= Math.min(start.y, end.y) - tolerance &&
+      p.y <= Math.max(start.y, end.y) + tolerance
+    );
+  };
   return within(point, a1, a2) && within(point, b1, b2) ? point : null;
 }
 

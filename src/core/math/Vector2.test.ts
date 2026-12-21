@@ -48,6 +48,33 @@ describe('Vector2 geometry', () => {
     ).toBeNull();
   });
 
+  it('keeps valid intersections near endpoints at large coordinates', () => {
+    // Regression: long segments (~5e7) at large coordinates (~1e9) make the
+    // computed point deviate by more than the absolute EPSILON through float
+    // rounding, which used to discard this valid intersection (verified with
+    // exact rational arithmetic: the true crossing lies inside both segments).
+    const hit = segmentIntersection(
+      { x: 1000000723.7179991, y: 1000000796.0757982 },
+      { x: 953116137.0915607, y: 971766349.3506472 },
+      { x: 983418462.9790969, y: 990484284.0846871 },
+      { x: 953256585.0111593, y: 971850928.7313968 },
+    );
+    expect(hit).not.toBeNull();
+    expect(hit!.x).toBeCloseTo(953256585.0111594, 3);
+    expect(hit!.y).toBeCloseTo(971850928.7313969, 3);
+  });
+
+  it('still rejects disjoint segments at large coordinates', () => {
+    expect(
+      segmentIntersection(
+        { x: 1e9, y: 1e9 },
+        { x: 1e9 + 10, y: 1e9 + 10 },
+        { x: 1e9 + 20, y: 1e9 - 5 },
+        { x: 1e9 + 20, y: 1e9 + 5 },
+      ),
+    ).toBeNull();
+  });
+
   it('handles tangent and secant circle intersections', () => {
     expect(
       circleIntersections({ x: 0, y: 0 }, 1, { x: 2, y: 0 }, 1),

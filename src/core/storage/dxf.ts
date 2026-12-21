@@ -12,7 +12,7 @@ import {
   resolveAnchor,
   resolveDimension,
 } from '../entities/DimensionGeometry';
-import { validateDocument } from './serialization';
+import { validateDocument, anglesCoincide } from './serialization';
 
 interface Pair {
   code: number;
@@ -48,7 +48,10 @@ function fromDxfLineStyle(value: string): LayerData['lineStyle'] {
         : 'solid';
 }
 
-export function exportDxf(document: SnapCadDocument): string {
+export function exportDxf(
+  document: SnapCadDocument,
+  onWarning?: (message: string) => void,
+): string {
   const lines: string[] = [
     '0',
     'SECTION',
@@ -92,6 +95,10 @@ export function exportDxf(document: SnapCadDocument): string {
     if (trueColor !== null) lines.push('42', String(trueColor));
   }
   lines.push('0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES');
+  if (document.hatches && document.hatches.length > 0)
+    onWarning?.(
+      `DXF export skips ${document.hatches.length} hatch(es): hatches are not supported by the DXF exporter.`,
+    );
   for (const entity of document.entities) {
     const layer =
       document.layers.find((candidate) => candidate.id === entity.layerId)
@@ -175,8 +182,12 @@ export function exportDxf(document: SnapCadDocument): string {
     if (
       dimension.type !== 'dimension_linear' &&
       dimension.type !== 'dimension_aligned'
-    )
+    ) {
+      onWarning?.(
+        `DXF export skips dimension ${dimension.id} (${dimension.type}): only linear and aligned dimensions are supported.`,
+      );
       continue;
+    }
     const first = resolveAnchor(dimension.anchor1, document.entities);
     const second = resolveAnchor(dimension.anchor2, document.entities);
     const geometry = resolveDimension(dimension, document);
@@ -283,9 +294,10 @@ export function importDxf(contents: string): SnapCadDocument {
     }
     const entityId = id('dxf', entities.length + 1);
     if (type === 'DIMENSION') {
-      requireGroups(group, [70, 13, 23, 14, 24, 10, 20]);
+      requireGroups(group, [70]);
       const dimensionType = number(70) & 7;
       if (dimensionType === 0 || dimensionType === 1) {
+        requireGroups(group, [13, 23, 14, 24, 10, 20]);
         const first = { x: number(13), y: number(23) },
           second = { x: number(14), y: number(24) };
         const textPoint = { x: number(10), y: number(20) };
@@ -333,6 +345,7 @@ export function importDxf(contents: string): SnapCadDocument {
           });
         }
       }
+      // Angular/radial dimensions (types 2/3) are unsupported and skipped.
       continue;
     }
     if (type === 'LINE') {
@@ -355,14 +368,19 @@ export function importDxf(contents: string): SnapCadDocument {
       });
     } else if (type === 'ARC') {
       requireGroups(group, [10, 20, 40, 50, 51]);
+      const startAngle = (number(50) * Math.PI) / 180;
+      const endAngle = (number(51) * Math.PI) / 180;
+      // A zero-sweep arc (startAngle == endAngle mod 2π) is degenerate: skip it
+      // instead of aborting the whole import via document validation.
+      if (anglesCoincide(startAngle, endAngle)) continue;
       entities.push({
         id: entityId,
         type: 'arc',
         layerId: layer.id,
         center: { x: number(10), y: number(20) },
         radius: number(40),
-        startAngle: (number(50) * Math.PI) / 180,
-        endAngle: (number(51) * Math.PI) / 180,
+        startAngle,
+        endAngle,
         counterClockwise: true,
       });
     } else {

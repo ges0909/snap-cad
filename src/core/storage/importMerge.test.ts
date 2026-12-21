@@ -233,4 +233,88 @@ describe('mergeImportedDocument', () => {
       expect(dim.line2EntityId).toBe(result.entities[1].id);
     }
   });
+
+  it('remaps group ids so imported groups cannot collide with target groups', () => {
+    const target = makeDocument({
+      entities: [
+        {
+          id: 'target-line',
+          type: 'line',
+          layerId: 'target-layer',
+          start: { x: 0, y: 0 },
+          end: { x: 1, y: 1 },
+          groupId: 'g1',
+        },
+      ],
+    });
+    const imported = makeDocument({
+      layers: [
+        {
+          id: 'imported-layer',
+          name: 'Imported',
+          color: '#654321',
+          lineWidth: 1,
+          lineStyle: 'solid',
+          visible: true,
+          locked: false,
+        },
+      ],
+      entities: [
+        {
+          id: 'line-1',
+          type: 'line',
+          layerId: 'imported-layer',
+          start: { x: 5, y: 5 },
+          end: { x: 6, y: 6 },
+          groupId: 'g1', // collides with the target group id
+        },
+        {
+          id: 'line-2',
+          type: 'line',
+          layerId: 'imported-layer',
+          start: { x: 7, y: 7 },
+          end: { x: 8, y: 8 },
+          groupId: 'g1',
+        },
+        {
+          id: 'line-3',
+          type: 'line',
+          layerId: 'imported-layer',
+          start: { x: 9, y: 9 },
+          end: { x: 10, y: 10 },
+        },
+      ],
+      dimensions: [
+        {
+          id: 'dim-1',
+          type: 'dimension_linear',
+          layerId: 'imported-layer',
+          orientation: 'horizontal',
+          groupId: 'g1',
+          anchor1: {
+            entityId: 'line-1',
+            anchorType: 'endpoint_start',
+            fallbackPoint: { x: 5, y: 5 },
+          },
+          anchor2: {
+            entityId: 'line-2',
+            anchorType: 'endpoint_end',
+            fallbackPoint: { x: 8, y: 8 },
+          },
+          offsetDistance: 1,
+        },
+      ],
+    });
+
+    const result = mergeImportedDocument(target, imported, makeIdFactory());
+
+    const [first, second, ungrouped] = result.entities;
+    // Entities sharing an imported group stay together under one fresh id...
+    expect(first!.groupId).toBe(second!.groupId);
+    // ...but that id must not collide with the target's group 'g1'.
+    expect(first!.groupId).not.toBe('g1');
+    expect(ungrouped!.groupId).toBeUndefined();
+    // Dimensions of the same imported group get the same remapped id.
+    expect(result.dimensions[0]!.groupId).toBe(first!.groupId);
+  });
 });

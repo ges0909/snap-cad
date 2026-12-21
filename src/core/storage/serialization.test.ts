@@ -130,6 +130,29 @@ describe('document serialization', () => {
       serializeDocument(malformed as unknown as SnapCadDocument),
     ).toThrow('invalid geometry');
   });
+
+  it('rejects arcs whose start and end angles coincide (zero sweep)', () => {
+    const degenerate = (endAngle: number) =>
+      serializeDocument({
+        ...sample,
+        entities: [
+          {
+            id: 'arc',
+            type: 'arc',
+            layerId: 'layer-0',
+            center: { x: 0, y: 0 },
+            radius: 1,
+            startAngle: 0,
+            endAngle,
+          },
+        ],
+      } as unknown as SnapCadDocument);
+    expect(() => degenerate(0)).toThrow('invalid geometry');
+    expect(() => degenerate(2 * Math.PI)).toThrow('invalid geometry');
+    expect(() => degenerate(-2 * Math.PI)).toThrow('invalid geometry');
+    // A nearly full circle is a valid, visible arc.
+    expect(() => degenerate(2 * Math.PI - 0.001)).not.toThrow();
+  });
 });
 
 describe('ASCII DXF interchange', () => {

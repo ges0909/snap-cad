@@ -270,7 +270,7 @@ describe('BrowserStorage', () => {
     // Focus fires first; the deferred check must see the chosen file.
     blurHandler?.();
     focusHandler?.();
-    vi.runOnlyPendingTimers();
+    vi.advanceTimersByTime(100);
     input.onchange?.(new Event('change'));
     expect(await openedPromise).toMatchObject({
       name: 'import.dxf',

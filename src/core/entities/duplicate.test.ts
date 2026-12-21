@@ -186,7 +186,7 @@ describe('offsetEntity', () => {
     ).toBeNull();
   });
 
-  it('offsets polyline vertices by the normalized average of adjacent segment normals', () => {
+  it('offsets polyline vertices with a miter join so offset segments meet at the corner', () => {
     const result = offsetEntity(
       polyline(
         [
@@ -201,9 +201,27 @@ describe('offsetEntity', () => {
     expect(result?.type).toBe('polyline');
     if (result?.type !== 'polyline') return;
     expect(result.vertices[0]).toEqual({ x: 0, y: 1 });
-    expect(result.vertices[1]!.x).toBeCloseTo(10 - Math.SQRT1_2);
-    expect(result.vertices[1]!.y).toBeCloseTo(Math.SQRT1_2);
+    // Miter at the 90° corner: the offset segments y=1 and x=9 meet at (9, 1).
+    expect(result.vertices[1]!.x).toBeCloseTo(9, 10);
+    expect(result.vertices[1]!.y).toBeCloseTo(1, 10);
     expect(result.vertices[2]).toEqual({ x: 9, y: 10 });
+  });
+
+  it('does not distort straight polyline runs when applying the miter correction', () => {
+    const result = offsetEntity(
+      polyline(
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 20, y: 0 },
+        ],
+        false,
+      ),
+      2,
+    );
+    if (result?.type !== 'polyline') throw new Error('expected polyline');
+    expect(result.vertices[1]!.x).toBeCloseTo(10, 10);
+    expect(result.vertices[1]!.y).toBeCloseTo(2, 10);
   });
 
   it('skips zero-length segments when averaging and leaves unverifiable vertices unchanged', () => {
@@ -300,6 +318,31 @@ describe('linearDuplicateEntities', () => {
         createId,
       ),
     ).toEqual([]);
+  });
+
+  it('returns an empty array for non-integer or non-finite counts and steps', () => {
+    const entities = [line({ x: 0, y: 0 }, { x: 1, y: 1 })];
+    const invalid: Array<[number, number, number, number]> = [
+      [2.5, 1, 10, 10],
+      [1, 2.5, 10, 10],
+      [Number.NaN, 1, 10, 10],
+      [Number.POSITIVE_INFINITY, 1, 10, 10],
+      [2, Number.NEGATIVE_INFINITY, 10, 10],
+      [2, 1, Number.NaN, 10],
+      [2, 1, 10, Number.POSITIVE_INFINITY],
+    ];
+    for (const [countX, countY, stepX, stepY] of invalid) {
+      expect(
+        linearDuplicateEntities(
+          entities,
+          countX,
+          countY,
+          stepX,
+          stepY,
+          createId,
+        ),
+      ).toEqual([]);
+    }
   });
 });
 
@@ -502,5 +545,37 @@ describe('polarDuplicateEntities', () => {
     expect(
       polarDuplicateEntities(entities, center, 0, Math.PI, true, createId),
     ).toEqual([]);
+  });
+});
+
+describe('polarDuplicateEntities validation', () => {
+  const center = { x: 0, y: 0 };
+  const createId = () => 'copy-x';
+
+  it.each([Number.POSITIVE_INFINITY, Number.NaN, 2.5])(
+    'returns no copies for invalid count %s',
+    (count) => {
+      const copies = polarDuplicateEntities(
+        [line({ x: 10, y: 0 }, { x: 12, y: 0 })],
+        center,
+        count,
+        Math.PI,
+        true,
+        createId,
+      );
+      expect(copies).toHaveLength(0);
+    },
+  );
+
+  it('returns no copies for non-finite total angle', () => {
+    const copies = polarDuplicateEntities(
+      [line({ x: 10, y: 0 }, { x: 12, y: 0 })],
+      center,
+      3,
+      Number.POSITIVE_INFINITY,
+      true,
+      createId,
+    );
+    expect(copies).toHaveLength(0);
   });
 });

@@ -121,10 +121,16 @@ export function loadUserPreferences(): UserPreferences {
   }
 }
 
-export function saveUserPreferences(preferences: UserPreferences): void {
+export function saveUserPreferences(preferences: UserPreferences): boolean {
   try {
     globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(preferences));
-  } catch {
-    /* storage unavailable */
+    return true;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+      console.warn(
+        'UserPreferences: localStorage quota exceeded, preferences not saved',
+      );
+    }
+    return false;
   }
 }

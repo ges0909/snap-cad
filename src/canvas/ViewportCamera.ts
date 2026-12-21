@@ -8,6 +8,7 @@ export class ViewportCamera {
   private zoom = 1;
   private panX = 0;
   private panY = 0;
+  private initialized = false;
 
   get scale(): number {
     return this.zoom;
@@ -17,7 +18,8 @@ export class ViewportCamera {
   }
 
   resize(width: number, height: number): void {
-    const firstLayout = this.width === 0 && this.height === 0;
+    const firstLayout = !this.initialized;
+    this.initialized = true;
     this.width = Math.max(0, width);
     this.height = Math.max(0, height);
     if (firstLayout) {
