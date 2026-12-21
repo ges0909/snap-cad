@@ -123,15 +123,10 @@ body {
   letter-spacing: -0.02em;
 }
 .brand-mark {
-  display: grid;
-  place-items: center;
   width: 25px;
   height: 25px;
-  border-radius: 7px;
-  color: var(--sl-accent-contrast);
-  background: var(--sl-accent);
-  font-size: var(--sl-font-lg);
-  font-weight: 800;
+  flex-shrink: 0;
+  color: var(--sl-text-primary);
 }
 .drawing-name {
   position: absolute;

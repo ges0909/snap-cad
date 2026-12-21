@@ -94,7 +94,26 @@
 
 <header class="topbar">
   <div class="brand">
-    <span class="brand-mark">S</span><strong>SnapCAD</strong>
+    <!-- Geometry mirrors public/favicon.svg; square uses currentColor for theme visibility. -->
+    <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+      <path
+        d="M7 32H19.5M44.5 32H57M32 7V19.5M32 44.5V57"
+        stroke="#38BDF8"
+        stroke-width="3.5"
+        stroke-dasharray="5 3"
+      />
+      <rect
+        x="21"
+        y="21"
+        width="22"
+        height="22"
+        rx="3.5"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="3"
+      />
+      <circle cx="32" cy="32" r="5" fill="#38BDF8" />
+    </svg><strong>SnapCAD</strong>
   </div>
   <div class="file-menu-wrap">
     <button
