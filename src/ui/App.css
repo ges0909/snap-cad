@@ -546,6 +546,7 @@ canvas {
   min-width: 90px;
   padding: var(--sl-space-5);
   text-align: left;
+  cursor: pointer;
 }
 .layer-panel button.layer-name {
   flex: 1;
@@ -587,7 +588,7 @@ canvas {
 }
 .layer-properties {
   display: grid;
-  grid-template-columns: 64px 96px 1fr;
+  grid-template-columns: 64px 96px minmax(0, 1fr);
   gap: var(--sl-space-6);
   width: 100%;
   padding: var(--sl-space-4) var(--sl-space-3) var(--sl-space-1);
@@ -920,6 +921,7 @@ html.kb-focus .workspace select:focus {
   top: auto;
   right: auto;
   bottom: auto;
+  overflow-x: hidden;
   box-sizing: border-box;
   align-content: start;
   width: 100%;

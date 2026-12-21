@@ -92,7 +92,12 @@
           'active-layer': layer.id === activeLayerId,
         }}
       >
-        <div class="layer-select">
+        <div
+          class="layer-select"
+          onclick={() => {
+            if (editingLayerId !== layer.id) actions.setActive(layer.id);
+          }}
+        >
           <span class="layer-swatch" style={`background:${layer.color}`}></span>
           {#if editingLayerId === layer.id}
             <input
@@ -120,7 +125,6 @@
               class="layer-name"
               aria-pressed={layer.id === activeLayerId}
               title={tr('layers.renameHint')}
-              onclick={() => actions.setActive(layer.id)}
               ondblclick={(event) => actions.beginRename(event, layer)}
             >
               {layer.name}
