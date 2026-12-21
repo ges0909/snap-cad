@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { onMount, tick } from 'svelte';
-  import { createEmptyDocument, dimensionLayerId, GEOMETRY_LAYER_ID, removeLayer, reassignToLayer, reorderLayer } from '../core/layers/LayerManager';
+  import { onMount } from 'svelte';
+  import { createEmptyDocument, dimensionLayerId, removeLayer, reassignToLayer, reorderLayer } from '../core/layers/LayerManager';
   import { bringToFront, sendToBack } from '../core/entities/zorder';
   import { boundaryLoop, getHatchPattern, HATCH_PATTERNS } from '../core/entities/hatch';
   import type { HatchEntityData } from '../core/storage/DocumentSchema';
-  import type { SnapCadDocument, LineStyle } from '../core/storage/DocumentSchema';
+  import type { SnapCadDocument, LineStyle, LayerData } from '../core/storage/DocumentSchema';
   import { SceneCanvas } from '../canvas/SceneCanvas';
   import { OverlayCanvas } from '../canvas/OverlayCanvas';
   import { SnapEngine } from '../core/assistant/SnapEngine';
-  import type { SnapType } from '../core/assistant/SnapTypes';
+  import type { SnapFilter, SnapType } from '../core/assistant/SnapTypes';
   import { applyGrip, cloneEntities, entityBounds, entityGrips, entityPoints, entityReferencePoint, mirrorEntity, moveEntityPoints, rectangleCorners, rotateEntity, scaleEntity, translateEntity } from '../core/entities/geometry';
   import { copyEntitiesAlongPath, linearDuplicateEntities, offsetEntity, polarDuplicateEntities } from '../core/entities/duplicate';
   import { alignedOffsetDistance, dimensionHitAt, linearOrientationForPlacement, lineIntersection, resolveDimension } from '../core/entities/DimensionGeometry';
@@ -24,6 +24,12 @@
   import { loadUserPreferences, saveUserPreferences } from '../adapters/UserPreferences';
   import SettingsDialog from './SettingsDialog.svelte';
   import ToolIcon from './ToolIcon.svelte';
+  import { DIMENSION_TOOLS, type ActiveTool, type DimensionTool } from './AppTypes';
+  import Header from './Header.svelte';
+  import LayerSidebar from './LayerSidebar.svelte';
+  import StatusBar from './StatusBar.svelte';
+  import ToolRail from './ToolRail.svelte';
+  import './App.css';
 
   let { storage }: { storage: FileStorageProvider } = $props();
   const initialPreferences = loadUserPreferences();
@@ -38,11 +44,9 @@
   let selectedGroup = $state(false);
   let zoomPercent = $state('100%');
   let cursorPosition = $state({ x: 0, y: 0 });
-  type DimensionTool = 'dimensionLinear' | 'dimensionAligned' | 'dimensionRadial' | 'dimensionAngular';
-  type ActiveTool = 'select' | DrawingTool | 'trim' | DimensionTool | 'move' | 'copy' | 'rotate' | 'mirror' | 'scale';
   const transformTools: ActiveTool[] = ['move', 'copy', 'rotate', 'mirror', 'scale'];
   const isTransformTool = (tool: ActiveTool): boolean => transformTools.includes(tool);
-  const dimensionTools: DimensionTool[] = ['dimensionLinear', 'dimensionAligned', 'dimensionRadial', 'dimensionAngular'];
+  const dimensionTools = DIMENSION_TOOLS;
   const isDimensionTool = (tool: ActiveTool): tool is DimensionTool => dimensionTools.includes(tool as DimensionTool);
   const drawingTools: DrawingTool[] = ['line', 'polyline', 'rectangle', 'circle', 'arc'];
   const isDrawingTool = (tool: ActiveTool): tool is DrawingTool => drawingTools.includes(tool as DrawingTool);
@@ -73,7 +77,7 @@
   let hudFieldIndex = $state(0);
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
   let snapModesOpen = $state(false);
-  let snapFilter = $state<Record<SnapType, boolean>>({ intersection: true, endpoint: true, vertex: true, midpoint: true, center: true, quadrant: true, perpendicular: true, tangent: true, align: true, on: true, percent: true, origin: true, grid: true, ...initialPreferences.snapFilter });
+  let snapFilter = $state<SnapFilter>({ intersection: true, endpoint: true, vertex: true, midpoint: true, center: true, quadrant: true, perpendicular: true, tangent: true, align: true, on: true, percent: true, origin: true, grid: true, ...initialPreferences.snapFilter });
   let snapOverride = $state<SnapType | 'none' | null>(null);
   let gridEnabled = $state(initialPreferences.gridEnabled ?? true);
   let gridSpacing = $state(initialPreferences.gridSpacing ?? 10);
@@ -131,10 +135,10 @@
   let opPathStep = $state(10);
   let opRotateToPath = $state(false);
   let contextMenu = $state<{ x: number; y: number; target: 'canvas' | 'entity' } | null>(null);
+  let drawing = $state<SnapCadDocument>(createEmptyDocument({ geometry: tr('layers.drawingName'), dimensions: tr('layers.dimensionsName') }));
   let layersOpen = $state(false);
   let editingLayerId = $state<string | null>(null);
   let layerNameDraft = $state('');
-  let layerNameInput = $state<HTMLInputElement>();
   let activeLayer = $derived(drawing.layers.find(layer => layer.id === drawing.activeLayerId) ?? drawing.layers[0]!);
   let canUndo = $state(false);
   let canRedo = $state(false);
@@ -265,13 +269,10 @@
     scene.setSelectedIds(scene.getSelectedIds());
     syncSelectionFromScene();
   }
-  async function beginLayerRename(event: MouseEvent, layer: import('../core/storage/DocumentSchema').LayerData) {
+  function beginLayerRename(event: MouseEvent, layer: LayerData) {
     event.stopPropagation();
     editingLayerId = layer.id;
     layerNameDraft = layer.name;
-    await tick();
-    layerNameInput?.focus();
-    layerNameInput?.select();
   }
   function finishLayerRename(layer: import('../core/storage/DocumentSchema').LayerData, commit: boolean) {
     const name = layerNameDraft.trim();
@@ -875,7 +876,8 @@
   }
 
   function operationTitleKey(kind: OperationKind): TranslationKey {
-    return { linear: 'tools.duplicateLinear', polar: 'tools.duplicatePolar', offset: 'tools.offset', path: 'tools.copyPath' }[kind];
+    const keys: Record<OperationKind, TranslationKey> = { linear: 'tools.duplicateLinear', polar: 'tools.duplicatePolar', offset: 'tools.offset', path: 'tools.copyPath' };
+    return keys[kind];
   }
 
   function closedBoundaryIds(): string[] {
@@ -977,7 +979,7 @@
   function makeDimensionAnchor(point: { x: number; y: number }, snap: import('../core/assistant/SnapTypes').SnapResult | null) {
     const entityId = snap?.entityIds?.[0];
     const entity = drawing.entities.find(candidate => candidate.id === entityId);
-    if (!entity || !snap) return { entityId: '', anchorType: 'endpoint_start' as const, fallbackPoint: { ...point } };
+    if (!entityId || !entity || !snap) return { entityId: '', anchorType: 'endpoint_start' as const, fallbackPoint: { ...point } };
     if (snap.type === 'center') return { entityId, anchorType: 'center' as const, fallbackPoint: { ...point } };
     if (snap.type === 'midpoint') {
       if (entity.type === 'rectangle') {
@@ -1111,7 +1113,10 @@
     for (const field of statusFields) {
       const draft = hudValues[field];
       if (draft !== undefined && draft.trim() === '') continue;
-      const value = draft === undefined ? liveStatusValue(field) : evaluateExpression(draft, drawing.units);
+      const skipLiveValue = activeTool === 'circle' && field === 'radius' && hudValues.diameter !== undefined;
+      let value: number | null | undefined;
+      if (draft !== undefined) value = evaluateExpression(draft, drawing.units);
+      else if (!skipLiveValue) value = liveStatusValue(field);
       if (value === undefined) continue;
       if (value === null || !Number.isFinite(value)) { setStatusMessage(tr('statusMessage.invalidInput')); return; }
       if (field === 'x' || field === 'y' || field === 'length' || field === 'distance' || field === 'angle' || field === 'width' || field === 'height' || field === 'radius' || field === 'diameter' || field === 'factor') input[field] = value;
@@ -1383,8 +1388,6 @@
     gridOriginX = origin.x;
     gridOriginY = origin.y;
   }
-
-  let drawing = $state<SnapCadDocument>(createEmptyDocument({ geometry: tr('layers.drawingName'), dimensions: tr('layers.dimensionsName') }));
 
   let cachedSnapSource: SnapCadDocument['entities'] | null = null;
   let cachedLayerVisibility = '';
@@ -2173,6 +2176,48 @@
       if (statusTimer) clearTimeout(statusTimer);
     };
   });
+
+  const headerActions = {
+    toggleFileMenu: () => { fileMenuOpen = !fileMenuOpen; },
+    toggleSettings: () => { settingsOpen = !settingsOpen; },
+    toggleHelp: () => { helpMenuOpen = !helpMenuOpen; },
+    newDrawing: () => newDrawing(),
+    openDrawing: () => { void openDrawing(); },
+    saveDrawing: (saveAs: boolean) => { void saveDrawing(saveAs); },
+    importDxf: () => { void importDrawingDxf(); },
+    exportDxf: () => { void exportDrawingDxf(); },
+    openKeyboardShortcuts: () => openKeyboardShortcuts(),
+    undo: () => undo(),
+    redo: () => redo(),
+    toggleGroup: () => { if (selectedGroup) ungroupSelected(); else groupSelected(); },
+    deleteSelected: () => deleteSelected(),
+  };
+  const layerActions = {
+    toggleOpen: () => { layersOpen = !layersOpen; },
+    add: () => addLayer(),
+    beginRename: (event: MouseEvent, layer: LayerData) => beginLayerRename(event, layer),
+    finishRename: (layer: LayerData, commit: boolean) => finishLayerRename(layer, commit),
+    draftChange: (value: string) => { layerNameDraft = value; },
+    setActive: (id: string) => setActiveLayer(id),
+    move: (id: string, offset: -1 | 1) => moveLayer(id, offset),
+    update: (id: string, changes: Partial<LayerData>) => updateLayer(id, changes),
+    delete: (id: string) => deleteLayer(id),
+    moveSelection: (layerId: string) => moveSelectionToLayer(layerId),
+  };
+  const statusActions = {
+    fieldInput: (field: string, value: string) => { hudValues[field] = value; },
+    fieldFocus: (index: number) => { hudFieldIndex = index; },
+    activeLayerChange: (id: string) => setActiveLayer(id),
+    toggleGrid: () => { gridEnabled = !gridEnabled; },
+    toggleSnap: () => { snapEnabled = !snapEnabled; if (!snapEnabled) overlay.clear(); },
+    toggleSnapModes: () => { snapModesOpen = !snapModesOpen; },
+    gridSpacingChange: (value: number) => { gridSpacing = value; syncGridPattern(); },
+    percentPointChange: (value: number) => { percentPoint = value; },
+    baseAnglesChange: (value: string) => { baseAnglesInput = value; },
+    additionalAnglesChange: (value: string) => { additionalAnglesInput = value; },
+    snapFilterChange: (filter: SnapFilter) => { snapFilter = filter; },
+  };
+  let statusInputItems = $derived(statusFields.map(field => ({ field, value: statusFieldValue(field) })));
 </script>
 
 <svelte:head>
@@ -2181,48 +2226,27 @@
 </svelte:head>
 
 <main class={`workspace ${layersOpen ? 'layers-open' : ''}`} data-font-size={fontSize}>
-  <header class="topbar">
-    <div class="brand"><span class="brand-mark">S</span><strong>SnapCAD</strong></div>
-    <div class="file-menu-wrap"><button class={{ 'menu-trigger': true, open: fileMenuOpen }} aria-label={tr('menu.file')} title={tr('menu.file')} aria-expanded={fileMenuOpen} onclick={() => fileMenuOpen = !fileMenuOpen}><ToolIcon name="fileMenu" /><span class="menu-chevron" aria-hidden="true">⌄</span></button>
-      {#if fileMenuOpen}<div class="file-menu" role="menu" tabindex="-1">
-        <button role="menuitem" onclick={newDrawing}><ToolIcon name="newFile" /><span>{tr('menu.new')}</span></button>
-        <button role="menuitem" onclick={openDrawing}><ToolIcon name="openFile" /><span>{tr('menu.open')}</span></button>
-        <span class="file-menu-divider"></span>
-        <button role="menuitem" onclick={() => saveDrawing()}><ToolIcon name="saveFile" /><span>{tr('menu.save')}</span><kbd>Ctrl+S</kbd></button>
-        <button role="menuitem" onclick={() => saveDrawing(true)}><ToolIcon name="saveAs" /><span>{tr('menu.saveAs')}</span></button>
-        <span class="file-menu-divider"></span>
-        <button role="menuitem" onclick={importDrawingDxf}><ToolIcon name="importFile" /><span>{tr('menu.importDxf')}</span></button>
-        <button role="menuitem" onclick={exportDrawingDxf}><ToolIcon name="exportFile" /><span>{tr('menu.exportDxf')}</span></button>
-      </div>{/if}
-    </div>
-    <button class={{ 'menu-trigger': true, open: settingsOpen }} aria-label={tr('settings.title')} title={tr('settings.title')} aria-expanded={settingsOpen} onclick={() => settingsOpen = !settingsOpen}><ToolIcon name="settings" /></button>
-    <div class="help-menu-wrap"><button class={{ 'menu-trigger': true, open: helpMenuOpen }} aria-label={tr('menu.help')} title={tr('menu.help')} aria-expanded={helpMenuOpen} onclick={() => helpMenuOpen = !helpMenuOpen}><ToolIcon name="help" /><span class="menu-chevron" aria-hidden="true">⌄</span></button>
-      {#if helpMenuOpen}<div class="help-menu" role="menu" tabindex="-1">
-        <button role="menuitem" onclick={openKeyboardShortcuts}><span>{tr('menu.keyboardShortcuts')}</span></button>
-      </div>{/if}
-    </div>
-    <div class="drawing-name">{currentName ?? tr('app.untitled')} <span class={{ 'saved-dot': true, unsaved: isDirty }}></span></div>
-    <div class="top-actions"><button aria-label={tr('menu.undo')} title={tr('menu.undo')} disabled={!canUndo} onclick={undo}><ToolIcon name="undo" /></button><button aria-label={tr('menu.redo')} title={tr('menu.redo')} disabled={!canRedo} onclick={redo}><ToolIcon name="redo" /></button><button title={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} aria-label={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} disabled={selectedEntityIds.length < 2} onclick={() => selectedGroup ? ungroupSelected() : groupSelected()}><ToolIcon name="group" /></button><button aria-label={tr('menu.deleteSelection')} title={tr('menu.deleteSelection')} disabled={selectedEntityIds.length === 0 && selectedDimensionIds.length === 0} onclick={deleteSelected}><ToolIcon name="delete" /></button></div>
-  </header>
+  <Header
+    language={locale}
+    fileMenuOpen={fileMenuOpen}
+    settingsOpen={settingsOpen}
+    helpMenuOpen={helpMenuOpen}
+    currentName={currentName}
+    isDirty={isDirty}
+    canUndo={canUndo}
+    canRedo={canRedo}
+    selectedGroup={selectedGroup}
+    selectedEntityCount={selectedEntityIds.length}
+    selectedDimensionCount={selectedDimensionIds.length}
+    actions={headerActions}
+  />
 
-  <aside class="toolrail" aria-label={tr('canvas.drawingTools')}>
-    <button class={activeTool === 'select' ? 'tool active' : 'tool'} title={tr('tools.select')} aria-pressed={activeTool === 'select'} onclick={() => chooseTool('select')}><ToolIcon name="select" /></button>
-    <span class="divider"></span>
-    <button class={activeTool === 'move' ? 'tool active' : 'tool'} title={tr('tools.move')} aria-label={tr('tools.move')} aria-pressed={activeTool === 'move'} disabled={!canTransformSelection()} onclick={() => chooseTool('move')}><ToolIcon name="move" /></button>
-    <button class={activeTool === 'copy' ? 'tool active' : 'tool'} title={tr('tools.copy')} aria-label={tr('tools.copy')} aria-pressed={activeTool === 'copy'} disabled={!canTransformSelection()} onclick={() => chooseTool('copy')}><ToolIcon name="copy" /></button>
-    <button class={activeTool === 'rotate' ? 'tool active' : 'tool'} title={tr('tools.rotate')} aria-label={tr('tools.rotate')} aria-pressed={activeTool === 'rotate'} disabled={!canTransformSelection()} onclick={() => chooseTool('rotate')}><ToolIcon name="rotate" /></button>
-    <button class={activeTool === 'mirror' ? 'tool active' : 'tool'} title={tr('tools.mirror')} aria-label={tr('tools.mirror')} aria-pressed={activeTool === 'mirror'} disabled={!canTransformSelection()} onclick={() => chooseTool('mirror')}><ToolIcon name="mirror" /></button>
-    <button class={activeTool === 'scale' ? 'tool active' : 'tool'} title={tr('tools.scale')} aria-label={tr('tools.scale')} aria-pressed={activeTool === 'scale'} disabled={!canTransformSelection()} onclick={() => chooseTool('scale')}><ToolIcon name="scale" /></button>
-    <span class="divider"></span>
-    <button class={activeTool === 'line' ? 'tool active' : 'tool'} title={tr('tools.line')} aria-pressed={activeTool === 'line'} onclick={() => chooseTool('line')}><ToolIcon name="line" /></button>
-    <button class={activeTool === 'polyline' ? 'tool active' : 'tool'} title={tr('tools.polyline')} aria-pressed={activeTool === 'polyline'} onclick={() => chooseTool('polyline')}><ToolIcon name="polyline" /></button>
-    <button class={activeTool === 'rectangle' ? 'tool active' : 'tool'} title={tr('tools.rectangle')} aria-pressed={activeTool === 'rectangle'} onclick={() => chooseTool('rectangle')}><ToolIcon name="rectangle" /></button>
-    <button class={activeTool === 'circle' ? 'tool active' : 'tool'} title={tr('tools.circle')} aria-pressed={activeTool === 'circle'} onclick={() => chooseTool('circle')}><ToolIcon name="circle" /></button>
-    <button class={activeTool === 'arc' ? 'tool active' : 'tool'} title={tr('tools.arc')} aria-pressed={activeTool === 'arc'} onclick={() => chooseTool('arc')}><ToolIcon name="arc" /></button>
-    <span class="divider"></span>
-    <button class={isDimensionTool(activeTool) ? 'tool active' : 'tool'} title={tr('tools.dimensionLinear')} aria-pressed={isDimensionTool(activeTool)} onclick={() => chooseTool(isDimensionTool(activeTool) ? activeTool : 'dimensionLinear')}><ToolIcon name="dimension" /></button>
-    <button class={activeTool === 'trim' ? 'tool active' : 'tool'} title={tr('tools.trim')} aria-pressed={activeTool === 'trim'} onclick={() => chooseTool('trim')}><ToolIcon name="trim" /></button>
-  </aside>
+  <ToolRail
+    activeTool={activeTool}
+    canTransformSelection={canTransformSelection()}
+    language={locale}
+    onSelect={chooseTool}
+  />
 
   <section class={`drawing-area ${gridEnabled && gridStepPx >= 5 ? 'grid-visible' : ''}`} style={`--grid-step:${gridStepPx}px;--grid-x:${gridOriginX}px;--grid-y:${gridOriginY}px`}>
     <div class="canvas-stack">
@@ -2324,75 +2348,40 @@
     {/if}
   </section>
 
-  <button class="layer-sidebar-handle" aria-label={tr('layers.title')} title={tr('layers.title')} aria-expanded={layersOpen} aria-controls="layer-sidebar" onclick={() => layersOpen = !layersOpen}><ToolIcon name="layers" /></button>
-  {#if layersOpen}
-    <aside id="layer-sidebar" class="layer-panel layer-sidebar" aria-label={tr('layers.title')}>
-      <div class="layer-panel-heading">
-        <span>{tr('layers.title')}</span>
-        <button aria-label={tr('layers.add')} title={tr('layers.add')} onclick={addLayer}>+</button>
-      </div>
-      {#each drawing.layers as layer, index (layer.id)}
-        <div class={{ 'layer-row': true, 'active-layer': layer.id === drawing.activeLayerId }}>
-          <div class="layer-select"><span class="layer-swatch" style={`background:${layer.color}`}></span>
-            {#if editingLayerId === layer.id}
-              <input class="layer-name-input" bind:this={layerNameInput} bind:value={layerNameDraft} aria-label={`${tr('layers.rename')}: ${layer.name}`} onkeydown={(event) => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); finishLayerRename(layer, true); } else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finishLayerRename(layer, false); } }} onblur={() => finishLayerRename(layer, true)} />
-            {:else}
-              <button class="layer-name" aria-pressed={layer.id === drawing.activeLayerId} title={tr('layers.renameHint')} onclick={() => setActiveLayer(layer.id)} ondblclick={(event) => beginLayerRename(event, layer)}>{layer.name}</button>
-            {/if}
-          </div>
-          <button class="layer-move" aria-label={`${tr('layers.moveUp')}: ${layer.name}`} title={tr('layers.moveUp')} disabled={index === 0} onclick={() => moveLayer(layer.id, -1)}><ToolIcon name="chevronUp" /></button>
-          <button class="layer-move" aria-label={`${tr('layers.moveDown')}: ${layer.name}`} title={tr('layers.moveDown')} disabled={index === drawing.layers.length - 1} onclick={() => moveLayer(layer.id, 1)}><ToolIcon name="chevronDown" /></button>
-          <button class="layer-toggle" aria-pressed={layer.visible} aria-label={`${tr('layers.visible')}: ${layer.name}`} title={tr('layers.visible')} onclick={() => updateLayer(layer.id, { visible: !layer.visible })}><ToolIcon name="visible" /></button>
-          <button class="layer-toggle" aria-pressed={layer.locked} aria-label={`${tr('layers.locked')}: ${layer.name}`} title={tr('layers.locked')} onclick={() => updateLayer(layer.id, { locked: !layer.locked })}><ToolIcon name="locked" /></button>
-          <button class="layer-remove" aria-label={`${tr('layers.delete')}: ${layer.name}`} title={tr('layers.delete')} disabled={drawing.layers.length <= 1 || layer.id === GEOMETRY_LAYER_ID} onclick={() => deleteLayer(layer.id)}><ToolIcon name="deleteLayer" /></button>
-          {#if layer.id === activeLayer.id}
-            <div class="layer-properties">
-              <label class="layer-color">{tr('layers.color')}<input aria-label={`${tr('layers.color')}: ${layer.name}`} title={tr('layers.color')} type="color" value={layer.color} onchange={(event) => updateLayer(layer.id, { color: event.currentTarget.value })}></label>
-              <label>{tr('layers.lineWidth')}<input type="number" min="0.1" step="0.1" value={layer.lineWidth} onchange={(event) => updateLayer(layer.id, { lineWidth: Math.max(0.1, Number(event.currentTarget.value) || 0.1) })}></label>
-              <label>{tr('layers.lineStyle')}<select aria-label={`${tr('layers.lineStyle')}: ${layer.name}`} value={layer.lineStyle} onchange={(event) => updateLayer(layer.id, { lineStyle: event.currentTarget.value as import('../core/storage/DocumentSchema').LineStyle })}>
-                {#each ['solid', 'dashed', 'center', 'hidden'] as style}<option value={style}>{tr(`layers.styles.${style}` as TranslationKey)}</option>{/each}
-              </select></label>
-            </div>
-          {/if}
-        </div>
-      {/each}
-      {#if selectedEntityIds.length > 0 || selectedDimensionIds.length > 0}
-        <div class="layer-move-selection">
-          <span>{selectionLayerLabel()}</span>
-          <select aria-label={tr('layers.moveTo')} value="" onchange={(event) => { moveSelectionToLayer(event.currentTarget.value); event.currentTarget.value = ''; }}>
-            <option value="">{tr('layers.moveTo')}</option>
-            {#each drawing.layers as layer (layer.id)}<option value={layer.id}>{layer.name}</option>{/each}
-          </select>
-        </div>
-      {/if}
-    </aside>
-  {/if}
-  <footer class="statusbar">
-    <div class="status-left"><span class="coordinate">X&nbsp; {cursorPosition.x.toFixed(drawing.precision)}</span><span class="coordinate">Y&nbsp; {cursorPosition.y.toFixed(drawing.precision)}</span><span class="units">{drawing.units.toUpperCase()}</span>{#if statusMessage}<span class="status-message">{statusMessage}</span>{/if}</div>
-    {#if statusFields.length > 0}
-      <div class="status-inputs" role="group" aria-label={tr(`tools.${activeTool}` as 'tools.line')}>
-        {#each statusFields as field, index}
-          <label class="hud-field"><span>{tr(`hud.${field}` as 'hud.length')}</span><input type="text" inputmode="decimal" autocomplete="off" placeholder="—" value={statusFieldValue(field)} oninput={(event) => hudValues[field] = event.currentTarget.value} aria-label={tr(`hud.${field}` as 'hud.length')} onfocus={() => hudFieldIndex = index} /></label>
-        {/each}
-        <span class="hud-shortcut">{tr('hud.legend')}</span>
-      </div>
-    {/if}
-    <div class="status-right"><select class="status-layer-select" aria-label={tr('layers.title')} value={drawing.activeLayerId} onchange={(event) => setActiveLayer(event.currentTarget.value)}>{#each drawing.layers as layer (layer.id)}<option value={layer.id} disabled={layer.locked || !layer.visible}>{layer.name}</option>{/each}</select><button class={gridEnabled ? 'status-toggle on' : 'status-toggle'} aria-label={tr('status.grid')} title={tr('status.grid')} aria-pressed={gridEnabled} onclick={() => gridEnabled = !gridEnabled}>{tr('status.grid')}</button><button class={snapEnabled ? 'status-toggle on' : 'status-toggle'} aria-label={tr('status.snap')} title={tr('status.snap')} aria-pressed={snapEnabled} onclick={() => { snapEnabled = !snapEnabled; if (!snapEnabled) overlay.clear(); }}>{tr('status.snap')}</button><button class={snapModesOpen ? 'status-toggle snap-settings-trigger on' : 'status-toggle snap-settings-trigger'} aria-label={tr('status.snapSettings')} title={tr('status.snapSettings')} aria-expanded={snapModesOpen} onclick={() => snapModesOpen = !snapModesOpen}><ToolIcon name="snap" /><span>⌄</span></button><span class="zoom-readout">{zoomPercent}</span></div>
-    {#if snapModesOpen}
-      <div class="snap-settings" role="group" aria-label={tr('status.snapSettings')}>
-        <strong>{tr('status.snapSettings')}</strong>
-        <label class="snap-setting-number">{tr('assistant.gridSpacing')}<input type="number" min="0.001" step="1" value={gridSpacing} onchange={(event) => { gridSpacing = Math.max(0.001, Number(event.currentTarget.value) || 10); syncGridPattern(); }}></label>
-        <label class="snap-setting-number">{tr('assistant.percentPoint')}<input type="number" min="1" max="99" step="1" value={percentPoint} onchange={(event) => percentPoint = Math.max(1, Math.min(99, Number(event.currentTarget.value) || 50))}></label>
-        <label class="snap-setting-number">{tr('shortcuts.constructionAngles')}<input type="text" bind:value={baseAnglesInput}></label>
-        <label class="snap-setting-number">{tr('shortcuts.additionalConstructionAngles')}<input type="text" bind:value={additionalAnglesInput}></label>
-        <div class="snap-filter-list">
-          {#each snapTypes as snapType}
-            <label><input type="checkbox" checked={snapFilter[snapType]} aria-label={tr(`snap.${snapType}` as TranslationKey)} onchange={(event) => snapFilter = { ...snapFilter, [snapType]: event.currentTarget.checked }}>{tr(`snap.${snapType}` as TranslationKey)}</label>
-          {/each}
-        </div>
-      </div>
-    {/if}
-  </footer>
+  <LayerSidebar
+    open={layersOpen}
+    layers={drawing.layers}
+    activeLayerId={drawing.activeLayerId}
+    editingLayerId={editingLayerId}
+    layerNameDraft={layerNameDraft}
+    selectedEntityCount={selectedEntityIds.length}
+    selectedDimensionCount={selectedDimensionIds.length}
+    selectionLayerLabel={selectionLayerLabel()}
+    language={locale}
+    actions={layerActions}
+  />
+  <StatusBar
+    cursorPosition={cursorPosition}
+    precision={drawing.precision}
+    units={drawing.units}
+    statusMessage={statusMessage}
+    items={statusInputItems}
+    activeTool={activeTool}
+    layers={drawing.layers}
+    activeLayerId={drawing.activeLayerId}
+    gridEnabled={gridEnabled}
+    snapEnabled={snapEnabled}
+    snapModesOpen={snapModesOpen}
+    zoomPercent={zoomPercent}
+    gridSpacing={gridSpacing}
+    percentPoint={percentPoint}
+    baseAngles={baseAnglesInput}
+    additionalAngles={additionalAnglesInput}
+    snapTypes={snapTypes}
+    snapFilter={snapFilter}
+    language={locale}
+    actions={statusActions}
+  />
   <dialog class="keyboard-dialog" bind:this={hatchDialog} aria-labelledby="hatch-dialog-title">
     <div class="keyboard-dialog-heading">
       <h2 id="hatch-dialog-title">{tr('hatch.title')}</h2>
@@ -2559,160 +2548,3 @@
   <SettingsDialog open={settingsOpen} themes={allThemes} activeThemeId={activeThemeId} customThemes={customThemes} language={locale} fontSize={fontSize} themeLabel={themeLabel}
     onClose={() => settingsOpen = false} onThemeChange={(id) => activeThemeId = id} onLanguageChange={setLanguage} onImportTheme={importThemeFile} onRemoveTheme={removeCustomTheme} onFontSizeChange={(value) => fontSize = value} />
 </main>
-
-<style>
-  :root {
-    --sl-bg-primary: #0b0e13; --sl-bg-secondary: #11151c; --sl-bg-elevated: #171d25;
-    --sl-surface: #191f28; --sl-surface-hover: #27313b; --sl-surface-active: #19322f;
-    --sl-border: #202630; --sl-border-strong: #35404d;
-    --sl-text-primary: #e6eaf0; --sl-text-muted: #7f8a9a;
-    --sl-accent: #7de3c0; --sl-accent-contrast: #081014; --sl-accent-text: #a4f3d9;
-    --sl-input-bg: #0c1114; --sl-overlay-bg: rgba(17, 23, 28, .96); --sl-shadow: rgba(0, 0, 0, .5);
-    --sl-canvas-bg: #10141a; --sl-grid-minor: #28313c; --sl-grid-major: #35404d;
-    --sl-button-height: 36px;
-    --sl-menu-item-height: 28px;
-    --sl-menu-font-size: var(--sl-font-sm);
-    --sl-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-    --sl-font-xs: 11px; --sl-font-sm: 12px; --sl-font-md: 13px; --sl-font-lg: 14px; --sl-font-xl: 16px;
-  }
-  :global(*) { box-sizing: border-box; }
-  :global(html, body, #app) { margin: 0; width: 100%; height: 100%; overflow: hidden; }
-  :global(body) { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--sl-bg-primary); color: var(--sl-text-primary); }
-  .workspace { position: relative; display: grid; width: 100%; height: 100%; grid-template-columns: 66px minmax(0, 1fr) 0; grid-template-rows: 60px 1fr 48px; background: var(--sl-bg-primary); font-size: var(--sl-font-md); }
-  .workspace.layers-open { grid-template-columns: 66px minmax(0, 1fr) clamp(240px, 30vw, 330px); }
-  .workspace[data-font-size='compact'] { --sl-font-xs: 10px; --sl-font-sm: 11px; --sl-font-md: 12px; --sl-font-lg: 13px; --sl-font-xl: 15px; }
-  .workspace[data-font-size='large'] { --sl-font-xs: 12px; --sl-font-sm: 13px; --sl-font-md: 14px; --sl-font-lg: 15px; --sl-font-xl: 18px; }
-  .topbar { grid-column: 1 / -1; display: flex; align-items: center; padding: 0 18px; border-bottom: 1px solid var(--sl-border); background: var(--sl-bg-secondary); }
-  .brand { display: flex; align-items: center; gap: 9px; font-size: var(--sl-font-lg); letter-spacing: -.02em; }
-  .brand-mark { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 7px; color: var(--sl-accent-contrast); background: var(--sl-accent); font-size: var(--sl-font-lg); font-weight: 800; }
-  .edition { color: var(--sl-text-muted); font-size: 10px; font-weight: 700; letter-spacing: .12em; }
-  .drawing-name { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; color: var(--sl-text-muted); font-size: var(--sl-font-lg); }
-  .saved-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--sl-text-muted); }
-  .saved-dot.unsaved { background: #f0ad4e; }
-  .top-actions { display: flex; gap: 7px; margin-left: auto; }
-  .file-menu-wrap { position: relative; margin-left: 22px; }
-  .help-menu-wrap { position: relative; margin-left: 6px; }
-  .menu-trigger { display: flex; align-items: center; justify-content: center; gap: 9px; min-width: var(--sl-button-height); height: var(--sl-button-height); padding: 0 11px; font-size: var(--sl-font-md); font-weight: 550; }
-  .menu-trigger :global(svg) { width: 18px; height: 18px; }
-  .menu-chevron { font-size: var(--sl-font-sm); transition: transform 120ms ease; }
-  .menu-trigger.open .menu-chevron { transform: rotate(180deg); }
-  .file-menu { position: absolute; z-index: 4; top: 43px; left: 0; display: grid; min-width: 220px; padding: 6px; }
-  .file-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 9px; min-width: 0; height: var(--sl-menu-item-height); min-height: var(--sl-menu-item-height); padding: 5px 9px; text-align: left; font-size: var(--sl-menu-font-size); white-space: nowrap; }
-  .file-menu button :global(svg) { width: 16px; height: 16px; flex: none; }
-  .file-menu kbd { margin-left: auto; }
-  .file-menu-divider { height: 1px; margin: 4px 5px; background: var(--sl-border); }
-  .help-menu { position: absolute; z-index: 4; top: 43px; left: 6px; display: grid; min-width: 210px; padding: 6px; }
-  .help-menu button { display: flex; align-items: center; height: var(--sl-menu-item-height); padding: 5px 9px; text-align: left; font-size: var(--sl-menu-font-size); }
-  .keyboard-dialog { width: min(520px, calc(100% - 32px)); }
-  .keyboard-dialog::backdrop { background: #05070a99; }
-  .keyboard-dialog-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-  .keyboard-dialog-heading h2 { margin: 0; }
-  .keyboard-dialog-close { width: 32px; height: 32px; font-size: 20px; }
-  .shortcut-grid { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; row-gap: 6px; font-size: var(--sl-font-sm); }
-  .shortcut-grid kbd { min-width: 42px; margin-left: 18px; }
-  .shortcut-grid select, .shortcut-grid input { min-width: 90px; margin-left: 18px; }
-  .shortcut-grid input[type='color'] { min-width: 42px; }
-  .shortcut-grid input[type='checkbox'] { min-width: 0; width: auto; }
-  .shortcuts-dialog { width: min(860px, calc(100% - 32px)); }
-  .shortcut-grid-2col { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; column-gap: 16px; }
-  .shortcut-grid-2col kbd { margin-left: 0; }
-  .operation-error { margin: 10px 0 0; color: #f0ad4e; font-size: var(--sl-font-sm); }
-  .edit-objects-actions { display: flex; gap: 8px; margin-top: 14px; }
-  .edit-objects-actions button { padding: 6px 12px; }
-  .top-actions button { min-width: var(--sl-button-height); height: var(--sl-button-height); }
-  .file-menu-wrap .file-menu button { min-width: 0; height: var(--sl-menu-item-height); min-height: var(--sl-menu-item-height); font-size: var(--sl-menu-font-size); }
-  .top-actions :global(svg) { width: 18px; height: 18px; flex: none; vertical-align: middle; }
-  .toolrail { z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 14px 0; border-right: 1px solid var(--sl-border); background: var(--sl-bg-secondary); }
-  .tool { display: grid; place-items: center; width: var(--sl-button-height); height: var(--sl-button-height); }
-  .tool :global(svg) { width: 20px; height: 20px; }
-  .divider { width: 30px; height: 1px; margin: 4px 0; background: var(--sl-border); }
-  .drawing-area { position: relative; min-width: 0; min-height: 0; background-color: var(--sl-canvas-bg); }
-  .drawing-area.grid-visible { background-image: radial-gradient(var(--sl-grid-minor) 0.7px, transparent .7px), radial-gradient(var(--sl-grid-major) 0.9px, transparent .9px); background-size: var(--grid-step) var(--grid-step), calc(var(--grid-step) * 5) calc(var(--grid-step) * 5); background-position: var(--grid-x) var(--grid-y); }
-  .canvas-stack { position: absolute; inset: 0; }
-  canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-  .scene { touch-action: none; cursor: crosshair; }
-  .scene.select-mode { cursor: default; }
-  .scene.select-mode.move-cursor { cursor: move; }
-  .overlay { pointer-events: none; }
-  .canvas-context-menu { position: absolute; z-index: 5; display: grid; min-width: 210px; max-height: calc(100% - 8px); overflow: auto; padding: 5px; font-size: var(--sl-menu-font-size); }
-  .canvas-context-menu button { display: flex; align-items: center; gap: 9px; min-height: var(--sl-menu-item-height); padding: 5px 9px; text-align: left; font-size: var(--sl-menu-font-size); }
-  .canvas-context-menu button :global(svg) { width: 18px; height: 18px; }
-  .context-menu-divider { height: 1px; margin: 4px 2px; background: var(--sl-border); }
-  .layer-panel { position: absolute; z-index: 2; top: 14px; right: 14px; display: grid; gap: 8px; width: min(330px, calc(100% - 28px)); max-height: calc(100% - 28px); overflow: auto; font-size: var(--sl-font-sm); }
-  .layer-panel-heading, .layer-row { display: flex; align-items: center; gap: 7px; }
-  .layer-panel-heading { justify-content: space-between; padding-bottom: 5px; border-bottom: 1px solid var(--sl-border); }
-  .layer-panel-heading > span { font-weight: 700; }
-  .layer-move-selection { display: flex; align-items: center; gap: 7px; }
-  .layer-move-selection > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .layer-row { flex-wrap: wrap; gap: 4px; padding: 5px; border-radius: 5px; }
-  .layer-row.active-layer { background: var(--sl-surface-active); }
-  .layer-select { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 90px; padding: 5px; text-align: left; }
-  .layer-panel button.layer-name { flex: 1; min-width: 0; overflow: hidden; padding: 5px 3px; text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: var(--sl-font-sm); }
-  .layer-name-input { flex: 1; min-width: 0; border-color: var(--sl-accent); outline: none; }
-  .layer-swatch { width: 11px; height: 11px; flex: none; border: 1px solid var(--sl-text-muted); border-radius: 50%; }
-  .layer-toggle, .layer-remove, .layer-move { width: 24px; height: 24px; padding: 0; display: grid; place-items: center; }
-  :global(.layer-toggle svg), :global(.layer-remove svg), :global(.layer-move svg) { width: 16px; height: 16px; }
-  .layer-properties { display: grid; grid-template-columns: 64px 96px 1fr; gap: 6px; width: 100%; padding: 4px 3px 1px; border-top: 1px solid var(--sl-border); }
-  .layer-properties input, .layer-properties select { min-width: 0; }
-  .layer-properties input[type="color"] { width: 32px; align-self: center; justify-self: center; }
-  .layer-properties label { display: flex; flex-direction: column; align-items: stretch; grid-column: span 1; gap: 2px; }
-  .layer-properties label input { width: 100%; }
-  .layer-properties label.layer-color { align-items: center; text-align: center; }
-  .layer-properties label.layer-color input { width: 32px; }
-  .view-controls { position: absolute; right: 18px; bottom: 14px; display: flex; align-items: center; gap: 9px; padding: 5px 7px; border: 1px solid var(--sl-border); border-radius: 8px; background: var(--sl-bg-elevated); color: var(--sl-text-muted); font-size: 10px; }
-  .view-controls button { min-width: 20px; height: 20px; }
-  .canvas-message { position: absolute; z-index: 3; left: 18px; bottom: 14px; max-width: calc(100% - 190px); padding: 5px 9px; border: 1px solid var(--sl-border); border-radius: 7px; background: var(--sl-overlay-bg); color: var(--sl-text-muted); font-size: var(--sl-font-xs); pointer-events: none; }
-  .context-hud { position: absolute; top: 18px; left: 50%; display: flex; flex-wrap: wrap; align-items: end; gap: 9px; max-width: calc(100% - 24px); padding: 9px 11px; transform: translateX(-50%); border: 1px solid var(--sl-border); border-radius: 9px; background: var(--sl-overlay-bg); box-shadow: 0 8px 26px var(--sl-shadow); }
-  .hud-field { display: grid; gap: 5px; color: var(--sl-text-muted); font-size: 9px; }
-  .hud-modes { display: flex; align-items: center; gap: 3px; padding: 2px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-input-bg); }
-  .hud-mode { height: 24px; padding: 0 8px; font-size: var(--sl-font-xs); white-space: nowrap; }
-  .hud-field input { width: 82px; outline: none; font-family: var(--sl-font-mono); }
-  .hud-field input:focus { border-color: var(--sl-accent); box-shadow: 0 0 0 2px var(--sl-accent); }
-  .hud-shortcut { padding: 0 2px 7px; color: var(--sl-text-muted); font-size: 9px; white-space: nowrap; }
-  .control-divider { width: 1px; height: 14px; background: var(--sl-border); }
-  .statusbar { position: relative; grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 13px 0 70px; border-top: 1px solid var(--sl-border); background: var(--sl-bg-secondary); color: var(--sl-text-muted); font-size: var(--sl-font-sm); }
-  .status-left, .status-right { display: flex; align-items: center; }
-  .status-inputs { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
-  .status-inputs .hud-field { display: flex; align-items: center; gap: 5px; }
-  .status-inputs .hud-field input { width: 72px; }
-  .status-inputs .hud-shortcut { padding: 0; }
-  .status-left { gap: 15px; }
-  .status-right { gap: 7px; }
-  .coordinate { font-variant-numeric: tabular-nums; }
-  .units { padding-left: 12px; border-left: 1px solid var(--sl-border); color: var(--sl-text-primary); font-size: 8px; font-weight: 700; letter-spacing: .1em; }
-  .status-message { color: #f0ad4e; font-size: var(--sl-font-xs); }
-  .status-layer-select { min-width: 90px; max-width: 160px; height: var(--sl-button-height); padding: 4px 8px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-surface); color: var(--sl-text-primary); font-size: var(--sl-font-xs); }
-  .status-layer-select:hover { background: var(--sl-surface-hover); }
-  .status-toggle { min-height: var(--sl-button-height); padding: 4px 8px; font-size: var(--sl-font-xs); }
-  .status-toggle :global(svg) { width: 18px; height: 18px; }
-  .status-toggle.snap-settings-trigger { display: flex; align-items: center; justify-content: center; gap: 5px; min-width: 42px; }
-  .snap-settings-trigger span { font-size: var(--sl-font-sm); line-height: 1; }
-  .snap-settings { position: absolute; z-index: 4; right: 88px; bottom: 42px; display: grid; gap: 8px; width: 250px; font-size: var(--sl-font-sm); }
-  .snap-setting-number { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .snap-setting-number input { width: 76px; }
-  .snap-filter-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .snap-filter-list label { display: flex; align-items: center; gap: 5px; }
-  .zoom-readout { color: var(--sl-text-primary); font-variant-numeric: tabular-nums; }
-  :global(.workspace :where(input:not([type='checkbox']):not([type='color']), select)) { height: 28px; padding: 4px 7px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-input-bg); color: var(--sl-text-primary); font: inherit; font-size: var(--sl-font-sm); }
-  :global(.workspace :where(input[type='color'])) { padding: 2px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-input-bg); }
-  :global(.workspace :where(input[type='checkbox'])) { accent-color: var(--sl-accent); }
-  :global(.workspace :where(kbd)) { padding: 4px 7px; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-input-bg); color: var(--sl-text-primary); font-family: var(--sl-font-mono); font-size: var(--sl-font-xs); text-align: center; }
-  :global(.workspace h2) { font-size: var(--sl-font-xl); }
-  :global(.workspace h3) { font-size: var(--sl-font-md); }
-  :global(.workspace .settings-dialog), :global(.workspace .keyboard-dialog), :global(.workspace .layer-panel), :global(.workspace .snap-settings), :global(.workspace .file-menu), :global(.workspace .help-menu), :global(.workspace .canvas-context-menu) { border: 1px solid var(--sl-border-strong); border-radius: 10px; background: var(--sl-bg-elevated); color: var(--sl-text-primary); box-shadow: 0 16px 50px var(--sl-shadow); }
-  :global(.workspace .settings-dialog), :global(.workspace .keyboard-dialog), :global(.workspace .layer-panel), :global(.workspace .snap-settings) { padding: 16px; }
-  :global(.workspace button) { font: inherit; border: 1px solid var(--sl-border-strong); border-radius: 6px; background: var(--sl-surface); color: var(--sl-text-primary); cursor: pointer; }
-  :global(.workspace button:has(> svg:only-child)) { display: inline-flex; align-items: center; justify-content: center; }
-  :global(.workspace button:focus), :global(.workspace select:focus) { outline: none; }
-  :global(html.kb-focus .workspace button:focus), :global(html.kb-focus .workspace select:focus) { outline: 2px solid var(--sl-accent); outline-offset: 1px; }
-  :global(.workspace button:hover) { background: var(--sl-surface-hover); }
-  :global(.workspace button:disabled) { opacity: .85; cursor: default; }
-  :global(.workspace button.active), :global(.workspace button.open), :global(.workspace button.on), :global(.workspace button[aria-pressed='true']) { background: var(--sl-surface-active); color: var(--sl-accent); }
-  :global(.workspace button svg) { color: var(--sl-text-muted); }
-  :global(.workspace button.active svg), :global(.workspace button.open svg), :global(.workspace button.on svg), :global(.workspace button[aria-pressed='true'] svg) { color: var(--sl-accent); }
-  .layer-sidebar-handle { position: absolute; z-index: 6; top: 50%; right: 0; display: grid; place-items: center; width: var(--sl-button-height); height: var(--sl-button-height); padding: 0; transform: translateY(-50%); border-radius: 6px; }
-  .layer-sidebar-handle :global(svg) { width: 18px; height: 18px; }
-  .workspace.layers-open .layer-sidebar-handle { right: clamp(240px, 30vw, 330px); }
-  :global(.workspace .layer-panel.layer-sidebar) { position: relative; z-index: 1; grid-column: 3; grid-row: 2; top: auto; right: auto; bottom: auto; box-sizing: border-box; align-content: start; width: 100%; min-width: 0; max-width: none; max-height: none; height: 100%; padding: 14px; border: 0; border-left: 1px solid var(--sl-border); border-radius: 0; background: var(--sl-bg-secondary); box-shadow: none; }
-  @media (max-width: 680px) { .drawing-name { display: none; } .workspace { grid-template-columns: 56px minmax(0, 1fr) 0; } .workspace.layers-open { grid-template-columns: 56px minmax(0, 1fr) clamp(220px, 45vw, 280px); } .workspace.layers-open .layer-sidebar-handle { right: clamp(220px, 45vw, 280px); } .statusbar { padding-left: 55px; } .status-left { gap: 8px; } }
-</style>
