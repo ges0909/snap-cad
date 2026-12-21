@@ -1,14 +1,28 @@
-import type { FileFilter, FileResult, FileStorageProvider, SaveResult } from '../core/storage/FileStorageProvider';
+import type {
+  FileFilter,
+  FileResult,
+  FileStorageProvider,
+  SaveResult,
+} from '../core/storage/FileStorageProvider';
 
 interface BrowserFileHandle {
   name: string;
-  createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }>;
+  createWritable(): Promise<{
+    write(data: string): Promise<void>;
+    close(): Promise<void>;
+  }>;
   getFile(): Promise<File>;
 }
 
 type FilePickerWindow = Window & {
-  showOpenFilePicker?: (options?: { multiple?: boolean; types?: { description: string; accept: Record<string, string[]> }[] }) => Promise<BrowserFileHandle[]>;
-  showSaveFilePicker?: (options?: { suggestedName?: string; types?: { description: string; accept: Record<string, string[]> }[] }) => Promise<BrowserFileHandle>;
+  showOpenFilePicker?: (options?: {
+    multiple?: boolean;
+    types?: { description: string; accept: Record<string, string[]> }[];
+  }) => Promise<BrowserFileHandle[]>;
+  showSaveFilePicker?: (options?: {
+    suggestedName?: string;
+    types?: { description: string; accept: Record<string, string[]> }[];
+  }) => Promise<BrowserFileHandle>;
 };
 
 export class BrowserStorage implements FileStorageProvider {
@@ -19,7 +33,10 @@ export class BrowserStorage implements FileStorageProvider {
     const picker = window as FilePickerWindow;
     if (picker.showOpenFilePicker) {
       try {
-        const [handle] = await picker.showOpenFilePicker({ multiple: false, types: pickerTypes(filters) });
+        const [handle] = await picker.showOpenFilePicker({
+          multiple: false,
+          types: pickerTypes(filters),
+        });
         if (!handle) return null;
         const file = await handle.getFile();
         const path = this.rememberHandle(handle);
@@ -33,7 +50,11 @@ export class BrowserStorage implements FileStorageProvider {
     return new Promise((resolve, reject) => {
       const input = document.createElement('input');
       input.type = 'file';
-      input.accept = filters.flatMap(filter => filter.extensions.map(extension => `.${extension}`)).join(',');
+      input.accept = filters
+        .flatMap((filter) =>
+          filter.extensions.map((extension) => `.${extension}`),
+        )
+        .join(',');
       input.style.display = 'none';
 
       let settled = false;
@@ -58,17 +79,26 @@ export class BrowserStorage implements FileStorageProvider {
 
       input.onchange = () => {
         const file = input.files?.[0];
-        if (!file) { finish(null); return; }
-        void file.text().then(content => finish({ name: file.name, content }), fail);
+        if (!file) {
+          finish(null);
+          return;
+        }
+        void file
+          .text()
+          .then((content) => finish({ name: file.name, content }), fail);
       };
 
       // Fallback for browsers without oncancel: when the picker closes without
       // a selection the window regains focus. Deferred so onchange can win
       // the race when a file was picked after all.
-      const onWindowBlur = () => { windowBlurred = true; };
+      const onWindowBlur = () => {
+        windowBlurred = true;
+      };
       const onWindowFocus = () => {
         if (!windowBlurred) return;
-        setTimeout(() => { if (!input.files?.length) finish(null); }, 0);
+        setTimeout(() => {
+          if (!input.files?.length) finish(null);
+        }, 0);
       };
 
       document.body.appendChild(input);
@@ -82,9 +112,18 @@ export class BrowserStorage implements FileStorageProvider {
     });
   }
 
-  async saveFile(content: string, defaultName: string, filters: FileFilter[], existingPath?: string): Promise<SaveResult | null> {
+  async saveFile(
+    content: string,
+    defaultName: string,
+    filters: FileFilter[],
+    existingPath?: string,
+  ): Promise<SaveResult | null> {
     const existing = existingPath ? this.handles.get(existingPath) : undefined;
-    const suggestedName = existing?.name ?? (existingPath && !existingPath.startsWith('browser:') ? existingPath : defaultName);
+    const suggestedName =
+      existing?.name ??
+      (existingPath && !existingPath.startsWith('browser:')
+        ? existingPath
+        : defaultName);
     if (existingPath && existing) {
       await writeHandle(existing, content);
       return { path: existingPath, name: existing.name, confirmed: true };
@@ -93,16 +132,23 @@ export class BrowserStorage implements FileStorageProvider {
     const picker = window as FilePickerWindow;
     if (picker.showSaveFilePicker) {
       try {
-        const handle = await picker.showSaveFilePicker({ suggestedName, types: pickerTypes(filters) });
+        const handle = await picker.showSaveFilePicker({
+          suggestedName,
+          types: pickerTypes(filters),
+        });
         await writeHandle(handle, content);
-        return { path: this.rememberHandle(handle), name: handle.name, confirmed: true };
+        return {
+          path: this.rememberHandle(handle),
+          name: handle.name,
+          confirmed: true,
+        };
       } catch (error) {
         if (isAbort(error)) return null;
         throw error;
       }
     }
 
-    const mimeType = filters.some(filter => filter.extensions.includes('dxf'))
+    const mimeType = filters.some((filter) => filter.extensions.includes('dxf'))
       ? 'application/dxf;charset=utf-8'
       : 'application/json;charset=utf-8';
     const blob = new Blob([content], { type: mimeType });
@@ -125,13 +171,22 @@ export class BrowserStorage implements FileStorageProvider {
 }
 
 function pickerTypes(filters: FileFilter[]) {
-  return filters.map(filter => ({
+  return filters.map((filter) => ({
     description: filter.name,
-    accept: { [filter.extensions.includes('dxf') ? 'application/dxf' : 'application/json']: filter.extensions.map(extension => `.${extension}`) },
+    accept: {
+      [filter.extensions.includes('dxf')
+        ? 'application/dxf'
+        : 'application/json']: filter.extensions.map(
+        (extension) => `.${extension}`,
+      ),
+    },
   }));
 }
 
-async function writeHandle(handle: BrowserFileHandle, content: string): Promise<void> {
+async function writeHandle(
+  handle: BrowserFileHandle,
+  content: string,
+): Promise<void> {
   const writable = await handle.createWritable();
   await writable.write(content);
   await writable.close();

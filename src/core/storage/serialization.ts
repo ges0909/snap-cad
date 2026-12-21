@@ -7,93 +7,255 @@ export function serializeDocument(document: SnapCadDocument): string {
 
 export function parseDocument(contents: string): SnapCadDocument {
   let value: unknown;
-  try { value = JSON.parse(contents); }
-  catch { throw new Error('The file is not valid JSON'); }
+  try {
+    value = JSON.parse(contents);
+  } catch {
+    throw new Error('The file is not valid JSON');
+  }
   validateDocument(value);
   return value;
 }
 
-export function validateDocument(value: unknown): asserts value is SnapCadDocument {
-  if (!value || typeof value !== 'object') throw new Error('Document must be a JSON object');
+export function validateDocument(
+  value: unknown,
+): asserts value is SnapCadDocument {
+  if (!value || typeof value !== 'object')
+    throw new Error('Document must be a JSON object');
   const document = value as Partial<SnapCadDocument>;
-  if (document.format !== 'snapcad') throw new Error('Unsupported document format');
-  if (document.version !== 1) throw new Error(`Unsupported document version: ${document.version}`);
-  if (document.units !== 'mm' && document.units !== 'inch') throw new Error('Document units must be mm or inch');
-  if (!Number.isInteger(document.precision) || document.precision! < 0 || document.precision! > 12) throw new Error('Document precision must be between 0 and 12');
-  if (!Array.isArray(document.layers) || !Array.isArray(document.entities) || !Array.isArray(document.dimensions)) throw new Error('Document layers, entities, and dimensions must be arrays');
-  if (typeof document.activeLayerId !== 'string' || !document.layers.some(layer => layer.id === document.activeLayerId)) throw new Error('Active layer must reference a document layer');
+  if (document.format !== 'snapcad')
+    throw new Error('Unsupported document format');
+  if (document.version !== 1)
+    throw new Error(`Unsupported document version: ${document.version}`);
+  if (document.units !== 'mm' && document.units !== 'inch')
+    throw new Error('Document units must be mm or inch');
+  if (
+    !Number.isInteger(document.precision) ||
+    document.precision! < 0 ||
+    document.precision! > 12
+  )
+    throw new Error('Document precision must be between 0 and 12');
+  if (
+    !Array.isArray(document.layers) ||
+    !Array.isArray(document.entities) ||
+    !Array.isArray(document.dimensions)
+  )
+    throw new Error('Document layers, entities, and dimensions must be arrays');
+  if (
+    typeof document.activeLayerId !== 'string' ||
+    !document.layers.some((layer) => layer.id === document.activeLayerId)
+  )
+    throw new Error('Active layer must reference a document layer');
   const layerIds = new Set<string>();
   for (const layer of document.layers) {
-    if (!layer || typeof layer.id !== 'string' || typeof layer.name !== 'string' || typeof layer.color !== 'string' ||
-      !Number.isFinite(layer.lineWidth) || layer.lineWidth <= 0 || !['solid', 'dashed', 'center', 'hidden'].includes(layer.lineStyle) ||
-      typeof layer.visible !== 'boolean' || typeof layer.locked !== 'boolean') throw new Error('Document contains an invalid layer');
-    if (layerIds.has(layer.id)) throw new Error(`Duplicate layer id: ${layer.id}`);
+    if (
+      !layer ||
+      typeof layer.id !== 'string' ||
+      typeof layer.name !== 'string' ||
+      typeof layer.color !== 'string' ||
+      !Number.isFinite(layer.lineWidth) ||
+      layer.lineWidth <= 0 ||
+      !['solid', 'dashed', 'center', 'hidden'].includes(layer.lineStyle) ||
+      typeof layer.visible !== 'boolean' ||
+      typeof layer.locked !== 'boolean'
+    )
+      throw new Error('Document contains an invalid layer');
+    if (layerIds.has(layer.id))
+      throw new Error(`Duplicate layer id: ${layer.id}`);
     layerIds.add(layer.id);
   }
-  const isRecord = (item: unknown): item is Record<string, unknown> => !!item && typeof item === 'object' && !Array.isArray(item);
+  const isRecord = (item: unknown): item is Record<string, unknown> =>
+    !!item && typeof item === 'object' && !Array.isArray(item);
   const isPoint = (item: unknown): item is { x: number; y: number } =>
-    isRecord(item) && typeof item.x === 'number' && Number.isFinite(item.x) && typeof item.y === 'number' && Number.isFinite(item.y);
+    isRecord(item) &&
+    typeof item.x === 'number' &&
+    Number.isFinite(item.x) &&
+    typeof item.y === 'number' &&
+    Number.isFinite(item.y);
   const validOptionalStyle = (item: Record<string, unknown>) =>
-    (item.groupId === undefined || (typeof item.groupId === 'string' && item.groupId.length > 0)) &&
+    (item.groupId === undefined ||
+      (typeof item.groupId === 'string' && item.groupId.length > 0)) &&
     (item.color === undefined || typeof item.color === 'string') &&
-    (item.lineWidth === undefined || (typeof item.lineWidth === 'number' && Number.isFinite(item.lineWidth) && item.lineWidth > 0)) &&
-    (item.lineStyle === undefined || ['solid', 'dashed', 'center', 'hidden'].includes(String(item.lineStyle)));
+    (item.lineWidth === undefined ||
+      (typeof item.lineWidth === 'number' &&
+        Number.isFinite(item.lineWidth) &&
+        item.lineWidth > 0)) &&
+    (item.lineStyle === undefined ||
+      ['solid', 'dashed', 'center', 'hidden'].includes(String(item.lineStyle)));
   const entityIds = new Set<string>();
   for (const value of document.entities as unknown[]) {
-    if (!isRecord(value) || typeof value.id !== 'string' || typeof value.layerId !== 'string' || !layerIds.has(value.layerId) || entityIds.has(value.id)) throw new Error('Document contains an invalid entity or layer reference');
-    if (!validOptionalStyle(value)) throw new Error('Document contains invalid entity styling');
+    if (
+      !isRecord(value) ||
+      typeof value.id !== 'string' ||
+      typeof value.layerId !== 'string' ||
+      !layerIds.has(value.layerId) ||
+      entityIds.has(value.id)
+    )
+      throw new Error('Document contains an invalid entity or layer reference');
+    if (!validOptionalStyle(value))
+      throw new Error('Document contains invalid entity styling');
     let validGeometry = false;
-    if (value.type === 'line') validGeometry = isPoint(value.start) && isPoint(value.end);
-    else if (value.type === 'circle') validGeometry = isPoint(value.center) && typeof value.radius === 'number' && Number.isFinite(value.radius) && value.radius > 0;
-    else if (value.type === 'arc') validGeometry = isPoint(value.center) && typeof value.radius === 'number' && Number.isFinite(value.radius) && value.radius > 0 &&
-      typeof value.startAngle === 'number' && Number.isFinite(value.startAngle) && typeof value.endAngle === 'number' && Number.isFinite(value.endAngle) &&
-      (value.counterClockwise === undefined || typeof value.counterClockwise === 'boolean');
-    else if (value.type === 'rectangle') validGeometry = isPoint(value.origin) && typeof value.width === 'number' && Number.isFinite(value.width) && value.width > 0 &&
-      typeof value.height === 'number' && Number.isFinite(value.height) && value.height > 0 &&
-      (value.rotation === undefined || (typeof value.rotation === 'number' && Number.isFinite(value.rotation)));
-    else if (value.type === 'polyline') validGeometry = Array.isArray(value.vertices) && value.vertices.length >= 2 && value.vertices.every(isPoint) && typeof value.closed === 'boolean';
+    if (value.type === 'line')
+      validGeometry = isPoint(value.start) && isPoint(value.end);
+    else if (value.type === 'circle')
+      validGeometry =
+        isPoint(value.center) &&
+        typeof value.radius === 'number' &&
+        Number.isFinite(value.radius) &&
+        value.radius > 0;
+    else if (value.type === 'arc')
+      validGeometry =
+        isPoint(value.center) &&
+        typeof value.radius === 'number' &&
+        Number.isFinite(value.radius) &&
+        value.radius > 0 &&
+        typeof value.startAngle === 'number' &&
+        Number.isFinite(value.startAngle) &&
+        typeof value.endAngle === 'number' &&
+        Number.isFinite(value.endAngle) &&
+        (value.counterClockwise === undefined ||
+          typeof value.counterClockwise === 'boolean');
+    else if (value.type === 'rectangle')
+      validGeometry =
+        isPoint(value.origin) &&
+        typeof value.width === 'number' &&
+        Number.isFinite(value.width) &&
+        value.width > 0 &&
+        typeof value.height === 'number' &&
+        Number.isFinite(value.height) &&
+        value.height > 0 &&
+        (value.rotation === undefined ||
+          (typeof value.rotation === 'number' &&
+            Number.isFinite(value.rotation)));
+    else if (value.type === 'polyline')
+      validGeometry =
+        Array.isArray(value.vertices) &&
+        value.vertices.length >= 2 &&
+        value.vertices.every(isPoint) &&
+        typeof value.closed === 'boolean';
     else throw new Error('Document contains an unsupported entity type');
-    if (!validGeometry) throw new Error(`Entity ${value.id} contains invalid geometry`);
+    if (!validGeometry)
+      throw new Error(`Entity ${value.id} contains invalid geometry`);
     entityIds.add(value.id);
   }
   const dimensionIds = new Set<string>();
-  const validAnchor = (anchor: unknown): boolean => isRecord(anchor) && typeof anchor.entityId === 'string' &&
-    ['endpoint_start', 'endpoint_end', 'midpoint', 'center', 'quadrant', 'corner', 'vertex'].includes(String(anchor.anchorType)) && isPoint(anchor.fallbackPoint) &&
-    (anchor.cornerIndex === undefined || (Number.isInteger(anchor.cornerIndex) && Number(anchor.cornerIndex) >= 0 && Number(anchor.cornerIndex) <= 3)) &&
-    (anchor.vertexIndex === undefined || (Number.isInteger(anchor.vertexIndex) && Number(anchor.vertexIndex) >= 0)) &&
-    (anchor.segmentIndex === undefined || (Number.isInteger(anchor.segmentIndex) && Number(anchor.segmentIndex) >= 0));
+  const validAnchor = (anchor: unknown): boolean =>
+    isRecord(anchor) &&
+    typeof anchor.entityId === 'string' &&
+    [
+      'endpoint_start',
+      'endpoint_end',
+      'midpoint',
+      'center',
+      'quadrant',
+      'corner',
+      'vertex',
+    ].includes(String(anchor.anchorType)) &&
+    isPoint(anchor.fallbackPoint) &&
+    (anchor.cornerIndex === undefined ||
+      (Number.isInteger(anchor.cornerIndex) &&
+        Number(anchor.cornerIndex) >= 0 &&
+        Number(anchor.cornerIndex) <= 3)) &&
+    (anchor.vertexIndex === undefined ||
+      (Number.isInteger(anchor.vertexIndex) &&
+        Number(anchor.vertexIndex) >= 0)) &&
+    (anchor.segmentIndex === undefined ||
+      (Number.isInteger(anchor.segmentIndex) &&
+        Number(anchor.segmentIndex) >= 0));
   for (const value of document.dimensions as unknown[]) {
-    if (!isRecord(value) || typeof value.id !== 'string' || typeof value.layerId !== 'string' || !layerIds.has(value.layerId) || dimensionIds.has(value.id) || !validOptionalStyle(value)) {
-      throw new Error('Document contains an invalid dimension or layer reference');
+    if (
+      !isRecord(value) ||
+      typeof value.id !== 'string' ||
+      typeof value.layerId !== 'string' ||
+      !layerIds.has(value.layerId) ||
+      dimensionIds.has(value.id) ||
+      !validOptionalStyle(value)
+    ) {
+      throw new Error(
+        'Document contains an invalid dimension or layer reference',
+      );
     }
-    if (value.textOverride !== undefined && typeof value.textOverride !== 'string') throw new Error(`Dimension ${value.id} has invalid text`);
-    if ((value.toleranceUpper !== undefined && (typeof value.toleranceUpper !== 'number' || !Number.isFinite(value.toleranceUpper))) ||
-      (value.toleranceLower !== undefined && (typeof value.toleranceLower !== 'number' || !Number.isFinite(value.toleranceLower)))) {
+    if (
+      value.textOverride !== undefined &&
+      typeof value.textOverride !== 'string'
+    )
+      throw new Error(`Dimension ${value.id} has invalid text`);
+    if (
+      (value.toleranceUpper !== undefined &&
+        (typeof value.toleranceUpper !== 'number' ||
+          !Number.isFinite(value.toleranceUpper))) ||
+      (value.toleranceLower !== undefined &&
+        (typeof value.toleranceLower !== 'number' ||
+          !Number.isFinite(value.toleranceLower)))
+    ) {
       throw new Error(`Dimension ${value.id} has invalid tolerances`);
     }
     let validDimension = false;
-    if (value.type === 'dimension_linear') validDimension = ['horizontal', 'vertical'].includes(String(value.orientation)) && validAnchor(value.anchor1) && validAnchor(value.anchor2) &&
-      typeof value.offsetDistance === 'number' && Number.isFinite(value.offsetDistance);
-    else if (value.type === 'dimension_aligned') validDimension = validAnchor(value.anchor1) && validAnchor(value.anchor2) &&
-      typeof value.offsetDistance === 'number' && Number.isFinite(value.offsetDistance);
-    else if (value.type === 'dimension_radial') validDimension = ['radius', 'diameter'].includes(String(value.mode)) && typeof value.targetEntityId === 'string' &&
-      typeof value.leaderAngle === 'number' && Number.isFinite(value.leaderAngle) && typeof value.leaderLength === 'number' && Number.isFinite(value.leaderLength) && value.leaderLength >= 0;
-    else if (value.type === 'dimension_angular') validDimension = typeof value.line1EntityId === 'string' && typeof value.line2EntityId === 'string' &&
-      typeof value.arcRadius === 'number' && Number.isFinite(value.arcRadius) && value.arcRadius >= 0;
-    if (!validDimension) throw new Error(`Dimension ${value.id} contains invalid geometry`);
+    if (value.type === 'dimension_linear')
+      validDimension =
+        ['horizontal', 'vertical'].includes(String(value.orientation)) &&
+        validAnchor(value.anchor1) &&
+        validAnchor(value.anchor2) &&
+        typeof value.offsetDistance === 'number' &&
+        Number.isFinite(value.offsetDistance);
+    else if (value.type === 'dimension_aligned')
+      validDimension =
+        validAnchor(value.anchor1) &&
+        validAnchor(value.anchor2) &&
+        typeof value.offsetDistance === 'number' &&
+        Number.isFinite(value.offsetDistance);
+    else if (value.type === 'dimension_radial')
+      validDimension =
+        ['radius', 'diameter'].includes(String(value.mode)) &&
+        typeof value.targetEntityId === 'string' &&
+        typeof value.leaderAngle === 'number' &&
+        Number.isFinite(value.leaderAngle) &&
+        typeof value.leaderLength === 'number' &&
+        Number.isFinite(value.leaderLength) &&
+        value.leaderLength >= 0;
+    else if (value.type === 'dimension_angular')
+      validDimension =
+        typeof value.line1EntityId === 'string' &&
+        typeof value.line2EntityId === 'string' &&
+        typeof value.arcRadius === 'number' &&
+        Number.isFinite(value.arcRadius) &&
+        value.arcRadius >= 0;
+    if (!validDimension)
+      throw new Error(`Dimension ${value.id} contains invalid geometry`);
     dimensionIds.add(value.id);
   }
   if (document.hatches !== undefined) {
-    if (!Array.isArray(document.hatches)) throw new Error('Document hatches must be an array');
+    if (!Array.isArray(document.hatches))
+      throw new Error('Document hatches must be an array');
     const hatchIds = new Set<string>();
     for (const value of document.hatches as unknown[]) {
-      if (!isRecord(value) || typeof value.id !== 'string' || typeof value.layerId !== 'string' || !layerIds.has(value.layerId) || hatchIds.has(value.id)) {
-        throw new Error('Document contains an invalid hatch or layer reference');
+      if (
+        !isRecord(value) ||
+        typeof value.id !== 'string' ||
+        typeof value.layerId !== 'string' ||
+        !layerIds.has(value.layerId) ||
+        hatchIds.has(value.id)
+      ) {
+        throw new Error(
+          'Document contains an invalid hatch or layer reference',
+        );
       }
-      if (value.type !== 'hatch' || (value.kind !== 'pattern' && value.kind !== 'solid') || typeof value.pattern !== 'string' ||
-        typeof value.spacing !== 'number' || !Number.isFinite(value.spacing) || value.spacing <= 0 ||
-        typeof value.angle !== 'number' || !Number.isFinite(value.angle)) throw new Error('Document contains an invalid hatch');
-      if (!Array.isArray(value.boundaries) || !value.boundaries.every((boundary: unknown) => typeof boundary === 'string')) {
+      if (
+        value.type !== 'hatch' ||
+        (value.kind !== 'pattern' && value.kind !== 'solid') ||
+        typeof value.pattern !== 'string' ||
+        typeof value.spacing !== 'number' ||
+        !Number.isFinite(value.spacing) ||
+        value.spacing <= 0 ||
+        typeof value.angle !== 'number' ||
+        !Number.isFinite(value.angle)
+      )
+        throw new Error('Document contains an invalid hatch');
+      if (
+        !Array.isArray(value.boundaries) ||
+        !value.boundaries.every(
+          (boundary: unknown) => typeof boundary === 'string',
+        )
+      ) {
         throw new Error('Document contains invalid hatch boundaries');
       }
       hatchIds.add(value.id);

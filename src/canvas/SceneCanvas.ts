@@ -1,11 +1,24 @@
-import type { GeometryEntityData, LayerData, Point2D, SnapCadDocument } from '../core/storage/DocumentSchema';
+import type {
+  GeometryEntityData,
+  LayerData,
+  Point2D,
+  SnapCadDocument,
+} from '../core/storage/DocumentSchema';
 import { arcContainsAngle, rectangleCorners } from '../core/entities/geometry';
 import { SpatialIndex } from '../core/spatial/SpatialIndex';
 import { entityBounds, marqueeMatches } from '../core/entities/geometry';
 import { distance, projectPointToSegment } from '../core/math/Vector2';
 import { resolveDimension } from '../core/entities/DimensionGeometry';
-import { getHatchPattern, hatchLoops, hatchSegments, type HatchSegment } from '../core/entities/hatch';
-import { getBuiltInTheme, type ResolvedTheme } from '../core/theme/ThemeDefinition';
+import {
+  getHatchPattern,
+  hatchLoops,
+  hatchSegments,
+  type HatchSegment,
+} from '../core/entities/hatch';
+import {
+  getBuiltInTheme,
+  type ResolvedTheme,
+} from '../core/theme/ThemeDefinition';
 import { ViewportCamera } from './ViewportCamera';
 
 export class SceneCanvas {
@@ -16,7 +29,8 @@ export class SceneCanvas {
   private readonly selected = new Set<string>();
   private readonly index = new SpatialIndex<GeometryEntityData>();
   private readonly entityOrder = new Map<string, number>();
-  private selectionFilter: ((entity: GeometryEntityData) => boolean) | null = null;
+  private selectionFilter: ((entity: GeometryEntityData) => boolean) | null =
+    null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.context = canvas.getContext('2d');
@@ -25,10 +39,16 @@ export class SceneCanvas {
 
   setDocument(document: SnapCadDocument): void {
     this.document = document;
-    this.index.load(document.entities.map(value => ({ ...entityBounds(value), value })));
+    this.index.load(
+      document.entities.map((value) => ({ ...entityBounds(value), value })),
+    );
     this.entityOrder.clear();
-    document.entities.forEach((entity, index) => this.entityOrder.set(entity.id, index));
-    const entities = new Map(document.entities.map(entity => [entity.id, entity]));
+    document.entities.forEach((entity, index) =>
+      this.entityOrder.set(entity.id, index),
+    );
+    const entities = new Map(
+      document.entities.map((entity) => [entity.id, entity]),
+    );
     for (const id of this.selected) {
       const entity = entities.get(id);
       if (!entity || !this.isSelectable(entity)) this.selected.delete(id);
@@ -36,10 +56,17 @@ export class SceneCanvas {
     this.render();
   }
 
-  setTheme(theme: ResolvedTheme): void { this.theme = theme; this.render(); }
+  setTheme(theme: ResolvedTheme): void {
+    this.theme = theme;
+    this.render();
+  }
 
   /** Restricts hit-testing and selection to matching entities; rendering is unaffected. */
-  setSelectionFilter(filter: ((entity: GeometryEntityData) => boolean) | null): void { this.selectionFilter = filter; }
+  setSelectionFilter(
+    filter: ((entity: GeometryEntityData) => boolean) | null,
+  ): void {
+    this.selectionFilter = filter;
+  }
 
   private matchesSelectionFilter(entity: GeometryEntityData): boolean {
     return !this.selectionFilter || this.selectionFilter(entity);
@@ -47,9 +74,15 @@ export class SceneCanvas {
 
   /** Selectability mirrors rendering: invisible layers and hidden line styles stay unselectable. */
   private isSelectable(entity: GeometryEntityData): boolean {
-    const layer = this.document?.layers.find(candidate => candidate.id === entity.layerId);
-    return !!layer?.visible && !layer.locked &&
-      (entity.lineStyle ?? layer.lineStyle) !== 'hidden' && this.matchesSelectionFilter(entity);
+    const layer = this.document?.layers.find(
+      (candidate) => candidate.id === entity.layerId,
+    );
+    return (
+      !!layer?.visible &&
+      !layer.locked &&
+      (entity.lineStyle ?? layer.lineStyle) !== 'hidden' &&
+      this.matchesSelectionFilter(entity)
+    );
   }
 
   resize(): void {
@@ -63,49 +96,93 @@ export class SceneCanvas {
     this.render();
   }
 
-  panBy(dx: number, dy: number): void { this.camera.panBy(dx, dy); this.render(); }
-  zoomAt(point: { x: number; y: number }, factor: number): void { this.camera.zoomAt(point, factor); this.render(); }
+  panBy(dx: number, dy: number): void {
+    this.camera.panBy(dx, dy);
+    this.render();
+  }
+  zoomAt(point: { x: number; y: number }, factor: number): void {
+    this.camera.zoomAt(point, factor);
+    this.render();
+  }
 
   fitToContent(): void {
     if (!this.document) return;
-    const layers = new Map(this.document.layers.map(layer => [layer.id, layer]));
-    const bounds = this.document.entities.filter(entity => {
-      const layer = layers.get(entity.layerId);
-      return !!layer?.visible && (entity.lineStyle ?? layer.lineStyle) !== 'hidden';
-    }).map(entityBounds);
+    const layers = new Map(
+      this.document.layers.map((layer) => [layer.id, layer]),
+    );
+    const bounds = this.document.entities
+      .filter((entity) => {
+        const layer = layers.get(entity.layerId);
+        return (
+          !!layer?.visible && (entity.lineStyle ?? layer.lineStyle) !== 'hidden'
+        );
+      })
+      .map(entityBounds);
     for (const dimension of this.document.dimensions) {
       const layer = layers.get(dimension.layerId);
-      if (!layer?.visible || (dimension.lineStyle ?? layer.lineStyle) === 'hidden') continue;
+      if (
+        !layer?.visible ||
+        (dimension.lineStyle ?? layer.lineStyle) === 'hidden'
+      )
+        continue;
       const geometry = resolveDimension(dimension, this.document);
       if (geometry.segments.length === 0 && !geometry.arc) continue;
-      const points = [geometry.textPosition, ...geometry.segments.flatMap(segment => segment)];
+      const points = [
+        geometry.textPosition,
+        ...geometry.segments.flatMap((segment) => segment),
+      ];
       if (geometry.arc) {
         const { center, radius } = geometry.arc;
-        points.push({ x: center.x - radius, y: center.y - radius }, { x: center.x + radius, y: center.y + radius });
+        points.push(
+          { x: center.x - radius, y: center.y - radius },
+          { x: center.x + radius, y: center.y + radius },
+        );
       }
-      if (points.length) bounds.push(points.reduce((result, point) => ({
-        minX: Math.min(result.minX, point.x), minY: Math.min(result.minY, point.y),
-        maxX: Math.max(result.maxX, point.x), maxY: Math.max(result.maxY, point.y),
-      }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }));
+      if (points.length)
+        bounds.push(
+          points.reduce(
+            (result, point) => ({
+              minX: Math.min(result.minX, point.x),
+              minY: Math.min(result.minY, point.y),
+              maxX: Math.max(result.maxX, point.x),
+              maxY: Math.max(result.maxY, point.y),
+            }),
+            {
+              minX: Infinity,
+              minY: Infinity,
+              maxX: -Infinity,
+              maxY: -Infinity,
+            },
+          ),
+        );
     }
     if (bounds.length === 0) return;
     this.camera.fitBounds({
-      minX: Math.min(...bounds.map(bound => bound.minX)), minY: Math.min(...bounds.map(bound => bound.minY)),
-      maxX: Math.max(...bounds.map(bound => bound.maxX)), maxY: Math.max(...bounds.map(bound => bound.maxY)),
+      minX: Math.min(...bounds.map((bound) => bound.minX)),
+      minY: Math.min(...bounds.map((bound) => bound.minY)),
+      maxX: Math.max(...bounds.map((bound) => bound.maxX)),
+      maxY: Math.max(...bounds.map((bound) => bound.maxY)),
     });
     this.render();
   }
 
-  selectAt(screenPoint: { x: number; y: number }, additive = false): GeometryEntityData | null {
+  selectAt(
+    screenPoint: { x: number; y: number },
+    additive = false,
+  ): GeometryEntityData | null {
     const hit = this.hitAt(screenPoint);
     if (!additive) this.selected.clear();
     if (hit) {
       const ids = hit.groupId
-        ? this.document!.entities.filter(entity => entity.groupId === hit.groupId && this.isSelectable(entity)).map(entity => entity.id)
+        ? this.document!.entities.filter(
+            (entity) =>
+              entity.groupId === hit.groupId && this.isSelectable(entity),
+          ).map((entity) => entity.id)
         : [hit.id];
-      const alreadySelected = ids.every(id => this.selected.has(id));
-      if (additive && alreadySelected) ids.forEach(id => this.selected.delete(id));
-      else ids.forEach(id => this.selected.add(id));
+      const alreadySelected = ids.every((id) => this.selected.has(id));
+      if (additive && alreadySelected)
+        ids.forEach((id) => this.selected.delete(id));
+      else ids.forEach((id) => this.selected.add(id));
     }
     this.render();
     return hit;
@@ -115,14 +192,35 @@ export class SceneCanvas {
     const world = this.camera.screenToWorld(screenPoint);
     const tolerance = 8 / this.camera.scale;
     const order = this.entityOrder;
-    const candidates = this.index.search({ minX: world.x - tolerance, minY: world.y - tolerance, maxX: world.x + tolerance, maxY: world.y + tolerance })
+    const candidates = this.index
+      .search({
+        minX: world.x - tolerance,
+        minY: world.y - tolerance,
+        maxX: world.x + tolerance,
+        maxY: world.y + tolerance,
+      })
       .sort((a, b) => (order.get(b.id) ?? -1) - (order.get(a.id) ?? -1));
-    return candidates.find(entity => this.isSelectable(entity) && this.hitEntity(entity, world, tolerance)) ?? null;
+    return (
+      candidates.find(
+        (entity) =>
+          this.isSelectable(entity) && this.hitEntity(entity, world, tolerance),
+      ) ?? null
+    );
   }
 
-  selectInRectangle(start: { x: number; y: number }, end: { x: number; y: number }, additive = false): void {
-    const first = this.camera.screenToWorld(start), last = this.camera.screenToWorld(end);
-    const area = { minX: Math.min(first.x, last.x), minY: Math.min(first.y, last.y), maxX: Math.max(first.x, last.x), maxY: Math.max(first.y, last.y) };
+  selectInRectangle(
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+    additive = false,
+  ): void {
+    const first = this.camera.screenToWorld(start),
+      last = this.camera.screenToWorld(end);
+    const area = {
+      minX: Math.min(first.x, last.x),
+      minY: Math.min(first.y, last.y),
+      maxX: Math.max(first.x, last.x),
+      maxY: Math.max(first.y, last.y),
+    };
     if (!additive) this.selected.clear();
     for (const entity of this.index.search(area)) {
       if (!this.isSelectable(entity)) continue;
@@ -130,7 +228,9 @@ export class SceneCanvas {
       const matches = marqueeMatches(bounds, area, end.x < start.x);
       if (!matches) continue;
       const members = entity.groupId
-        ? this.document!.entities.filter(member => member.groupId === entity.groupId)
+        ? this.document!.entities.filter(
+            (member) => member.groupId === entity.groupId,
+          )
         : [entity];
       for (const member of members) {
         if (this.isSelectable(member)) this.selected.add(member.id);
@@ -139,17 +239,24 @@ export class SceneCanvas {
     this.render();
   }
 
-  getSelectedIds(): string[] { return [...this.selected]; }
+  getSelectedIds(): string[] {
+    return [...this.selected];
+  }
   setSelectedIds(ids: readonly string[]): void {
     this.selected.clear();
-    const entities = new Map(this.document?.entities.map(entity => [entity.id, entity]));
-    ids.forEach(id => {
+    const entities = new Map(
+      this.document?.entities.map((entity) => [entity.id, entity]),
+    );
+    ids.forEach((id) => {
       const entity = entities.get(id);
       if (entity && this.isSelectable(entity)) this.selected.add(id);
     });
     this.render();
   }
-  clearSelection(): void { this.selected.clear(); this.render(); }
+  clearSelection(): void {
+    this.selected.clear();
+    this.render();
+  }
 
   render(): void {
     const context = this.context;
@@ -158,91 +265,190 @@ export class SceneCanvas {
     const { width, height } = this.canvas.getBoundingClientRect();
     context.clearRect(0, 0, width, height);
     if (!document) return;
-    const layers = new Map(document.layers.map(layer => [layer.id, layer]));
+    const layers = new Map(document.layers.map((layer) => [layer.id, layer]));
     for (const hatch of document.hatches ?? []) {
       const layer = layers.get(hatch.layerId);
-      if (!layer?.visible || (hatch.lineStyle ?? layer.lineStyle) === 'hidden') continue;
+      if (!layer?.visible || (hatch.lineStyle ?? layer.lineStyle) === 'hidden')
+        continue;
       const loops = hatchLoops(document, hatch);
       if (loops.length === 0) continue;
-      const color = this.displayColor(hatch.color && hatch.color !== 'BY_LAYER' ? hatch.color : layer.color);
+      const color = this.displayColor(
+        hatch.color && hatch.color !== 'BY_LAYER' ? hatch.color : layer.color,
+      );
       if (hatch.kind === 'solid') {
         this.drawSolidHatch(context, loops, color);
       } else {
         const pattern = getHatchPattern(hatch.pattern);
-        const segments = hatchSegments(loops, hatch.spacing, hatch.angle, pattern?.cross ?? false);
-        this.drawHatchSegments(context, segments, color, Math.max(0.7, hatch.lineWidth ?? layer.lineWidth));
+        const segments = hatchSegments(
+          loops,
+          hatch.spacing,
+          hatch.angle,
+          pattern?.cross ?? false,
+        );
+        this.drawHatchSegments(
+          context,
+          segments,
+          color,
+          Math.max(0.7, hatch.lineWidth ?? layer.lineWidth),
+        );
       }
     }
     for (const entity of document.entities) {
       const layer = layers.get(entity.layerId);
-      if (!layer?.visible || (entity.lineStyle ?? layer.lineStyle) === 'hidden') continue;
+      if (!layer?.visible || (entity.lineStyle ?? layer.lineStyle) === 'hidden')
+        continue;
       this.drawEntity(context, entity, layer);
     }
     for (const dimension of document.dimensions) {
       const layer = layers.get(dimension.layerId);
-      if (!layer?.visible || (dimension.lineStyle ?? layer.lineStyle) === 'hidden') continue;
-      this.drawDimension(context, resolveDimension(dimension, document), this.displayColor(layer.color), Math.max(0.7, dimension.lineWidth ?? layer.lineWidth));
+      if (
+        !layer?.visible ||
+        (dimension.lineStyle ?? layer.lineStyle) === 'hidden'
+      )
+        continue;
+      this.drawDimension(
+        context,
+        resolveDimension(dimension, document),
+        this.displayColor(layer.color),
+        Math.max(0.7, dimension.lineWidth ?? layer.lineWidth),
+      );
     }
   }
 
-  private drawEntity(context: CanvasRenderingContext2D, entity: GeometryEntityData, layer: LayerData): void {
+  private drawEntity(
+    context: CanvasRenderingContext2D,
+    entity: GeometryEntityData,
+    layer: LayerData,
+  ): void {
     const selected = this.selected.has(entity.id);
     const style = entity.lineStyle ?? layer.lineStyle;
     context.save();
-    context.strokeStyle = selected ? this.theme.tokens.selection : this.displayColor(entity.color && entity.color !== 'BY_LAYER' ? entity.color : layer.color);
-    context.lineWidth = Math.max(0.7, (entity.lineWidth ?? layer.lineWidth) * this.camera.scale);
-    context.setLineDash(style === 'dashed' ? [8, 5] : style === 'center' ? [12, 4, 2, 4] : []);
+    context.strokeStyle = selected
+      ? this.theme.tokens.selection
+      : this.displayColor(
+          entity.color && entity.color !== 'BY_LAYER'
+            ? entity.color
+            : layer.color,
+        );
+    context.lineWidth = Math.max(
+      0.7,
+      (entity.lineWidth ?? layer.lineWidth) * this.camera.scale,
+    );
+    context.setLineDash(
+      style === 'dashed' ? [8, 5] : style === 'center' ? [12, 4, 2, 4] : [],
+    );
     context.beginPath();
 
     if (entity.type === 'line') {
-      this.moveTo(context, entity.start); this.lineTo(context, entity.end);
+      this.moveTo(context, entity.start);
+      this.lineTo(context, entity.end);
     } else if (entity.type === 'circle') {
       const center = this.camera.worldToScreen(entity.center);
-      context.arc(center.x, center.y, entity.radius * this.camera.scale, 0, Math.PI * 2);
+      context.arc(
+        center.x,
+        center.y,
+        entity.radius * this.camera.scale,
+        0,
+        Math.PI * 2,
+      );
     } else if (entity.type === 'arc') {
       const center = this.camera.worldToScreen(entity.center);
       const start = -entity.startAngle;
       const end = -entity.endAngle;
-      context.arc(center.x, center.y, entity.radius * this.camera.scale, start, end, entity.counterClockwise !== false);
+      context.arc(
+        center.x,
+        center.y,
+        entity.radius * this.camera.scale,
+        start,
+        end,
+        entity.counterClockwise !== false,
+      );
     } else if (entity.type === 'rectangle') {
-      const corners = rectangleCorners(entity.origin, entity.width, entity.height, entity.rotation);
-      corners.forEach((corner, index) => index === 0 ? this.moveTo(context, corner) : this.lineTo(context, corner));
+      const corners = rectangleCorners(
+        entity.origin,
+        entity.width,
+        entity.height,
+        entity.rotation,
+      );
+      corners.forEach((corner, index) =>
+        index === 0
+          ? this.moveTo(context, corner)
+          : this.lineTo(context, corner),
+      );
       context.closePath();
     } else {
-      entity.vertices.forEach((vertex, index) => index === 0 ? this.moveTo(context, vertex) : this.lineTo(context, vertex));
+      entity.vertices.forEach((vertex, index) =>
+        index === 0
+          ? this.moveTo(context, vertex)
+          : this.lineTo(context, vertex),
+      );
       if (entity.closed) context.closePath();
     }
     context.stroke();
     context.restore();
   }
 
-  private hitEntity(entity: GeometryEntityData, point: { x: number; y: number }, tolerance: number): boolean {
-    const segmentHit = (start: { x: number; y: number }, end: { x: number; y: number }) =>
-      distance(point, projectPointToSegment(point, start, end)) <= tolerance;
+  private hitEntity(
+    entity: GeometryEntityData,
+    point: { x: number; y: number },
+    tolerance: number,
+  ): boolean {
+    const segmentHit = (
+      start: { x: number; y: number },
+      end: { x: number; y: number },
+    ) => distance(point, projectPointToSegment(point, start, end)) <= tolerance;
     if (entity.type === 'line') return segmentHit(entity.start, entity.end);
-    if (entity.type === 'circle') return Math.abs(distance(point, entity.center) - entity.radius) <= tolerance;
+    if (entity.type === 'circle')
+      return (
+        Math.abs(distance(point, entity.center) - entity.radius) <= tolerance
+      );
     if (entity.type === 'arc') {
-      const angle = Math.atan2(point.y - entity.center.y, point.x - entity.center.x);
-      return Math.abs(distance(point, entity.center) - entity.radius) <= tolerance &&
-        arcContainsAngle(entity.startAngle, entity.endAngle, angle, entity.counterClockwise);
+      const angle = Math.atan2(
+        point.y - entity.center.y,
+        point.x - entity.center.x,
+      );
+      return (
+        Math.abs(distance(point, entity.center) - entity.radius) <= tolerance &&
+        arcContainsAngle(
+          entity.startAngle,
+          entity.endAngle,
+          angle,
+          entity.counterClockwise,
+        )
+      );
     }
     if (entity.type === 'rectangle') {
-      const corners = rectangleCorners(entity.origin, entity.width, entity.height, entity.rotation);
-      return corners.some((corner, index) => segmentHit(corner, corners[(index + 1) % corners.length]!));
+      const corners = rectangleCorners(
+        entity.origin,
+        entity.width,
+        entity.height,
+        entity.rotation,
+      );
+      return corners.some((corner, index) =>
+        segmentHit(corner, corners[(index + 1) % corners.length]!),
+      );
     }
-    const edges = entity.vertices.slice(1).map((vertex, index) => [entity.vertices[index]!, vertex] as const);
-    if (entity.closed && entity.vertices.length > 1) edges.push([entity.vertices.at(-1)!, entity.vertices[0]!] as const);
+    const edges = entity.vertices
+      .slice(1)
+      .map((vertex, index) => [entity.vertices[index]!, vertex] as const);
+    if (entity.closed && entity.vertices.length > 1)
+      edges.push([entity.vertices.at(-1)!, entity.vertices[0]!] as const);
     return edges.some(([start, end]) => segmentHit(start, end));
   }
 
-  private drawSolidHatch(context: CanvasRenderingContext2D, loops: Point2D[][], color: string): void {
+  private drawSolidHatch(
+    context: CanvasRenderingContext2D,
+    loops: Point2D[][],
+    color: string,
+  ): void {
     context.save();
     context.fillStyle = color;
     context.beginPath();
     for (const loop of loops) {
       loop.forEach((point, index) => {
         const screen = this.camera.worldToScreen(point);
-        if (index === 0) context.moveTo(screen.x, screen.y); else context.lineTo(screen.x, screen.y);
+        if (index === 0) context.moveTo(screen.x, screen.y);
+        else context.lineTo(screen.x, screen.y);
       });
       context.closePath();
     }
@@ -250,7 +456,12 @@ export class SceneCanvas {
     context.restore();
   }
 
-  private drawHatchSegments(context: CanvasRenderingContext2D, segments: HatchSegment[], color: string, lineWidth: number): void {
+  private drawHatchSegments(
+    context: CanvasRenderingContext2D,
+    segments: HatchSegment[],
+    color: string,
+    lineWidth: number,
+  ): void {
     context.save();
     context.strokeStyle = color;
     context.lineWidth = Math.max(0.65, lineWidth * this.camera.scale);
@@ -266,9 +477,15 @@ export class SceneCanvas {
     context.restore();
   }
 
-  private drawDimension(context: CanvasRenderingContext2D, geometry: ReturnType<typeof resolveDimension>, color: string, lineWidth: number): void {
+  private drawDimension(
+    context: CanvasRenderingContext2D,
+    geometry: ReturnType<typeof resolveDimension>,
+    color: string,
+    lineWidth: number,
+  ): void {
     if (geometry.segments.length === 0 && !geometry.arc) return;
-    const toScreen = (point: { x: number; y: number }) => this.camera.worldToScreen(point);
+    const toScreen = (point: { x: number; y: number }) =>
+      this.camera.worldToScreen(point);
     context.save();
     context.strokeStyle = color;
     context.fillStyle = color;
@@ -276,21 +493,37 @@ export class SceneCanvas {
     context.setLineDash([]);
     context.beginPath();
     for (const [start, end] of geometry.segments) {
-      const a = toScreen(start), b = toScreen(end);
-      context.moveTo(a.x, a.y); context.lineTo(b.x, b.y);
+      const a = toScreen(start),
+        b = toScreen(end);
+      context.moveTo(a.x, a.y);
+      context.lineTo(b.x, b.y);
     }
     if (geometry.arc) {
       const center = toScreen(geometry.arc.center);
-      context.arc(center.x, center.y, geometry.arc.radius * this.camera.scale, -geometry.arc.startAngle, -geometry.arc.endAngle, true);
+      context.arc(
+        center.x,
+        center.y,
+        geometry.arc.radius * this.camera.scale,
+        -geometry.arc.startAngle,
+        -geometry.arc.endAngle,
+        true,
+      );
     }
     context.stroke();
 
-    const arrowSegment = geometry.segments.length >= 3 ? geometry.segments.at(-1) : undefined;
+    const arrowSegment =
+      geometry.segments.length >= 3 ? geometry.segments.at(-1) : undefined;
     if (arrowSegment) {
       for (const endpoint of arrowSegment) {
         const screen = toScreen(endpoint);
-        context.save(); context.translate(screen.x, screen.y); context.rotate(Math.PI / 4);
-        context.beginPath(); context.moveTo(-4, 0); context.lineTo(4, 0); context.stroke(); context.restore();
+        context.save();
+        context.translate(screen.x, screen.y);
+        context.rotate(Math.PI / 4);
+        context.beginPath();
+        context.moveTo(-4, 0);
+        context.lineTo(4, 0);
+        context.stroke();
+        context.restore();
       }
     }
     const text = toScreen(geometry.textPosition);
@@ -305,17 +538,25 @@ export class SceneCanvas {
     context.restore();
   }
 
-  private moveTo(context: CanvasRenderingContext2D, point: { x: number; y: number }): void {
+  private moveTo(
+    context: CanvasRenderingContext2D,
+    point: { x: number; y: number },
+  ): void {
     const screen = this.camera.worldToScreen(point);
     context.moveTo(screen.x, screen.y);
   }
 
-  private lineTo(context: CanvasRenderingContext2D, point: { x: number; y: number }): void {
+  private lineTo(
+    context: CanvasRenderingContext2D,
+    point: { x: number; y: number },
+  ): void {
     const screen = this.camera.worldToScreen(point);
     context.lineTo(screen.x, screen.y);
   }
 
   private displayColor(color: string): string {
-    return color.toLowerCase() === '#e2e8f0' ? this.theme.tokens.defaultLayer : color;
+    return color.toLowerCase() === '#e2e8f0'
+      ? this.theme.tokens.defaultLayer
+      : color;
   }
 }

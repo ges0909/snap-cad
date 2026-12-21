@@ -1,7 +1,9 @@
 import RBush from 'rbush';
 import type { Bounds } from '../entities/geometry';
 
-export interface SpatialItem<T> extends Bounds { value: T }
+export interface SpatialItem<T> extends Bounds {
+  value: T;
+}
 
 /** R-Tree wrapper used for viewport and hit-test candidate queries. */
 export class SpatialIndex<T> {
@@ -11,7 +13,7 @@ export class SpatialIndex<T> {
   load(items: readonly SpatialItem<T>[]): void {
     this.tree.clear();
     this.byValue.clear();
-    const copies = items.map(item => ({ ...item }));
+    const copies = items.map((item) => ({ ...item }));
     for (const item of copies) this.byValue.set(item.value, item);
     this.tree.load(copies);
   }
@@ -30,7 +32,14 @@ export class SpatialIndex<T> {
     this.byValue.delete(value);
   }
 
-  clear(): void { this.tree.clear(); this.byValue.clear(); }
-  all(): T[] { return this.tree.all().map(item => item.value); }
-  search(area: Bounds): T[] { return this.tree.search(area).map(item => item.value); }
+  clear(): void {
+    this.tree.clear();
+    this.byValue.clear();
+  }
+  all(): T[] {
+    return this.tree.all().map((item) => item.value);
+  }
+  search(area: Bounds): T[] {
+    return this.tree.search(area).map((item) => item.value);
+  }
 }

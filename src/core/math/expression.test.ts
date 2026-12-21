@@ -3,9 +3,15 @@ import { evaluateExpression } from './expression';
 
 describe('evaluateExpression', () => {
   it('evaluates arithmetic with precedence, parentheses and colon division', () => {
-    expect(evaluateExpression('8*cos(45)', 'mm')).toBeCloseTo(5.656854249492381, 12);
+    expect(evaluateExpression('8*cos(45)', 'mm')).toBeCloseTo(
+      5.656854249492381,
+      12,
+    );
     expect(evaluateExpression('3+.450', 'mm')).toBe(3.45);
-    expect(evaluateExpression('sqrt(8.75)', 'mm')).toBeCloseTo(2.958039891549808, 12);
+    expect(evaluateExpression('sqrt(8.75)', 'mm')).toBeCloseTo(
+      2.958039891549808,
+      12,
+    );
     expect(evaluateExpression('4/(5*2/4)', 'mm')).toBe(1.6);
     expect(evaluateExpression('4:2', 'mm')).toBe(2);
     expect(evaluateExpression('2+3*4', 'mm')).toBe(14);
@@ -20,7 +26,10 @@ describe('evaluateExpression', () => {
   });
 
   it('supports all functions, with degree-based trig', () => {
-    expect(evaluateExpression('cos(45)', 'mm')).toBeCloseTo(0.7071067811865476, 15);
+    expect(evaluateExpression('cos(45)', 'mm')).toBeCloseTo(
+      0.7071067811865476,
+      15,
+    );
     expect(evaluateExpression('sin(90)', 'mm')).toBeCloseTo(1, 15);
     expect(evaluateExpression('atan(1)', 'mm')).toBeCloseTo(45, 12);
     expect(evaluateExpression('log(100)', 'mm')).toBe(2);
@@ -36,7 +45,10 @@ describe('evaluateExpression', () => {
 
   it('converts unit literals into the document unit', () => {
     expect(evaluateExpression('10mm', 'mm')).toBe(10);
-    expect(evaluateExpression('10mm', 'inch')).toBeCloseTo(0.3937007874015748, 15);
+    expect(evaluateExpression('10mm', 'inch')).toBeCloseTo(
+      0.3937007874015748,
+      15,
+    );
     expect(evaluateExpression('5cm+2mm+1in', 'mm')).toBe(77.4);
     expect(evaluateExpression("1'12''+2cm", 'mm')).toBeCloseTo(629.6, 10);
     // 10" = 254mm and 25.4cm = 254mm, so the correct sum is 508mm

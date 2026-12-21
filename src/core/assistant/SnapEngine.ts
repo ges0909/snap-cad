@@ -1,21 +1,64 @@
 import type { GeometryEntityData, Point2D } from '../storage/DocumentSchema';
-import { arcContainsAngle, point, rectangleCorners } from '../entities/geometry';
 import {
-  add, angle, circleIntersections, distance, fromAngle, lengthSquared, lineCircleIntersections, lineIntersection,
-  projectPointToLine, projectPointToSegment, segmentCircleIntersections, segmentIntersection,
-  subtract, tangentPoints, type Vector2,
+  arcContainsAngle,
+  point,
+  rectangleCorners,
+} from '../entities/geometry';
+import {
+  add,
+  angle,
+  circleIntersections,
+  distance,
+  fromAngle,
+  lengthSquared,
+  lineCircleIntersections,
+  lineIntersection,
+  projectPointToLine,
+  projectPointToSegment,
+  segmentCircleIntersections,
+  segmentIntersection,
+  subtract,
+  tangentPoints,
+  type Vector2,
 } from '../math/Vector2';
-import { constructionLineIntersection, projectConstructionLines } from './ConstructionLines';
+import {
+  constructionLineIntersection,
+  projectConstructionLines,
+} from './ConstructionLines';
 import { entityBounds, type Bounds } from '../entities/geometry';
 import { SpatialIndex } from '../spatial/SpatialIndex';
 import {
-  MAX_WAKE_POINTS, SNAP_PRIORITY, SNAP_RADIUS_PX, SNAP_RELEASE_RADIUS_PX, WAKE_DWELL_MS,
-  type ConstructionLine, type SnapCandidate, type SnapFilter, type SnapResult, type SnapType, type WakePoint,
+  MAX_WAKE_POINTS,
+  SNAP_PRIORITY,
+  SNAP_RADIUS_PX,
+  SNAP_RELEASE_RADIUS_PX,
+  WAKE_DWELL_MS,
+  type ConstructionLine,
+  type SnapCandidate,
+  type SnapFilter,
+  type SnapResult,
+  type SnapType,
+  type WakePoint,
 } from './SnapTypes';
 
-interface Segment { start: Vector2; end: Vector2; entityId: string }
-interface CircleGeometry { center: Vector2; radius: number; entityId: string; arc?: GeometryEntityData & { type: 'arc' } }
-interface HoverTarget { signature: string; point: Vector2; type: SnapType; entityIds: string[]; startedAt: number }
+interface Segment {
+  start: Vector2;
+  end: Vector2;
+  entityId: string;
+}
+interface CircleGeometry {
+  center: Vector2;
+  radius: number;
+  entityId: string;
+  arc?: GeometryEntityData & { type: 'arc' };
+}
+interface HoverTarget {
+  signature: string;
+  point: Vector2;
+  type: SnapType;
+  entityIds: string[];
+  startedAt: number;
+}
 export interface SnapOptions {
   anchor?: Vector2;
   filter?: SnapFilter;
@@ -28,16 +71,31 @@ export interface SnapOptions {
   baseAngles?: readonly number[];
   /** Extra diagonal guide angles through the anchor; defaults to [pi/4, -pi/4]. */
   additionalAnchorAngles?: readonly number[];
-  lockedConstraint?: { type: 'tangent' | 'perpendicular'; origin: Vector2; direction: Vector2; entityId: string };
+  lockedConstraint?: {
+    type: 'tangent' | 'perpendicular';
+    origin: Vector2;
+    direction: Vector2;
+    entityId: string;
+  };
 }
 
-const WAKEABLE = new Set<SnapType>(['intersection', 'endpoint', 'vertex', 'midpoint', 'center', 'quadrant']);
+const WAKEABLE = new Set<SnapType>([
+  'intersection',
+  'endpoint',
+  'vertex',
+  'midpoint',
+  'center',
+  'quadrant',
+]);
 // Cap on nearby entities kept for candidate collection; pair tests are quadratic in this count.
 const MAX_NEARBY_ENTITIES = 100;
 const MAX_SNAP_SEGMENTS = 500;
-const eligible = (filter: SnapFilter | undefined, type: SnapType) => filter?.[type] !== false;
-const candidateKey = (candidate: SnapCandidate) => `${candidate.type}:${(candidate.entityIds ?? []).join(',')}:${candidate.point.x.toFixed(7)}:${candidate.point.y.toFixed(7)}`;
-const pointAt = (center: Vector2, radius: number, radians: number) => add(center, fromAngle(radians, radius));
+const eligible = (filter: SnapFilter | undefined, type: SnapType) =>
+  filter?.[type] !== false;
+const candidateKey = (candidate: SnapCandidate) =>
+  `${candidate.type}:${(candidate.entityIds ?? []).join(',')}:${candidate.point.x.toFixed(7)}:${candidate.point.y.toFixed(7)}`;
+const pointAt = (center: Vector2, radius: number, radians: number) =>
+  add(center, fromAngle(radians, radius));
 // Distance from a point to an axis-aligned bounds rectangle (0 when the point is inside).
 const boundsDistance = (p: Vector2, b: Bounds): number => {
   const dx = Math.max(b.minX - p.x, 0, p.x - b.maxX);
@@ -58,9 +116,24 @@ export class SnapEngine {
   private previous: SnapResult | null = null;
   private nextWakeId = 1;
 
-  getWakePoints(): WakePoint[] { return this.wakePoints.map(wake => ({ ...wake, point: { ...wake.point }, entityIds: [...wake.entityIds] })); }
-  getConstructionLines(anchor?: Vector2, baseAngles?: readonly number[], additionalAnchorAngles?: readonly number[]): ConstructionLine[] {
-    return projectConstructionLines(this.wakePoints, anchor, baseAngles, additionalAnchorAngles);
+  getWakePoints(): WakePoint[] {
+    return this.wakePoints.map((wake) => ({
+      ...wake,
+      point: { ...wake.point },
+      entityIds: [...wake.entityIds],
+    }));
+  }
+  getConstructionLines(
+    anchor?: Vector2,
+    baseAngles?: readonly number[],
+    additionalAnchorAngles?: readonly number[],
+  ): ConstructionLine[] {
+    return projectConstructionLines(
+      this.wakePoints,
+      anchor,
+      baseAngles,
+      additionalAnchorAngles,
+    );
   }
 
   clearWakePoints(): void {
@@ -73,108 +146,239 @@ export class SnapEngine {
     this.previous = null;
   }
 
-  solve(cursor: Vector2, entities: readonly GeometryEntityData[], zoom: number, now: number, options: SnapOptions = {}): SnapResult | null {
-    if (!Number.isFinite(zoom) || zoom <= 0) throw new RangeError('Zoom must be a positive finite number');
-    if (options.snapOverride === 'none') return this.previous = null;
+  solve(
+    cursor: Vector2,
+    entities: readonly GeometryEntityData[],
+    zoom: number,
+    now: number,
+    options: SnapOptions = {},
+  ): SnapResult | null {
+    if (!Number.isFinite(zoom) || zoom <= 0)
+      throw new RangeError('Zoom must be a positive finite number');
+    if (options.snapOverride === 'none') return (this.previous = null);
     if (options.lockedConstraint) {
       const { type, origin, direction, entityId } = options.lockedConstraint;
-      if (!eligible(options.filter, type)) return this.previous = null;
-      const point = projectPointToLine(cursor, origin, { x: origin.x + direction.x, y: origin.y + direction.y });
-      return this.previous = { type, point, entityIds: [entityId], screenDistance: distance(cursor, point) * zoom };
+      if (!eligible(options.filter, type)) return (this.previous = null);
+      const point = projectPointToLine(cursor, origin, {
+        x: origin.x + direction.x,
+        y: origin.y + direction.y,
+      });
+      return (this.previous = {
+        type,
+        point,
+        entityIds: [entityId],
+        screenDistance: distance(cursor, point) * zoom,
+      });
     }
     const worldRadius = SNAP_RADIUS_PX / zoom;
     const queryRadius = SNAP_RELEASE_RADIUS_PX / zoom;
     if (this.indexedEntities !== entities) {
-      this.spatialIndex.load(entities.map(value => ({ ...entityBounds(value), value })));
+      this.spatialIndex.load(
+        entities.map((value) => ({ ...entityBounds(value), value })),
+      );
       this.indexedEntities = entities;
     }
-    const found = this.spatialIndex.search({ minX: cursor.x - queryRadius, minY: cursor.y - queryRadius,
-      maxX: cursor.x + queryRadius, maxY: cursor.y + queryRadius });
+    const found = this.spatialIndex.search({
+      minX: cursor.x - queryRadius,
+      minY: cursor.y - queryRadius,
+      maxX: cursor.x + queryRadius,
+      maxY: cursor.y + queryRadius,
+    });
     // At low zoom the query radius covers many entities; keep only the nearest ones so pair tests stay bounded.
-    const nearbyEntities = found.length > MAX_NEARBY_ENTITIES
-      ? found.map(entity => ({ entity, d: boundsDistance(cursor, entityBounds(entity)) }))
-        .sort((a, b) => a.d - b.d).slice(0, MAX_NEARBY_ENTITIES).map(entry => entry.entity)
-      : found;
-    const candidates = this.collectCandidates(cursor, nearbyEntities, worldRadius, options);
-    if (!options.snapOverride) this.updateWakeQueue(cursor, candidates, worldRadius, now);
+    const nearbyEntities =
+      found.length > MAX_NEARBY_ENTITIES
+        ? found
+            .map((entity) => ({
+              entity,
+              d: boundsDistance(cursor, entityBounds(entity)),
+            }))
+            .sort((a, b) => a.d - b.d)
+            .slice(0, MAX_NEARBY_ENTITIES)
+            .map((entry) => entry.entity)
+        : found;
+    const candidates = this.collectCandidates(
+      cursor,
+      nearbyEntities,
+      worldRadius,
+      options,
+    );
+    if (!options.snapOverride)
+      this.updateWakeQueue(cursor, candidates, worldRadius, now);
 
     const enabled = options.snapOverride
-      ? candidates.filter(candidate => candidate.type === options.snapOverride)
-      : candidates.filter(candidate => eligible(options.filter, candidate.type));
+      ? candidates.filter(
+          (candidate) => candidate.type === options.snapOverride,
+        )
+      : candidates.filter((candidate) =>
+          eligible(options.filter, candidate.type),
+        );
     if (this.previous && eligible(options.filter, this.previous.type)) {
       const releaseRadius = SNAP_RELEASE_RADIUS_PX / zoom;
-      const retained = enabled.find(candidate => candidateKey(candidate) === candidateKey(this.previous!) &&
-        distance(cursor, candidate.point) <= releaseRadius);
-      if (retained) return this.previous = this.toResult(retained, cursor, zoom);
+      const retained = enabled.find(
+        (candidate) =>
+          candidateKey(candidate) === candidateKey(this.previous!) &&
+          distance(cursor, candidate.point) <= releaseRadius,
+      );
+      if (retained)
+        return (this.previous = this.toResult(retained, cursor, zoom));
     }
 
-    const best = enabled
-      .map(candidate => this.toResult(candidate, cursor, zoom))
-      .filter(candidate => candidate.screenDistance <= (options.shiftHeld && candidate.type === 'align' ? SNAP_RELEASE_RADIUS_PX : SNAP_RADIUS_PX))
-      .sort((a, b) => SNAP_PRIORITY.indexOf(a.type) - SNAP_PRIORITY.indexOf(b.type) || a.screenDistance - b.screenDistance)[0] ?? null;
+    const best =
+      enabled
+        .map((candidate) => this.toResult(candidate, cursor, zoom))
+        .filter(
+          (candidate) =>
+            candidate.screenDistance <=
+            (options.shiftHeld && candidate.type === 'align'
+              ? SNAP_RELEASE_RADIUS_PX
+              : SNAP_RADIUS_PX),
+        )
+        .sort(
+          (a, b) =>
+            SNAP_PRIORITY.indexOf(a.type) - SNAP_PRIORITY.indexOf(b.type) ||
+            a.screenDistance - b.screenDistance,
+        )[0] ?? null;
     this.previous = best;
     return best;
   }
 
-  private toResult(candidate: SnapCandidate, cursor: Vector2, zoom: number): SnapResult {
-    return { ...candidate, point: { ...candidate.point }, entityIds: candidate.entityIds ? [...candidate.entityIds] : undefined,
-      screenDistance: distance(cursor, candidate.point) * zoom };
+  private toResult(
+    candidate: SnapCandidate,
+    cursor: Vector2,
+    zoom: number,
+  ): SnapResult {
+    return {
+      ...candidate,
+      point: { ...candidate.point },
+      entityIds: candidate.entityIds ? [...candidate.entityIds] : undefined,
+      screenDistance: distance(cursor, candidate.point) * zoom,
+    };
   }
 
-  private updateWakeQueue(cursor: Vector2, candidates: SnapCandidate[], radius: number, now: number): void {
-    const target = candidates.filter(candidate => WAKEABLE.has(candidate.type))
-      .map(candidate => ({ candidate, d: distance(cursor, candidate.point) }))
-      .filter(item => item.d <= radius)
+  private updateWakeQueue(
+    cursor: Vector2,
+    candidates: SnapCandidate[],
+    radius: number,
+    now: number,
+  ): void {
+    const target = candidates
+      .filter((candidate) => WAKEABLE.has(candidate.type))
+      .map((candidate) => ({ candidate, d: distance(cursor, candidate.point) }))
+      .filter((item) => item.d <= radius)
       .sort((a, b) => a.d - b.d)[0]?.candidate;
-    if (!target) { this.hoverTarget = null; return; }
-    const signature = candidateKey(target);
-    if (!this.hoverTarget || this.hoverTarget.signature !== signature) {
-      this.hoverTarget = { signature, point: { ...target.point }, type: target.type, entityIds: target.entityIds ?? [], startedAt: now };
+    if (!target) {
+      this.hoverTarget = null;
       return;
     }
-    if (now - this.hoverTarget.startedAt < WAKE_DWELL_MS || this.wakePoints.some(wake => distance(wake.point, target.point) < 1e-8)) return;
+    const signature = candidateKey(target);
+    if (!this.hoverTarget || this.hoverTarget.signature !== signature) {
+      this.hoverTarget = {
+        signature,
+        point: { ...target.point },
+        type: target.type,
+        entityIds: target.entityIds ?? [],
+        startedAt: now,
+      };
+      return;
+    }
+    if (
+      now - this.hoverTarget.startedAt < WAKE_DWELL_MS ||
+      this.wakePoints.some((wake) => distance(wake.point, target.point) < 1e-8)
+    )
+      return;
     this.wakePoints.push({
-      id: `wake-${this.nextWakeId++}`, point: { ...target.point }, type: target.type,
-      entityIds: target.entityIds ? [...target.entityIds] : [], activatedAt: now,
+      id: `wake-${this.nextWakeId++}`,
+      point: { ...target.point },
+      type: target.type,
+      entityIds: target.entityIds ? [...target.entityIds] : [],
+      activatedAt: now,
       ...(target.angle !== undefined ? { angle: target.angle } : {}),
     });
     if (this.wakePoints.length > MAX_WAKE_POINTS) this.wakePoints.shift();
   }
 
-  private collectCandidates(cursor: Vector2, entities: readonly GeometryEntityData[], radius: number, options: SnapOptions): SnapCandidate[] {
+  private collectCandidates(
+    cursor: Vector2,
+    entities: readonly GeometryEntityData[],
+    radius: number,
+    options: SnapOptions,
+  ): SnapCandidate[] {
     const output: SnapCandidate[] = [];
-    const push = (type: SnapType, p: Vector2, entityIds?: string[], constructionLineId?: string, angle?: number) => {
-      if (Number.isFinite(p.x) && Number.isFinite(p.y)) output.push({ type, point: p, entityIds, constructionLineId, angle });
+    const push = (
+      type: SnapType,
+      p: Vector2,
+      entityIds?: string[],
+      constructionLineId?: string,
+      angle?: number,
+    ) => {
+      if (Number.isFinite(p.x) && Number.isFinite(p.y))
+        output.push({ type, point: p, entityIds, constructionLineId, angle });
     };
     const gridSpacing = options.gridSpacing ?? 10;
     push('origin', { x: 0, y: 0 });
     if (Number.isFinite(gridSpacing) && gridSpacing > 0) {
-      push('grid', { x: Math.round(cursor.x / gridSpacing) * gridSpacing, y: Math.round(cursor.y / gridSpacing) * gridSpacing });
+      push('grid', {
+        x: Math.round(cursor.x / gridSpacing) * gridSpacing,
+        y: Math.round(cursor.y / gridSpacing) * gridSpacing,
+      });
     }
     let segments = this.segments(entities);
     let circles = this.circles(entities);
     if (segments.length > MAX_SNAP_SEGMENTS) {
-      segments = segments.map(segment => ({ segment, d: distance(cursor, projectPointToSegment(cursor, segment.start, segment.end)) }))
-        .sort((a, b) => a.d - b.d).slice(0, MAX_SNAP_SEGMENTS).map(entry => entry.segment);
+      segments = segments
+        .map((segment) => ({
+          segment,
+          d: distance(
+            cursor,
+            projectPointToSegment(cursor, segment.start, segment.end),
+          ),
+        }))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, MAX_SNAP_SEGMENTS)
+        .map((entry) => entry.segment);
     }
     if (circles.length > MAX_NEARBY_ENTITIES) {
-      circles = circles.map(circle => ({ circle, d: Math.max(0, distance(cursor, circle.center) - circle.radius) }))
-        .sort((a, b) => a.d - b.d).slice(0, MAX_NEARBY_ENTITIES).map(entry => entry.circle);
+      circles = circles
+        .map((circle) => ({
+          circle,
+          d: Math.max(0, distance(cursor, circle.center) - circle.radius),
+        }))
+        .sort((a, b) => a.d - b.d)
+        .slice(0, MAX_NEARBY_ENTITIES)
+        .map((entry) => entry.circle);
     }
 
     for (const entity of entities) {
       if (entity.type === 'line') {
-        const start = point(entity.start), end = point(entity.end);
+        const start = point(entity.start),
+          end = point(entity.end);
         const edge = edgeAngle(start, end);
-        push('endpoint', start, [entity.id], undefined, edge); push('endpoint', end, [entity.id], undefined, edge);
-        push('midpoint', { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 }, [entity.id], undefined, edge);
+        push('endpoint', start, [entity.id], undefined, edge);
+        push('endpoint', end, [entity.id], undefined, edge);
+        push(
+          'midpoint',
+          { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+          [entity.id],
+          undefined,
+          edge,
+        );
         const percent = Math.max(0, Math.min(1, options.percentPoint ?? 0.5));
-        push('percent', { x: start.x + (end.x - start.x) * percent, y: start.y + (end.y - start.y) * percent }, [entity.id]);
+        push(
+          'percent',
+          {
+            x: start.x + (end.x - start.x) * percent,
+            y: start.y + (end.y - start.y) * percent,
+          },
+          [entity.id],
+        );
         push('on', projectPointToSegment(cursor, start, end), [entity.id]);
       } else if (entity.type === 'circle') {
         const center = point(entity.center);
         push('center', center, [entity.id]);
-        for (const radians of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]) push('quadrant', pointAt(center, entity.radius, radians), [entity.id]);
+        for (const radians of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2])
+          push('quadrant', pointAt(center, entity.radius, radians), [
+            entity.id,
+          ]);
         const a = angle({ x: cursor.x - center.x, y: cursor.y - center.y });
         push('on', pointAt(center, entity.radius, a), [entity.id]);
       } else if (entity.type === 'arc') {
@@ -182,141 +386,346 @@ export class SnapEngine {
         push('center', center, [entity.id]);
         const start = pointAt(center, entity.radius, entity.startAngle);
         const end = pointAt(center, entity.radius, entity.endAngle);
-        push('endpoint', start, [entity.id]); push('endpoint', end, [entity.id]);
-        const sweep = entity.counterClockwise === false
-          ? -(((entity.startAngle - entity.endAngle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI))
-          : (((entity.endAngle - entity.startAngle) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI));
-        push('midpoint', pointAt(center, entity.radius, entity.startAngle + sweep / 2), [entity.id]);
-        for (const radians of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]) {
-          if (arcContainsAngle(entity.startAngle, entity.endAngle, radians, entity.counterClockwise)) push('quadrant', pointAt(center, entity.radius, radians), [entity.id]);
+        push('endpoint', start, [entity.id]);
+        push('endpoint', end, [entity.id]);
+        const sweep =
+          entity.counterClockwise === false
+            ? -(
+                (((entity.startAngle - entity.endAngle) % (2 * Math.PI)) +
+                  2 * Math.PI) %
+                (2 * Math.PI)
+              )
+            : (((entity.endAngle - entity.startAngle) % (2 * Math.PI)) +
+                2 * Math.PI) %
+              (2 * Math.PI);
+        push(
+          'midpoint',
+          pointAt(center, entity.radius, entity.startAngle + sweep / 2),
+          [entity.id],
+        );
+        for (const radians of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
+          if (
+            arcContainsAngle(
+              entity.startAngle,
+              entity.endAngle,
+              radians,
+              entity.counterClockwise,
+            )
+          )
+            push('quadrant', pointAt(center, entity.radius, radians), [
+              entity.id,
+            ]);
         }
-        const cursorAngle = angle({ x: cursor.x - center.x, y: cursor.y - center.y });
-        if (arcContainsAngle(entity.startAngle, entity.endAngle, cursorAngle, entity.counterClockwise)) push('on', pointAt(center, entity.radius, cursorAngle), [entity.id]);
+        const cursorAngle = angle({
+          x: cursor.x - center.x,
+          y: cursor.y - center.y,
+        });
+        if (
+          arcContainsAngle(
+            entity.startAngle,
+            entity.endAngle,
+            cursorAngle,
+            entity.counterClockwise,
+          )
+        )
+          push('on', pointAt(center, entity.radius, cursorAngle), [entity.id]);
       } else if (entity.type === 'rectangle') {
-        const corners = rectangleCorners(entity.origin, entity.width, entity.height, entity.rotation);
+        const corners = rectangleCorners(
+          entity.origin,
+          entity.width,
+          entity.height,
+          entity.rotation,
+        );
         corners.forEach((corner, index) => {
           const next = corners[(index + 1) % 4]!;
           const edge = edgeAngle(corner, next);
           push('vertex', corner, [entity.id], undefined, edge);
-          push('midpoint', { x: (corner.x + next.x) / 2, y: (corner.y + next.y) / 2 }, [entity.id], undefined, edge);
+          push(
+            'midpoint',
+            { x: (corner.x + next.x) / 2, y: (corner.y + next.y) / 2 },
+            [entity.id],
+            undefined,
+            edge,
+          );
           const percent = Math.max(0, Math.min(1, options.percentPoint ?? 0.5));
-          push('percent', { x: corner.x + (next.x - corner.x) * percent, y: corner.y + (next.y - corner.y) * percent }, [entity.id]);
+          push(
+            'percent',
+            {
+              x: corner.x + (next.x - corner.x) * percent,
+              y: corner.y + (next.y - corner.y) * percent,
+            },
+            [entity.id],
+          );
           push('on', projectPointToSegment(cursor, corner, next), [entity.id]);
         });
       } else if (entity.type === 'polyline') {
         entity.vertices.forEach((vertex, index) => {
           const hasNext = index < entity.vertices.length - 1 || entity.closed;
-          const edge = hasNext ? edgeAngle(point(vertex), point(entity.vertices[(index + 1) % entity.vertices.length]!)) : undefined;
+          const edge = hasNext
+            ? edgeAngle(
+                point(vertex),
+                point(entity.vertices[(index + 1) % entity.vertices.length]!),
+              )
+            : undefined;
           push('vertex', point(vertex), [entity.id], undefined, edge);
         });
-        const segmentCount = entity.vertices.length - 1 + (entity.closed && entity.vertices.length > 1 ? 1 : 0);
+        const segmentCount =
+          entity.vertices.length -
+          1 +
+          (entity.closed && entity.vertices.length > 1 ? 1 : 0);
         for (let i = 0; i < segmentCount; i++) {
           const a = point(entity.vertices[i]!);
           const b = point(entity.vertices[(i + 1) % entity.vertices.length]!);
-          push('midpoint', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, [entity.id]);
+          push('midpoint', { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, [
+            entity.id,
+          ]);
           const percent = Math.max(0, Math.min(1, options.percentPoint ?? 0.5));
-          push('percent', { x: a.x + (b.x - a.x) * percent, y: a.y + (b.y - a.y) * percent }, [entity.id]);
+          push(
+            'percent',
+            { x: a.x + (b.x - a.x) * percent, y: a.y + (b.y - a.y) * percent },
+            [entity.id],
+          );
           push('on', projectPointToSegment(cursor, a, b), [entity.id]);
         }
       }
     }
 
     this.addEntityIntersections(segments, circles, push);
-    this.addContextualCandidates(cursor, segments, circles, options.anchor, push);
-    if (options.showConstructionLines !== false) this.addConstructionCandidates(cursor, radius, segments, circles, options, push);
+    this.addContextualCandidates(
+      cursor,
+      segments,
+      circles,
+      options.anchor,
+      push,
+    );
+    if (options.showConstructionLines !== false)
+      this.addConstructionCandidates(
+        cursor,
+        radius,
+        segments,
+        circles,
+        options,
+        push,
+      );
     return output;
   }
 
-  private addEntityIntersections(segments: Segment[], circles: CircleGeometry[], push: (type: SnapType, p: Vector2, ids?: string[]) => void): void {
+  private addEntityIntersections(
+    segments: Segment[],
+    circles: CircleGeometry[],
+    push: (type: SnapType, p: Vector2, ids?: string[]) => void,
+  ): void {
     for (let i = 0; i < segments.length; i++) {
       for (let j = i + 1; j < segments.length; j++) {
-        const a = segments[i]!, b = segments[j]!;
+        const a = segments[i]!,
+          b = segments[j]!;
         const hit = segmentIntersection(a.start, a.end, b.start, b.end);
-        if (hit && a.entityId !== b.entityId) push('intersection', hit, [a.entityId, b.entityId].sort());
+        if (hit && a.entityId !== b.entityId)
+          push('intersection', hit, [a.entityId, b.entityId].sort());
       }
     }
-    for (const segment of segments) for (const circle of circles) {
-      for (const hit of segmentCircleIntersections(segment.start, segment.end, circle.center, circle.radius)) {
-        if (circle.arc && !this.arcHasPoint(circle.arc, hit)) continue;
-        if (segment.entityId !== circle.entityId) push('intersection', hit, [segment.entityId, circle.entityId].sort());
+    for (const segment of segments)
+      for (const circle of circles) {
+        for (const hit of segmentCircleIntersections(
+          segment.start,
+          segment.end,
+          circle.center,
+          circle.radius,
+        )) {
+          if (circle.arc && !this.arcHasPoint(circle.arc, hit)) continue;
+          if (segment.entityId !== circle.entityId)
+            push(
+              'intersection',
+              hit,
+              [segment.entityId, circle.entityId].sort(),
+            );
+        }
       }
-    }
-    for (let i = 0; i < circles.length; i++) for (let j = i + 1; j < circles.length; j++) {
-      const a = circles[i]!, b = circles[j]!;
-      if (a.entityId === b.entityId) continue;
-      for (const hit of circleIntersections(a.center, a.radius, b.center, b.radius)) {
-        if (a.arc && !this.arcHasPoint(a.arc, hit)) continue;
-        if (b.arc && !this.arcHasPoint(b.arc, hit)) continue;
-        push('intersection', hit, [a.entityId, b.entityId].sort());
+    for (let i = 0; i < circles.length; i++)
+      for (let j = i + 1; j < circles.length; j++) {
+        const a = circles[i]!,
+          b = circles[j]!;
+        if (a.entityId === b.entityId) continue;
+        for (const hit of circleIntersections(
+          a.center,
+          a.radius,
+          b.center,
+          b.radius,
+        )) {
+          if (a.arc && !this.arcHasPoint(a.arc, hit)) continue;
+          if (b.arc && !this.arcHasPoint(b.arc, hit)) continue;
+          push('intersection', hit, [a.entityId, b.entityId].sort());
+        }
       }
-    }
   }
 
-  private addContextualCandidates(cursor: Vector2, segments: Segment[], circles: CircleGeometry[], anchor: Vector2 | undefined,
-    push: (type: SnapType, p: Vector2, ids?: string[]) => void): void {
+  private addContextualCandidates(
+    cursor: Vector2,
+    segments: Segment[],
+    circles: CircleGeometry[],
+    anchor: Vector2 | undefined,
+    push: (type: SnapType, p: Vector2, ids?: string[]) => void,
+  ): void {
     if (!anchor) return;
-    for (const segment of segments) push('perpendicular', projectPointToSegment(anchor, segment.start, segment.end), [segment.entityId]);
+    for (const segment of segments)
+      push(
+        'perpendicular',
+        projectPointToSegment(anchor, segment.start, segment.end),
+        [segment.entityId],
+      );
     for (const circle of circles) {
-      const towardAnchor = angle({ x: anchor.x - circle.center.x, y: anchor.y - circle.center.y });
+      const towardAnchor = angle({
+        x: anchor.x - circle.center.x,
+        y: anchor.y - circle.center.y,
+      });
       const foot = pointAt(circle.center, circle.radius, towardAnchor);
-      if (!circle.arc || this.arcHasPoint(circle.arc, foot)) push('perpendicular', foot, [circle.entityId]);
-      for (const tangent of tangentPoints(anchor, circle.center, circle.radius)) {
-        if (!circle.arc || this.arcHasPoint(circle.arc, tangent)) push('tangent', tangent, [circle.entityId]);
+      if (!circle.arc || this.arcHasPoint(circle.arc, foot))
+        push('perpendicular', foot, [circle.entityId]);
+      for (const tangent of tangentPoints(
+        anchor,
+        circle.center,
+        circle.radius,
+      )) {
+        if (!circle.arc || this.arcHasPoint(circle.arc, tangent))
+          push('tangent', tangent, [circle.entityId]);
       }
     }
     void cursor;
   }
 
-  private addConstructionCandidates(cursor: Vector2, radius: number, segments: Segment[], circles: CircleGeometry[], options: SnapOptions,
-    push: (type: SnapType, p: Vector2, ids?: string[], lineId?: string, angle?: number) => void): void {
-    const construction = projectConstructionLines(this.wakePoints, options.anchor, options.baseAngles, options.additionalAnchorAngles);
-    const extent = Math.max(100_000, Math.hypot(cursor.x, cursor.y) + radius * 2);
+  private addConstructionCandidates(
+    cursor: Vector2,
+    radius: number,
+    segments: Segment[],
+    circles: CircleGeometry[],
+    options: SnapOptions,
+    push: (
+      type: SnapType,
+      p: Vector2,
+      ids?: string[],
+      lineId?: string,
+      angle?: number,
+    ) => void,
+  ): void {
+    const construction = projectConstructionLines(
+      this.wakePoints,
+      options.anchor,
+      options.baseAngles,
+      options.additionalAnchorAngles,
+    );
+    const extent = Math.max(
+      100_000,
+      Math.hypot(cursor.x, cursor.y) + radius * 2,
+    );
     for (const line of construction) {
-      const start = { x: line.origin.x - line.direction.x * extent, y: line.origin.y - line.direction.y * extent };
-      const end = { x: line.origin.x + line.direction.x * extent, y: line.origin.y + line.direction.y * extent };
-      push('align', projectPointToLine(cursor, line.origin, { x: line.origin.x + line.direction.x, y: line.origin.y + line.direction.y }), [], line.id, line.angle);
+      const start = {
+        x: line.origin.x - line.direction.x * extent,
+        y: line.origin.y - line.direction.y * extent,
+      };
+      const end = {
+        x: line.origin.x + line.direction.x * extent,
+        y: line.origin.y + line.direction.y * extent,
+      };
+      push(
+        'align',
+        projectPointToLine(cursor, line.origin, {
+          x: line.origin.x + line.direction.x,
+          y: line.origin.y + line.direction.y,
+        }),
+        [],
+        line.id,
+        line.angle,
+      );
       for (const segment of segments) {
         const hit = segmentIntersection(start, end, segment.start, segment.end);
         if (hit) push('intersection', hit, [segment.entityId], line.id);
       }
       for (const circle of circles) {
-        for (const hit of lineCircleIntersections(start, end, circle.center, circle.radius)) {
-          if (!circle.arc || this.arcHasPoint(circle.arc, hit)) push('intersection', hit, [circle.entityId], line.id);
+        for (const hit of lineCircleIntersections(
+          start,
+          end,
+          circle.center,
+          circle.radius,
+        )) {
+          if (!circle.arc || this.arcHasPoint(circle.arc, hit))
+            push('intersection', hit, [circle.entityId], line.id);
         }
       }
     }
-    for (let i = 0; i < construction.length; i++) for (let j = i + 1; j < construction.length; j++) {
-      if (construction[i]!.wakePointId === construction[j]!.wakePointId) continue;
-      const hit = constructionLineIntersection(construction[i]!, construction[j]!);
-      if (hit) push('intersection', hit, [], `${construction[i]!.id}|${construction[j]!.id}`);
-    }
+    for (let i = 0; i < construction.length; i++)
+      for (let j = i + 1; j < construction.length; j++) {
+        if (construction[i]!.wakePointId === construction[j]!.wakePointId)
+          continue;
+        const hit = constructionLineIntersection(
+          construction[i]!,
+          construction[j]!,
+        );
+        if (hit)
+          push(
+            'intersection',
+            hit,
+            [],
+            `${construction[i]!.id}|${construction[j]!.id}`,
+          );
+      }
     void radius;
   }
 
   private segments(entities: readonly GeometryEntityData[]): Segment[] {
-    return entities.flatMap(entity => {
+    return entities.flatMap((entity) => {
       let edges: readonly (readonly [Point2D, Point2D])[] = [];
       if (entity.type === 'line') edges = [[entity.start, entity.end]];
       else if (entity.type === 'rectangle') {
-        const corners = rectangleCorners(entity.origin, entity.width, entity.height, entity.rotation);
-        edges = corners.map((corner, i) => [corner, corners[(i + 1) % corners.length]!] as const);
+        const corners = rectangleCorners(
+          entity.origin,
+          entity.width,
+          entity.height,
+          entity.rotation,
+        );
+        edges = corners.map(
+          (corner, i) => [corner, corners[(i + 1) % corners.length]!] as const,
+        );
       } else if (entity.type === 'polyline') {
-        edges = entity.vertices.slice(1).map((vertex, i) => [entity.vertices[i]!, vertex] as const);
-        if (entity.closed && entity.vertices.length > 1) edges = [...edges, [entity.vertices.at(-1)!, entity.vertices[0]!] as const];
+        edges = entity.vertices
+          .slice(1)
+          .map((vertex, i) => [entity.vertices[i]!, vertex] as const);
+        if (entity.closed && entity.vertices.length > 1)
+          edges = [
+            ...edges,
+            [entity.vertices.at(-1)!, entity.vertices[0]!] as const,
+          ];
       }
-      return edges.map(([start, end]) => ({ start: point(start), end: point(end), entityId: entity.id }));
+      return edges.map(([start, end]) => ({
+        start: point(start),
+        end: point(end),
+        entityId: entity.id,
+      }));
     });
   }
 
   private circles(entities: readonly GeometryEntityData[]): CircleGeometry[] {
-    return entities.flatMap(entity => entity.type === 'circle' || entity.type === 'arc'
-      ? [{ center: point(entity.center), radius: entity.radius, entityId: entity.id, ...(entity.type === 'arc' ? { arc: entity } : {}) }]
-      : []);
+    return entities.flatMap((entity) =>
+      entity.type === 'circle' || entity.type === 'arc'
+        ? [
+            {
+              center: point(entity.center),
+              radius: entity.radius,
+              entityId: entity.id,
+              ...(entity.type === 'arc' ? { arc: entity } : {}),
+            },
+          ]
+        : [],
+    );
   }
 
   private arcHasPoint(arc: CircleGeometry['arc'], p: Vector2): boolean {
     if (!arc) return true;
     const radians = angle({ x: p.x - arc.center.x, y: p.y - arc.center.y });
-    return arcContainsAngle(arc.startAngle, arc.endAngle, radians, arc.counterClockwise);
+    return arcContainsAngle(
+      arc.startAngle,
+      arc.endAngle,
+      radians,
+      arc.counterClockwise,
+    );
   }
 }

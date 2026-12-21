@@ -5,19 +5,38 @@ import { ViewportCamera } from './ViewportCamera';
 
 vi.stubGlobal('window', { devicePixelRatio: 1 });
 
-interface RecordedCall { method: string; args: unknown[] }
+interface RecordedCall {
+  method: string;
+  args: unknown[];
+}
 
 /** Canvas mock that records every 2D context call. */
 function createMockCanvas(calls: RecordedCall[]): HTMLCanvasElement {
-  const context = new Proxy({}, {
-    get: (_target, property: string | symbol) => property === 'measureText'
-      ? () => ({ width: 10 })
-      : (...args: unknown[]) => { calls.push({ method: String(property), args }); },
-    set: () => true,
-  });
+  const context = new Proxy(
+    {},
+    {
+      get: (_target, property: string | symbol) =>
+        property === 'measureText'
+          ? () => ({ width: 10 })
+          : (...args: unknown[]) => {
+              calls.push({ method: String(property), args });
+            },
+      set: () => true,
+    },
+  );
   return {
     getContext: () => context,
-    getBoundingClientRect: () => ({ width: 800, height: 600, top: 0, left: 0, right: 800, bottom: 600, x: 0, y: 0, toJSON: () => ({}) }),
+    getBoundingClientRect: () => ({
+      width: 800,
+      height: 600,
+      top: 0,
+      left: 0,
+      right: 800,
+      bottom: 600,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    }),
     width: 0,
     height: 0,
   } as unknown as HTMLCanvasElement;
@@ -30,7 +49,16 @@ function createCamera(): ViewportCamera {
 }
 
 function createArc(counterClockwise?: boolean): ArcEntityData {
-  return { id: 'arc', type: 'arc', layerId: 'layer1', center: { x: 0, y: 0 }, radius: 50, startAngle: 0, endAngle: Math.PI / 2, counterClockwise };
+  return {
+    id: 'arc',
+    type: 'arc',
+    layerId: 'layer1',
+    center: { x: 0, y: 0 },
+    radius: 50,
+    startAngle: 0,
+    endAngle: Math.PI / 2,
+    counterClockwise,
+  };
 }
 
 describe('OverlayCanvas', () => {
@@ -38,13 +66,17 @@ describe('OverlayCanvas', () => {
     const calls: RecordedCall[] = [];
     const overlay = new OverlayCanvas(createMockCanvas(calls));
     overlay.drawAssistant(createCamera(), [], [], null, null, createArc());
-    expect(calls.filter(call => call.method === 'arc').at(-1)?.args[5]).toBe(true);
+    expect(calls.filter((call) => call.method === 'arc').at(-1)?.args[5]).toBe(
+      true,
+    );
   });
 
   it('draws arc previews clockwise when counterClockwise is false', () => {
     const calls: RecordedCall[] = [];
     const overlay = new OverlayCanvas(createMockCanvas(calls));
     overlay.drawAssistant(createCamera(), [], [], null, null, createArc(false));
-    expect(calls.filter(call => call.method === 'arc').at(-1)?.args[5]).toBe(false);
+    expect(calls.filter((call) => call.method === 'arc').at(-1)?.args[5]).toBe(
+      false,
+    );
   });
 });

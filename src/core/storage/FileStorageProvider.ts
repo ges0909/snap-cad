@@ -18,5 +18,10 @@ export interface SaveResult {
 
 export interface FileStorageProvider {
   openFile(filters: FileFilter[]): Promise<FileResult | null>;
-  saveFile(content: string, defaultName: string, filters: FileFilter[], existingPath?: string): Promise<SaveResult | null>;
+  saveFile(
+    content: string,
+    defaultName: string,
+    filters: FileFilter[],
+    existingPath?: string,
+  ): Promise<SaveResult | null>;
 }

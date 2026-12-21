@@ -118,7 +118,9 @@ class Parser {
         const inches = INCH_AFTER_FOOT_RE.exec(this.input.slice(this.pos));
         if (inches) {
           this.pos += inches[0].length;
-          mm += parseFloat(inches[0].replace(/["'\s]/g, '').replace(',', '.')) * 25.4;
+          mm +=
+            parseFloat(inches[0].replace(/["'\s]/g, '').replace(',', '.')) *
+            25.4;
         }
       }
       // Unitless literals are already in document units; unit literals are
@@ -151,7 +153,10 @@ class Parser {
   }
 }
 
-export function evaluateExpression(input: string, units: 'mm' | 'inch'): number | null {
+export function evaluateExpression(
+  input: string,
+  units: 'mm' | 'inch',
+): number | null {
   if (input.trim() === '') return null;
   const parser = new Parser(input, units);
   try {

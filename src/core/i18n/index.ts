@@ -17,7 +17,10 @@ const dictionaries: Record<Locale, Dictionary> = { en, de };
 let currentLocale: Locale = detectInitialLocale();
 
 function detectInitialLocale(): Locale {
-  if (typeof navigator !== 'undefined' && navigator.language.toLowerCase().startsWith('de')) {
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.language.toLowerCase().startsWith('de')
+  ) {
     return 'de';
   }
   return 'en';

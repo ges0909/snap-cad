@@ -6,11 +6,19 @@ describe('DrawingToolMachine', () => {
     const machine = new DrawingToolMachine();
     expect(machine.click({ x: 1, y: 2 }, 'layer-0', 'line-1')).toBeNull();
     expect(machine.click({ x: 4, y: 6 }, 'layer-0', 'line-1')).toEqual({
-      id: 'line-1', layerId: 'layer-0', type: 'line', start: { x: 1, y: 2 }, end: { x: 4, y: 6 },
+      id: 'line-1',
+      layerId: 'layer-0',
+      type: 'line',
+      start: { x: 1, y: 2 },
+      end: { x: 4, y: 6 },
     });
     expect(machine.isActive).toBe(true);
     expect(machine.click({ x: 8, y: 6 }, 'layer-0', 'line-2')).toEqual({
-      id: 'line-2', layerId: 'layer-0', type: 'line', start: { x: 4, y: 6 }, end: { x: 8, y: 6 },
+      id: 'line-2',
+      layerId: 'layer-0',
+      type: 'line',
+      start: { x: 4, y: 6 },
+      end: { x: 8, y: 6 },
     });
   });
 
@@ -19,33 +27,64 @@ describe('DrawingToolMachine', () => {
     machine.setTool('rectangle');
     machine.click({ x: 5, y: 5 }, 'layer-0', 'rect-1');
     machine.updateCursor({ x: -5, y: -2 });
-    expect(machine.preview('layer-0')).toMatchObject({ type: 'rectangle', origin: { x: -5, y: -2 }, width: 10, height: 7 });
+    expect(machine.preview('layer-0')).toMatchObject({
+      type: 'rectangle',
+      origin: { x: -5, y: -2 },
+      width: 10,
+      height: 7,
+    });
   });
 
   it('commits exact line length and angle', () => {
     const machine = new DrawingToolMachine();
     machine.click({ x: 0, y: 0 }, 'layer-0', 'line-1');
     machine.updateCursor({ x: 0, y: 5 });
-    expect(machine.commitExact({ length: 10, angle: 0 }, 'layer-0', 'line-1')).toMatchObject({ end: { x: 10, y: 0 } });
+    expect(
+      machine.commitExact({ length: 10, angle: 0 }, 'layer-0', 'line-1'),
+    ).toMatchObject({ end: { x: 10, y: 0 } });
   });
 
   it('commits exact circle diameter and supports three point arcs', () => {
     const machine = new DrawingToolMachine();
     machine.setTool('circle');
     machine.click({ x: 0, y: 0 }, 'layer-0', 'circle-1');
-    expect(machine.commitExact({ diameter: 20 }, 'layer-0', 'circle-1')).toMatchObject({ type: 'circle', radius: 10 });
+    expect(
+      machine.commitExact({ diameter: 20 }, 'layer-0', 'circle-1'),
+    ).toMatchObject({ type: 'circle', radius: 10 });
     machine.setTool('arc');
     machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-1');
     machine.click({ x: 10, y: 0 }, 'layer-0', 'arc-1');
-    expect(machine.click({ x: 0, y: 10 }, 'layer-0', 'arc-1')).toMatchObject({ type: 'arc', radius: 10, startAngle: 0, endAngle: Math.PI / 2 });
+    expect(machine.click({ x: 0, y: 10 }, 'layer-0', 'arc-1')).toMatchObject({
+      type: 'arc',
+      radius: 10,
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+    });
   });
 
   it('extends one polyline entity across successive clicks', () => {
     const machine = new DrawingToolMachine();
     machine.setTool('polyline');
     machine.click({ x: 0, y: 0 }, 'layer-0', 'poly-1');
-    expect(machine.click({ x: 5, y: 0 }, 'layer-0', 'poly-ignored')).toMatchObject({ id: 'poly-1', vertices: [{ x: 0, y: 0 }, { x: 5, y: 0 }] });
-    expect(machine.click({ x: 5, y: 5 }, 'layer-0', 'poly-ignored')).toMatchObject({ id: 'poly-1', vertices: [{ x: 0, y: 0 }, { x: 5, y: 0 }, { x: 5, y: 5 }] });
+    expect(
+      machine.click({ x: 5, y: 0 }, 'layer-0', 'poly-ignored'),
+    ).toMatchObject({
+      id: 'poly-1',
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 5, y: 0 },
+      ],
+    });
+    expect(
+      machine.click({ x: 5, y: 5 }, 'layer-0', 'poly-ignored'),
+    ).toMatchObject({
+      id: 'poly-1',
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 5, y: 0 },
+        { x: 5, y: 5 },
+      ],
+    });
   });
 
   it('removes the last segment of a chain and keeps the history', () => {
@@ -55,7 +94,10 @@ describe('DrawingToolMachine', () => {
     machine.click({ x: 10, y: 10 }, 'layer-0', 'l2');
     expect(machine.pointCount).toBe(3);
     expect(machine.removeLastSegment()).toBe(true);
-    expect(machine.getPoints()).toEqual([{ x: 0, y: 0 }, { x: 10, y: 0 }]);
+    expect(machine.getPoints()).toEqual([
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+    ]);
     expect(machine.removeLastSegment()).toBe(true);
     expect(machine.pointCount).toBe(1);
     expect(machine.removeLastSegment()).toBe(false);
@@ -66,7 +108,11 @@ describe('DrawingToolMachine', () => {
     machine.click({ x: 0, y: 0 }, 'layer-0', 'l1');
     machine.click({ x: 10, y: 0 }, 'layer-0', 'l1');
     machine.updateCursor({ x: 10, y: 10 });
-    expect(machine.preview('layer-0')).toMatchObject({ type: 'line', start: { x: 10, y: 0 }, end: { x: 10, y: 10 } });
+    expect(machine.preview('layer-0')).toMatchObject({
+      type: 'line',
+      start: { x: 10, y: 0 },
+      end: { x: 10, y: 10 },
+    });
   });
 
   it('commits polyline segments relative to the last vertex', () => {
@@ -75,8 +121,14 @@ describe('DrawingToolMachine', () => {
     machine.click({ x: 0, y: 0 }, 'layer-0', 'p1');
     machine.click({ x: 10, y: 0 }, 'layer-0', 'p1');
     machine.updateCursor({ x: 20, y: 0 });
-    expect(machine.commitExact({ length: 10, angle: 0 }, 'layer-0', 'p1')).toMatchObject({
-      vertices: [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 20, y: 0 }],
+    expect(
+      machine.commitExact({ length: 10, angle: 0 }, 'layer-0', 'p1'),
+    ).toMatchObject({
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 20, y: 0 },
+      ],
     });
   });
 
@@ -85,8 +137,11 @@ describe('DrawingToolMachine', () => {
     expect(machine.commitExact({ x: 3, y: 4 }, 'layer-0', 'line-1')).toBeNull();
     expect(machine.isActive).toBe(true);
     machine.updateCursor({ x: 13, y: 4 });
-    expect(machine.commitExact({ length: 10, angle: 0 }, 'layer-0', 'line-1')).toMatchObject({
-      start: { x: 3, y: 4 }, end: { x: 13, y: 4 },
+    expect(
+      machine.commitExact({ length: 10, angle: 0 }, 'layer-0', 'line-1'),
+    ).toMatchObject({
+      start: { x: 3, y: 4 },
+      end: { x: 13, y: 4 },
     });
   });
 
@@ -95,20 +150,32 @@ describe('DrawingToolMachine', () => {
     machine.setTool('arc');
     machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-1');
     machine.updateCursor({ x: 10, y: 0 });
-    expect(machine.commitExact({ radius: 10, angle: -90 }, 'layer-0', 'arc-1')).toMatchObject({
-      type: 'arc', startAngle: 0, endAngle: -Math.PI / 2, counterClockwise: false,
+    expect(
+      machine.commitExact({ radius: 10, angle: -90 }, 'layer-0', 'arc-1'),
+    ).toMatchObject({
+      type: 'arc',
+      startAngle: 0,
+      endAngle: -Math.PI / 2,
+      counterClockwise: false,
     });
     machine.setTool('arc');
     machine.setArcDirection(false);
     machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-2');
     machine.updateCursor({ x: 10, y: 0 });
-    expect(machine.commitExact({ radius: 10, angle: -90 }, 'layer-0', 'arc-2')).toMatchObject({
-      type: 'arc', startAngle: 0, endAngle: Math.PI / 2, counterClockwise: true,
+    expect(
+      machine.commitExact({ radius: 10, angle: -90 }, 'layer-0', 'arc-2'),
+    ).toMatchObject({
+      type: 'arc',
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+      counterClockwise: true,
     });
     machine.setTool('arc');
     machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-3');
     machine.updateCursor({ x: 10, y: 0 });
-    expect(machine.commitExact({ radius: 10, angle: 0 }, 'layer-0', 'arc-3')).toBeNull();
+    expect(
+      machine.commitExact({ radius: 10, angle: 0 }, 'layer-0', 'arc-3'),
+    ).toBeNull();
   });
 
   it('builds arcs clockwise when the direction is set', () => {
@@ -118,13 +185,20 @@ describe('DrawingToolMachine', () => {
     machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-1');
     machine.click({ x: 10, y: 0 }, 'layer-0', 'arc-1');
     expect(machine.click({ x: 0, y: -10 }, 'layer-0', 'arc-1')).toMatchObject({
-      type: 'arc', startAngle: 0, endAngle: -Math.PI / 2, counterClockwise: false,
+      type: 'arc',
+      startAngle: 0,
+      endAngle: -Math.PI / 2,
+      counterClockwise: false,
     });
     machine.setTool('arc');
     machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-2');
     machine.updateCursor({ x: 10, y: 0 });
-    expect(machine.commitExact({ radius: 10, angle: 90 }, 'layer-0', 'arc-2')).toMatchObject({
-      startAngle: 0, endAngle: -Math.PI / 2, counterClockwise: false,
+    expect(
+      machine.commitExact({ radius: 10, angle: 90 }, 'layer-0', 'arc-2'),
+    ).toMatchObject({
+      startAngle: 0,
+      endAngle: -Math.PI / 2,
+      counterClockwise: false,
     });
   });
 });

@@ -1,6 +1,25 @@
-import type { GeometryEntityData, LineEntityData, Point2D, PolylineEntityData } from '../storage/DocumentSchema';
-import { add, EPSILON, normalize, rotate, scale, subtract, type Vector2 } from '../math/Vector2';
-import { cloneEntities, entityReferencePoint, point, rotateEntity, translateEntity } from './geometry';
+import type {
+  GeometryEntityData,
+  LineEntityData,
+  Point2D,
+  PolylineEntityData,
+} from '../storage/DocumentSchema';
+import {
+  add,
+  EPSILON,
+  normalize,
+  rotate,
+  scale,
+  subtract,
+  type Vector2,
+} from '../math/Vector2';
+import {
+  cloneEntities,
+  entityReferencePoint,
+  point,
+  rotateEntity,
+  translateEntity,
+} from './geometry';
 
 /** Position and tangent angle at `distance` along a line or polyline path (closing segment only when closed). */
 export function pointAtDistanceOnPath(
@@ -8,10 +27,19 @@ export function pointAtDistanceOnPath(
   distance: number,
 ): { point: Vector2; angle: number } | null {
   if (distance < 0) return null;
-  const vertices: Point2D[] = path.type === 'line' ? [path.start, path.end] : path.vertices;
-  const segmentCount = path.type === 'line' ? 1 : path.closed ? vertices.length : vertices.length - 1;
+  const vertices: Point2D[] =
+    path.type === 'line' ? [path.start, path.end] : path.vertices;
+  const segmentCount =
+    path.type === 'line'
+      ? 1
+      : path.closed
+        ? vertices.length
+        : vertices.length - 1;
   if (segmentCount < 1) return null;
-  const segment = (k: number): [Point2D, Point2D] => [vertices[k]!, vertices[(k + 1) % vertices.length]!];
+  const segment = (k: number): [Point2D, Point2D] => [
+    vertices[k]!,
+    vertices[(k + 1) % vertices.length]!,
+  ];
   let total = 0;
   for (let k = 0; k < segmentCount; k++) {
     const [a, b] = segment(k);
@@ -38,7 +66,10 @@ export function pointAtDistanceOnPath(
 }
 
 /** Offsets an entity perpendicular/outward by `distance` (positive = left of line direction / outward for circles). */
-export function offsetEntity(entity: GeometryEntityData, distance: number): GeometryEntityData | null {
+export function offsetEntity(
+  entity: GeometryEntityData,
+  distance: number,
+): GeometryEntityData | null {
   if (entity.type === 'line') {
     const dx = entity.end.x - entity.start.x;
     const dy = entity.end.y - entity.start.y;
@@ -77,7 +108,10 @@ export function offsetEntity(entity: GeometryEntityData, distance: number): Geom
           if (normal) normals.push(normal);
         }
         if (normals.length === 0) return vertex;
-        const average = scale(normals.reduce(add, { x: 0, y: 0 }), 1 / normals.length);
+        const average = scale(
+          normals.reduce(add, { x: 0, y: 0 }),
+          1 / normals.length,
+        );
         // shortcut: no miter-length correction, just the normalized average normal
         return add(point(vertex), scale(normalize(average), distance));
       }),
@@ -92,7 +126,10 @@ export function offsetEntity(entity: GeometryEntityData, distance: number): Geom
   if (width <= 0 || height <= 0) return null;
   return {
     ...entity,
-    origin: add(point(entity.origin), rotate({ x: -distance, y: -distance }, entity.rotation ?? 0)),
+    origin: add(
+      point(entity.origin),
+      rotate({ x: -distance, y: -distance }, entity.rotation ?? 0),
+    ),
     width,
     height,
   };
@@ -112,16 +149,23 @@ export function linearDuplicateEntities(
   for (let i = 0; i < countX; i++) {
     for (let j = 0; j < countY; j++) {
       if (i === 0 && j === 0) continue;
-      copies.push(...cloneEntities(entities, { x: i * stepX, y: j * stepY }, createId));
+      copies.push(
+        ...cloneEntities(entities, { x: i * stepX, y: j * stepY }, createId),
+      );
     }
   }
   return copies;
 }
 
 function entityForwardAngle(entity: GeometryEntityData): number {
-  if (entity.type === 'line') return Math.atan2(entity.end.y - entity.start.y, entity.end.x - entity.start.x);
+  if (entity.type === 'line')
+    return Math.atan2(
+      entity.end.y - entity.start.y,
+      entity.end.x - entity.start.x,
+    );
   if (entity.type === 'polyline' && entity.vertices.length > 1) {
-    const first = entity.vertices[0]!, second = entity.vertices[1]!;
+    const first = entity.vertices[0]!,
+      second = entity.vertices[1]!;
     return Math.atan2(second.y - first.y, second.x - first.x);
   }
   if (entity.type === 'rectangle') return entity.rotation ?? 0;
@@ -137,7 +181,13 @@ export function copyEntitiesAlongPath(
   rotateToPath: boolean,
   createId: () => string,
 ): GeometryEntityData[] | null {
-  if (!Number.isInteger(count) || count < 1 || !Number.isFinite(step) || step <= 0) return null;
+  if (
+    !Number.isInteger(count) ||
+    count < 1 ||
+    !Number.isFinite(step) ||
+    step <= 0
+  )
+    return null;
   if (count === 1 || entities.length === 0) return [];
   const positions: { point: Vector2; angle: number }[] = [];
   for (let i = 1; i < count; i++) {
@@ -149,10 +199,15 @@ export function copyEntitiesAlongPath(
   const forwardAngle = entityForwardAngle(entities[0]!);
   const copies: GeometryEntityData[] = [];
   for (const at of positions) {
-    const stepEntities = cloneEntities(entities, { x: at.point.x - anchor.x, y: at.point.y - anchor.y }, createId);
+    const stepEntities = cloneEntities(
+      entities,
+      { x: at.point.x - anchor.x, y: at.point.y - anchor.y },
+      createId,
+    );
     if (rotateToPath) {
       const deltaAngle = at.angle - forwardAngle;
-      for (let i = 0; i < stepEntities.length; i++) stepEntities[i] = rotateEntity(stepEntities[i]!, at.point, deltaAngle);
+      for (let i = 0; i < stepEntities.length; i++)
+        stepEntities[i] = rotateEntity(stepEntities[i]!, at.point, deltaAngle);
     }
     copies.push(...stepEntities);
   }
@@ -178,8 +233,13 @@ export function polarDuplicateEntities(
         copies.push(rotateEntity(entity, center, theta));
       } else {
         const reference = entityReferencePoint(entity);
-        const rotatedReference = add(center, rotate(subtract(reference, center), theta));
-        copies.push(translateEntity(entity, subtract(rotatedReference, reference)));
+        const rotatedReference = add(
+          center,
+          rotate(subtract(reference, center), theta),
+        );
+        copies.push(
+          translateEntity(entity, subtract(rotatedReference, reference)),
+        );
       }
     }
   }

@@ -23,8 +23,19 @@ export interface UserPreferences {
 const STORAGE_KEY = 'snapcad.preferences';
 
 const SNAP_TYPES: readonly SnapType[] = [
-  'intersection', 'endpoint', 'vertex', 'midpoint', 'center', 'quadrant',
-  'perpendicular', 'tangent', 'align', 'on', 'percent', 'origin', 'grid',
+  'intersection',
+  'endpoint',
+  'vertex',
+  'midpoint',
+  'center',
+  'quadrant',
+  'perpendicular',
+  'tangent',
+  'align',
+  'on',
+  'percent',
+  'origin',
+  'grid',
 ];
 
 // Must accept only definitions that resolveTheme() can merge without throwing,
@@ -35,15 +46,22 @@ function isThemeDefinition(item: unknown): item is ThemeDefinition {
   if (typeof id !== 'string' || !id.trim()) return false;
   if (typeof name !== 'string' || !name.trim()) return false;
   if (tokens === undefined) return true;
-  if (!tokens || typeof tokens !== 'object' || Array.isArray(tokens)) return false;
-  return Object.values(tokens).every(value => typeof value === 'string');
+  if (!tokens || typeof tokens !== 'object' || Array.isArray(tokens))
+    return false;
+  return Object.values(tokens).every((value) => typeof value === 'string');
 }
 
 function parseSnapFilter(value: unknown): SnapFilter | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return undefined;
   const filter: SnapFilter = {};
-  for (const [key, enabled] of Object.entries(value as Record<string, unknown>)) {
-    if ((SNAP_TYPES as readonly string[]).includes(key) && typeof enabled === 'boolean') {
+  for (const [key, enabled] of Object.entries(
+    value as Record<string, unknown>,
+  )) {
+    if (
+      (SNAP_TYPES as readonly string[]).includes(key) &&
+      typeof enabled === 'boolean'
+    ) {
       filter[key as SnapType] = enabled;
     }
   }
@@ -56,17 +74,44 @@ export function loadUserPreferences(): UserPreferences {
     if (!raw) return {};
     const data: unknown = JSON.parse(raw);
     if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
-    const { themeId, customThemes, language, fontSize, gridEnabled, snapEnabled, gridSpacing, percentPoint, snapFilter, baseAngles, additionalAngles } = data as Record<string, unknown>;
+    const {
+      themeId,
+      customThemes,
+      language,
+      fontSize,
+      gridEnabled,
+      snapEnabled,
+      gridSpacing,
+      percentPoint,
+      snapFilter,
+      baseAngles,
+      additionalAngles,
+    } = data as Record<string, unknown>;
     const parsedFilter = parseSnapFilter(snapFilter);
     return {
       ...(typeof themeId === 'string' ? { themeId } : {}),
-      ...(Array.isArray(customThemes) ? { customThemes: customThemes.filter(isThemeDefinition) } : {}),
+      ...(Array.isArray(customThemes)
+        ? { customThemes: customThemes.filter(isThemeDefinition) }
+        : {}),
       ...(language === 'en' || language === 'de' ? { language } : {}),
-      ...(fontSize === 'compact' || fontSize === 'standard' || fontSize === 'large' ? { fontSize } : {}),
+      ...(fontSize === 'compact' ||
+      fontSize === 'standard' ||
+      fontSize === 'large'
+        ? { fontSize }
+        : {}),
       ...(typeof gridEnabled === 'boolean' ? { gridEnabled } : {}),
       ...(typeof snapEnabled === 'boolean' ? { snapEnabled } : {}),
-      ...(typeof gridSpacing === 'number' && Number.isFinite(gridSpacing) && gridSpacing > 0 ? { gridSpacing } : {}),
-      ...(typeof percentPoint === 'number' && Number.isFinite(percentPoint) && percentPoint >= 1 && percentPoint <= 99 ? { percentPoint } : {}),
+      ...(typeof gridSpacing === 'number' &&
+      Number.isFinite(gridSpacing) &&
+      gridSpacing > 0
+        ? { gridSpacing }
+        : {}),
+      ...(typeof percentPoint === 'number' &&
+      Number.isFinite(percentPoint) &&
+      percentPoint >= 1 &&
+      percentPoint <= 99
+        ? { percentPoint }
+        : {}),
       ...(parsedFilter ? { snapFilter: parsedFilter } : {}),
       ...(typeof baseAngles === 'string' ? { baseAngles } : {}),
       ...(typeof additionalAngles === 'string' ? { additionalAngles } : {}),
@@ -79,5 +124,7 @@ export function loadUserPreferences(): UserPreferences {
 export function saveUserPreferences(preferences: UserPreferences): void {
   try {
     globalThis.localStorage?.setItem(STORAGE_KEY, JSON.stringify(preferences));
-  } catch { /* storage unavailable */ }
+  } catch {
+    /* storage unavailable */
+  }
 }

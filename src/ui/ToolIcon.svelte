@@ -1,15 +1,68 @@
 <script lang="ts">
-  type IconName = 'select' | 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc' | 'dimension' | 'trim' | 'move' | 'copy' | 'rotate' | 'mirror' | 'scale' | 'duplicateLinear' | 'duplicatePolar' | 'offset' | 'copyPath' | 'group' | 'delete' | 'snap' | 'layers' | 'settings' | 'fileMenu' | 'help' | 'newFile' | 'openFile' | 'saveFile' | 'saveAs' | 'importFile' | 'exportFile' | 'undo' | 'redo' | 'bringToFront' | 'sendToBack' | 'hatch' | 'fill' | 'visible' | 'locked' | 'deleteLayer' | 'chevronUp' | 'chevronDown';
+  type IconName =
+    | 'select'
+    | 'line'
+    | 'polyline'
+    | 'rectangle'
+    | 'circle'
+    | 'arc'
+    | 'dimension'
+    | 'trim'
+    | 'move'
+    | 'copy'
+    | 'rotate'
+    | 'mirror'
+    | 'scale'
+    | 'duplicateLinear'
+    | 'duplicatePolar'
+    | 'offset'
+    | 'copyPath'
+    | 'group'
+    | 'delete'
+    | 'snap'
+    | 'layers'
+    | 'settings'
+    | 'fileMenu'
+    | 'help'
+    | 'newFile'
+    | 'openFile'
+    | 'saveFile'
+    | 'saveAs'
+    | 'importFile'
+    | 'exportFile'
+    | 'undo'
+    | 'redo'
+    | 'bringToFront'
+    | 'sendToBack'
+    | 'hatch'
+    | 'fill'
+    | 'visible'
+    | 'locked'
+    | 'deleteLayer'
+    | 'chevronUp'
+    | 'chevronDown';
   let { name }: { name: IconName } = $props();
 </script>
 
-<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
   {#if name === 'select'}
     <path d="m5 3 14 10-7 1-3 6L5 3Z" />
   {:else if name === 'line'}
     <path d="m5 19 14-14" />
   {:else if name === 'polyline'}
-    <path d="m4 18 5-10 6 6 5-8" /><circle cx="4" cy="18" r="1" /><circle cx="9" cy="8" r="1" /><circle cx="15" cy="14" r="1" /><circle cx="20" cy="6" r="1" />
+    <path d="m4 18 5-10 6 6 5-8" /><circle cx="4" cy="18" r="1" /><circle
+      cx="9"
+      cy="8"
+      r="1"
+    /><circle cx="15" cy="14" r="1" /><circle cx="20" cy="6" r="1" />
   {:else if name === 'rectangle'}
     <rect x="5" y="6" width="14" height="12" rx=".5" />
   {:else if name === 'circle'}
@@ -17,69 +70,149 @@
   {:else if name === 'arc'}
     <path d="M5 18a9 9 0 0 1 13-13" /><path d="M5 15v3h3" />
   {:else if name === 'dimension'}
-    <path d="M4 6v12M20 6v12" /><path d="M4 12h5M15 12h5" /><path d="m7 10-3 2 3 2M17 10l3 2-3 2" />
+    <path d="M4 6v12M20 6v12" /><path d="M4 12h5M15 12h5" /><path
+      d="m7 10-3 2 3 2M17 10l3 2-3 2"
+    />
   {:else if name === 'trim'}
-    <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12" />
+    <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path
+      d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"
+    />
   {:else if name === 'move'}
-    <path d="M12 3v18m-3-3 3 3 3-3M9 6l3-3 3 3M3 12h18m-3-3 3 3-3 3M6 9l-3 3 3 3" />
+    <path
+      d="M12 3v18m-3-3 3 3 3-3M9 6l3-3 3 3M3 12h18m-3-3 3 3-3 3M6 9l-3 3 3 3"
+    />
   {:else if name === 'copy'}
-    <rect x="8" y="8" width="12" height="12" rx="1" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" />
+    <rect x="8" y="8" width="12" height="12" rx="1" /><path
+      d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"
+    />
   {:else if name === 'rotate'}
     <path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v4h-4" />
   {:else if name === 'mirror'}
-    <path d="M12 3v18" stroke-dasharray="3 3" /><path d="M9 7 4 12l5 5V7Z" /><path d="m15 7 5 5-5 5V7Z" />
+    <path d="M12 3v18" stroke-dasharray="3 3" /><path
+      d="M9 7 4 12l5 5V7Z"
+    /><path d="m15 7 5 5-5 5V7Z" />
   {:else if name === 'scale'}
     <path d="M4 9V4h5M20 15v5h-5" /><path d="m4 4 5 5m11 11-5-5" />
   {:else if name === 'duplicateLinear'}
-    <rect x="3" y="5" width="6" height="5" rx="1" /><rect x="15" y="5" width="6" height="5" rx="1" /><rect x="3" y="14" width="6" height="5" rx="1" /><rect x="15" y="14" width="6" height="5" rx="1" />
+    <rect x="3" y="5" width="6" height="5" rx="1" /><rect
+      x="15"
+      y="5"
+      width="6"
+      height="5"
+      rx="1"
+    /><rect x="3" y="14" width="6" height="5" rx="1" /><rect
+      x="15"
+      y="14"
+      width="6"
+      height="5"
+      rx="1"
+    />
   {:else if name === 'duplicatePolar'}
-    <circle cx="12" cy="12" r="3" /><circle cx="12" cy="4" r="1.5" /><circle cx="19" cy="16" r="1.5" /><circle cx="5" cy="16" r="1.5" />
+    <circle cx="12" cy="12" r="3" /><circle cx="12" cy="4" r="1.5" /><circle
+      cx="19"
+      cy="16"
+      r="1.5"
+    /><circle cx="5" cy="16" r="1.5" />
   {:else if name === 'offset'}
     <path d="M3 17 17 3M7 21 21 7" />
   {:else if name === 'copyPath'}
-    <path d="M4 18c4-10 8 4 16-10" stroke-dasharray="3 3" /><circle cx="4" cy="18" r="1.5" /><circle cx="20" cy="8" r="1.5" />
+    <path d="M4 18c4-10 8 4 16-10" stroke-dasharray="3 3" /><circle
+      cx="4"
+      cy="18"
+      r="1.5"
+    /><circle cx="20" cy="8" r="1.5" />
   {:else if name === 'group'}
-    <rect x="3" y="4" width="8" height="7" rx="1" /><rect x="13" y="13" width="8" height="7" rx="1" /><path d="M11 7h3a2 2 0 0 1 2 2v4M13 17h-3a2 2 0 0 1-2-2v-4" />
+    <rect x="3" y="4" width="8" height="7" rx="1" /><rect
+      x="13"
+      y="13"
+      width="8"
+      height="7"
+      rx="1"
+    /><path d="M11 7h3a2 2 0 0 1 2 2v4M13 17h-3a2 2 0 0 1-2-2v-4" />
   {:else if name === 'delete'}
     <path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3" />
   {:else if name === 'snap'}
-    <path d="M12 3v3m0 12v3M3 12h3m12 0h3" /><circle cx="12" cy="12" r="6.5" /><path d="m12 9 3 3-3 3-3-3 3-3Z" />
+    <path d="M12 3v3m0 12v3M3 12h3m12 0h3" /><circle
+      cx="12"
+      cy="12"
+      r="6.5"
+    /><path d="m12 9 3 3-3 3-3-3 3-3Z" />
   {:else if name === 'fileMenu'}
-    <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11l2 2h5.5A1.5 1.5 0 0 1 20 7.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5Z" /><path d="M4 9h16" />
+    <path
+      d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11l2 2h5.5A1.5 1.5 0 0 1 20 7.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5Z"
+    /><path d="M4 9h16" />
   {:else if name === 'newFile'}
-    <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><path d="M13 3v6h6M16 5h6m-3-3v6" />
+    <path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" /><path
+      d="M13 3v6h6M16 5h6m-3-3v6"
+    />
   {:else if name === 'openFile'}
-    <path d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v2M3 6v12a2 2 0 0 0 2 2h7" /><path d="m15 15 3-3 3 3m-3-3v8" />
+    <path
+      d="M3 6a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v2M3 6v12a2 2 0 0 0 2 2h7"
+    /><path d="m15 15 3-3 3 3m-3-3v8" />
   {:else if name === 'saveFile'}
-    <path d="M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" /><path d="M7 3v6h10V3M7 21v-8h10v8" />
+    <path
+      d="M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"
+    /><path d="M7 3v6h10V3M7 21v-8h10v8" />
   {:else if name === 'saveAs'}
-    <path d="M5 3h11l4 4v5M5 3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8" /><path d="M7 3v6h9M7 21v-8h8m3 1 4 4m-4-4-4 4" />
+    <path d="M5 3h11l4 4v5M5 3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8" /><path
+      d="M7 3v6h9M7 21v-8h8m3 1 4 4m-4-4-4 4"
+    />
   {:else if name === 'importFile'}
-    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" /><path d="M14 3v6h6M12 18v-6m-3 3 3-3 3 3" />
+    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" /><path
+      d="M14 3v6h6M12 18v-6m-3 3 3-3 3 3"
+    />
   {:else if name === 'exportFile'}
-    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" /><path d="M14 3v6h6M12 12v6m-3-3 3 3 3-3" />
+    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" /><path
+      d="M14 3v6h6M12 12v6m-3-3 3 3 3-3"
+    />
   {:else if name === 'help'}
-    <circle cx="12" cy="12" r="9" /><path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.33c-.8.4-.9 1-.9 1.67" /><path d="M12 17h.01" />
+    <circle cx="12" cy="12" r="9" /><path
+      d="M9.5 9a2.5 2.5 0 1 1 3.4 2.33c-.8.4-.9 1-.9 1.67"
+    /><path d="M12 17h.01" />
   {:else if name === 'layers'}
-    <path d="m12 2 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5" /><path d="m3 17 9 5 9-5" />
+    <path d="m12 2 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5" /><path
+      d="m3 17 9 5 9-5"
+    />
   {:else if name === 'settings'}
-    <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" />
+    <path
+      d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+    /><circle cx="12" cy="12" r="3" />
   {:else if name === 'undo'}
     <path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
   {:else if name === 'redo'}
     <path d="m15 14 5-5-5-5" /><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
   {:else if name === 'bringToFront'}
-    <path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z" /><path d="m4 12 8 4.5 8-4.5" /><path d="M12 21v-5m-3 3 3-3 3 3" />
+    <path d="m12 3 8 4.5-8 4.5-8-4.5L12 3Z" /><path
+      d="m4 12 8 4.5 8-4.5"
+    /><path d="M12 21v-5m-3 3 3-3 3 3" />
   {:else if name === 'sendToBack'}
-    <path d="M12 3v5m-3-3 3 3 3-3" /><path d="m12 10 8 4.5-8 4.5-8-4.5L12 10Z" /><path d="m4 19 8 4.5 8-4.5" />
+    <path d="M12 3v5m-3-3 3 3 3-3" /><path
+      d="m12 10 8 4.5-8 4.5-8-4.5L12 10Z"
+    /><path d="m4 19 8 4.5 8-4.5" />
   {:else if name === 'hatch'}
-    <rect x="4" y="4" width="16" height="16" rx="1" /><path d="M4 12 12 4M4 20 20 4M12 20 20 12" />
+    <rect x="4" y="4" width="16" height="16" rx="1" /><path
+      d="M4 12 12 4M4 20 20 4M12 20 20 12"
+    />
   {:else if name === 'fill'}
-    <rect x="4" y="4" width="16" height="16" rx="1" fill="currentColor" stroke="none" />
+    <rect
+      x="4"
+      y="4"
+      width="16"
+      height="16"
+      rx="1"
+      fill="currentColor"
+      stroke="none"
+    />
   {:else if name === 'visible'}
-    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><circle
+      cx="12"
+      cy="12"
+      r="3"
+    />
   {:else if name === 'locked'}
-    <rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
+    <rect x="5" y="11" width="14" height="10" rx="2" /><path
+      d="M8 11V7a4 4 0 0 1 8 0v4"
+    />
   {:else if name === 'deleteLayer'}
     <path d="M6 6l12 12M18 6 6 18" />
   {:else if name === 'chevronUp'}

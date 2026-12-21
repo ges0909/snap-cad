@@ -37,7 +37,7 @@ export function strokeConstructionAngle(
 export function parseConstructionAngles(input: string): number[] | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
-  const parts = trimmed.split(';').map(part => part.trim());
+  const parts = trimmed.split(';').map((part) => part.trim());
   const angles: number[] = [];
   for (const part of parts) {
     if (part === '') return null;

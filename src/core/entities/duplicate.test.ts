@@ -1,30 +1,62 @@
 import { describe, expect, it } from 'vitest';
-import type { LineEntityData, PolylineEntityData } from '../storage/DocumentSchema';
-import { copyEntitiesAlongPath, linearDuplicateEntities, offsetEntity, pointAtDistanceOnPath, polarDuplicateEntities } from './duplicate';
+import type {
+  LineEntityData,
+  PolylineEntityData,
+} from '../storage/DocumentSchema';
+import {
+  copyEntitiesAlongPath,
+  linearDuplicateEntities,
+  offsetEntity,
+  pointAtDistanceOnPath,
+  polarDuplicateEntities,
+} from './duplicate';
 import { rotate } from '../math/Vector2';
 
 const base = { id: 'e1', layerId: 'layer-0' };
 
-const line = (start: { x: number; y: number }, end: { x: number; y: number }): LineEntityData =>
-  ({ ...base, type: 'line', start, end });
+const line = (
+  start: { x: number; y: number },
+  end: { x: number; y: number },
+): LineEntityData => ({ ...base, type: 'line', start, end });
 
-const polyline = (vertices: { x: number; y: number }[], closed: boolean): PolylineEntityData =>
-  ({ ...base, type: 'polyline', vertices, closed });
+const polyline = (
+  vertices: { x: number; y: number }[],
+  closed: boolean,
+): PolylineEntityData => ({ ...base, type: 'polyline', vertices, closed });
 
 describe('pointAtDistanceOnPath', () => {
   it('returns position and tangent angle on a line', () => {
-    expect(pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 4)).toEqual({ point: { x: 4, y: 0 }, angle: 0 });
-    expect(pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 0)?.point).toEqual({ x: 0, y: 0 });
-    expect(pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 10)?.point).toEqual({ x: 10, y: 0 });
-    const diagonal = pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 3, y: 4 }), 2.5);
+    expect(
+      pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 4),
+    ).toEqual({ point: { x: 4, y: 0 }, angle: 0 });
+    expect(
+      pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 0)?.point,
+    ).toEqual({ x: 0, y: 0 });
+    expect(
+      pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 10)?.point,
+    ).toEqual({ x: 10, y: 0 });
+    const diagonal = pointAtDistanceOnPath(
+      line({ x: 0, y: 0 }, { x: 3, y: 4 }),
+      2.5,
+    );
     expect(diagonal?.point.x).toBeCloseTo(1.5);
     expect(diagonal?.point.y).toBeCloseTo(2);
     expect(diagonal?.angle).toBeCloseTo(Math.atan2(4, 3));
   });
 
   it('walks an open polyline segment by segment', () => {
-    const path = polyline([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], false);
-    expect(pointAtDistanceOnPath(path, 5)).toEqual({ point: { x: 5, y: 0 }, angle: 0 });
+    const path = polyline(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ],
+      false,
+    );
+    expect(pointAtDistanceOnPath(path, 5)).toEqual({
+      point: { x: 5, y: 0 },
+      angle: 0,
+    });
     const second = pointAtDistanceOnPath(path, 15);
     expect(second?.point).toEqual({ x: 10, y: 5 });
     expect(second?.angle).toBeCloseTo(Math.PI / 2);
@@ -32,55 +64,140 @@ describe('pointAtDistanceOnPath', () => {
   });
 
   it('includes the closing segment only when the polyline is closed', () => {
-    const vertices = [{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }, { x: 0, y: 10 }];
+    const vertices = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 0, y: 10 },
+    ];
     const open = pointAtDistanceOnPath(polyline(vertices, false), 35);
     expect(open).toBeNull();
     const closed = pointAtDistanceOnPath(polyline(vertices, true), 35);
     expect(closed?.point).toEqual({ x: 0, y: 5 });
     expect(closed?.angle).toBeCloseTo(-Math.PI / 2);
-    expect(pointAtDistanceOnPath(polyline(vertices, true), 40)?.point).toEqual({ x: 0, y: 0 });
+    expect(pointAtDistanceOnPath(polyline(vertices, true), 40)?.point).toEqual({
+      x: 0,
+      y: 0,
+    });
   });
 
   it('returns null for negative distance, too-short or zero-length paths', () => {
-    expect(pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), -1)).toBeNull();
-    expect(pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 11)).toBeNull();
-    expect(pointAtDistanceOnPath(line({ x: 2, y: 2 }, { x: 2, y: 2 }), 1)).toBeNull();
+    expect(
+      pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), -1),
+    ).toBeNull();
+    expect(
+      pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 11),
+    ).toBeNull();
+    expect(
+      pointAtDistanceOnPath(line({ x: 2, y: 2 }, { x: 2, y: 2 }), 1),
+    ).toBeNull();
     expect(pointAtDistanceOnPath(polyline([], false), 1)).toBeNull();
-    expect(pointAtDistanceOnPath(polyline([{ x: 1, y: 1 }], true), 1)).toBeNull();
+    expect(
+      pointAtDistanceOnPath(polyline([{ x: 1, y: 1 }], true), 1),
+    ).toBeNull();
   });
 });
 
 describe('offsetEntity', () => {
   it('shifts a line along its left normal', () => {
-    expect(offsetEntity(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 2))
-      .toMatchObject({ start: { x: 0, y: 2 }, end: { x: 10, y: 2 } });
-    expect(offsetEntity(line({ x: 0, y: 0 }, { x: 0, y: 10 }), 3))
-      .toMatchObject({ start: { x: -3, y: 0 }, end: { x: -3, y: 10 } });
+    expect(
+      offsetEntity(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 2),
+    ).toMatchObject({ start: { x: 0, y: 2 }, end: { x: 10, y: 2 } });
+    expect(
+      offsetEntity(line({ x: 0, y: 0 }, { x: 0, y: 10 }), 3),
+    ).toMatchObject({ start: { x: -3, y: 0 }, end: { x: -3, y: 10 } });
     expect(offsetEntity(line({ x: 2, y: 2 }, { x: 2, y: 2 }), 1)).toBeNull();
   });
 
   it('grows circles and arcs by the distance and rejects non-positive radii', () => {
-    expect(offsetEntity({ ...base, type: 'circle', center: { x: 1, y: 2 }, radius: 5 }, 2))
-      .toMatchObject({ center: { x: 1, y: 2 }, radius: 7 });
-    expect(offsetEntity({ ...base, type: 'arc', center: { x: 0, y: 0 }, radius: 5, startAngle: 0, endAngle: 1 }, -2))
-      .toMatchObject({ radius: 3, startAngle: 0, endAngle: 1 });
-    expect(offsetEntity({ ...base, type: 'circle', center: { x: 0, y: 0 }, radius: 5 }, -5)).toBeNull();
-    expect(offsetEntity({ ...base, type: 'circle', center: { x: 0, y: 0 }, radius: 5 }, -6)).toBeNull();
+    expect(
+      offsetEntity(
+        { ...base, type: 'circle', center: { x: 1, y: 2 }, radius: 5 },
+        2,
+      ),
+    ).toMatchObject({ center: { x: 1, y: 2 }, radius: 7 });
+    expect(
+      offsetEntity(
+        {
+          ...base,
+          type: 'arc',
+          center: { x: 0, y: 0 },
+          radius: 5,
+          startAngle: 0,
+          endAngle: 1,
+        },
+        -2,
+      ),
+    ).toMatchObject({ radius: 3, startAngle: 0, endAngle: 1 });
+    expect(
+      offsetEntity(
+        { ...base, type: 'circle', center: { x: 0, y: 0 }, radius: 5 },
+        -5,
+      ),
+    ).toBeNull();
+    expect(
+      offsetEntity(
+        { ...base, type: 'circle', center: { x: 0, y: 0 }, radius: 5 },
+        -6,
+      ),
+    ).toBeNull();
   });
 
   it('expands a rectangle outward and rejects collapsed dimensions', () => {
-    const offset = offsetEntity({ ...base, type: 'rectangle', origin: { x: 1, y: 1 }, width: 4, height: 6, rotation: 0.5 }, 1);
+    const offset = offsetEntity(
+      {
+        ...base,
+        type: 'rectangle',
+        origin: { x: 1, y: 1 },
+        width: 4,
+        height: 6,
+        rotation: 0.5,
+      },
+      1,
+    );
     expect(offset).toMatchObject({ width: 6, height: 8, rotation: 0.5 });
     if (offset?.type !== 'rectangle') throw new Error('expected rectangle');
     const expectedOrigin = rotate({ x: -1, y: -1 }, 0.5);
     expect(offset.origin.x).toBeCloseTo(1 + expectedOrigin.x);
     expect(offset.origin.y).toBeCloseTo(1 + expectedOrigin.y);
-    expect(offsetEntity({ ...base, type: 'rectangle', origin: { x: 0, y: 0 }, width: 4, height: 6 }, -3)).toBeNull();
-    expect(offsetEntity({ ...base, type: 'rectangle', origin: { x: 0, y: 0 }, width: 4, height: 6 }, -2)).toBeNull();
+    expect(
+      offsetEntity(
+        {
+          ...base,
+          type: 'rectangle',
+          origin: { x: 0, y: 0 },
+          width: 4,
+          height: 6,
+        },
+        -3,
+      ),
+    ).toBeNull();
+    expect(
+      offsetEntity(
+        {
+          ...base,
+          type: 'rectangle',
+          origin: { x: 0, y: 0 },
+          width: 4,
+          height: 6,
+        },
+        -2,
+      ),
+    ).toBeNull();
   });
 
   it('offsets polyline vertices by the normalized average of adjacent segment normals', () => {
-    const result = offsetEntity(polyline([{ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 10, y: 10 }], false), 1);
+    const result = offsetEntity(
+      polyline(
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 10 },
+        ],
+        false,
+      ),
+      1,
+    );
     expect(result?.type).toBe('polyline');
     if (result?.type !== 'polyline') return;
     expect(result.vertices[0]).toEqual({ x: 0, y: 1 });
@@ -90,7 +207,17 @@ describe('offsetEntity', () => {
   });
 
   it('skips zero-length segments when averaging and leaves unverifiable vertices unchanged', () => {
-    const result = offsetEntity(polyline([{ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 10, y: 0 }], false), 1);
+    const result = offsetEntity(
+      polyline(
+        [
+          { x: 0, y: 0 },
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+        ],
+        false,
+      ),
+      1,
+    );
     if (result?.type !== 'polyline') throw new Error('expected polyline');
     expect(result.vertices[0]).toEqual({ x: 0, y: 0 });
     expect(result.vertices[1]).toEqual({ x: 0, y: 1 });
@@ -103,14 +230,31 @@ describe('linearDuplicateEntities', () => {
   const createId = () => `copy-${++next}`;
 
   it('creates one copy at x+10 for countX=2, countY=1, stepX=10', () => {
-    const copies = linearDuplicateEntities([line({ x: 0, y: 0 }, { x: 2, y: 0 })], 2, 1, 10, 5, createId);
+    const copies = linearDuplicateEntities(
+      [line({ x: 0, y: 0 }, { x: 2, y: 0 })],
+      2,
+      1,
+      10,
+      5,
+      createId,
+    );
     expect(copies).toHaveLength(1);
-    expect(copies[0]).toMatchObject({ start: { x: 10, y: 0 }, end: { x: 12, y: 0 } });
+    expect(copies[0]).toMatchObject({
+      start: { x: 10, y: 0 },
+      end: { x: 12, y: 0 },
+    });
     expect(copies[0]!.id).not.toBe('e1');
   });
 
   it('creates a full grid except the original cell', () => {
-    const copies = linearDuplicateEntities([line({ x: 0, y: 0 }, { x: 2, y: 0 })], 2, 2, 10, 100, createId);
+    const copies = linearDuplicateEntities(
+      [line({ x: 0, y: 0 }, { x: 2, y: 0 })],
+      2,
+      2,
+      10,
+      100,
+      createId,
+    );
     expect(copies).toHaveLength(3);
     expect(copies[0]).toMatchObject({ start: { x: 0, y: 100 } });
     expect(copies[1]).toMatchObject({ start: { x: 10, y: 0 } });
@@ -120,7 +264,14 @@ describe('linearDuplicateEntities', () => {
   it('remaps group ids across the copies', () => {
     const grouped = [
       { ...line({ x: 0, y: 0 }, { x: 2, y: 0 }), groupId: 'g1' },
-      { ...base, id: 'e2', groupId: 'g1', type: 'circle' as const, center: { x: 5, y: 5 }, radius: 1 },
+      {
+        ...base,
+        id: 'e2',
+        groupId: 'g1',
+        type: 'circle' as const,
+        center: { x: 5, y: 5 },
+        radius: 1,
+      },
     ];
     const copies = linearDuplicateEntities(grouped, 2, 1, 10, 0, createId);
     expect(copies).toHaveLength(2);
@@ -129,8 +280,26 @@ describe('linearDuplicateEntities', () => {
   });
 
   it('returns an empty array for non-positive counts', () => {
-    expect(linearDuplicateEntities([line({ x: 0, y: 0 }, { x: 1, y: 1 })], 0, 1, 10, 10, createId)).toEqual([]);
-    expect(linearDuplicateEntities([line({ x: 0, y: 0 }, { x: 1, y: 1 })], 1, -1, 10, 10, createId)).toEqual([]);
+    expect(
+      linearDuplicateEntities(
+        [line({ x: 0, y: 0 }, { x: 1, y: 1 })],
+        0,
+        1,
+        10,
+        10,
+        createId,
+      ),
+    ).toEqual([]);
+    expect(
+      linearDuplicateEntities(
+        [line({ x: 0, y: 0 }, { x: 1, y: 1 })],
+        1,
+        -1,
+        10,
+        10,
+        createId,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -142,15 +311,35 @@ describe('copyEntitiesAlongPath', () => {
   it('preserves selection layout and creates fresh ids for every path position', () => {
     const selected = [
       { ...line({ x: 10, y: 10 }, { x: 12, y: 10 }), groupId: 'g1' },
-      { ...base, id: 'e2', groupId: 'g1', type: 'circle' as const, center: { x: 15, y: 12 }, radius: 1 },
+      {
+        ...base,
+        id: 'e2',
+        groupId: 'g1',
+        type: 'circle' as const,
+        center: { x: 15, y: 12 },
+        radius: 1,
+      },
     ];
-    const copies = copyEntitiesAlongPath(selected, path, 3, 10, false, createId);
+    const copies = copyEntitiesAlongPath(
+      selected,
+      path,
+      3,
+      10,
+      false,
+      createId,
+    );
     expect(copies).toHaveLength(4);
-    expect(copies?.[0]).toMatchObject({ start: { x: 10, y: 0 }, end: { x: 12, y: 0 } });
+    expect(copies?.[0]).toMatchObject({
+      start: { x: 10, y: 0 },
+      end: { x: 12, y: 0 },
+    });
     expect(copies?.[1]).toMatchObject({ center: { x: 15, y: 2 } });
-    expect(copies?.[2]).toMatchObject({ start: { x: 20, y: 0 }, end: { x: 22, y: 0 } });
+    expect(copies?.[2]).toMatchObject({
+      start: { x: 20, y: 0 },
+      end: { x: 22, y: 0 },
+    });
     expect(copies?.[3]).toMatchObject({ center: { x: 25, y: 2 } });
-    expect(new Set(copies?.map(entity => entity.id)).size).toBe(4);
+    expect(new Set(copies?.map((entity) => entity.id)).size).toBe(4);
     expect(copies?.[0]?.groupId).toBe(copies?.[1]?.groupId);
     expect(copies?.[2]?.groupId).toBe(copies?.[3]?.groupId);
     expect(copies?.[0]?.groupId).not.toBe(copies?.[2]?.groupId);
@@ -158,7 +347,14 @@ describe('copyEntitiesAlongPath', () => {
 
   it('rotates the whole selection around each path position', () => {
     const verticalPath = line({ x: 0, y: 0 }, { x: 0, y: 100 });
-    const copies = copyEntitiesAlongPath([line({ x: 10, y: 10 }, { x: 12, y: 10 })], verticalPath, 2, 10, true, createId);
+    const copies = copyEntitiesAlongPath(
+      [line({ x: 10, y: 10 }, { x: 12, y: 10 })],
+      verticalPath,
+      2,
+      10,
+      true,
+      createId,
+    );
     expect(copies).toHaveLength(1);
     if (copies?.[0]?.type !== 'line') throw new Error('expected line');
     expect(copies[0].start.x).toBeCloseTo(0);
@@ -168,9 +364,36 @@ describe('copyEntitiesAlongPath', () => {
   });
 
   it('returns null atomically when the path is too short or input is invalid', () => {
-    expect(copyEntitiesAlongPath([line({ x: 0, y: 0 }, { x: 1, y: 1 })], path, 3, 60, false, createId)).toBeNull();
-    expect(copyEntitiesAlongPath([line({ x: 0, y: 0 }, { x: 1, y: 1 })], path, 2, 0, false, createId)).toBeNull();
-    expect(copyEntitiesAlongPath([line({ x: 0, y: 0 }, { x: 1, y: 1 })], path, 1, 10, false, createId)).toEqual([]);
+    expect(
+      copyEntitiesAlongPath(
+        [line({ x: 0, y: 0 }, { x: 1, y: 1 })],
+        path,
+        3,
+        60,
+        false,
+        createId,
+      ),
+    ).toBeNull();
+    expect(
+      copyEntitiesAlongPath(
+        [line({ x: 0, y: 0 }, { x: 1, y: 1 })],
+        path,
+        2,
+        0,
+        false,
+        createId,
+      ),
+    ).toBeNull();
+    expect(
+      copyEntitiesAlongPath(
+        [line({ x: 0, y: 0 }, { x: 1, y: 1 })],
+        path,
+        1,
+        10,
+        false,
+        createId,
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -180,10 +403,18 @@ describe('polarDuplicateEntities', () => {
   const center = { x: 0, y: 0 };
 
   it('rotates position and orientation when rotateObjects is true', () => {
-    const copies = polarDuplicateEntities([line({ x: 10, y: 0 }, { x: 12, y: 0 })], center, 3, Math.PI, true, createId);
+    const copies = polarDuplicateEntities(
+      [line({ x: 10, y: 0 }, { x: 12, y: 0 })],
+      center,
+      3,
+      Math.PI,
+      true,
+      createId,
+    );
     expect(copies).toHaveLength(2);
     expect(copies[0]!.type).toBe('line');
-    if (copies[0]!.type !== 'line' || copies[1]!.type !== 'line') throw new Error('expected lines');
+    if (copies[0]!.type !== 'line' || copies[1]!.type !== 'line')
+      throw new Error('expected lines');
     expect(copies[0]!.start.x).toBeCloseTo(0);
     expect(copies[0]!.start.y).toBeCloseTo(10);
     expect(copies[0]!.end.x).toBeCloseTo(0);
@@ -196,9 +427,17 @@ describe('polarDuplicateEntities', () => {
   });
 
   it('keeps orientation when rotateObjects is false', () => {
-    const copies = polarDuplicateEntities([line({ x: 10, y: 0 }, { x: 12, y: 0 })], center, 3, Math.PI, false, createId);
+    const copies = polarDuplicateEntities(
+      [line({ x: 10, y: 0 }, { x: 12, y: 0 })],
+      center,
+      3,
+      Math.PI,
+      false,
+      createId,
+    );
     expect(copies).toHaveLength(2);
-    if (copies[0]!.type !== 'line' || copies[1]!.type !== 'line') throw new Error('expected lines');
+    if (copies[0]!.type !== 'line' || copies[1]!.type !== 'line')
+      throw new Error('expected lines');
     // reference point (start) lands on the rotated position, the line stays horizontal
     expect(copies[0]!.start.x).toBeCloseTo(0);
     expect(copies[0]!.start.y).toBeCloseTo(10);
@@ -213,21 +452,55 @@ describe('polarDuplicateEntities', () => {
   it('remaps group ids independently for each polar copy', () => {
     const grouped = [
       { ...line({ x: 10, y: 0 }, { x: 12, y: 0 }), groupId: 'g1' },
-      { ...base, id: 'e2', groupId: 'g1', type: 'circle' as const, center: { x: 10, y: 2 }, radius: 1 },
+      {
+        ...base,
+        id: 'e2',
+        groupId: 'g1',
+        type: 'circle' as const,
+        center: { x: 10, y: 2 },
+        radius: 1,
+      },
     ];
-    const copies = polarDuplicateEntities(grouped, center, 3, Math.PI, true, createId);
+    const copies = polarDuplicateEntities(
+      grouped,
+      center,
+      3,
+      Math.PI,
+      true,
+      createId,
+    );
     expect(copies).toHaveLength(4);
     expect(copies[0]!.groupId).toBe(copies[1]!.groupId);
     expect(copies[2]!.groupId).toBe(copies[3]!.groupId);
     expect(copies[0]!.groupId).not.toBe(copies[2]!.groupId);
-    expect(copies.every(entity => entity.groupId !== 'g1')).toBe(true);
+    expect(copies.every((entity) => entity.groupId !== 'g1')).toBe(true);
   });
 
   it('spreads multiple entities per step and returns empty for count <= 1', () => {
-    const entities = [line({ x: 10, y: 0 }, { x: 12, y: 0 }), { ...base, id: 'e2', type: 'circle' as const, center: { x: 10, y: 0 }, radius: 2 }];
-    const copies = polarDuplicateEntities(entities, center, 2, Math.PI, true, createId);
+    const entities = [
+      line({ x: 10, y: 0 }, { x: 12, y: 0 }),
+      {
+        ...base,
+        id: 'e2',
+        type: 'circle' as const,
+        center: { x: 10, y: 0 },
+        radius: 2,
+      },
+    ];
+    const copies = polarDuplicateEntities(
+      entities,
+      center,
+      2,
+      Math.PI,
+      true,
+      createId,
+    );
     expect(copies).toHaveLength(2);
-    expect(polarDuplicateEntities(entities, center, 1, Math.PI, true, createId)).toEqual([]);
-    expect(polarDuplicateEntities(entities, center, 0, Math.PI, true, createId)).toEqual([]);
+    expect(
+      polarDuplicateEntities(entities, center, 1, Math.PI, true, createId),
+    ).toEqual([]);
+    expect(
+      polarDuplicateEntities(entities, center, 0, Math.PI, true, createId),
+    ).toEqual([]);
   });
 });

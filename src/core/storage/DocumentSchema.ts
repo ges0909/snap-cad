@@ -42,7 +42,7 @@ export interface ArcEntityData extends BaseEntityData {
   center: Point2D;
   radius: number;
   startAngle: number; // radians
-  endAngle: number;   // radians
+  endAngle: number; // radians
   counterClockwise?: boolean;
 }
 
@@ -69,7 +69,14 @@ export type GeometryEntityData =
 
 export interface DimensionAnchorRef {
   entityId: string;
-  anchorType: 'endpoint_start' | 'endpoint_end' | 'midpoint' | 'center' | 'quadrant' | 'corner' | 'vertex';
+  anchorType:
+    | 'endpoint_start'
+    | 'endpoint_end'
+    | 'midpoint'
+    | 'center'
+    | 'quadrant'
+    | 'corner'
+    | 'vertex';
   cornerIndex?: number; // 0..3 for rectangle corners
   vertexIndex?: number; // polyline vertex index
   segmentIndex?: number; // segment whose midpoint is referenced

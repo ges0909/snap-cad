@@ -1,6 +1,19 @@
 import type { Vector2 } from '../math/Vector2';
 
-export type SnapType = 'intersection' | 'endpoint' | 'vertex' | 'midpoint' | 'center' | 'quadrant' | 'perpendicular' | 'tangent' | 'align' | 'on' | 'percent' | 'origin' | 'grid';
+export type SnapType =
+  | 'intersection'
+  | 'endpoint'
+  | 'vertex'
+  | 'midpoint'
+  | 'center'
+  | 'quadrant'
+  | 'perpendicular'
+  | 'tangent'
+  | 'align'
+  | 'on'
+  | 'percent'
+  | 'origin'
+  | 'grid';
 
 export interface SnapCandidate {
   type: SnapType;
@@ -35,7 +48,19 @@ export interface ConstructionLine {
 export type SnapFilter = Partial<Record<SnapType, boolean>>;
 
 export const SNAP_PRIORITY: readonly SnapType[] = [
-  'intersection', 'endpoint', 'vertex', 'midpoint', 'center', 'quadrant', 'perpendicular', 'tangent', 'align', 'on', 'percent', 'origin', 'grid',
+  'intersection',
+  'endpoint',
+  'vertex',
+  'midpoint',
+  'center',
+  'quadrant',
+  'perpendicular',
+  'tangent',
+  'align',
+  'on',
+  'percent',
+  'origin',
+  'grid',
 ];
 
 export const SNAP_RADIUS_PX = 12;

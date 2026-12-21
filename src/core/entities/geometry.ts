@@ -1,77 +1,180 @@
 import type { GeometryEntityData, Point2D } from '../storage/DocumentSchema';
-import { add, angle, distance, fromAngle, projectPointToLine, rotate, scale, subtract, type Vector2 } from '../math/Vector2';
+import {
+  add,
+  angle,
+  distance,
+  fromAngle,
+  projectPointToLine,
+  rotate,
+  scale,
+  subtract,
+  type Vector2,
+} from '../math/Vector2';
 
-export interface Bounds { minX: number; minY: number; maxX: number; maxY: number }
+export interface Bounds {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+}
 export const point = (p: Point2D): Vector2 => ({ x: p.x, y: p.y });
 
-export function rectangleCorners(origin: Point2D, width: number, height: number, rotation = 0): Vector2[] {
-  return [[0, 0], [width, 0], [width, height], [0, height]].map(([x, y]) =>
-    add(point(origin), rotate({ x: x!, y: y! }, rotation)));
+export function rectangleCorners(
+  origin: Point2D,
+  width: number,
+  height: number,
+  rotation = 0,
+): Vector2[] {
+  return [
+    [0, 0],
+    [width, 0],
+    [width, height],
+    [0, height],
+  ].map(([x, y]) => add(point(origin), rotate({ x: x!, y: y! }, rotation)));
 }
 
-export function arcContainsAngle(start: number, end: number, candidate: number, counterClockwise = true): boolean {
+export function arcContainsAngle(
+  start: number,
+  end: number,
+  candidate: number,
+  counterClockwise = true,
+): boolean {
   const tau = Math.PI * 2;
   const norm = (value: number) => ((value % tau) + tau) % tau;
-  const s = norm(start), e = norm(end), c = norm(candidate);
+  const s = norm(start),
+    e = norm(end),
+    c = norm(candidate);
   return counterClockwise
-    ? (norm(e - s) >= norm(c - s) - 1e-9)
-    : (norm(s - e) >= norm(s - c) - 1e-9);
+    ? norm(e - s) >= norm(c - s) - 1e-9
+    : norm(s - e) >= norm(s - c) - 1e-9;
 }
 
 export function entityBounds(entity: GeometryEntityData): Bounds {
-  if (entity.type === 'line') return {
-    minX: Math.min(entity.start.x, entity.end.x), minY: Math.min(entity.start.y, entity.end.y),
-    maxX: Math.max(entity.start.x, entity.end.x), maxY: Math.max(entity.start.y, entity.end.y),
-  };
-  if (entity.type === 'circle') return {
-    minX: entity.center.x - entity.radius, minY: entity.center.y - entity.radius,
-    maxX: entity.center.x + entity.radius, maxY: entity.center.y + entity.radius,
-  };
+  if (entity.type === 'line')
+    return {
+      minX: Math.min(entity.start.x, entity.end.x),
+      minY: Math.min(entity.start.y, entity.end.y),
+      maxX: Math.max(entity.start.x, entity.end.x),
+      maxY: Math.max(entity.start.y, entity.end.y),
+    };
+  if (entity.type === 'circle')
+    return {
+      minX: entity.center.x - entity.radius,
+      minY: entity.center.y - entity.radius,
+      maxX: entity.center.x + entity.radius,
+      maxY: entity.center.y + entity.radius,
+    };
   if (entity.type === 'rectangle') {
-    const corners = rectangleCorners(entity.origin, entity.width, entity.height, entity.rotation);
+    const corners = rectangleCorners(
+      entity.origin,
+      entity.width,
+      entity.height,
+      entity.rotation,
+    );
     return boundsOf(corners);
   }
   if (entity.type === 'polyline') return boundsOf(entity.vertices);
 
   const angles = [entity.startAngle, entity.endAngle];
-  for (const cardinal of [0, Math.PI / 2, Math.PI, 3 * Math.PI / 2]) {
-    if (arcContainsAngle(entity.startAngle, entity.endAngle, cardinal, entity.counterClockwise)) angles.push(cardinal);
+  for (const cardinal of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
+    if (
+      arcContainsAngle(
+        entity.startAngle,
+        entity.endAngle,
+        cardinal,
+        entity.counterClockwise,
+      )
+    )
+      angles.push(cardinal);
   }
-  return boundsOf(angles.map(a => ({ x: entity.center.x + Math.cos(a) * entity.radius, y: entity.center.y + Math.sin(a) * entity.radius })));
+  return boundsOf(
+    angles.map((a) => ({
+      x: entity.center.x + Math.cos(a) * entity.radius,
+      y: entity.center.y + Math.sin(a) * entity.radius,
+    })),
+  );
 }
 
 function boundsOf(points: readonly Point2D[]): Bounds {
   if (points.length === 0) return { minX: 0, minY: 0, maxX: 0, maxY: 0 };
-  return points.reduce((bounds, p) => ({
-    minX: Math.min(bounds.minX, p.x), minY: Math.min(bounds.minY, p.y),
-    maxX: Math.max(bounds.maxX, p.x), maxY: Math.max(bounds.maxY, p.y),
-  }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
+  return points.reduce(
+    (bounds, p) => ({
+      minX: Math.min(bounds.minX, p.x),
+      minY: Math.min(bounds.minY, p.y),
+      maxX: Math.max(bounds.maxX, p.x),
+      maxY: Math.max(bounds.maxY, p.y),
+    }),
+    { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity },
+  );
 }
 
-export function pointOnCircle(center: Point2D, radius: number, radians: number): Vector2 {
+export function pointOnCircle(
+  center: Point2D,
+  radius: number,
+  radians: number,
+): Vector2 {
   return add(point(center), fromAngle(radians, radius));
 }
 
 /** Position-based control points selectable via marquee (rectangle corners stay grip-only). */
-export function entityPoints(entity: GeometryEntityData): { index: number; point: Vector2 }[] {
-  if (entity.type === 'line') return [{ index: 0, point: point(entity.start) }, { index: 1, point: point(entity.end) }];
-  if (entity.type === 'polyline') return entity.vertices.map((vertex, index) => ({ index, point: point(vertex) }));
-  if (entity.type === 'circle' || entity.type === 'arc') return [{ index: 0, point: point(entity.center) }];
+export function entityPoints(
+  entity: GeometryEntityData,
+): { index: number; point: Vector2 }[] {
+  if (entity.type === 'line')
+    return [
+      { index: 0, point: point(entity.start) },
+      { index: 1, point: point(entity.end) },
+    ];
+  if (entity.type === 'polyline')
+    return entity.vertices.map((vertex, index) => ({
+      index,
+      point: point(vertex),
+    }));
+  if (entity.type === 'circle' || entity.type === 'arc')
+    return [{ index: 0, point: point(entity.center) }];
   return [];
 }
 
 /** Moves the given control points of an entity by delta; returns null for unsupported point sets. */
-export function moveEntityPoints(entity: GeometryEntityData, indices: readonly number[], delta: Vector2): GeometryEntityData | null {
-  const move = (p: Point2D): Point2D => ({ x: p.x + delta.x, y: p.y + delta.y });
+export function moveEntityPoints(
+  entity: GeometryEntityData,
+  indices: readonly number[],
+  delta: Vector2,
+): GeometryEntityData | null {
+  const move = (p: Point2D): Point2D => ({
+    x: p.x + delta.x,
+    y: p.y + delta.y,
+  });
   if (entity.type === 'line') {
-    if (indices.length === 0 || indices.some(index => index !== 0 && index !== 1)) return null;
-    return { ...entity, start: indices.includes(0) ? move(entity.start) : entity.start, end: indices.includes(1) ? move(entity.end) : entity.end };
+    if (
+      indices.length === 0 ||
+      indices.some((index) => index !== 0 && index !== 1)
+    )
+      return null;
+    return {
+      ...entity,
+      start: indices.includes(0) ? move(entity.start) : entity.start,
+      end: indices.includes(1) ? move(entity.end) : entity.end,
+    };
   }
   if (entity.type === 'polyline') {
-    if (indices.length === 0 || indices.some(index => index < 0 || index >= entity.vertices.length)) return null;
-    return { ...entity, vertices: entity.vertices.map((vertex, index) => indices.includes(index) ? move(vertex) : vertex) };
+    if (
+      indices.length === 0 ||
+      indices.some((index) => index < 0 || index >= entity.vertices.length)
+    )
+      return null;
+    return {
+      ...entity,
+      vertices: entity.vertices.map((vertex, index) =>
+        indices.includes(index) ? move(vertex) : vertex,
+      ),
+    };
   }
-  if ((entity.type === 'circle' || entity.type === 'arc') && indices.length === 1 && indices[0] === 0) {
+  if (
+    (entity.type === 'circle' || entity.type === 'arc') &&
+    indices.length === 1 &&
+    indices[0] === 0
+  ) {
     return { ...entity, center: move(entity.center) };
   }
   return null;
@@ -80,24 +183,46 @@ export function moveEntityPoints(entity: GeometryEntityData, indices: readonly n
 /** Reference point used when duplicating an entity with Ctrl+click (start/center/origin/first vertex). */
 export function entityReferencePoint(entity: GeometryEntityData): Vector2 {
   if (entity.type === 'line') return point(entity.start);
-  if (entity.type === 'circle' || entity.type === 'arc') return point(entity.center);
+  if (entity.type === 'circle' || entity.type === 'arc')
+    return point(entity.center);
   if (entity.type === 'rectangle') return point(entity.origin);
-  return entity.vertices.length > 0 ? point(entity.vertices[0]!) : { x: 0, y: 0 };
+  return entity.vertices.length > 0
+    ? point(entity.vertices[0]!)
+    : { x: 0, y: 0 };
 }
 
 /** Control-point grips exposed while an entity is selected (index 0 is the center for circles/arcs). */
 export function entityGrips(entity: GeometryEntityData): Vector2[] {
   if (entity.type === 'line') return [point(entity.start), point(entity.end)];
   if (entity.type === 'polyline') return entity.vertices.map(point);
-  if (entity.type === 'rectangle') return rectangleCorners(entity.origin, entity.width, entity.height, entity.rotation);
+  if (entity.type === 'rectangle')
+    return rectangleCorners(
+      entity.origin,
+      entity.width,
+      entity.height,
+      entity.rotation,
+    );
   if (entity.type === 'circle') {
-    return [point(entity.center), ...[0, Math.PI / 2, Math.PI, 3 * Math.PI / 2].map(radians => pointOnCircle(entity.center, entity.radius, radians))];
+    return [
+      point(entity.center),
+      ...[0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].map((radians) =>
+        pointOnCircle(entity.center, entity.radius, radians),
+      ),
+    ];
   }
-  return [point(entity.center), pointOnCircle(entity.center, entity.radius, entity.startAngle), pointOnCircle(entity.center, entity.radius, entity.endAngle)];
+  return [
+    point(entity.center),
+    pointOnCircle(entity.center, entity.radius, entity.startAngle),
+    pointOnCircle(entity.center, entity.radius, entity.endAngle),
+  ];
 }
 
 /** Returns the entity with control point `index` moved to `target`, or null when the edit is degenerate. */
-export function applyGrip(entity: GeometryEntityData, index: number, target: Vector2): GeometryEntityData | null {
+export function applyGrip(
+  entity: GeometryEntityData,
+  index: number,
+  target: Vector2,
+): GeometryEntityData | null {
   if (entity.type === 'line') {
     if (index === 0) return { ...entity, start: { ...target } };
     if (index === 1) return { ...entity, end: { ...target } };
@@ -105,21 +230,38 @@ export function applyGrip(entity: GeometryEntityData, index: number, target: Vec
   }
   if (entity.type === 'polyline') {
     if (index < 0 || index >= entity.vertices.length) return null;
-    return { ...entity, vertices: entity.vertices.map((vertex, i) => i === index ? { ...target } : vertex) };
+    return {
+      ...entity,
+      vertices: entity.vertices.map((vertex, i) =>
+        i === index ? { ...target } : vertex,
+      ),
+    };
   }
   if (entity.type === 'rectangle') {
     if (index < 0 || index > 3) return null;
     const rotation = entity.rotation ?? 0;
-    const corners = rectangleCorners(entity.origin, entity.width, entity.height, rotation);
+    const corners = rectangleCorners(
+      entity.origin,
+      entity.width,
+      entity.height,
+      rotation,
+    );
     const opposite = corners[(index + 2) % 4]!;
     const localDelta = rotate(subtract(target, opposite), -rotation);
-    const width = Math.abs(localDelta.x), height = Math.abs(localDelta.y);
+    const width = Math.abs(localDelta.x),
+      height = Math.abs(localDelta.y);
     if (width < 1e-10 || height < 1e-10) return null;
     const oppositeLocal = {
       x: localDelta.x >= 0 ? 0 : width,
       y: localDelta.y >= 0 ? 0 : height,
     };
-    return { ...entity, origin: subtract(opposite, rotate(oppositeLocal, rotation)), width, height, rotation };
+    return {
+      ...entity,
+      origin: subtract(opposite, rotate(oppositeLocal, rotation)),
+      width,
+      height,
+      rotation,
+    };
   }
   if (entity.type === 'circle') {
     if (index === 0) return { ...entity, center: { ...target } };
@@ -132,16 +274,38 @@ export function applyGrip(entity: GeometryEntityData, index: number, target: Vec
   if (distance(target, center) < 1e-10) return null;
   const radians = angle(subtract(target, center));
   const otherAngle = index === 1 ? entity.endAngle : entity.startAngle;
-  const difference = Math.atan2(Math.sin(radians - otherAngle), Math.cos(radians - otherAngle));
+  const difference = Math.atan2(
+    Math.sin(radians - otherAngle),
+    Math.cos(radians - otherAngle),
+  );
   if (Math.abs(difference) < 1e-9) return null;
-  return index === 1 ? { ...entity, startAngle: radians } : { ...entity, endAngle: radians };
+  return index === 1
+    ? { ...entity, startAngle: radians }
+    : { ...entity, endAngle: radians };
 }
 
-export function translateEntity(entity: GeometryEntityData, delta: Point2D, id = entity.id, groupId = entity.groupId): GeometryEntityData {
-  const move = (value: Point2D): Point2D => ({ x: value.x + delta.x, y: value.y + delta.y });
-  if (entity.type === 'line') return { ...entity, id, groupId, start: move(entity.start), end: move(entity.end) };
-  if (entity.type === 'circle' || entity.type === 'arc') return { ...entity, id, groupId, center: move(entity.center) };
-  if (entity.type === 'rectangle') return { ...entity, id, groupId, origin: move(entity.origin) };
+export function translateEntity(
+  entity: GeometryEntityData,
+  delta: Point2D,
+  id = entity.id,
+  groupId = entity.groupId,
+): GeometryEntityData {
+  const move = (value: Point2D): Point2D => ({
+    x: value.x + delta.x,
+    y: value.y + delta.y,
+  });
+  if (entity.type === 'line')
+    return {
+      ...entity,
+      id,
+      groupId,
+      start: move(entity.start),
+      end: move(entity.end),
+    };
+  if (entity.type === 'circle' || entity.type === 'arc')
+    return { ...entity, id, groupId, center: move(entity.center) };
+  if (entity.type === 'rectangle')
+    return { ...entity, id, groupId, origin: move(entity.origin) };
   return { ...entity, id, groupId, vertices: entity.vertices.map(move) };
 }
 
@@ -149,43 +313,71 @@ export function cloneEntities(
   entities: readonly GeometryEntityData[],
   delta: Point2D,
   createId: () => string,
-  resolveLayerId: (layerId: string) => string = layerId => layerId,
+  resolveLayerId: (layerId: string) => string = (layerId) => layerId,
 ): GeometryEntityData[] {
   const groups = new Map<string, string>();
-  return entities.map(entity => {
+  return entities.map((entity) => {
     let groupId = entity.groupId;
     if (groupId) {
       const existing = groups.get(groupId);
       if (existing) groupId = existing;
-      else { groupId = createId(); groups.set(entity.groupId!, groupId); }
+      else {
+        groupId = createId();
+        groups.set(entity.groupId!, groupId);
+      }
     }
-    return { ...translateEntity(entity, delta, createId(), groupId), layerId: resolveLayerId(entity.layerId) };
+    return {
+      ...translateEntity(entity, delta, createId(), groupId),
+      layerId: resolveLayerId(entity.layerId),
+    };
   });
 }
 
 /** Rotates the entity counterclockwise around `center` by `radians` (world coordinates, Y-up). */
-export function rotateEntity(entity: GeometryEntityData, center: Vector2, radians: number): GeometryEntityData {
-  const turn = (p: Point2D): Vector2 => add(center, rotate(subtract(point(p), center), radians));
-  if (entity.type === 'line') return { ...entity, start: turn(entity.start), end: turn(entity.end) };
-  if (entity.type === 'circle') return { ...entity, center: turn(entity.center) };
+export function rotateEntity(
+  entity: GeometryEntityData,
+  center: Vector2,
+  radians: number,
+): GeometryEntityData {
+  const turn = (p: Point2D): Vector2 =>
+    add(center, rotate(subtract(point(p), center), radians));
+  if (entity.type === 'line')
+    return { ...entity, start: turn(entity.start), end: turn(entity.end) };
+  if (entity.type === 'circle')
+    return { ...entity, center: turn(entity.center) };
   if (entity.type === 'arc') {
-    return { ...entity, center: turn(entity.center), startAngle: entity.startAngle + radians, endAngle: entity.endAngle + radians };
+    return {
+      ...entity,
+      center: turn(entity.center),
+      startAngle: entity.startAngle + radians,
+      endAngle: entity.endAngle + radians,
+    };
   }
   if (entity.type === 'rectangle') {
-    return { ...entity, origin: turn(entity.origin), rotation: (entity.rotation ?? 0) + radians };
+    return {
+      ...entity,
+      origin: turn(entity.origin),
+      rotation: (entity.rotation ?? 0) + radians,
+    };
   }
   return { ...entity, vertices: entity.vertices.map(turn) };
 }
 
 /** Mirrors the entity across the line through `axisStart`/`axisEnd`. */
-export function mirrorEntity(entity: GeometryEntityData, axisStart: Vector2, axisEnd: Vector2): GeometryEntityData {
+export function mirrorEntity(
+  entity: GeometryEntityData,
+  axisStart: Vector2,
+  axisEnd: Vector2,
+): GeometryEntityData {
   const phi = angle(subtract(axisEnd, axisStart));
   const mirror = (p: Point2D): Vector2 => {
     const projected = projectPointToLine(point(p), axisStart, axisEnd);
     return { x: 2 * projected.x - p.x, y: 2 * projected.y - p.y };
   };
-  if (entity.type === 'line') return { ...entity, start: mirror(entity.start), end: mirror(entity.end) };
-  if (entity.type === 'circle') return { ...entity, center: mirror(entity.center) };
+  if (entity.type === 'line')
+    return { ...entity, start: mirror(entity.start), end: mirror(entity.end) };
+  if (entity.type === 'circle')
+    return { ...entity, center: mirror(entity.center) };
   if (entity.type === 'arc') {
     return {
       ...entity,
@@ -201,7 +393,10 @@ export function mirrorEntity(entity: GeometryEntityData, axisStart: Vector2, axi
     const offset = rotate({ x: 0, y: -entity.height }, rotPrime);
     return {
       ...entity,
-      origin: { x: mirroredOrigin.x + offset.x, y: mirroredOrigin.y + offset.y },
+      origin: {
+        x: mirroredOrigin.x + offset.x,
+        y: mirroredOrigin.y + offset.y,
+      },
       rotation: rotPrime,
     };
   }
@@ -209,19 +404,55 @@ export function mirrorEntity(entity: GeometryEntityData, axisStart: Vector2, axi
 }
 
 /** Scales the entity relative to `anchor` by `factor`; returns null for non-positive or non-finite factors. */
-export function scaleEntity(entity: GeometryEntityData, anchor: Vector2, factor: number): GeometryEntityData | null {
+export function scaleEntity(
+  entity: GeometryEntityData,
+  anchor: Vector2,
+  factor: number,
+): GeometryEntityData | null {
   if (factor <= 0 || !Number.isFinite(factor)) return null;
-  const resize = (p: Point2D): Vector2 => add(anchor, scale(subtract(point(p), anchor), factor));
-  if (entity.type === 'line') return { ...entity, start: resize(entity.start), end: resize(entity.end) };
-  if (entity.type === 'circle') return { ...entity, center: resize(entity.center), radius: entity.radius * factor };
-  if (entity.type === 'arc') return { ...entity, center: resize(entity.center), radius: entity.radius * factor };
+  const resize = (p: Point2D): Vector2 =>
+    add(anchor, scale(subtract(point(p), anchor), factor));
+  if (entity.type === 'line')
+    return { ...entity, start: resize(entity.start), end: resize(entity.end) };
+  if (entity.type === 'circle')
+    return {
+      ...entity,
+      center: resize(entity.center),
+      radius: entity.radius * factor,
+    };
+  if (entity.type === 'arc')
+    return {
+      ...entity,
+      center: resize(entity.center),
+      radius: entity.radius * factor,
+    };
   if (entity.type === 'rectangle') {
-    return { ...entity, origin: resize(entity.origin), width: entity.width * factor, height: entity.height * factor };
+    return {
+      ...entity,
+      origin: resize(entity.origin),
+      width: entity.width * factor,
+      height: entity.height * factor,
+    };
   }
   return { ...entity, vertices: entity.vertices.map(resize) };
 }
 
-export function marqueeMatches(bounds: Bounds, area: Bounds, crossing: boolean): boolean {
-  if (crossing) return bounds.minX <= area.maxX && bounds.maxX >= area.minX && bounds.minY <= area.maxY && bounds.maxY >= area.minY;
-  return bounds.minX >= area.minX && bounds.maxX <= area.maxX && bounds.minY >= area.minY && bounds.maxY <= area.maxY;
+export function marqueeMatches(
+  bounds: Bounds,
+  area: Bounds,
+  crossing: boolean,
+): boolean {
+  if (crossing)
+    return (
+      bounds.minX <= area.maxX &&
+      bounds.maxX >= area.minX &&
+      bounds.minY <= area.maxY &&
+      bounds.maxY >= area.minY
+    );
+  return (
+    bounds.minX >= area.minX &&
+    bounds.maxX <= area.maxX &&
+    bounds.minY >= area.minY &&
+    bounds.maxY <= area.maxY
+  );
 }

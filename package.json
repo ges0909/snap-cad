@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
+    "format": "prettier --write .",
     "test": "vitest",
     "dev": "vite",
     "build": "vite build"
@@ -15,6 +16,8 @@
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^6.2.1",
     "@types/rbush": "^4.0.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
     "svelte": "^5.39.6",
     "typescript": "^5.7.2",
     "vite": "^7.1.7",

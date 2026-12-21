@@ -19,8 +19,18 @@
   };
 
   let {
-    language, fileMenuOpen, settingsOpen, helpMenuOpen, currentName, isDirty,
-    canUndo, canRedo, selectedGroup, selectedEntityCount, selectedDimensionCount, actions,
+    language,
+    fileMenuOpen,
+    settingsOpen,
+    helpMenuOpen,
+    currentName,
+    isDirty,
+    canUndo,
+    canRedo,
+    selectedGroup,
+    selectedEntityCount,
+    selectedDimensionCount,
+    actions,
   }: {
     language: Locale;
     fileMenuOpen: boolean;
@@ -36,29 +46,113 @@
     actions: HeaderActions;
   } = $props();
 
-  function tr(key: TranslationKey): string { void language; return t(key); }
+  function tr(key: TranslationKey): string {
+    void language;
+    return t(key);
+  }
 </script>
 
 <header class="topbar">
-  <div class="brand"><span class="brand-mark">S</span><strong>SnapCAD</strong></div>
-  <div class="file-menu-wrap"><button class={{ 'menu-trigger': true, open: fileMenuOpen }} aria-label={tr('menu.file')} title={tr('menu.file')} aria-expanded={fileMenuOpen} onclick={actions.toggleFileMenu}><ToolIcon name="fileMenu" /><span class="menu-chevron" aria-hidden="true">⌄</span></button>
+  <div class="brand">
+    <span class="brand-mark">S</span><strong>SnapCAD</strong>
+  </div>
+  <div class="file-menu-wrap">
+    <button
+      class={{ 'menu-trigger': true, open: fileMenuOpen }}
+      aria-label={tr('menu.file')}
+      title={tr('menu.file')}
+      aria-expanded={fileMenuOpen}
+      onclick={actions.toggleFileMenu}
+    >
+      <ToolIcon name="fileMenu" /><span class="menu-chevron" aria-hidden="true">
+        ⌄
+      </span>
+    </button>
     {#if fileMenuOpen}<div class="file-menu" role="menu" tabindex="-1">
-      <button role="menuitem" onclick={actions.newDrawing}><ToolIcon name="newFile" /><span>{tr('menu.new')}</span></button>
-      <button role="menuitem" onclick={actions.openDrawing}><ToolIcon name="openFile" /><span>{tr('menu.open')}</span></button>
-      <span class="file-menu-divider"></span>
-      <button role="menuitem" onclick={() => actions.saveDrawing(false)}><ToolIcon name="saveFile" /><span>{tr('menu.save')}</span><kbd>Ctrl+S</kbd></button>
-      <button role="menuitem" onclick={() => actions.saveDrawing(true)}><ToolIcon name="saveAs" /><span>{tr('menu.saveAs')}</span></button>
-      <span class="file-menu-divider"></span>
-      <button role="menuitem" onclick={actions.importDxf}><ToolIcon name="importFile" /><span>{tr('menu.importDxf')}</span></button>
-      <button role="menuitem" onclick={actions.exportDxf}><ToolIcon name="exportFile" /><span>{tr('menu.exportDxf')}</span></button>
-    </div>{/if}
+        <button role="menuitem" onclick={actions.newDrawing}>
+          <ToolIcon name="newFile" /><span>{tr('menu.new')}</span>
+        </button>
+        <button role="menuitem" onclick={actions.openDrawing}>
+          <ToolIcon name="openFile" /><span>{tr('menu.open')}</span>
+        </button>
+        <span class="file-menu-divider"></span>
+        <button role="menuitem" onclick={() => actions.saveDrawing(false)}>
+          <ToolIcon name="saveFile" /><span>{tr('menu.save')}</span><kbd>
+            Ctrl+S
+          </kbd>
+        </button>
+        <button role="menuitem" onclick={() => actions.saveDrawing(true)}>
+          <ToolIcon name="saveAs" /><span>{tr('menu.saveAs')}</span>
+        </button>
+        <span class="file-menu-divider"></span>
+        <button role="menuitem" onclick={actions.importDxf}>
+          <ToolIcon name="importFile" /><span>{tr('menu.importDxf')}</span>
+        </button>
+        <button role="menuitem" onclick={actions.exportDxf}>
+          <ToolIcon name="exportFile" /><span>{tr('menu.exportDxf')}</span>
+        </button>
+      </div>{/if}
   </div>
-  <button class={{ 'menu-trigger': true, open: settingsOpen }} aria-label={tr('settings.title')} title={tr('settings.title')} aria-expanded={settingsOpen} onclick={actions.toggleSettings}><ToolIcon name="settings" /></button>
-  <div class="help-menu-wrap"><button class={{ 'menu-trigger': true, open: helpMenuOpen }} aria-label={tr('menu.help')} title={tr('menu.help')} aria-expanded={helpMenuOpen} onclick={actions.toggleHelp}><ToolIcon name="help" /><span class="menu-chevron" aria-hidden="true">⌄</span></button>
+  <button
+    class={{ 'menu-trigger': true, open: settingsOpen }}
+    aria-label={tr('settings.title')}
+    title={tr('settings.title')}
+    aria-expanded={settingsOpen}
+    onclick={actions.toggleSettings}
+  >
+    <ToolIcon name="settings" />
+  </button>
+  <div class="help-menu-wrap">
+    <button
+      class={{ 'menu-trigger': true, open: helpMenuOpen }}
+      aria-label={tr('menu.help')}
+      title={tr('menu.help')}
+      aria-expanded={helpMenuOpen}
+      onclick={actions.toggleHelp}
+    >
+      <ToolIcon name="help" /><span class="menu-chevron" aria-hidden="true">
+        ⌄
+      </span>
+    </button>
     {#if helpMenuOpen}<div class="help-menu" role="menu" tabindex="-1">
-      <button role="menuitem" onclick={actions.openKeyboardShortcuts}><span>{tr('menu.keyboardShortcuts')}</span></button>
-    </div>{/if}
+        <button role="menuitem" onclick={actions.openKeyboardShortcuts}>
+          <span>{tr('menu.keyboardShortcuts')}</span>
+        </button>
+      </div>{/if}
   </div>
-  <div class="drawing-name">{currentName ?? tr('app.untitled')} <span class={{ 'saved-dot': true, unsaved: isDirty }}></span></div>
-  <div class="top-actions"><button aria-label={tr('menu.undo')} title={tr('menu.undo')} disabled={!canUndo} onclick={actions.undo}><ToolIcon name="undo" /></button><button aria-label={tr('menu.redo')} title={tr('menu.redo')} disabled={!canRedo} onclick={actions.redo}><ToolIcon name="redo" /></button><button title={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} aria-label={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')} disabled={selectedEntityCount < 2} onclick={actions.toggleGroup}><ToolIcon name="group" /></button><button aria-label={tr('menu.deleteSelection')} title={tr('menu.deleteSelection')} disabled={selectedEntityCount === 0 && selectedDimensionCount === 0} onclick={actions.deleteSelected}><ToolIcon name="delete" /></button></div>
+  <div class="drawing-name">
+    {currentName ?? tr('app.untitled')}
+    <span class={{ 'saved-dot': true, unsaved: isDirty }}></span>
+  </div>
+  <div class="top-actions">
+    <button
+      aria-label={tr('menu.undo')}
+      title={tr('menu.undo')}
+      disabled={!canUndo}
+      onclick={actions.undo}
+    >
+      <ToolIcon name="undo" />
+    </button><button
+      aria-label={tr('menu.redo')}
+      title={tr('menu.redo')}
+      disabled={!canRedo}
+      onclick={actions.redo}
+    >
+      <ToolIcon name="redo" />
+    </button><button
+      title={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')}
+      aria-label={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')}
+      disabled={selectedEntityCount < 2}
+      onclick={actions.toggleGroup}
+    >
+      <ToolIcon name="group" />
+    </button><button
+      aria-label={tr('menu.deleteSelection')}
+      title={tr('menu.deleteSelection')}
+      disabled={selectedEntityCount === 0 && selectedDimensionCount === 0}
+      onclick={actions.deleteSelected}
+    >
+      <ToolIcon name="delete" />
+    </button>
+  </div>
 </header>

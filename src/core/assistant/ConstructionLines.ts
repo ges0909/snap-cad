@@ -1,5 +1,10 @@
 import { fromAngle, lineIntersection, type Vector2 } from '../math/Vector2';
-import { ADDITIONAL_SNAP_ANGLES, SNAP_ANGLES, type ConstructionLine, type WakePoint } from './SnapTypes';
+import {
+  ADDITIONAL_SNAP_ANGLES,
+  SNAP_ANGLES,
+  type ConstructionLine,
+  type WakePoint,
+} from './SnapTypes';
 
 export function projectConstructionLines(
   wakePoints: readonly WakePoint[],
@@ -7,10 +12,13 @@ export function projectConstructionLines(
   baseAngles: readonly number[] = SNAP_ANGLES,
   additionalAnchorAngles: readonly number[] = ADDITIONAL_SNAP_ANGLES,
 ): ConstructionLine[] {
-  const active = wakePoints.flatMap(wake => {
+  const active = wakePoints.flatMap((wake) => {
     // Besides the base angles, infer guides parallel and perpendicular to the hovered edge.
-    const angles = wake.angle === undefined ? [...baseAngles] : [...baseAngles, wake.angle, wake.angle + Math.PI / 2];
-    return angles.map(angle => ({
+    const angles =
+      wake.angle === undefined
+        ? [...baseAngles]
+        : [...baseAngles, wake.angle, wake.angle + Math.PI / 2];
+    return angles.map((angle) => ({
       id: `${wake.id}:${angle}`,
       origin: wake.point,
       direction: fromAngle(angle),
@@ -19,22 +27,29 @@ export function projectConstructionLines(
     }));
   });
   if (!anchor) return active;
-  return [...active, ...baseAngles.map(angle => ({
-    id: `anchor:${angle}`,
-    origin: anchor,
-    direction: fromAngle(angle),
-    angle,
-    wakePointId: 'anchor',
-  })), ...additionalAnchorAngles.map(angle => ({
-    id: `anchor:${angle}`,
-    origin: anchor,
-    direction: fromAngle(angle),
-    angle,
-    wakePointId: 'anchor',
-  }))];
+  return [
+    ...active,
+    ...baseAngles.map((angle) => ({
+      id: `anchor:${angle}`,
+      origin: anchor,
+      direction: fromAngle(angle),
+      angle,
+      wakePointId: 'anchor',
+    })),
+    ...additionalAnchorAngles.map((angle) => ({
+      id: `anchor:${angle}`,
+      origin: anchor,
+      direction: fromAngle(angle),
+      angle,
+      wakePointId: 'anchor',
+    })),
+  ];
 }
 
-export function constructionLineIntersection(a: ConstructionLine, b: ConstructionLine): Vector2 | null {
+export function constructionLineIntersection(
+  a: ConstructionLine,
+  b: ConstructionLine,
+): Vector2 | null {
   const aEnd = { x: a.origin.x + a.direction.x, y: a.origin.y + a.direction.y };
   const bEnd = { x: b.origin.x + b.direction.x, y: b.origin.y + b.direction.y };
   return lineIntersection(a.origin, aEnd, b.origin, bEnd);
