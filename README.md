@@ -8,7 +8,8 @@
 
 - **Predictive Drafting Assistant:** Guide-based geometric inference and construction assistance.
 - **Context-Sensitive Precision Input (HUD):** Draw freely with the mouse or type exact dimensions (`Length`, `Angle`, `Radius`, `Diameter`, `Width`, `Height`) at any time using `Tab` and `Enter`—without clicking into separate toolbars.
-- **Multi-Layer Management:** Organize drawings across customizable layers with independent visibility, locking, colors, line weights, and line styles (`solid`, `dashed`, `center`, `hidden`).
+- **Multi-Layer Management:** Organize drawings across customizable layers with independent visibility, locking, colors, line weights, and line styles (`solid`, `dashed`, `center`, `hidden`). Reorder layers by dragging (or `Alt+↑/↓`), see object counts per layer, and toggle the layer panel with `Ctrl+L`.
+- **Keyboard Shortcuts:** Tool hotkeys, nudging, clipboard, and snap overrides; the full list is under **Help → Keyboard shortcuts** in the app.
 - **Selection Editing:** Move or copy selected geometry with snapping and exact X/Y delta input.
 - **Associative Dimensioning:** Linear, aligned, radial/diameter, and angular dimensions that stay linked to your geometry and update automatically when entities move.
 - **Open & Portable File Formats:**
@@ -27,6 +28,7 @@
 - **UI Framework:** Svelte 5 + Vite
 - **Web App:** Vite PWA (`vite-plugin-pwa`) with offline asset precaching
 - **File Access:** File System Access API with file-input and download fallbacks
+- **Type Checking:** `tsc` (TypeScript) + `svelte-check` (Svelte components)
 - **Testing:** Vitest
 
 ---
@@ -40,7 +42,7 @@ npm install
 npm run dev
 ```
 
-The TypeScript check, unit tests, and production build are:
+The type check (`tsc` and `svelte-check`), unit tests, and production build are:
 
 ```bash
 npm run check
@@ -48,7 +50,15 @@ npm test -- --run
 npm run build
 ```
 
-Create a production build with `npm run build`, then serve `dist/` from any static web host. To preview it locally, run `npx vite preview --host` and open `http://localhost:4173/`. The service worker precaches the app assets for offline use. Chrome and Edge offer installation from the address bar; Safari supports adding the app to the Dock on macOS or to the Home Screen on iOS. Use a secure context (HTTPS, or localhost for local development) for PWA installation and the File System Access API.
+After `npm run build`, serve `dist/` from any static web host. To preview it locally, run
+
+```bash
+npm run preview
+```
+
+and open `http://localhost:4173/`. To reach the preview from another device, run `npm run preview -- --host`; this exposes the server to your network.
+
+The service worker precaches the app assets for offline use. Chrome and Edge offer installation from the address bar; Safari supports adding the app to the Dock on macOS or to the Home Screen on iOS. Use a secure context (HTTPS, or localhost for local development) for PWA installation and the File System Access API.
 
 ---
 
@@ -61,7 +71,7 @@ snapcad/
 ├── src/
 │   ├── core/                   # 100% pure TypeScript (no DOM, Svelte, or host-specific dependencies)
 │   │   ├── math/               # Vector2, tolerances, intersections & projections, formula expressions
-│   │   ├── entities/           # Line, Circle, Arc, Rectangle, Polyline, Dimension
+│   │   ├── entities/           # Line, Circle, Arc, Rectangle, Polyline, Dimension, hatches, selection & duplication helpers
 │   │   ├── layers/             # Layer state, styles, visibility & lock management
 │   │   ├── spatial/            # R-Tree spatial index wrapper for fast hit-testing
 │   │   ├── assistant/          # Snap engine, construction & permanent construction lines
