@@ -1,7 +1,8 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import ToolIcon from './ToolIcon.svelte';
-  import type { ActiveTool } from './AppTypes';
+  import type { ActiveTool, DimensionOption } from './AppTypes';
+  import type { GeometryEntityData } from '../core/storage/DocumentSchema';
 
   type ContextMenuActions = {
     chooseTool: (tool: ActiveTool) => void;
@@ -16,6 +17,7 @@
     fill: () => void;
     hatch: () => void;
     operation: (kind: 'linear' | 'polar' | 'offset' | 'path') => void;
+    dimensionOption: (option: DimensionOption) => void;
   };
 
   type CanvasToolEntry = {
@@ -62,6 +64,7 @@
 
   let {
     menu,
+    dimensionEntity = null,
     language,
     selectedEntityCount,
     canTransform,
@@ -70,7 +73,14 @@
     hasClosedBoundaries,
     actions,
   }: {
-    menu: { x: number; y: number; target: 'canvas' | 'entity' };
+    menu: {
+      x: number;
+      y: number;
+      target: 'canvas' | 'entity' | 'dimension' | 'dimensionSelected';
+      dimensionEntityId?: string;
+      dimensionPoint?: { x: number; y: number };
+    };
+    dimensionEntity?: GeometryEntityData | null;
     language: Locale;
     selectedEntityCount: number;
     canTransform: boolean;
@@ -127,136 +137,185 @@
   onpointerdown={(event) => event.stopPropagation()}
   onkeydown={onMenuKeydown}
 >
-  <button role="menuitem" onclick={() => actions.chooseTool('select')}>
-    <ToolIcon name="select" /><span>{tr('tools.select')}</span>
-  </button>
-  <span class="context-menu-divider"></span>
-  {#if menu.target === 'canvas'}
-    {#each CANVAS_TOOLS as entry (entry.tool)}
-      <button role="menuitem" onclick={() => actions.chooseTool(entry.tool)}>
-        <ToolIcon name={entry.icon} /><span>{tr(entry.label)}</span>
+  {#if menu.target === 'dimension' && dimensionEntity}
+    {#if dimensionEntity.type === 'circle' || dimensionEntity.type === 'arc'}
+      <button role="menuitem" onclick={() => actions.dimensionOption('radius')}>
+        <ToolIcon name="dimension" /><span>{tr('dimensionMenu.radius')}</span>
       </button>
-    {/each}
-    <span class="context-menu-divider"></span>
-  {/if}
-  <button role="menuitem" onclick={actions.construction}>
-    <span>{tr('shortcuts.construction')}</span><kbd>Ctrl+K</kbd>
-  </button>
-  <button
-    role="menuitem"
-    disabled={!hasConstructions}
-    onclick={actions.deleteConstructions}
-  >
-    <span>{tr('shortcuts.deleteConstructions')}</span>
-  </button>
-  <button role="menuitem" onclick={actions.selectionMask}>
-    <span>{tr('shortcuts.selectionMask')}</span>
-  </button>
-  {#if selectedEntityCount > 0 || menu.target === 'entity'}
-    <span class="context-menu-divider"></span>
-  {/if}
-  {#if selectedEntityCount > 0}
-    <button
-      role="menuitem"
-      disabled={!canTransform}
-      onclick={() => actions.chooseTool('move')}
-    >
-      <ToolIcon name="move" /><span>{tr('tools.move')}</span>
+      <button
+        role="menuitem"
+        onclick={() => actions.dimensionOption('diameter')}
+      >
+        <ToolIcon name="dimension" /><span>{tr('dimensionMenu.diameter')}</span>
+      </button>
+    {:else if dimensionEntity.type === 'line'}
+      <button role="menuitem" onclick={() => actions.dimensionOption('length')}>
+        <ToolIcon name="dimension" /><span>{tr('dimensionMenu.length')}</span>
+      </button>
+      <button
+        role="menuitem"
+        onclick={() => actions.dimensionOption('distance')}
+      >
+        <ToolIcon name="dimension" /><span>{tr('dimensionMenu.distance')}</span>
+      </button>
+      <button role="menuitem" onclick={() => actions.dimensionOption('angle')}>
+        <ToolIcon name="dimension" /><span>{tr('dimensionMenu.angle')}</span>
+      </button>
+    {:else if dimensionEntity.type === 'rectangle'}
+      <button role="menuitem" onclick={() => actions.dimensionOption('width')}>
+        <ToolIcon name="dimension" /><span>{tr('dimensionMenu.width')}</span>
+      </button>
+      <button role="menuitem" onclick={() => actions.dimensionOption('height')}>
+        <ToolIcon name="dimension" /><span>{tr('dimensionMenu.height')}</span>
+      </button>
+    {:else if dimensionEntity.type === 'polyline'}
+      <button
+        role="menuitem"
+        onclick={() => actions.dimensionOption('segmentLength')}
+      >
+        <ToolIcon name="dimension" /><span>
+          {tr('dimensionMenu.segmentLength')}
+        </span>
+      </button>
+    {/if}
+  {:else if menu.target === 'dimensionSelected'}
+    <button role="menuitem" onclick={() => actions.delete}>
+      <ToolIcon name="delete" /><span>{tr('dimensionMenu.delete')}</span>
     </button>
-    <button
-      role="menuitem"
-      disabled={!canTransform}
-      onclick={() => actions.chooseTool('copy')}
-    >
-      <ToolIcon name="copy" /><span>{tr('tools.copy')}</span>
-    </button>
-    <button
-      role="menuitem"
-      disabled={!canTransform}
-      onclick={() => actions.chooseTool('rotate')}
-    >
-      <ToolIcon name="rotate" /><span>{tr('tools.rotate')}</span>
-    </button>
-    <button
-      role="menuitem"
-      disabled={!canTransform}
-      onclick={() => actions.chooseTool('mirror')}
-    >
-      <ToolIcon name="mirror" /><span>{tr('tools.mirror')}</span>
-    </button>
-    <button
-      role="menuitem"
-      disabled={!canTransform}
-      onclick={() => actions.chooseTool('scale')}
-    >
-      <ToolIcon name="scale" /><span>{tr('tools.scale')}</span>
+  {:else}
+    <button role="menuitem" onclick={() => actions.chooseTool('select')}>
+      <ToolIcon name="select" /><span>{tr('tools.select')}</span>
     </button>
     <span class="context-menu-divider"></span>
-    <button
-      role="menuitem"
-      disabled={selectedEntityCount < 2}
-      onclick={actions.group}
-    >
-      <ToolIcon name="group" /><span>{tr('menu.group')}</span>
-    </button>
-    <button role="menuitem" disabled={!canUngroup} onclick={actions.ungroup}>
-      <ToolIcon name="group" /><span>{tr('menu.ungroup')}</span>
-    </button>
-    <button role="menuitem" onclick={actions.delete}>
-      <ToolIcon name="delete" /><span>{tr('menu.deleteSelection')}</span>
-    </button>
-    <button role="menuitem" onclick={actions.toFront}>
-      <ToolIcon name="bringToFront" /><span>{tr('menu.bringToFront')}</span>
-    </button>
-    <button role="menuitem" onclick={actions.toBack}>
-      <ToolIcon name="sendToBack" /><span>{tr('menu.sendToBack')}</span>
+    {#if menu.target === 'canvas'}
+      {#each CANVAS_TOOLS as entry (entry.tool)}
+        <button role="menuitem" onclick={() => actions.chooseTool(entry.tool)}>
+          <ToolIcon name={entry.icon} /><span>{tr(entry.label)}</span>
+        </button>
+      {/each}
+      <span class="context-menu-divider"></span>
+    {/if}
+    <button role="menuitem" onclick={actions.construction}>
+      <span>{tr('shortcuts.construction')}</span><kbd>Ctrl+K</kbd>
     </button>
     <button
       role="menuitem"
-      disabled={!hasClosedBoundaries}
-      onclick={actions.fill}
+      disabled={!hasConstructions}
+      onclick={actions.deleteConstructions}
     >
-      <ToolIcon name="fill" /><span>{tr('menu.fill')}</span><kbd>Ctrl+B</kbd>
+      <span>{tr('shortcuts.deleteConstructions')}</span>
     </button>
-    <button
-      role="menuitem"
-      disabled={!hasClosedBoundaries}
-      onclick={actions.hatch}
-    >
-      <ToolIcon name="hatch" /><span>{tr('menu.hatch')}</span><kbd>Ctrl+H</kbd>
+    <button role="menuitem" onclick={actions.selectionMask}>
+      <span>{tr('shortcuts.selectionMask')}</span>
     </button>
-    <span class="context-menu-divider"></span>
-    <button
-      role="menuitem"
-      disabled={!canTransform}
-      onclick={() => actions.operation('linear')}
-    >
-      <ToolIcon name="duplicateLinear" /><span>
-        {tr('tools.duplicateLinear')}
-      </span>
-    </button>
-    <button
-      role="menuitem"
-      disabled={!canTransform}
-      onclick={() => actions.operation('polar')}
-    >
-      <ToolIcon name="duplicatePolar" /><span>
-        {tr('tools.duplicatePolar')}
-      </span>
-    </button>
-    <button
-      role="menuitem"
-      disabled={!canTransform}
-      onclick={() => actions.operation('offset')}
-    >
-      <ToolIcon name="offset" /><span>{tr('tools.offset')}</span>
-    </button>
-    <button
-      role="menuitem"
-      disabled={!canTransform}
-      onclick={() => actions.operation('path')}
-    >
-      <ToolIcon name="copyPath" /><span>{tr('tools.copyPath')}</span>
-    </button>
+    {#if selectedEntityCount > 0 || menu.target === 'entity'}
+      <span class="context-menu-divider"></span>
+    {/if}
+    {#if selectedEntityCount > 0}
+      <button
+        role="menuitem"
+        disabled={!canTransform}
+        onclick={() => actions.chooseTool('move')}
+      >
+        <ToolIcon name="move" /><span>{tr('tools.move')}</span>
+      </button>
+      <button
+        role="menuitem"
+        disabled={!canTransform}
+        onclick={() => actions.chooseTool('copy')}
+      >
+        <ToolIcon name="copy" /><span>{tr('tools.copy')}</span>
+      </button>
+      <button
+        role="menuitem"
+        disabled={!canTransform}
+        onclick={() => actions.chooseTool('rotate')}
+      >
+        <ToolIcon name="rotate" /><span>{tr('tools.rotate')}</span>
+      </button>
+      <button
+        role="menuitem"
+        disabled={!canTransform}
+        onclick={() => actions.chooseTool('mirror')}
+      >
+        <ToolIcon name="mirror" /><span>{tr('tools.mirror')}</span>
+      </button>
+      <button
+        role="menuitem"
+        disabled={!canTransform}
+        onclick={() => actions.chooseTool('scale')}
+      >
+        <ToolIcon name="scale" /><span>{tr('tools.scale')}</span>
+      </button>
+      <span class="context-menu-divider"></span>
+      <button
+        role="menuitem"
+        disabled={selectedEntityCount < 2}
+        onclick={actions.group}
+      >
+        <ToolIcon name="group" /><span>{tr('menu.group')}</span>
+      </button>
+      <button role="menuitem" disabled={!canUngroup} onclick={actions.ungroup}>
+        <ToolIcon name="group" /><span>{tr('menu.ungroup')}</span>
+      </button>
+      <button role="menuitem" onclick={actions.delete}>
+        <ToolIcon name="delete" /><span>{tr('menu.deleteSelection')}</span>
+      </button>
+      <button role="menuitem" onclick={actions.toFront}>
+        <ToolIcon name="bringToFront" /><span>{tr('menu.bringToFront')}</span>
+      </button>
+      <button role="menuitem" onclick={actions.toBack}>
+        <ToolIcon name="sendToBack" /><span>{tr('menu.sendToBack')}</span>
+      </button>
+      <button
+        role="menuitem"
+        disabled={!hasClosedBoundaries}
+        onclick={actions.fill}
+      >
+        <ToolIcon name="fill" /><span>{tr('menu.fill')}</span><kbd>Ctrl+B</kbd>
+      </button>
+      <button
+        role="menuitem"
+        disabled={!hasClosedBoundaries}
+        onclick={actions.hatch}
+      >
+        <ToolIcon name="hatch" /><span>{tr('menu.hatch')}</span><kbd>
+          Ctrl+H
+        </kbd>
+      </button>
+      <span class="context-menu-divider"></span>
+      <button
+        role="menuitem"
+        disabled={!canTransform}
+        onclick={() => actions.operation('linear')}
+      >
+        <ToolIcon name="duplicateLinear" /><span>
+          {tr('tools.duplicateLinear')}
+        </span>
+      </button>
+      <button
+        role="menuitem"
+        disabled={!canTransform}
+        onclick={() => actions.operation('polar')}
+      >
+        <ToolIcon name="duplicatePolar" /><span>
+          {tr('tools.duplicatePolar')}
+        </span>
+      </button>
+      <button
+        role="menuitem"
+        disabled={!canTransform}
+        onclick={() => actions.operation('offset')}
+      >
+        <ToolIcon name="offset" /><span>{tr('tools.offset')}</span>
+      </button>
+      <button
+        role="menuitem"
+        disabled={!canTransform}
+        onclick={() => actions.operation('path')}
+      >
+        <ToolIcon name="copyPath" /><span>{tr('tools.copyPath')}</span>
+      </button>
+    {/if}
   {/if}
 </div>

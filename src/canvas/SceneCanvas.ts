@@ -1,6 +1,7 @@
 import type {
   GeometryEntityData,
   LayerData,
+  LineStyle,
   Point2D,
   SnapCadDocument,
 } from '../core/storage/DocumentSchema';
@@ -20,6 +21,14 @@ import {
   type ResolvedTheme,
 } from '../core/theme/ThemeDefinition';
 import { ViewportCamera } from './ViewportCamera';
+
+function lineDash(style: LineStyle, scale: number): number[] {
+  return style === 'dashed'
+    ? [8 * scale, 5 * scale]
+    : style === 'center'
+      ? [12 * scale, 4 * scale, 2 * scale, 4 * scale]
+      : [];
+}
 
 export class SceneCanvas {
   readonly camera = new ViewportCamera();
@@ -309,8 +318,13 @@ export class SceneCanvas {
       this.drawDimension(
         context,
         resolveDimension(dimension, document),
-        this.displayColor(layer.color),
+        this.displayColor(
+          dimension.color && dimension.color !== 'BY_LAYER'
+            ? dimension.color
+            : layer.color,
+        ),
         Math.max(0.7, dimension.lineWidth ?? layer.lineWidth),
+        dimension.lineStyle ?? layer.lineStyle,
       );
     }
   }
@@ -334,14 +348,7 @@ export class SceneCanvas {
       0.7,
       (entity.lineWidth ?? layer.lineWidth) * this.camera.scale,
     );
-    const dashScale = this.camera.scale;
-    context.setLineDash(
-      style === 'dashed'
-        ? [8 * dashScale, 5 * dashScale]
-        : style === 'center'
-          ? [12 * dashScale, 4 * dashScale, 2 * dashScale, 4 * dashScale]
-          : [],
-    );
+    context.setLineDash(lineDash(style, this.camera.scale));
     context.beginPath();
 
     if (entity.type === 'line') {
@@ -487,6 +494,7 @@ export class SceneCanvas {
     geometry: ReturnType<typeof resolveDimension>,
     color: string,
     lineWidth: number,
+    style: LineStyle,
   ): void {
     if (geometry.segments.length === 0 && !geometry.arc) return;
     const toScreen = (point: { x: number; y: number }) =>
@@ -495,7 +503,7 @@ export class SceneCanvas {
     context.strokeStyle = color;
     context.fillStyle = color;
     context.lineWidth = Math.max(0.65, lineWidth * this.camera.scale);
-    context.setLineDash([]);
+    context.setLineDash(lineDash(style, this.camera.scale));
     context.beginPath();
     for (const [start, end] of geometry.segments) {
       const a = toScreen(start),

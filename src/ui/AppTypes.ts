@@ -1,6 +1,7 @@
 import type { DrawingTool } from '../core/tools/DrawingToolMachine';
 
 export type DimensionTool =
+  | 'dimensionAuto'
   | 'dimensionLinear'
   | 'dimensionAligned'
   | 'dimensionRadial'
@@ -16,7 +17,10 @@ export type ActiveTool =
   | 'mirror'
   | 'scale';
 
+export type { DimensionOption } from '../core/entities/dimensionAuto';
+
 export const DIMENSION_TOOLS = [
+  'dimensionAuto',
   'dimensionLinear',
   'dimensionAligned',
   'dimensionRadial',

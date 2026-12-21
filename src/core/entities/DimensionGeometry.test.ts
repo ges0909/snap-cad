@@ -117,6 +117,35 @@ describe('associative dimensions', () => {
     expect(resolveDimension(radial, document).text).toBe('Ø4.00');
   });
 
+  it('spans the full diameter line instead of a radius half-line', () => {
+    const radial = {
+      id: 'radial',
+      layerId: 'layer-0',
+      type: 'dimension_radial' as const,
+      mode: 'diameter' as const,
+      targetEntityId: 'circle',
+      leaderAngle: 0,
+      leaderLength: 4,
+    };
+    const diameterGeometry = resolveDimension(radial, document);
+    expect(diameterGeometry.segments).toContainEqual([
+      { x: 3, y: 5 },
+      { x: 7, y: 5 },
+    ]);
+    const radiusGeometry = resolveDimension(
+      { ...radial, mode: 'radius' },
+      document,
+    );
+    expect(radiusGeometry.segments).toContainEqual([
+      { x: 5, y: 5 },
+      { x: 7, y: 5 },
+    ]);
+    expect(radiusGeometry.segments).not.toContainEqual([
+      { x: 3, y: 5 },
+      { x: 7, y: 5 },
+    ]);
+  });
+
   it('calculates the enclosed angle of two lines', () => {
     const angular = {
       id: 'angle',
@@ -690,6 +719,80 @@ describe('buildActiveDimension', () => {
       anchor2: anchors[1],
       offsetDistance: 3,
     });
+  });
+
+  it('routes radial dimensions to the dimensions layer', () => {
+    const circle: GeometryEntityData = {
+      id: 'circle-1',
+      type: 'circle',
+      layerId: 'layer-0',
+      center: { x: 0, y: 0 },
+      radius: 5,
+    };
+    const result = buildActiveDimension({
+      activeTool: 'dimensionRadial',
+      dimensionPoints: [],
+      dimensionAnchors: [],
+      dimensionRadialTargetId: 'circle-1',
+      layers,
+      activeLayerId: 'layer-dimensions',
+      entities: [circle],
+      place: { x: 10, y: 0 },
+      id: 'dim-r',
+    });
+    expect(result?.type).toBe('dimension_radial');
+    expect(result?.layerId).toBe('layer-dimensions');
+  });
+
+  it('routes angular dimensions to the dimensions layer', () => {
+    const second: GeometryEntityData = {
+      id: 'line-2',
+      type: 'line',
+      layerId: 'layer-dimensions',
+      start: { x: 5, y: -5 },
+      end: { x: 5, y: 5 },
+    };
+    const result = buildActiveDimension({
+      activeTool: 'dimensionAngular',
+      dimensionPoints: [],
+      dimensionAnchors: [],
+      dimensionAngularLines: ['line-1', 'line-2'],
+      layers,
+      activeLayerId: 'layer-dimensions',
+      entities: [...entities, second],
+      place: { x: 5, y: 5 },
+      id: 'dim-a',
+    });
+    expect(result?.type).toBe('dimension_angular');
+    expect(result?.layerId).toBe('layer-dimensions');
+  });
+
+  it('falls back to the dimensions layer without entity references', () => {
+    const result = buildActiveDimension({
+      activeTool: 'dimensionLinear',
+      dimensionPoints: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      dimensionAnchors: [
+        {
+          entityId: '',
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        {
+          entityId: '',
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+      ],
+      layers,
+      activeLayerId: 'layer-0',
+      entities,
+      place: { x: 5, y: 5 },
+      id: 'dim-f',
+    });
+    expect(result?.layerId).toBe('layer-dimensions');
   });
 
   it('returns null for linear dimension without 2 points', () => {

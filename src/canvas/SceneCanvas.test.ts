@@ -3,6 +3,7 @@ import type {
   ArcEntityData,
   GeometryEntityData,
   LayerData,
+  LinearDimensionData,
   LineEntityData,
   SnapCadDocument,
 } from '../core/storage/DocumentSchema';
@@ -26,7 +27,10 @@ function createMockCanvas(calls: RecordedCall[]): HTMLCanvasElement {
           : (...args: unknown[]) => {
               calls.push({ method: String(property), args });
             },
-      set: () => true,
+      set: (_target, property: string | symbol, value: unknown) => {
+        calls.push({ method: `set:${String(property)}`, args: [value] });
+        return true;
+      },
     },
   );
   return {
@@ -92,6 +96,30 @@ function createLine(
 }
 
 const originScreen = { x: 400, y: 300 };
+
+function linearDimension(
+  id: string,
+  overrides: Partial<LinearDimensionData> = {},
+): LinearDimensionData {
+  return {
+    id,
+    type: 'dimension_linear',
+    layerId: 'layer1',
+    orientation: 'horizontal',
+    anchor1: {
+      entityId: '',
+      anchorType: 'endpoint_start',
+      fallbackPoint: { x: -10, y: 0 },
+    },
+    anchor2: {
+      entityId: '',
+      anchorType: 'endpoint_end',
+      fallbackPoint: { x: 10, y: 0 },
+    },
+    offsetDistance: 5,
+    ...overrides,
+  };
+}
 
 describe('SceneCanvas', () => {
   it('hitAt returns the topmost entity by document order', () => {
@@ -236,5 +264,48 @@ describe('SceneCanvas', () => {
     expect(calls.filter((call) => call.method === 'arc').at(-1)?.args[5]).toBe(
       false,
     );
+  });
+
+  it('renders dimensions with the layer line style', () => {
+    const calls: RecordedCall[] = [];
+    const scene = new SceneCanvas(createMockCanvas(calls));
+    const document = createDocument([], [createLayer({ lineStyle: 'dashed' })]);
+    document.dimensions = [linearDimension('dim1')];
+    scene.setDocument(document);
+    expect(
+      calls.some(
+        (call) =>
+          call.method === 'setLineDash' &&
+          JSON.stringify(call.args[0]) === JSON.stringify([8, 5]),
+      ),
+    ).toBe(true);
+  });
+
+  it('renders dimensions with an explicit color override', () => {
+    const calls: RecordedCall[] = [];
+    const scene = new SceneCanvas(createMockCanvas(calls));
+    const document = createDocument([]);
+    document.dimensions = [linearDimension('dim1', { color: '#ff0000' })];
+    scene.setDocument(document);
+    expect(
+      calls.some(
+        (call) =>
+          call.method === 'set:strokeStyle' && call.args[0] === '#ff0000',
+      ),
+    ).toBe(true);
+  });
+
+  it('renders dimensions by layer color without override', () => {
+    const calls: RecordedCall[] = [];
+    const scene = new SceneCanvas(createMockCanvas(calls));
+    const document = createDocument([], [createLayer({ color: '#123456' })]);
+    document.dimensions = [linearDimension('dim1')];
+    scene.setDocument(document);
+    expect(
+      calls.some(
+        (call) =>
+          call.method === 'set:strokeStyle' && call.args[0] === '#123456',
+      ),
+    ).toBe(true);
   });
 });

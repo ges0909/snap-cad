@@ -264,12 +264,18 @@ export function resolveDimension(
       dimension.mode === 'radius'
         ? `R${radius.toFixed(document.precision)}`
         : `Ø${(radius * 2).toFixed(document.precision)}`;
+    const isDiameter = dimension.mode === 'diameter';
     return {
       dimensionId: dimension.id,
-      segments: [
-        [center, circlePoint],
-        [circlePoint, leaderEnd],
-      ],
+      segments: isDiameter
+        ? [
+            [circlePoint, leaderEnd],
+            [{ x: center.x - radial.x, y: center.y - radial.y }, circlePoint],
+          ]
+        : [
+            [center, circlePoint],
+            [circlePoint, leaderEnd],
+          ],
       text: withTolerances(
         dimensionText(dimension.textOverride, value),
         dimension,

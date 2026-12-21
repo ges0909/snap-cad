@@ -27,8 +27,21 @@
     "discardChanges": "Discard unsaved changes?",
     "activeLayerUnavailable": "The active layer is locked or hidden. Choose a visible, unlocked layer.",
     "invalidInput": "Invalid input — check the expression and units.",
+    "parallelLines": "Parallel lines have no angle to dimension.",
+    "linesCross": "Lines cross — choose angle to line instead.",
     "selectClosedBoundaries": "Select closed boundary entities first.",
     "dxfExportIncomplete": "DXF export: some elements were skipped (not supported by DXF)."
+  },
+  "dimensionMenu": {
+    "radius": "Dimension radius",
+    "diameter": "Dimension diameter",
+    "length": "Dimension length",
+    "segmentLength": "Dimension segment length",
+    "width": "Dimension width",
+    "height": "Dimension height",
+    "distance": "Distance to line…",
+    "angle": "Angle to line…",
+    "delete": "Delete dimension"
   },
   "snap": {
     "endpoint": "endpoint",
@@ -52,6 +65,7 @@
     "rectangle": "Rectangle",
     "circle": "Circle",
     "arc": "Arc",
+    "dimensionAuto": "Guided Dimension",
     "dimensionLinear": "Linear Dimension",
     "dimensionAligned": "Aligned Dimension",
     "dimensionRadial": "Radius / Diameter",
@@ -101,6 +115,8 @@
     "rotate": "Pick base point, then click a direction or enter Angle (Tab); Ctrl/Alt = Copy",
     "mirror": "Pick two points to define the mirror axis; Ctrl/Alt = Copy",
     "scale": "Pick anchor point, then enter Scale factor (Tab); Ctrl/Alt = Copy",
+    "dimAutoFirst": "Click an object to choose what to dimension",
+    "dimAutoSecond": "Click a second line (parallel: distance, intersecting: angle)",
     "dimFirst": "Click first dimension point",
     "dimSecond": "Click second dimension point",
     "dimPlace": "Move cursor to position dimension line and click",

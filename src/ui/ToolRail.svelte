@@ -131,10 +131,10 @@
   <span class="divider"></span>
   <button
     class={isDimensionTool(activeTool) ? 'tool active' : 'tool'}
-    title={tr('tools.dimensionLinear')}
+    title={tr('tools.dimensionAuto')}
     aria-pressed={isDimensionTool(activeTool)}
     onclick={() =>
-      onSelect(isDimensionTool(activeTool) ? activeTool : 'dimensionLinear')}
+      onSelect(isDimensionTool(activeTool) ? activeTool : 'dimensionAuto')}
   >
     <ToolIcon name="dimension" />
   </button>

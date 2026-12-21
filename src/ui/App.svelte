@@ -60,6 +60,10 @@
     makeDimensionAnchor,
   } from '../core/entities/DimensionGeometry';
   import {
+    planForDimensionOption,
+    planForSecondLine,
+  } from '../core/entities/dimensionAuto';
+  import {
     DrawingToolMachine,
     type DrawingTool,
     type ExactInput,
@@ -101,6 +105,7 @@
   import {
     DIMENSION_TOOLS,
     type ActiveTool,
+    type DimensionOption,
     type DimensionTool,
   } from './AppTypes';
   import Header from './Header.svelte';
@@ -196,6 +201,10 @@
   let dimensionRadialTargetId = $state<string | null>(null);
   let dimensionRadialMode = $state<'radius' | 'diameter'>('radius');
   let dimensionAngularLines = $state<string[]>([]);
+  let dimensionAutoStage = $state<'select' | 'secondLine' | 'place'>('select');
+  let dimensionAutoFirstLineId = $state<string | null>(null);
+  let dimensionAutoTool = $state<DimensionTool | null>(null);
+  let dimensionAutoIntent = $state<'distance' | 'angle' | null>(null);
   let hudValues = $state<Record<string, string>>({});
   let hudFieldIndex = $state(0);
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
@@ -276,7 +285,9 @@
   let contextMenu = $state<{
     x: number;
     y: number;
-    target: 'canvas' | 'entity';
+    target: 'canvas' | 'entity' | 'dimension' | 'dimensionSelected';
+    dimensionEntityId?: string;
+    dimensionPoint?: { x: number; y: number };
   } | null>(null);
   let drawing = $state<SnapCadDocument>(
     createEmptyDocument(
@@ -407,6 +418,10 @@
     dimensionAnchors = [];
     dimensionRadialTargetId = null;
     dimensionAngularLines = [];
+    dimensionAutoTool = null;
+    dimensionAutoStage = 'select';
+    dimensionAutoFirstLineId = null;
+    dimensionAutoIntent = null;
     hudValues = {};
     constructionGuidesSuppressed = false;
     guideSuppressionPosition = null;
@@ -563,9 +578,12 @@
       !target.visible
     )
       return;
-    recordChange();
+    // View state only: the canvas neither renders nor indexes by active layer,
+    // so serializing the document or re-rendering would just cause lag.
+    // No undo entry by design (recordChange serializes the whole document).
+    // Still mark dirty so closing without saving warns about the lost layer.
     drawing.activeLayerId = id;
-    scene.setDocument(drawing);
+    isDirty = true;
   }
   function addLayer() {
     const id = createId();
@@ -673,6 +691,10 @@
     dimensionAnchors = [];
     dimensionRadialTargetId = null;
     dimensionAngularLines = [];
+    dimensionAutoTool = null;
+    dimensionAutoStage = 'select';
+    dimensionAutoFirstLineId = null;
+    dimensionAutoIntent = null;
     hudValues = {};
     snapOverride = null;
     if (['line', 'polyline', 'rectangle', 'circle', 'arc'].includes(tool))
@@ -1184,6 +1206,8 @@
       return dimensionRadialTargetId !== null;
     if (activeTool === 'dimensionAngular')
       return dimensionAngularLines.length === 2;
+    if (activeTool === 'dimensionAuto')
+      return dimensionAutoStage === 'place' && dimensionAutoTool !== null;
     return false;
   }
 
@@ -1206,6 +1230,10 @@
     dimensionAnchors = [];
     dimensionRadialTargetId = null;
     dimensionAngularLines = [];
+    dimensionAutoTool = null;
+    dimensionAutoStage = 'select';
+    dimensionAutoFirstLineId = null;
+    dimensionAutoIntent = null;
     hudValues = {};
   }
 
@@ -1377,6 +1405,34 @@
       selectedPoints = [];
     }
     selectedGroup = computeSelectedGroup(drawing.entities, selectedEntityIds);
+    const dimensionId = !hit
+      ? dimensionHitAt(
+          drawing.dimensions,
+          drawing,
+          scene.camera.screenToWorld(screenPoint),
+          8 / scene.camera.scale,
+        )
+      : null;
+    if (dimensionId) {
+      scene.clearSelection();
+      selectedEntityIds = [];
+      selectedPoints = [];
+      selectedDimensionIds = [dimensionId];
+      selectedGroup = false;
+      const bounds = sceneElement.parentElement!.getBoundingClientRect();
+      contextMenu = {
+        x: Math.max(
+          4,
+          Math.min(event.clientX - bounds.left, bounds.width - 220),
+        ),
+        y: Math.max(
+          4,
+          Math.min(event.clientY - bounds.top, bounds.height - 120),
+        ),
+        target: 'dimensionSelected',
+      };
+      return;
+    }
     const bounds = sceneElement.parentElement!.getBoundingClientRect();
     const menuHeight = hit
       ? CONTEXT_MENU_HEIGHT_ENTITY
@@ -1652,7 +1708,10 @@
     distanceOverride?: number,
   ) {
     return {
-      activeTool,
+      activeTool:
+        activeTool === 'dimensionAuto'
+          ? (dimensionAutoTool ?? activeTool)
+          : activeTool,
       dimensionPoints,
       dimensionAnchors,
       dimensionRadialTargetId,
@@ -1667,6 +1726,15 @@
     };
   }
   function dimensionHintKey(): TranslationKey {
+    if (activeTool === 'dimensionAuto') {
+      if (dimensionAutoStage === 'select') return 'hints.dimAutoFirst';
+      if (dimensionAutoStage === 'secondLine') return 'hints.dimAutoSecond';
+      if (dimensionAutoTool === 'dimensionRadial')
+        return 'hints.dimRadialPlace';
+      if (dimensionAutoTool === 'dimensionAngular')
+        return 'hints.dimAngularPlace';
+      return 'hints.dimPlace';
+    }
     if (activeTool === 'dimensionRadial')
       return dimensionRadialTargetId
         ? 'hints.dimRadialPlace'
@@ -2295,6 +2363,7 @@
           'arc',
           'dimensionLinear',
           'dimensionAligned',
+          'dimensionAuto',
           'move',
           'copy',
           'rotate',
@@ -3090,6 +3159,100 @@
               }
             }
           }
+        } else if (!moved && activeTool === 'dimensionAuto') {
+          if (dimensionAutoStage === 'place') {
+            const dimension = buildActiveDimension(
+              dimensionBuildInput(world, createId()),
+            );
+            if (dimension) {
+              recordChange();
+              drawing.dimensions = [...drawing.dimensions, dimension];
+              scene.setDocument(drawing);
+            }
+            dimensionPoints = [];
+            dimensionAnchors = [];
+            dimensionRadialTargetId = null;
+            dimensionAngularLines = [];
+            dimensionAutoTool = null;
+            dimensionAutoStage = 'select';
+            dimensionAutoFirstLineId = null;
+            dimensionAutoIntent = null;
+          } else if (dimensionAutoStage === 'secondLine') {
+            const hit = scene.hitAt(screen);
+            const entity = hit
+              ? drawing.entities.find((candidate) => candidate.id === hit.id)
+              : undefined;
+            const first = drawing.entities.find(
+              (
+                candidate,
+              ): candidate is Extract<
+                import('../core/storage/DocumentSchema').GeometryEntityData,
+                { type: 'line' }
+              > =>
+                candidate.id === dimensionAutoFirstLineId &&
+                candidate.type === 'line',
+            );
+            if (
+              first &&
+              entity?.type === 'line' &&
+              entity.id !== dimensionAutoFirstLineId
+            ) {
+              const result = planForSecondLine(
+                first,
+                entity,
+                dimensionAutoIntent ?? 'distance',
+              );
+              if (result.stage === 'error') {
+                setStatusMessage(
+                  tr(
+                    result.reason === 'parallel'
+                      ? 'statusMessage.parallelLines'
+                      : 'statusMessage.linesCross',
+                  ),
+                );
+                dimensionAutoStage = 'select';
+              } else if (result.tool === 'dimensionAngular') {
+                dimensionAngularLines = [...result.lineIds];
+                dimensionAutoTool = 'dimensionAngular';
+                dimensionAutoStage = 'place';
+              } else {
+                dimensionPoints = [...result.points];
+                dimensionAnchors = [...result.anchors];
+                dimensionAutoTool = result.tool;
+                dimensionAutoStage = 'place';
+              }
+              dimensionAutoFirstLineId = null;
+              dimensionAutoIntent = null;
+            }
+          } else {
+            const hit = scene.hitAt(screen);
+            const entity = hit
+              ? drawing.entities.find((candidate) => candidate.id === hit.id)
+              : undefined;
+            if (entity) {
+              const menuBounds =
+                sceneElement.parentElement!.getBoundingClientRect();
+              contextMenu = {
+                x: Math.max(
+                  4,
+                  Math.min(
+                    event.clientX - menuBounds.left,
+                    menuBounds.width - 220,
+                  ),
+                ),
+                y: Math.max(
+                  4,
+                  Math.min(
+                    event.clientY - menuBounds.top,
+                    menuBounds.height - 170,
+                  ),
+                ),
+                target: 'dimension',
+                dimensionEntityId: entity.id,
+                dimensionPoint: { x: world.x, y: world.y },
+              };
+            }
+          }
         }
         snapOverride = null;
         snapOverrideKey = null;
@@ -3469,7 +3632,9 @@
           transformBasePoint !== null ||
           dimensionPoints.length > 0 ||
           dimensionRadialTargetId !== null ||
-          dimensionAngularLines.length > 0;
+          dimensionAngularLines.length > 0 ||
+          dimensionAutoTool !== null ||
+          dimensionAutoFirstLineId !== null;
         assistant.reset();
         if (
           cancelling &&
@@ -3489,6 +3654,10 @@
           dimensionAnchors = [];
           dimensionRadialTargetId = null;
           dimensionAngularLines = [];
+          dimensionAutoTool = null;
+          dimensionAutoStage = 'select';
+          dimensionAutoFirstLineId = null;
+          dimensionAutoIntent = null;
           constructionGuidesSuppressed = false;
           guideSuppressionPosition = null;
         } else {
@@ -3741,10 +3910,48 @@
       openHatchDialog();
       contextMenu = null;
     },
+    dimensionOption: (option: DimensionOption) => {
+      const menu = contextMenu;
+      contextMenu = null;
+      const entity = menu?.dimensionEntityId
+        ? drawing.entities.find(
+            (candidate) => candidate.id === menu.dimensionEntityId,
+          )
+        : undefined;
+      if (!entity) return;
+      const plan = planForDimensionOption(
+        entity,
+        option,
+        menu?.dimensionPoint ?? null,
+      );
+      if (!plan) return;
+      if (plan.stage === 'secondLine') {
+        dimensionAutoIntent = plan.intent;
+        dimensionAutoFirstLineId = plan.lineId;
+        dimensionAutoStage = 'secondLine';
+        return;
+      }
+      if (plan.tool === 'dimensionRadial') {
+        dimensionRadialTargetId = plan.targetEntityId;
+        dimensionRadialMode = plan.mode;
+      } else {
+        dimensionPoints = [...plan.points];
+        dimensionAnchors = [...plan.anchors];
+      }
+      dimensionAutoTool = plan.tool;
+      dimensionAutoStage = 'place';
+    },
     operation: (kind: OperationKind) => openOperationDialog(kind),
   };
   let contextHasConstructions = $derived(
     drawing.entities.some((entity) => entity.layerId === CONSTRUCTION_LAYER_ID),
+  );
+  let contextDimensionEntity = $derived(
+    contextMenu?.target === 'dimension' && contextMenu.dimensionEntityId
+      ? (drawing.entities.find(
+          (entity) => entity.id === contextMenu.dimensionEntityId,
+        ) ?? null)
+      : null,
   );
   let contextCanUngroup = $derived(
     selectedEntityIds.some(
@@ -3812,6 +4019,7 @@
     {#if contextMenu}
       <ContextMenu
         menu={contextMenu}
+        dimensionEntity={contextDimensionEntity}
         language={locale}
         selectedEntityCount={selectedEntityIds.length}
         canTransform={canTransformSelection()}
