@@ -8,10 +8,12 @@ import {
   alignedOffsetDistance,
   buildActiveDimension,
   dimensionHitAt,
+  dimensionsInArea,
   linearOrientationForPlacement,
   makeDimensionAnchor,
   resolveAnchor,
   resolveDimension,
+  selectableDimensionIds,
 } from './DimensionGeometry';
 
 const document: SnapCadDocument = {
@@ -878,5 +880,50 @@ describe('buildActiveDimension', () => {
       place: { x: 5, y: 5 },
     });
     expect(result).toBeNull();
+  });
+});
+
+describe('dimension multi-selection', () => {
+  const dimension = {
+    id: 'dim',
+    layerId: 'layer-0',
+    type: 'dimension_linear' as const,
+    orientation: 'horizontal' as const,
+    offsetDistance: 3,
+    anchor1: {
+      entityId: 'line-a',
+      anchorType: 'endpoint_start' as const,
+      fallbackPoint: { x: 0, y: 0 },
+    },
+    anchor2: {
+      entityId: 'line-a',
+      anchorType: 'endpoint_end' as const,
+      fallbackPoint: { x: 3, y: 4 },
+    },
+  };
+  const withDimension: SnapCadDocument = {
+    ...document,
+    dimensions: [dimension],
+  };
+  const big = { minX: -5, minY: -5, maxX: 20, maxY: 20 };
+  const touch = { minX: 2.9, minY: 2.9, maxX: 3.5, maxY: 3.5 };
+
+  it('selects dimensions inside a window and touching a crossing area', () => {
+    const list = withDimension.dimensions;
+    expect(dimensionsInArea(list, withDimension, big, false)).toEqual(['dim']);
+    expect(dimensionsInArea(list, withDimension, touch, false)).toEqual([]);
+    expect(dimensionsInArea(list, withDimension, touch, true)).toEqual(['dim']);
+  });
+
+  it('skips dimensions on locked or hidden layers', () => {
+    const locked: SnapCadDocument = {
+      ...withDimension,
+      layers: [{ ...document.layers[0]!, locked: true }],
+    };
+    expect(selectableDimensionIds(locked.dimensions, locked)).toEqual([]);
+    expect(dimensionsInArea(locked.dimensions, locked, big, true)).toEqual([]);
+    expect(
+      selectableDimensionIds(withDimension.dimensions, withDimension),
+    ).toEqual(['dim']);
   });
 });

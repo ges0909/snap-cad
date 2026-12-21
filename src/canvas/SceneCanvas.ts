@@ -35,6 +35,7 @@ export class SceneCanvas {
   readonly camera = new ViewportCamera();
   private theme: ResolvedTheme = getBuiltInTheme('dark')!;
   private showOrigin = true;
+  private selectedDimensions: ReadonlySet<string> = new Set();
   private context: CanvasRenderingContext2D | null;
   private document: SnapCadDocument | null = null;
   private readonly selected = new Set<string>();
@@ -64,6 +65,11 @@ export class SceneCanvas {
       const entity = entities.get(id);
       if (!entity || !this.isSelectable(entity)) this.selected.delete(id);
     }
+    this.render();
+  }
+
+  setSelectedDimensionIds(ids: readonly string[]): void {
+    this.selectedDimensions = new Set(ids);
     this.render();
   }
 
@@ -350,11 +356,13 @@ export class SceneCanvas {
       this.drawDimension(
         context,
         resolveDimension(dimension, document),
-        this.displayColor(
-          dimension.color && dimension.color !== 'BY_LAYER'
-            ? dimension.color
-            : layer.color,
-        ),
+        this.selectedDimensions.has(dimension.id)
+          ? this.theme.tokens.selection
+          : this.displayColor(
+              dimension.color && dimension.color !== 'BY_LAYER'
+                ? dimension.color
+                : layer.color,
+            ),
         Math.max(0.7, dimension.lineWidth ?? layer.lineWidth),
         dimension.lineStyle ?? layer.lineStyle,
       );

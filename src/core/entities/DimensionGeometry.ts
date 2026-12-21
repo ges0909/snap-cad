@@ -6,7 +6,13 @@ import type {
   Point2D,
   SnapCadDocument,
 } from '../storage/DocumentSchema';
-import { arcContainsAngle, point, rectangleCorners } from './geometry';
+import {
+  arcContainsAngle,
+  marqueeMatches,
+  point,
+  rectangleCorners,
+  type Bounds,
+} from './geometry';
 import {
   angle,
   distance,
@@ -500,6 +506,68 @@ export function lineIntersection(
   return { x: a1.x + t * r.x, y: a1.y + t * r.y };
 }
 
+/** Hidden-style and invisible or locked layers keep a dimension out of every selection. */
+function isDimensionSelectable(
+  dimension: DimensionEntityData,
+  document: SnapCadDocument,
+): boolean {
+  const layer = document.layers.find(
+    (candidate) => candidate.id === dimension.layerId,
+  );
+  return (
+    !!layer?.visible &&
+    !layer.locked &&
+    (dimension.lineStyle ?? layer.lineStyle) !== 'hidden'
+  );
+}
+
+/** Ids of all dimensions that can currently be selected. */
+export function selectableDimensionIds(
+  dimensions: readonly DimensionEntityData[],
+  document: SnapCadDocument,
+): string[] {
+  return dimensions
+    .filter((dimension) => isDimensionSelectable(dimension, document))
+    .map((dimension) => dimension.id);
+}
+
+/** Bounding box of lines, arc and text anchor; null for dimensions without geometry. */
+export function dimensionBounds(geometry: DimensionGeometry): Bounds | null {
+  const points: Vector2[] = [];
+  for (const [start, end] of geometry.segments) points.push(start, end);
+  if (geometry.arc) {
+    const { center, radius, startAngle } = geometry.arc;
+    let sweep = geometry.arc.endAngle - startAngle;
+    while (sweep < 0) sweep += 2 * Math.PI;
+    for (let step = 0; step <= 16; step++)
+      points.push(pointAt(center, radius, startAngle + (sweep * step) / 16));
+  }
+  if (points.length === 0) return null;
+  points.push(geometry.textPosition);
+  return {
+    minX: Math.min(...points.map((p) => p.x)),
+    minY: Math.min(...points.map((p) => p.y)),
+    maxX: Math.max(...points.map((p) => p.x)),
+    maxY: Math.max(...points.map((p) => p.y)),
+  };
+}
+
+/** Selectable dimensions inside (window) or touching (crossing) the area. */
+export function dimensionsInArea(
+  dimensions: readonly DimensionEntityData[],
+  document: SnapCadDocument,
+  area: Bounds,
+  crossing: boolean,
+): string[] {
+  return dimensions
+    .filter((dimension) => {
+      if (!isDimensionSelectable(dimension, document)) return false;
+      const bounds = dimensionBounds(resolveDimension(dimension, document));
+      return !!bounds && marqueeMatches(bounds, area, crossing);
+    })
+    .map((dimension) => dimension.id);
+}
+
 /** Id of the dimension nearest to `point` within `tolerance`, or null. Hidden and locked layers are skipped. */
 export function dimensionHitAt(
   dimensions: readonly DimensionEntityData[],
@@ -509,15 +577,7 @@ export function dimensionHitAt(
 ): string | null {
   let best: { id: string; distance: number } | null = null;
   for (const dimension of dimensions) {
-    const layer = document.layers.find(
-      (candidate) => candidate.id === dimension.layerId,
-    );
-    if (
-      !layer?.visible ||
-      layer.locked ||
-      (dimension.lineStyle ?? layer.lineStyle) === 'hidden'
-    )
-      continue;
+    if (!isDimensionSelectable(dimension, document)) continue;
     const geometry = resolveDimension(dimension, document);
     if (geometry.segments.length === 0 && !geometry.arc) continue;
     let bestDistance = distance(point, geometry.textPosition);

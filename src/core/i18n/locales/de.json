@@ -15,7 +15,8 @@
     "drawingTools": "Zeichenwerkzeuge",
     "drawingCanvas": "CAD-Zeichenfläche",
     "zoomOut": "Verkleinern",
-    "zoomIn": "Vergrößern"
+    "zoomIn": "Vergrößern",
+    "zoomReset": "Zoom auf 100 % zurücksetzen"
   },
   "statusMessage": {
     "fileError": "Dateizugriff fehlgeschlagen.",

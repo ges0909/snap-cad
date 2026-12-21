@@ -17,6 +17,7 @@
     toggleOrigin: () => void;
     zoomOut: () => void;
     zoomIn: () => void;
+    zoomReset: () => void;
     fit: () => void;
   };
 
@@ -138,7 +139,7 @@
       onclick={actions.toggleGrid}
     >
       <ToolIcon name="grid" />
-    </button><span class="control-divider"></span><button
+    </button><button
       class={showOrigin ? 'status-toggle on' : 'status-toggle'}
       aria-label={tr('status.origin')}
       title={tr('status.origin')}
@@ -146,14 +147,21 @@
       onclick={actions.toggleOrigin}
     >
       <ToolIcon name="origin" />
-    </button><button
+    </button><span class="control-divider"></span><button
       class="status-toggle"
       aria-label={tr('canvas.zoomOut')}
       title={tr('canvas.zoomOut')}
       onclick={actions.zoomOut}
     >
       <ToolIcon name="zoomOut" />
-    </button><span class="zoom-readout">{zoomPercent}</span><button
+    </button><button
+      class="status-toggle zoom-readout"
+      aria-label={tr('canvas.zoomReset')}
+      title={tr('canvas.zoomReset')}
+      onclick={actions.zoomReset}
+    >
+      {zoomPercent}
+    </button><button
       class="status-toggle"
       aria-label={tr('canvas.zoomIn')}
       title={tr('canvas.zoomIn')}

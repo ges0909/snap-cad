@@ -53,6 +53,8 @@
   import {
     alignedOffsetDistance,
     dimensionHitAt,
+    dimensionsInArea,
+    selectableDimensionIds,
     linearOrientationForPlacement,
     lineIntersection,
     resolveDimension,
@@ -323,9 +325,6 @@
   );
   let layerMap = $derived(
     new Map(drawing.layers.map((layer) => [layer.id, layer])),
-  );
-  let dimensionMap = $derived(
-    new Map(drawing.dimensions.map((dimension) => [dimension.id, dimension])),
   );
   let canUndo = $state(false);
   let canRedo = $state(false);
@@ -944,7 +943,9 @@
       })
       .map((entity) => entity.id);
     scene.setSelectedIds(selectableIds);
-    selectedDimensionIds = [];
+    selectedDimensionIds = selectionMaskActive
+      ? []
+      : selectableDimensionIds(drawing.dimensions, drawing);
     selectedPoints = [];
     syncSelectionFromScene();
   }
@@ -2284,6 +2285,10 @@
     const show = showOrigin;
     scene?.setShowOrigin(show);
   });
+  $effect(() => {
+    const ids = [...selectedDimensionIds];
+    scene?.setSelectedDimensionIds(ids);
+  });
   function preferencesSnapshot(themeId = activeThemeId) {
     return {
       themeId,
@@ -2564,13 +2569,6 @@
       const dimensionPreview = activeDimension
         ? resolveDimension(activeDimension, drawing)
         : null;
-      const selectedDimension =
-        selectedDimensionIds.length === 1
-          ? dimensionMap.get(selectedDimensionIds[0])
-          : undefined;
-      const selectedDimensionGeometry = selectedDimension
-        ? resolveDimension(selectedDimension, drawing)
-        : null;
       const linesVisible = assistantActive && !constructionGuidesSuppressed;
       const contextGuide =
         linesVisible &&
@@ -2593,7 +2591,7 @@
         cursor,
         preview,
         contextGuide,
-        dimensionPreview ?? selectedDimensionGeometry,
+        dimensionPreview,
         selectionGrips(),
         gripDrag?.index ?? -1,
         selectedPointPositions(),
@@ -3131,24 +3129,54 @@
                   8 / scene.camera.scale,
                 )
               : null;
-          if (dimensionId) {
-            scene.clearSelection();
-            selectedEntityIds = [];
-            selectedPoints = [];
-            selectedDimensionIds = [dimensionId];
-            const dimension = drawing.dimensions.find(
-              (candidate) => candidate.id === dimensionId,
+          if (moved && pointerStartScreen) {
+            const first = scene.camera.screenToWorld(pointerStartScreen);
+            const inArea = dimensionsInArea(
+              drawing.dimensions,
+              drawing,
+              {
+                minX: Math.min(first.x, world.x),
+                minY: Math.min(first.y, world.y),
+                maxX: Math.max(first.x, world.x),
+                maxY: Math.max(first.y, world.y),
+              },
+              screen.x < pointerStartScreen.x,
             );
-            dimensionTextDraft = dimension?.textOverride ?? '#';
-            dimTolUpperDraft = dimension?.toleranceUpper?.toString() ?? '';
-            dimTolLowerDraft = dimension?.toleranceLower?.toString() ?? '';
-          } else {
-            selectedDimensionIds = [];
+            selectedDimensionIds = additive
+              ? [...new Set([...selectedDimensionIds, ...inArea])]
+              : inArea;
             selectedEntityIds = scene.getSelectedIds();
-            selectedPoints =
-              moved && pointerStartScreen
-                ? pointsInRectangle(pointerStartScreen, screen, additive)
-                : [];
+            selectedPoints = pointsInRectangle(
+              pointerStartScreen,
+              screen,
+              additive,
+            );
+          } else if (dimensionId) {
+            if (additive) {
+              selectedDimensionIds = selectedDimensionIds.includes(dimensionId)
+                ? selectedDimensionIds.filter((id) => id !== dimensionId)
+                : [...selectedDimensionIds, dimensionId];
+            } else {
+              scene.clearSelection();
+              selectedEntityIds = [];
+              selectedPoints = [];
+              selectedDimensionIds = [dimensionId];
+            }
+          } else {
+            if (!additive) selectedDimensionIds = [];
+            selectedEntityIds = scene.getSelectedIds();
+            selectedPoints = [];
+          }
+          const single =
+            selectedDimensionIds.length === 1
+              ? drawing.dimensions.find(
+                  (candidate) => candidate.id === selectedDimensionIds[0],
+                )
+              : undefined;
+          if (single) {
+            dimensionTextDraft = single.textOverride ?? '#';
+            dimTolUpperDraft = single.toleranceUpper?.toString() ?? '';
+            dimTolLowerDraft = single.toleranceLower?.toString() ?? '';
           }
         } else if (!moved && activeTool === 'trim') {
           const hit = scene.selectAt(screen);
@@ -4006,6 +4034,7 @@
     },
     zoomOut: () => zoomBy(1 / 1.2),
     zoomIn: () => zoomBy(1.2),
+    zoomReset: () => zoomBy(1 / scene.camera.scale),
     fit: fitDrawing,
   };
   let statusInputItems = $derived(
