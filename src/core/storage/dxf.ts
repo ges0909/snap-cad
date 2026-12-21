@@ -241,7 +241,10 @@ export function exportDxf(
   return `${lines.join('\n')}\n`;
 }
 
-export function importDxf(contents: string): SnapCadDocument {
+export function importDxf(
+  contents: string,
+  onWarning?: () => void,
+): SnapCadDocument {
   const raw = contents.replace(/\r/g, '').split('\n');
   const pairs: Pair[] = [];
   for (let index = 0; index + 1 < raw.length; index += 2) {
@@ -256,171 +259,206 @@ export function importDxf(contents: string): SnapCadDocument {
       pair.value === '$INSUNITS' &&
       pairs[index + 1]?.code === 70,
   );
-  const insunits =
-    unitsHeaderIndex < 0 ? 0 : Number(pairs[unitsHeaderIndex + 1]?.value);
+  const insunitsRaw =
+    unitsHeaderIndex < 0 ? undefined : pairs[unitsHeaderIndex + 1]?.value;
+  const insunits = insunitsRaw === undefined ? 0 : Number(insunitsRaw);
   const units = UNIT_BY_INSUNITS[insunits];
-  if (!units) throw new Error(`Unsupported DXF units: ${insunits}`);
+  // Genuinely unsupported unit systems abort the import: importing at a
+  // guessed scale would silently corrupt the geometry. Unitless files
+  // ($INSUNITS=0 or no header) assume millimeters and only produce a warning.
+  if (!units)
+    throw new Error(`Unsupported DXF $INSUNITS value: ${insunitsRaw}`);
+  if (insunits === 0) onWarning?.();
   const layers = parseLayers(pairs);
   const layerByName = new Map(
     layers.map((layer) => [layer.name.toLowerCase(), layer]),
   );
   const entities: GeometryEntityData[] = [];
   const dimensions: DimensionEntityData[] = [];
+  let inEntitiesSection = false;
   for (let index = 0; index < pairs.length; index++) {
     if (pairs[index]?.code !== 0) continue;
     const type = pairs[index]!.value.toUpperCase();
-    if (!['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'DIMENSION'].includes(type))
+    // Track the current section so structural markers (SECTION, table
+    // entries, ENDSEC, EOF) are not mistaken for unsupported entities.
+    if (type === 'SECTION') {
+      inEntitiesSection =
+        pairs[index + 1]?.code === 2 &&
+        pairs[index + 1]?.value.toUpperCase() === 'ENTITIES';
       continue;
-    const group: Pair[] = [];
-    for (
-      let cursor = index + 1;
-      cursor < pairs.length && pairs[cursor]!.code !== 0;
-      cursor++
-    )
-      group.push(pairs[cursor]!);
-    const value = (code: number, fallback = '0') =>
-      group.find((pair) => pair.code === code)?.value ?? fallback;
-    const number = (code: number, fallback = 0) => {
-      const rawValue = group.find((pair) => pair.code === code)?.value;
-      if (rawValue === undefined) return fallback;
-      if (rawValue.trim() === '')
-        throw new Error(`Empty numeric DXF group ${code}`);
-      const parsed = Number(rawValue);
-      if (!Number.isFinite(parsed))
-        throw new Error(`Invalid numeric DXF group ${code}: ${rawValue}`);
-      return parsed;
-    };
-    const optionalNumber = (code: number): number | null => {
-      const rawValue = group.find((pair) => pair.code === code)?.value;
-      if (rawValue === undefined || rawValue.trim() === '') return null;
-      const parsed = Number(rawValue);
-      return Number.isFinite(parsed) ? parsed : null;
-    };
-    const layerName = value(8, '0');
-    let layer = layerByName.get(layerName.toLowerCase());
-    if (!layer) {
-      layer = {
-        ...createDefaultLayer(`layer-${layers.length}`),
-        name: layerName,
+    }
+    if (type === 'ENDSEC' || type === 'EOF') {
+      inEntitiesSection = false;
+      continue;
+    }
+    if (!['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'DIMENSION'].includes(type)) {
+      if (inEntitiesSection) onWarning?.();
+      continue;
+    }
+    try {
+      const group: Pair[] = [];
+      for (
+        let cursor = index + 1;
+        cursor < pairs.length && pairs[cursor]!.code !== 0;
+        cursor++
+      )
+        group.push(pairs[cursor]!);
+      const value = (code: number, fallback = '0') =>
+        group.find((pair) => pair.code === code)?.value ?? fallback;
+      const number = (code: number, fallback = 0) => {
+        const rawValue = group.find((pair) => pair.code === code)?.value;
+        if (rawValue === undefined) return fallback;
+        if (rawValue.trim() === '')
+          throw new Error(`Empty numeric DXF group ${code}`);
+        const parsed = Number(rawValue);
+        if (!Number.isFinite(parsed))
+          throw new Error(`Invalid numeric DXF group ${code}: ${rawValue}`);
+        return parsed;
       };
-      layers.push(layer);
-      layerByName.set(layerName.toLowerCase(), layer);
-    }
-    const entityId = id('dxf', entities.length + 1);
-    if (type === 'DIMENSION') {
-      requireGroups(group, [70]);
-      const dimensionType = number(70) & 7;
-      if (dimensionType === 0 || dimensionType === 1) {
-        requireGroups(group, [13, 23, 14, 24, 10, 20]);
-        const first = { x: number(13), y: number(23) },
-          second = { x: number(14), y: number(24) };
-        const textPoint = { x: number(10), y: number(20) };
-        const aligned = dimensionType === 1;
-        const base = {
-          id: id('dxf-dim', dimensions.length + 1),
-          layerId: layer.id,
-          anchor1: {
-            entityId: '',
-            anchorType: 'endpoint_start' as const,
-            fallbackPoint: first,
-          },
-          anchor2: {
-            entityId: '',
-            anchorType: 'endpoint_start' as const,
-            fallbackPoint: second,
-          },
-          ...(group.some((pair) => pair.code === 1 && pair.value !== '')
-            ? { textOverride: value(1, '') }
-            : {}),
+      const optionalNumber = (code: number): number | null => {
+        const rawValue = group.find((pair) => pair.code === code)?.value;
+        if (rawValue === undefined || rawValue.trim() === '') return null;
+        const parsed = Number(rawValue);
+        return Number.isFinite(parsed) ? parsed : null;
+      };
+      const layerName = value(8, '0');
+      let layer = layerByName.get(layerName.toLowerCase());
+      if (!layer) {
+        layer = {
+          ...createDefaultLayer(`layer-${layers.length}`),
+          name: layerName,
         };
-        if (aligned) {
-          dimensions.push({
-            ...base,
-            type: 'dimension_aligned',
-            offsetDistance: alignedOffsetDistance(first, second, textPoint),
-          });
+        layers.push(layer);
+        layerByName.set(layerName.toLowerCase(), layer);
+      }
+      const entityId = id('dxf', entities.length + 1);
+      if (type === 'DIMENSION') {
+        requireGroups(group, [70]);
+        const dimensionType = number(70) & 7;
+        if (dimensionType === 0 || dimensionType === 1) {
+          requireGroups(group, [13, 23, 14, 24, 10, 20]);
+          const first = { x: number(13), y: number(23) },
+            second = { x: number(14), y: number(24) };
+          const textPoint = { x: number(10), y: number(20) };
+          const aligned = dimensionType === 1;
+          const base = {
+            id: id('dxf-dim', dimensions.length + 1),
+            layerId: layer.id,
+            anchor1: {
+              entityId: '',
+              anchorType: 'endpoint_start' as const,
+              fallbackPoint: first,
+            },
+            anchor2: {
+              entityId: '',
+              anchorType: 'endpoint_start' as const,
+              fallbackPoint: second,
+            },
+            ...(group.some((pair) => pair.code === 1 && pair.value !== '')
+              ? { textOverride: value(1, '') }
+              : {}),
+          };
+          if (aligned) {
+            dimensions.push({
+              ...base,
+              type: 'dimension_aligned',
+              offsetDistance: alignedOffsetDistance(first, second, textPoint),
+            });
+          } else {
+            const rotation = optionalNumber(50);
+            const orientation =
+              (rotation === null
+                ? null
+                : linearOrientationFromRotation(rotation)) ??
+              (Math.abs(second.x - first.x) >= Math.abs(second.y - first.y)
+                ? 'horizontal'
+                : 'vertical');
+            dimensions.push({
+              ...base,
+              type: 'dimension_linear',
+              orientation,
+              offsetDistance:
+                orientation === 'horizontal'
+                  ? textPoint.y - first.y
+                  : textPoint.x - first.x,
+            });
+          }
         } else {
-          const rotation = optionalNumber(50);
-          const orientation =
-            (rotation === null
-              ? null
-              : linearOrientationFromRotation(rotation)) ??
-            (Math.abs(second.x - first.x) >= Math.abs(second.y - first.y)
-              ? 'horizontal'
-              : 'vertical');
-          dimensions.push({
-            ...base,
-            type: 'dimension_linear',
-            orientation,
-            offsetDistance:
-              orientation === 'horizontal'
-                ? textPoint.y - first.y
-                : textPoint.x - first.x,
-          });
+          // Angular/radial (and other unsupported) dimension types are skipped.
+          onWarning?.();
         }
+        continue;
       }
-      // Angular/radial dimensions (types 2/3) are unsupported and skipped.
-      continue;
-    }
-    if (type === 'LINE') {
-      requireGroups(group, [10, 20, 11, 21]);
-      entities.push({
-        id: entityId,
-        type: 'line',
-        layerId: layer.id,
-        start: { x: number(10), y: number(20) },
-        end: { x: number(11), y: number(21) },
-      });
-    } else if (type === 'CIRCLE') {
-      requireGroups(group, [10, 20, 40]);
-      entities.push({
-        id: entityId,
-        type: 'circle',
-        layerId: layer.id,
-        center: { x: number(10), y: number(20) },
-        radius: number(40),
-      });
-    } else if (type === 'ARC') {
-      requireGroups(group, [10, 20, 40, 50, 51]);
-      const startAngle = (number(50) * Math.PI) / 180;
-      const endAngle = (number(51) * Math.PI) / 180;
-      // A zero-sweep arc (startAngle == endAngle mod 2π) is degenerate: skip it
-      // instead of aborting the whole import via document validation.
-      if (anglesCoincide(startAngle, endAngle)) continue;
-      entities.push({
-        id: entityId,
-        type: 'arc',
-        layerId: layer.id,
-        center: { x: number(10), y: number(20) },
-        radius: number(40),
-        startAngle,
-        endAngle,
-        counterClockwise: true,
-      });
-    } else {
-      const vertices: Point2D[] = [];
-      let x: number | null = null;
-      for (const item of group) {
-        if (item.code === 10) {
-          x = Number(item.value);
-          if (!Number.isFinite(x) || item.value === '')
-            throw new Error('Invalid DXF polyline X coordinate');
-        } else if (item.code === 20 && x !== null) {
-          const y = Number(item.value);
-          if (!Number.isFinite(y) || item.value === '')
-            throw new Error('Invalid DXF polyline Y coordinate');
-          vertices.push({ x, y });
-          x = null;
-        }
-      }
-      if (vertices.length >= 2)
+      if (type === 'LINE') {
+        requireGroups(group, [10, 20, 11, 21]);
         entities.push({
           id: entityId,
-          type: 'polyline',
+          type: 'line',
           layerId: layer.id,
-          vertices,
-          closed: (number(70) & 1) !== 0,
+          start: { x: number(10), y: number(20) },
+          end: { x: number(11), y: number(21) },
         });
+      } else if (type === 'CIRCLE') {
+        requireGroups(group, [10, 20, 40]);
+        entities.push({
+          id: entityId,
+          type: 'circle',
+          layerId: layer.id,
+          center: { x: number(10), y: number(20) },
+          radius: number(40),
+        });
+      } else if (type === 'ARC') {
+        requireGroups(group, [10, 20, 40, 50, 51]);
+        const startAngle = (number(50) * Math.PI) / 180;
+        const endAngle = (number(51) * Math.PI) / 180;
+        // A zero-sweep arc (startAngle == endAngle mod 2π) is degenerate: skip it
+        // instead of aborting the whole import via document validation.
+        if (anglesCoincide(startAngle, endAngle)) continue;
+        entities.push({
+          id: entityId,
+          type: 'arc',
+          layerId: layer.id,
+          center: { x: number(10), y: number(20) },
+          radius: number(40),
+          startAngle,
+          endAngle,
+          counterClockwise: true,
+        });
+      } else {
+        const vertices: Point2D[] = [];
+        let x: number | null = null;
+        for (const item of group) {
+          if (item.code === 10) {
+            x = Number(item.value);
+            if (!Number.isFinite(x) || item.value === '')
+              throw new Error('Invalid DXF polyline X coordinate');
+          } else if (item.code === 20 && x !== null) {
+            const y = Number(item.value);
+            if (!Number.isFinite(y) || item.value === '')
+              throw new Error('Invalid DXF polyline Y coordinate');
+            vertices.push({ x, y });
+            x = null;
+          }
+        }
+        // Short polylines vanish and bulge arcs become straight segments:
+        // both lose geometry, so report a warning instead of staying silent.
+        const hasBulges = group.some(
+          (pair) => pair.code === 42 && Number(pair.value) !== 0,
+        );
+        if (vertices.length < 2 || hasBulges) onWarning?.();
+        if (vertices.length >= 2)
+          entities.push({
+            id: entityId,
+            type: 'polyline',
+            layerId: layer.id,
+            vertices,
+            closed: (number(70) & 1) !== 0,
+          });
+      }
+    } catch {
+      // A single malformed entity must not abort the whole import: skip it
+      // and report a warning instead.
+      onWarning?.();
     }
   }
   const fallbackLayer = layers[0] ?? createDefaultLayer();

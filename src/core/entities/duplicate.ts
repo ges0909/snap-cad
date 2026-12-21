@@ -120,8 +120,14 @@ export function offsetEntity(
         const cosHalfAngle = dot(miter, normals[0]!);
         // Nearly reversed segments (cos ≈ 0) have no well-defined miter:
         // fall back to the uncorrected offset distance.
-        const offset =
+        const miterOffset =
           cosHalfAngle <= EPSILON ? distance : distance / cosHalfAngle;
+        // Sharp corners would spike the miter beyond 10x the offset distance:
+        // fall back to the uncorrected offset distance instead.
+        const offset =
+          Math.abs(miterOffset) > 10 * Math.abs(distance)
+            ? distance
+            : miterOffset;
         return add(point(vertex), scale(miter, offset));
       }),
     };

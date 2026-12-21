@@ -363,4 +363,66 @@ describe('mergeImportedDocument', () => {
     expect(line.end.x).toBeCloseTo(254, 9);
     expect(line.end.y).toBeCloseTo(0, 9);
   });
+
+  it('renames imported layers whose name collides with the target or an earlier imported layer', () => {
+    const makeLayer = (
+      id: string,
+      name: string,
+    ): SnapCadDocument['layers'][number] => ({
+      id,
+      name,
+      color: '#123456',
+      lineWidth: 1,
+      lineStyle: 'solid',
+      visible: true,
+      locked: false,
+    });
+    const target = makeDocument({
+      layers: [
+        makeLayer('target-layer', 'Target'),
+        makeLayer('target-walls', 'Walls'),
+        makeLayer('target-walls-2', 'Walls (2)'),
+      ],
+    });
+    const imported = makeDocument({
+      layers: [
+        makeLayer('imported-1', 'Walls'),
+        makeLayer('imported-2', 'Walls'),
+        makeLayer('imported-3', 'Unique'),
+      ],
+      entities: [
+        {
+          id: 'line-1',
+          type: 'line',
+          layerId: 'imported-1',
+          start: { x: 0, y: 0 },
+          end: { x: 1, y: 1 },
+        },
+        {
+          id: 'line-2',
+          type: 'line',
+          layerId: 'imported-2',
+          start: { x: 0, y: 0 },
+          end: { x: 2, y: 1 },
+        },
+      ],
+    });
+
+    const result = mergeImportedDocument(target, imported, makeIdFactory());
+
+    // 'Walls' collides with the target ('Walls', 'Walls (2)') and with the
+    // earlier imported layer, so it gets the next free numeric suffix.
+    expect(result.layers.map((layer) => layer.name)).toEqual([
+      'Walls (3)',
+      'Walls (4)',
+      'Unique',
+    ]);
+    // IDs are still remapped and entity references follow the remapped IDs.
+    const [first, second] = result.layers;
+    expect(first!.id).not.toBe('imported-1');
+    expect(result.entities.map((entity) => entity.layerId)).toEqual([
+      first!.id,
+      second!.id,
+    ]);
+  });
 });

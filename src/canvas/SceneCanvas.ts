@@ -165,6 +165,30 @@ export class SceneCanvas {
           ),
         );
     }
+    for (const hatch of this.document.hatches ?? []) {
+      const layer = layers.get(hatch.layerId);
+      if (!layer?.visible || (hatch.lineStyle ?? layer.lineStyle) === 'hidden')
+        continue;
+      for (const loop of hatchLoops(this.document, hatch)) {
+        if (loop.length === 0) continue;
+        bounds.push(
+          loop.reduce(
+            (result, point) => ({
+              minX: Math.min(result.minX, point.x),
+              minY: Math.min(result.minY, point.y),
+              maxX: Math.max(result.maxX, point.x),
+              maxY: Math.max(result.maxY, point.y),
+            }),
+            {
+              minX: Infinity,
+              minY: Infinity,
+              maxX: -Infinity,
+              maxY: -Infinity,
+            },
+          ),
+        );
+      }
+    }
     if (bounds.length === 0) return;
     this.camera.fitBounds({
       minX: bounds.reduce((min, b) => Math.min(min, b.minX), Infinity),

@@ -30,7 +30,8 @@
     "parallelLines": "Parallel lines have no angle to dimension.",
     "linesCross": "Lines cross — choose angle to line instead.",
     "selectClosedBoundaries": "Select closed boundary entities first.",
-    "dxfExportIncomplete": "DXF export: some elements were skipped (not supported by DXF)."
+    "dxfExportIncomplete": "DXF export: some elements were skipped (not supported by DXF).",
+    "dxfImportIncomplete": "DXF import: some elements were skipped or could not be read."
   },
   "dimensionMenu": {
     "radius": "Dimension radius",

@@ -241,6 +241,29 @@ describe('offsetEntity', () => {
     expect(result.vertices[1]).toEqual({ x: 0, y: 1 });
     expect(result.vertices[2]).toEqual({ x: 10, y: 1 });
   });
+
+  it('bounds the miter join at sharp corners instead of spiking', () => {
+    // The corner at (10, 0) nearly reverses direction (cos of the half
+    // angle ≈ 0.005), so an uncapped miter would fling the offset vertex
+    // ~200x the offset distance away (to x ≈ -190).
+    const result = offsetEntity(
+      polyline(
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 9, y: 0.01 },
+        ],
+        false,
+      ),
+      1,
+    );
+    if (result?.type !== 'polyline') throw new Error('expected polyline');
+    const corner = result.vertices[1]!;
+    expect(Math.hypot(corner.x - 10, corner.y)).toBeLessThanOrEqual(10);
+    // Falls back to the uncorrected offset distance along the averaged normal.
+    expect(corner.x).toBeCloseTo(9, 4);
+    expect(corner.y).toBeCloseTo(0.005, 4);
+  });
 });
 
 describe('linearDuplicateEntities', () => {

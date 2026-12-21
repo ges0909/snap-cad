@@ -2,9 +2,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type {
   ArcEntityData,
   GeometryEntityData,
+  HatchEntityData,
   LayerData,
   LinearDimensionData,
   LineEntityData,
+  RectangleEntityData,
   SnapCadDocument,
 } from '../core/storage/DocumentSchema';
 import { SceneCanvas } from './SceneCanvas';
@@ -307,5 +309,78 @@ describe('SceneCanvas', () => {
           call.method === 'set:strokeStyle' && call.args[0] === '#123456',
       ),
     ).toBe(true);
+  });
+
+  /** Rectangle boundary far from the origin, on an invisible layer so entity
+   * bounds alone would not cover it; referenced by a hatch on a visible layer. */
+  function hatchFixture(hatchOverrides: Partial<HatchEntityData> = {}): {
+    document: SnapCadDocument;
+    corners: { x: number; y: number }[];
+  } {
+    const rect: RectangleEntityData = {
+      id: 'rect',
+      type: 'rectangle',
+      layerId: 'layer-invisible',
+      origin: { x: 500, y: 500 },
+      width: 100,
+      height: 100,
+    };
+    const hatch: HatchEntityData = {
+      id: 'hatch',
+      type: 'hatch',
+      layerId: 'layer1',
+      kind: 'solid',
+      pattern: '',
+      spacing: 1,
+      angle: 0,
+      boundaries: ['rect'],
+      ...hatchOverrides,
+    };
+    const document = createDocument(
+      [createLine('line'), rect],
+      [createLayer(), createLayer({ id: 'layer-invisible', visible: false })],
+    );
+    document.hatches = [hatch];
+    return {
+      document,
+      corners: [
+        { x: 500, y: 500 },
+        { x: 600, y: 500 },
+        { x: 600, y: 600 },
+        { x: 500, y: 600 },
+      ],
+    };
+  }
+
+  it('fitToContent includes bounds of hatch loops that render() draws', () => {
+    const scene = new SceneCanvas(createMockCanvas([]));
+    const { document, corners } = hatchFixture();
+    scene.setDocument(document);
+    scene.fitToContent();
+    for (const corner of corners) {
+      const screen = scene.camera.worldToScreen(corner);
+      expect(screen.x).toBeGreaterThanOrEqual(0);
+      expect(screen.x).toBeLessThanOrEqual(800);
+      expect(screen.y).toBeGreaterThanOrEqual(0);
+      expect(screen.y).toBeLessThanOrEqual(600);
+    }
+  });
+
+  it('fitToContent ignores hatches that render() would skip', () => {
+    const hiddenStyle = hatchFixture({ lineStyle: 'hidden' });
+    const hiddenStyleScene = new SceneCanvas(createMockCanvas([]));
+    hiddenStyleScene.setDocument(hiddenStyle.document);
+    hiddenStyleScene.fitToContent();
+    expect(
+      hiddenStyleScene.camera.worldToScreen({ x: 500, y: 500 }).x,
+    ).toBeGreaterThan(800);
+
+    const invisibleLayer = hatchFixture({ layerId: 'layer-invisible' });
+    const invisibleLayerScene = new SceneCanvas(createMockCanvas([]));
+    invisibleLayerScene.setDocument(invisibleLayer.document);
+    invisibleLayerScene.fitToContent();
+    expect(
+      invisibleLayerScene.camera.worldToScreen({ x: 500, y: 500 }).x,
+    ).toBeGreaterThan(800);
   });
 });

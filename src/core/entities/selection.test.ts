@@ -23,6 +23,13 @@ describe('computeSelectedGroup', () => {
     expect(computeSelectedGroup(entities, ['a', 'b'])).toBe(true);
   });
 
+  it('returns false when selected entities belong to different groups', () => {
+    const entities = [line('a', 'g1'), line('b', 'g2'), line('c', 'g1')];
+    expect(computeSelectedGroup(entities, ['a', 'b'])).toBe(false);
+    expect(computeSelectedGroup(entities, ['a', 'b', 'c'])).toBe(false);
+    expect(computeSelectedGroup(entities, ['a', 'c'])).toBe(true);
+  });
+
   it('returns false when one selected entity has no groupId', () => {
     const entities = [line('a', 'g1'), line('b')];
     expect(computeSelectedGroup(entities, ['a', 'b'])).toBe(false);

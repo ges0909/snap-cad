@@ -6,6 +6,13 @@ import {
   type WakePoint,
 } from './SnapTypes';
 
+// Exact-value dedupe: overlapping angle lists would otherwise produce
+// duplicate guide ids (e.g. a hovered edge parallel to a base angle, or
+// base and additional anchor angles that coincide).
+const uniqueAngles = (angles: readonly number[]): number[] => [
+  ...new Set(angles),
+];
+
 export function projectConstructionLines(
   wakePoints: readonly WakePoint[],
   anchor?: Vector2,
@@ -16,8 +23,8 @@ export function projectConstructionLines(
     // Besides the base angles, infer guides parallel and perpendicular to the hovered edge.
     const angles =
       wake.angle === undefined
-        ? [...baseAngles]
-        : [...baseAngles, wake.angle, wake.angle + Math.PI / 2];
+        ? uniqueAngles(baseAngles)
+        : uniqueAngles([...baseAngles, wake.angle, wake.angle + Math.PI / 2]);
     return angles.map((angle) => ({
       id: `${wake.id}:${angle}`,
       origin: wake.point,
@@ -29,20 +36,15 @@ export function projectConstructionLines(
   if (!anchor) return active;
   return [
     ...active,
-    ...baseAngles.map((angle) => ({
-      id: `anchor:${angle}`,
-      origin: anchor,
-      direction: fromAngle(angle),
-      angle,
-      wakePointId: 'anchor',
-    })),
-    ...additionalAnchorAngles.map((angle) => ({
-      id: `anchor:${angle}`,
-      origin: anchor,
-      direction: fromAngle(angle),
-      angle,
-      wakePointId: 'anchor',
-    })),
+    ...uniqueAngles([...baseAngles, ...additionalAnchorAngles]).map(
+      (angle) => ({
+        id: `anchor:${angle}`,
+        origin: anchor,
+        direction: fromAngle(angle),
+        angle,
+        wakePointId: 'anchor',
+      }),
+    ),
   ];
 }
 

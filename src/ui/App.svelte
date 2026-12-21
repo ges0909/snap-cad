@@ -493,6 +493,7 @@
     resetPointerInteraction?.();
     scene.clearSelection();
     scene.setDocument(drawing);
+    syncViewportReadout();
     overlay.clear();
     assistant.reset();
     if (resetHistory) {
@@ -512,6 +513,7 @@
     drawing = { ...restored, drawingSettings: settings };
     applyDrawingSettings(settings);
     scene.setDocument(drawing);
+    syncViewportReadout();
     scene.clearSelection();
     resetTransientInteractionState();
     resetPointerInteraction?.();
@@ -1329,20 +1331,26 @@
     const id = selectedDimensionIds[0];
     if (!id || !drawing.dimensions.some((dimension) => dimension.id === id))
       return;
-    recordChange();
-    const parseTolerance = (raw: string): number | undefined => {
+    const parseTolerance = (raw: string): number | undefined | null => {
       const trimmed = raw.trim();
       if (!trimmed) return undefined;
-      return evaluateExpression(trimmed, drawing.units) ?? undefined;
+      return evaluateExpression(trimmed, drawing.units);
     };
+    const toleranceUpper = parseTolerance(dimTolUpperDraft);
+    const toleranceLower = parseTolerance(dimTolLowerDraft);
+    if (toleranceUpper === null || toleranceLower === null) {
+      setStatusMessage(tr('statusMessage.invalidInput'));
+      return;
+    }
+    recordChange();
     drawing.dimensions = drawing.dimensions.map((dimension) =>
       dimension.id === id
         ? {
             ...dimension,
             textOverride:
               dimensionTextDraft === '' ? undefined : dimensionTextDraft,
-            toleranceUpper: parseTolerance(dimTolUpperDraft),
-            toleranceLower: parseTolerance(dimTolLowerDraft),
+            toleranceUpper,
+            toleranceLower,
           }
         : dimension,
     );
@@ -1484,14 +1492,17 @@
   function applyEditObjects() {
     if (!selectedEntityIds.length) return;
     const ids = new Set(selectedEntityIds);
+    const targetLayer = drawing.layers.find(
+      (layer) => layer.id === editLayerId,
+    );
+    const canMoveToTarget =
+      !!targetLayer && !targetLayer.locked && targetLayer.visible;
     recordChange();
     drawing.entities = drawing.entities.map((entity) =>
       ids.has(entity.id)
         ? {
             ...entity,
-            layerId: drawing.layers.some((layer) => layer.id === editLayerId)
-              ? editLayerId
-              : entity.layerId,
+            layerId: canMoveToTarget ? editLayerId : entity.layerId,
             color: editColor,
             lineWidth: Math.max(0.1, Number(editLineWidth) || 0.1),
             lineStyle: editLineStyle,
@@ -2055,6 +2066,7 @@
       overlay.clear();
       assistant.reset();
       scene.fitToContent();
+      syncViewportReadout();
       setStatusMessage(tr('statusMessage.opened'));
     } catch {
       setStatusMessage(tr('statusMessage.fileError'));
@@ -2069,8 +2081,11 @@
         { name: tr('files.dxfDrawing'), extensions: ['dxf'] },
       ]);
       if (!result) return;
+      let dxfWarning = false;
       const imported = convertDocumentUnits(
-        importDxf(result.content),
+        importDxf(result.content, () => {
+          dxfWarning = true;
+        }),
         drawing.units,
       );
       recordChange();
@@ -2080,9 +2095,11 @@
       drawing.dimensions = [...drawing.dimensions, ...merged.dimensions];
       scene.setDocument(drawing);
       scene.fitToContent();
+      syncViewportReadout();
       assistant.reset();
       overlay.clear();
-      setStatusMessage(tr('statusMessage.imported'));
+      if (dxfWarning) setStatusMessage(tr('statusMessage.dxfImportIncomplete'));
+      else setStatusMessage(tr('statusMessage.imported'));
     } catch {
       setStatusMessage(tr('statusMessage.fileError'));
     } finally {
@@ -2217,6 +2234,10 @@
     const origin = scene.camera.worldToScreen({ x: 0, y: 0 });
     gridOriginX = origin.x;
     gridOriginY = origin.y;
+  }
+  function syncViewportReadout() {
+    syncGridPattern();
+    if (scene) zoomPercent = `${Math.round(scene.camera.scale * 100)}%`;
   }
 
   let cachedSnapSource: SnapCadDocument['entities'] | null = null;
@@ -3311,7 +3332,9 @@
     const wheel = (event: WheelEvent) => {
       event.preventDefault();
       const bounds = sceneElement.getBoundingClientRect();
-      const factor = Math.exp(-event.deltaY * 0.001);
+      const deltaModeScale =
+        event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1;
+      const factor = Math.exp(-event.deltaY * deltaModeScale * 0.001);
       scene.zoomAt(
         { x: event.clientX - bounds.left, y: event.clientY - bounds.top },
         factor,

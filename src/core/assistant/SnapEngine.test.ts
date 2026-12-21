@@ -370,4 +370,44 @@ describe('SnapEngine', () => {
     );
     expect(disjoint).toBeNull();
   });
+
+  it('finds intersection snaps on guides whose wake point is far from the cursor', () => {
+    const engine = new SnapEngine();
+    const entities = [
+      // Horizontal edge far from the world origin; hovering its endpoint
+      // wakes guides through (200000, 10), including one along y=10.
+      line('far', { x: 200000, y: 10 }, { x: 200001, y: 10 }),
+      // Vertical segment near the world origin crossing that guide at (5, 10).
+      line('cross', { x: 5, y: -10 }, { x: 5, y: 20 }),
+    ];
+    const onlyIntersections = {
+      endpoint: false,
+      vertex: false,
+      midpoint: false,
+      center: false,
+      quadrant: false,
+      perpendicular: false,
+      tangent: false,
+      align: false,
+      on: false,
+      percent: false,
+      origin: false,
+      grid: false,
+    } as const;
+    engine.solve({ x: 200000, y: 10 }, entities, 1, 0, {
+      filter: onlyIntersections,
+    });
+    engine.solve({ x: 200000, y: 10 }, entities, 1, 300, {
+      filter: onlyIntersections,
+    });
+    expect(engine.getWakePoints()).toHaveLength(1);
+    // The guide through (200000, 10) must still reach the segment at x=5.
+    const result = engine.solve({ x: 5, y: 0 }, entities, 1, 301, {
+      filter: onlyIntersections,
+    });
+    expect(result).toMatchObject({
+      type: 'intersection',
+      point: { x: 5, y: 10 },
+    });
+  });
 });

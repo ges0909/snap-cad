@@ -15,6 +15,53 @@ import {
 } from '../core/theme/ThemeDefinition';
 import type { ViewportCamera } from './ViewportCamera';
 
+interface ScreenSegment {
+  start: { x: number; y: number };
+  end: { x: number; y: number };
+}
+
+/**
+ * Clips the infinite screen-space line through `origin` along `direction` to the
+ * viewport rectangle (slab/parametric clipping). Returns null when the line does
+ * not intersect the viewport.
+ */
+function clipLineToViewport(
+  origin: { x: number; y: number },
+  direction: { x: number; y: number },
+  width: number,
+  height: number,
+): ScreenSegment | null {
+  let tMin = -Infinity;
+  let tMax = Infinity;
+  const slabs: readonly (readonly [number, number, number, number])[] = [
+    [origin.x, direction.x, 0, width],
+    [origin.y, direction.y, 0, height],
+  ];
+  for (const [offset, delta, min, max] of slabs) {
+    if (Math.abs(delta) < 1e-12) {
+      if (offset < min || offset > max) return null;
+      continue;
+    }
+    let t1 = (min - offset) / delta;
+    let t2 = (max - offset) / delta;
+    if (t1 > t2) [t1, t2] = [t2, t1];
+    tMin = Math.max(tMin, t1);
+    tMax = Math.min(tMax, t2);
+    if (tMin > tMax) return null;
+  }
+  if (!Number.isFinite(tMin) || !Number.isFinite(tMax)) return null;
+  return {
+    start: {
+      x: origin.x + direction.x * tMin,
+      y: origin.y + direction.y * tMin,
+    },
+    end: {
+      x: origin.x + direction.x * tMax,
+      y: origin.y + direction.y * tMax,
+    },
+  };
+}
+
 export class OverlayCanvas {
   private theme: ResolvedTheme = getBuiltInTheme('dark')!;
   private context: CanvasRenderingContext2D | null;
@@ -85,7 +132,6 @@ export class OverlayCanvas {
     const context = this.context;
     if (!context) return;
     const { width, height } = this.canvas.getBoundingClientRect();
-    const diagonal = Math.hypot(width, height) * 1.5;
     const activeGuideIds = new Set(lines.map((line) => line.id));
     for (const id of this.visibleGuideIds) {
       if (!activeGuideIds.has(id)) this.visibleGuideIds.delete(id);
@@ -142,11 +188,16 @@ export class OverlayCanvas {
       const dx = line.direction.x;
       const dy = -line.direction.y;
       const magnitude = Math.hypot(dx, dy) || 1;
-      const vx = (dx / magnitude) * diagonal;
-      const vy = (dy / magnitude) * diagonal;
+      const segment = clipLineToViewport(
+        origin,
+        { x: dx / magnitude, y: dy / magnitude },
+        width,
+        height,
+      );
+      if (!segment) continue;
       context.beginPath();
-      context.moveTo(origin.x - vx, origin.y - vy);
-      context.lineTo(origin.x + vx, origin.y + vy);
+      context.moveTo(segment.start.x, segment.start.y);
+      context.lineTo(segment.end.x, segment.end.y);
       context.stroke();
     }
     context.restore();

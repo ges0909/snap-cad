@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { ConstructionLine } from '../core/assistant/SnapTypes';
 import type { ArcEntityData } from '../core/storage/DocumentSchema';
 import { OverlayCanvas } from './OverlayCanvas';
 import { ViewportCamera } from './ViewportCamera';
@@ -78,5 +79,46 @@ describe('OverlayCanvas', () => {
     expect(calls.filter((call) => call.method === 'arc').at(-1)?.args[5]).toBe(
       false,
     );
+  });
+
+  it('clips guide lines to the viewport when the origin is off-screen', () => {
+    const calls: RecordedCall[] = [];
+    const overlay = new OverlayCanvas(createMockCanvas(calls));
+    // World origin maps to screen (400, 300) at scale 1; this horizontal
+    // guide's origin is far off-screen left but the line crosses the viewport.
+    const line: ConstructionLine = {
+      id: 'guide',
+      origin: { x: -10000, y: 0 },
+      direction: { x: 1, y: 0 },
+      angle: 0,
+      wakePointId: 'wake',
+    };
+    overlay.drawAssistant(createCamera(), [], [line], null, { x: 400, y: 300 });
+    const moves = calls.filter((call) => call.method === 'moveTo');
+    const lineEnds = calls.filter((call) => call.method === 'lineTo');
+    expect(moves).toHaveLength(1);
+    expect(lineEnds).toHaveLength(1);
+    expect(moves[0]!.args).toEqual([0, 300]);
+    expect(lineEnds[0]!.args).toEqual([800, 300]);
+  });
+
+  it('skips guide lines that do not intersect the viewport', () => {
+    const calls: RecordedCall[] = [];
+    const overlay = new OverlayCanvas(createMockCanvas(calls));
+    // Horizontal guide at world y=10000 -> screen y=-9700, entirely above the
+    // viewport, while the cursor sits on the infinite line.
+    const line: ConstructionLine = {
+      id: 'guide',
+      origin: { x: 0, y: 10000 },
+      direction: { x: 1, y: 0 },
+      angle: 0,
+      wakePointId: 'wake',
+    };
+    overlay.drawAssistant(createCamera(), [], [line], null, {
+      x: 400,
+      y: -9700,
+    });
+    expect(calls.filter((call) => call.method === 'moveTo')).toHaveLength(0);
+    expect(calls.filter((call) => call.method === 'lineTo')).toHaveLength(0);
   });
 });

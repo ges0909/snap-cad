@@ -668,11 +668,14 @@ export class SnapEngine {
       options.baseAngles,
       options.additionalAnchorAngles,
     );
-    const extent = Math.max(
-      100_000,
-      Math.hypot(cursor.x, cursor.y) + radius * 2,
-    );
     for (const line of construction) {
+      // Truncate each guide around its own origin, reaching at least past
+      // the cursor: measuring from the world origin would cut guides whose
+      // origin is far from the cursor before they reach the cursor's area.
+      const extent = Math.max(
+        100_000,
+        distance(line.origin, cursor) + radius * 2,
+      );
       const start = {
         x: line.origin.x - line.direction.x * extent,
         y: line.origin.y - line.direction.y * extent,
@@ -723,7 +726,6 @@ export class SnapEngine {
             `${construction[i]!.id}|${construction[j]!.id}`,
           );
       }
-    void radius;
   }
 
   private segments(entities: readonly GeometryEntityData[]): Segment[] {

@@ -30,7 +30,8 @@
     "parallelLines": "Parallele Linien haben keinen zu bemaßenden Winkel.",
     "linesCross": "Linien kreuzen sich — stattdessen Winkel zu Linie wählen.",
     "selectClosedBoundaries": "Zuerst geschlossene Begrenzungs-Entities auswählen.",
-    "dxfExportIncomplete": "DXF-Export: einige Elemente wurden übersprungen (von DXF nicht unterstützt)."
+    "dxfExportIncomplete": "DXF-Export: einige Elemente wurden übersprungen (von DXF nicht unterstützt).",
+    "dxfImportIncomplete": "DXF-Import: einige Elemente wurden übersprungen oder konnten nicht gelesen werden."
   },
   "dimensionMenu": {
     "radius": "Radius bemaßen",

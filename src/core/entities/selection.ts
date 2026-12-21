@@ -6,5 +6,7 @@ export function computeSelectedGroup(
 ): boolean {
   if (selectedIds.length === 0) return false;
   const byId = new Map(entities.map((entity) => [entity.id, entity]));
-  return selectedIds.every((id) => byId.get(id)?.groupId !== undefined);
+  const [first, ...rest] = selectedIds.map((id) => byId.get(id)?.groupId);
+  // Every selected entity must belong to the same, defined group.
+  return first !== undefined && rest.every((groupId) => groupId === first);
 }

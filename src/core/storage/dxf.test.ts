@@ -8,10 +8,46 @@ function dimensionDxf(groups: Array<[number, string]>): string {
     '0',
     'SECTION',
     '2',
+    'HEADER',
+    '9',
+    '$INSUNITS',
+    '70',
+    '4',
+    '0',
+    'ENDSEC',
+    '0',
+    'SECTION',
+    '2',
     'ENTITIES',
     '0',
     'DIMENSION',
     ...groups.flatMap(([code, value]) => [String(code), value]),
+    '0',
+    'ENDSEC',
+    '0',
+    'EOF',
+  ].join('\n');
+}
+
+// Wraps entity lines in a minimal DXF file with explicit mm units, so tests
+// that count warnings are not affected by the unitless-file warning.
+function entitiesDxf(entityLines: string[]): string {
+  return [
+    '0',
+    'SECTION',
+    '2',
+    'HEADER',
+    '9',
+    '$INSUNITS',
+    '70',
+    '4',
+    '0',
+    'ENDSEC',
+    '0',
+    'SECTION',
+    '2',
+    'ENTITIES',
+    ...entityLines,
     '0',
     'ENDSEC',
     '0',
@@ -384,10 +420,13 @@ describe('DXF import robustness', () => {
     expect(imported.dimensions).toHaveLength(0);
   });
 
-  it('still rejects a linear dimension with missing required groups', () => {
-    expect(() => importDxf(dimensionDxf([[70, '0']]))).toThrow(
-      'missing required group 13',
-    );
+  it('skips a linear dimension with missing required groups and warns instead of aborting', () => {
+    let warnings = 0;
+    const imported = importDxf(dimensionDxf([[70, '0']]), () => {
+      warnings += 1;
+    });
+    expect(imported.dimensions).toHaveLength(0);
+    expect(warnings).toBe(1);
   });
 
   it('skips degenerate arcs whose start and end angles coincide', () => {
@@ -437,6 +476,192 @@ describe('DXF import robustness', () => {
       startAngle: 0,
       endAngle: Math.PI / 2,
     });
+  });
+});
+
+describe('DXF import warnings', () => {
+  it('skips malformed entities (invalid numbers, missing groups) and imports the rest of the file', () => {
+    let warnings = 0;
+    const imported = importDxf(
+      entitiesDxf([
+        // LINE with a non-numeric X coordinate
+        '0',
+        'LINE',
+        '8',
+        '0',
+        '10',
+        'abc',
+        '20',
+        '0',
+        '11',
+        '1',
+        '21',
+        '1',
+        // CIRCLE missing the required radius group 40
+        '0',
+        'CIRCLE',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        // valid LINE
+        '0',
+        'LINE',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '11',
+        '1',
+        '21',
+        '1',
+      ]),
+      () => {
+        warnings += 1;
+      },
+    );
+    expect(imported.entities.map((entity) => entity.type)).toEqual(['line']);
+    expect(warnings).toBe(2);
+  });
+
+  it('warns when unsupported entity types are skipped in the entities section', () => {
+    let warnings = 0;
+    const imported = importDxf(
+      entitiesDxf([
+        '0',
+        'TEXT',
+        '1',
+        'Hello',
+        '10',
+        '0',
+        '20',
+        '0',
+        '0',
+        'LINE',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '11',
+        '1',
+        '21',
+        '1',
+      ]),
+      () => {
+        warnings += 1;
+      },
+    );
+    expect(imported.entities.map((entity) => entity.type)).toEqual(['line']);
+    expect(warnings).toBe(1);
+  });
+
+  it('warns for short polylines and bulge arcs that lose geometry', () => {
+    let warnings = 0;
+    const imported = importDxf(
+      entitiesDxf([
+        // LWPOLYLINE with a single vertex: skipped
+        '0',
+        'LWPOLYLINE',
+        '8',
+        '0',
+        '90',
+        '1',
+        '70',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        // LWPOLYLINE with a bulge: imported as straight segments
+        '0',
+        'LWPOLYLINE',
+        '8',
+        '0',
+        '90',
+        '2',
+        '70',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '10',
+        '10',
+        '20',
+        '0',
+        '42',
+        '0.5',
+      ]),
+      () => {
+        warnings += 1;
+      },
+    );
+    expect(imported.entities.map((entity) => entity.type)).toEqual([
+      'polyline',
+    ]);
+    expect(warnings).toBe(2);
+  });
+
+  it('does not warn for structural DXF markers in a clean file', () => {
+    let warnings = 0;
+    importDxf(exportDxf(linearDocument([])), () => {
+      warnings += 1;
+    });
+    expect(warnings).toBe(0);
+  });
+
+  it('warns when angular or radial dimensions are skipped', () => {
+    for (const dimensionType of ['2', '3']) {
+      let warnings = 0;
+      const imported = importDxf(dimensionDxf([[70, dimensionType]]), () => {
+        warnings += 1;
+      });
+      expect(imported.dimensions).toHaveLength(0);
+      expect(warnings).toBe(1);
+    }
+  });
+
+  it('reuses a single layer when entities reference the same layer name', () => {
+    const imported = importDxf(
+      entitiesDxf([
+        '0',
+        'LINE',
+        '8',
+        'Walls',
+        '10',
+        '0',
+        '20',
+        '0',
+        '11',
+        '1',
+        '21',
+        '1',
+        '0',
+        'LINE',
+        '8',
+        'walls',
+        '10',
+        '0',
+        '20',
+        '0',
+        '11',
+        '2',
+        '21',
+        '1',
+      ]),
+    );
+    const walls = imported.layers.filter(
+      (layer) => layer.name.toLowerCase() === 'walls',
+    );
+    expect(walls).toHaveLength(1);
+    expect(imported.entities[0]!.layerId).toBe(walls[0]!.id);
+    expect(imported.entities[1]!.layerId).toBe(walls[0]!.id);
   });
 });
 
@@ -494,6 +719,75 @@ describe('DXF units', () => {
       const dxf = exportDxf(document, () => {});
       expect(dxf).toContain(`$INSUNITS\n70\n${code}`);
       expect(importDxf(dxf).units).toBe(units);
+    }
+  });
+
+  it('assumes millimeters with a warning when the file is unitless ($INSUNITS=0 or missing)', () => {
+    const body = [
+      '0',
+      'SECTION',
+      '2',
+      'ENTITIES',
+      '0',
+      'LINE',
+      '8',
+      '0',
+      '10',
+      '0',
+      '20',
+      '0',
+      '11',
+      '1',
+      '21',
+      '1',
+      '0',
+      'ENDSEC',
+      '0',
+      'EOF',
+    ];
+    const headers: string[][] = [
+      [], // no $INSUNITS header at all
+      [
+        '0',
+        'SECTION',
+        '2',
+        'HEADER',
+        '9',
+        '$INSUNITS',
+        '70',
+        '0',
+        '0',
+        'ENDSEC',
+      ],
+    ];
+    for (const header of headers) {
+      let warnings = 0;
+      const imported = importDxf([...header, ...body].join('\n'), () => {
+        warnings += 1;
+      });
+      expect(imported.units).toBe('mm');
+      expect(imported.entities).toHaveLength(1);
+      expect(warnings).toBe(1);
+    }
+  });
+
+  it('still throws for genuinely unsupported $INSUNITS values', () => {
+    for (const value of ['2', 'abc']) {
+      const dxf = [
+        '0',
+        'SECTION',
+        '2',
+        'HEADER',
+        '9',
+        '$INSUNITS',
+        '70',
+        value,
+        '0',
+        'ENDSEC',
+        '0',
+        'EOF',
+      ].join('\n');
+      expect(() => importDxf(dxf)).toThrow('Unsupported DXF $INSUNITS');
     }
   });
 });

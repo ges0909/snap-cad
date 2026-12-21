@@ -42,10 +42,22 @@ export function mergeImportedDocument(
     return mapped;
   };
 
+  // Layer names must stay unique in the merged document: an imported layer
+  // whose name collides with a target layer (or with an earlier imported
+  // layer) is renamed by appending ' (2)', ' (3)', ... until unique.
+  // IDs and the layer ID remapping are unaffected by the rename.
+  const takenLayerNames = new Set(target.layers.map((layer) => layer.name));
   const layers = imported.layers.map((layer) => {
     const newId = createId();
     layerMap.set(layer.id, newId);
-    return { ...layer, id: newId };
+    let name = layer.name;
+    if (takenLayerNames.has(name)) {
+      let suffix = 2;
+      while (takenLayerNames.has(`${layer.name} (${suffix})`)) suffix += 1;
+      name = `${layer.name} (${suffix})`;
+    }
+    takenLayerNames.add(name);
+    return { ...layer, id: newId, name };
   });
 
   const entities = imported.entities.map((entity) => {
