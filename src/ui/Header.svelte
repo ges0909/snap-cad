@@ -192,7 +192,9 @@
         onkeydown={onMenuKeydown}
       >
         <button role="menuitem" onclick={actions.openKeyboardShortcuts}>
-          <span>{tr('menu.keyboardShortcuts')}</span>
+          <ToolIcon name="keyboard" /><span>
+            {tr('menu.keyboardShortcuts')}
+          </span>
         </button>
       </div>{/if}
   </div>

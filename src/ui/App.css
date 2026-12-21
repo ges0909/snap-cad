@@ -237,10 +237,16 @@ body {
 .help-menu button {
   display: flex;
   align-items: center;
+  gap: var(--sl-space-9);
   height: var(--sl-menu-item-height);
   padding: var(--sl-space-5) var(--sl-space-9);
   text-align: left;
   font-size: var(--sl-menu-font-size);
+}
+.help-menu button svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
 }
 .keyboard-dialog {
   width: min(520px, calc(100% - 32px));
