@@ -60,17 +60,18 @@ snapcad/
 ├── public/                     # PWA icons and static assets
 ├── src/
 │   ├── core/                   # 100% pure TypeScript (no DOM, Svelte, or host-specific dependencies)
-│   │   ├── math/               # Vector2, tolerances, geometric intersections & projections
+│   │   ├── math/               # Vector2, tolerances, intersections & projections, formula expressions
 │   │   ├── entities/           # Line, Circle, Arc, Rectangle, Polyline, Dimension
 │   │   ├── layers/             # Layer state, styles, visibility & lock management
 │   │   ├── spatial/            # R-Tree spatial index wrapper for fast hit-testing
-│   │   ├── assistant/          # Drafting Assistant state machine & snap priority solver
-│   │   ├── tools/              # Interactive drawing & editing tool state machines
+│   │   ├── assistant/          # Snap engine, construction & permanent construction lines
+│   │   ├── tools/              # Drawing tool state machine & trim
 │   │   ├── i18n/               # Strictly typed translation system & locales (en.json, de.json)
+│   │   ├── theme/              # Theme tokens & built-in light/dark/monokai themes
 │   │   └── storage/            # FileStorageProvider interface, DocumentSchema, JSON & DXF serializers
-│   ├── adapters/               # BrowserStorage.ts; future VsCodeStorage.ts adapter
+│   ├── adapters/               # BrowserStorage.ts, UserPreferences.ts; future VsCodeStorage.ts adapter
 │   ├── canvas/                 # Dual-Layer HTML5 Canvas renderer & viewport camera
-│   └── ui/                     # Svelte 5 UI components (Toolbar, LayerPanel, ContextInputHUD)
+│   └── ui/                     # Svelte 5 UI: App, tool rail, layer sidebar, dialogs & HUDs
 ├── AGENTS.md                   # Master technical specification & implementation roadmap
 └── README.md
 ```
