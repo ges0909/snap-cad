@@ -169,15 +169,21 @@ export function reassignToLayer(
   };
 }
 
-/** Moves a layer by one position; returns null at boundaries or for unknown ids. */
+/** Moves a layer by `offset` positions; returns null for no-ops, out-of-range targets or unknown ids. */
 export function reorderLayer(
   document: SnapCadDocument,
   id: string,
-  offset: -1 | 1,
+  offset: number,
 ): SnapCadDocument | null {
   const index = document.layers.findIndex((layer) => layer.id === id);
   const target = index + offset;
-  if (index < 0 || target < 0 || target >= document.layers.length) return null;
+  if (
+    index < 0 ||
+    offset === 0 ||
+    target < 0 ||
+    target >= document.layers.length
+  )
+    return null;
   const layers = [...document.layers];
   const [layer] = layers.splice(index, 1);
   layers.splice(target, 0, layer);

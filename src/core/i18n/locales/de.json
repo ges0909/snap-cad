@@ -160,6 +160,8 @@
     "moveTo": "Auf Layer verschieben…",
     "moveUp": "Layer nach oben",
     "moveDown": "Layer nach unten",
+    "reorder": "Layer verschieben",
+    "objects": "Objekte",
     "visible": "Sichtbar",
     "locked": "Gesperrt",
     "color": "Farbe",
@@ -177,7 +179,7 @@
     "applicationSettings": "Anwendungseinstellungen...",
     "drawingSettings": "Zeichnungseinstellungen...",
     "help": "Hilfe",
-    "keyboardShortcuts": "Tastaturbelegung",
+    "keyboardShortcuts": "Tastenkürzel",
     "new": "Neu",
     "open": "Öffnen...",
     "save": "Speichern",
@@ -251,7 +253,7 @@
     "percentPoint": "Prozentpunkt (%)"
   },
   "shortcuts": {
-    "title": "Tastaturbelegung",
+    "title": "Tastenkürzel",
     "close": "Schließen",
     "selectAll": "Alles auswählen",
     "cut": "Ausschneiden",

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "tsc --noEmit",
+    "check": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.json",
     "format": "prettier --write .",
     "test": "vitest",
     "dev": "vite",
@@ -19,6 +19,7 @@
     "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",
     "svelte": "^5.39.6",
+    "svelte-check": "^4.8.1",
     "typescript": "^5.7.2",
     "vite": "^7.1.7",
     "vite-plugin-pwa": "^1.1.0",

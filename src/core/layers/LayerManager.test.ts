@@ -136,6 +136,11 @@ describe('default layers and document helpers', () => {
     expect(
       reorderLayer(moved, 'custom', 1)!.layers.map((layer) => layer.id),
     ).toEqual([GEOMETRY_LAYER_ID, DIMENSIONS_LAYER_ID, 'custom']);
+    expect(
+      reorderLayer(withCustom, 'custom', -2)!.layers.map((layer) => layer.id),
+    ).toEqual(['custom', GEOMETRY_LAYER_ID, DIMENSIONS_LAYER_ID]);
+    expect(reorderLayer(withCustom, 'custom', 0)).toBeNull();
+    expect(reorderLayer(withCustom, 'custom', -3)).toBeNull();
   });
 
   it('reassigns selected entities and dimensions to another layer', () => {

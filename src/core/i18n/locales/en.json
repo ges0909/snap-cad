@@ -160,6 +160,8 @@
     "moveTo": "Move to layer…",
     "moveUp": "Move layer up",
     "moveDown": "Move layer down",
+    "reorder": "Move layer",
+    "objects": "Objects",
     "visible": "Visible",
     "locked": "Locked",
     "color": "Color",

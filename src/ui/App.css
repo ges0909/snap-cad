@@ -154,11 +154,6 @@ body {
 .saved-dot.unsaved {
   background: #f0ad4e;
 }
-.top-actions {
-  display: flex;
-  gap: var(--sl-space-7);
-  margin-left: auto;
-}
 .file-menu-wrap {
   position: relative;
   margin-left: var(--sl-space-15);
@@ -381,21 +376,11 @@ body {
 .edit-objects-actions button {
   padding: var(--sl-space-6) var(--sl-space-12);
 }
-.top-actions button {
-  min-width: var(--sl-button-height);
-  height: var(--sl-button-height);
-}
 .file-menu-wrap .file-menu button {
   min-width: 0;
   height: var(--sl-menu-item-height);
   min-height: var(--sl-menu-item-height);
   font-size: var(--sl-menu-font-size);
-}
-.top-actions svg {
-  width: 18px;
-  height: 18px;
-  flex: none;
-  vertical-align: middle;
 }
 .toolrail {
   z-index: 1;
@@ -437,7 +422,12 @@ body {
   background-size:
     var(--grid-step) var(--grid-step),
     calc(var(--grid-step) * 5) calc(var(--grid-step) * 5);
-  background-position: var(--grid-x) var(--grid-y);
+  /* radial-gradient centers dots in the tile; shift half a tile so dots sit on snap points */
+  background-position:
+    calc(var(--grid-x) - var(--grid-step) / 2)
+      calc(var(--grid-y) - var(--grid-step) / 2),
+    calc(var(--grid-x) - var(--grid-step) * 2.5)
+      calc(var(--grid-y) - var(--grid-step) * 2.5);
 }
 .canvas-stack {
   position: absolute;
@@ -510,6 +500,7 @@ canvas {
   gap: var(--sl-space-7);
 }
 .layer-panel-heading {
+  flex: none;
   justify-content: space-between;
   padding-bottom: var(--sl-space-5);
   border-bottom: 1px solid var(--sl-border);
@@ -530,10 +521,83 @@ canvas {
   white-space: nowrap;
 }
 .layer-row {
-  flex-wrap: wrap;
   gap: var(--sl-space-4);
   padding: var(--sl-space-5);
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
   border-radius: 5px;
+}
+.layer-row.dragging {
+  opacity: 0.5;
+}
+.layer-row.drop-before {
+  border-top-color: var(--sl-accent);
+}
+.layer-row.drop-after {
+  border-bottom-color: var(--sl-accent);
+}
+.layer-row.layer-hidden .layer-select {
+  opacity: 0.5;
+}
+.layer-grip {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  color: var(--sl-text-muted);
+  cursor: grab;
+}
+.layer-grip svg {
+  width: 14px;
+  height: 14px;
+}
+/* Flat row actions; reorder and delete only show where the row is in use. */
+.layer-panel .layer-row button {
+  border-color: transparent;
+  background: transparent;
+}
+.layer-panel .layer-row .layer-toggle:not(:hover) {
+  background: transparent;
+}
+.layer-panel .layer-row .layer-toggle svg {
+  color: var(--sl-text-muted);
+}
+.layer-panel .layer-row .layer-lock[aria-pressed='true'] svg {
+  color: var(--sl-accent);
+}
+.layer-panel .layer-row .layer-hover-action {
+  opacity: 0;
+}
+.layer-panel
+  .layer-row:is(:hover, :focus-within, .active-layer)
+  .layer-hover-action {
+  opacity: 1;
+}
+.layer-panel
+  .layer-row:is(:hover, :focus-within, .active-layer)
+  .layer-hover-action:disabled {
+  opacity: 0.35;
+}
+@media (hover: none) {
+  .layer-panel .layer-row .layer-hover-action {
+    opacity: 1;
+  }
+  .layer-panel .layer-row .layer-hover-action:disabled {
+    opacity: 0.35;
+  }
+}
+.layer-list {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: var(--sl-space-2);
+  min-height: 0;
+  overflow-y: auto;
+}
+.layer-footer {
+  display: grid;
+  flex: none;
+  gap: var(--sl-space-8);
 }
 .layer-row.active-layer {
   background: var(--sl-surface-active);
@@ -546,7 +610,6 @@ canvas {
   min-width: 90px;
   padding: var(--sl-space-5);
   text-align: left;
-  cursor: pointer;
 }
 .layer-panel button.layer-name {
   flex: 1;
@@ -565,11 +628,38 @@ canvas {
   outline: none;
 }
 .layer-swatch {
+  position: relative;
   width: 11px;
   height: 11px;
   flex: none;
   border: 1px solid var(--sl-text-muted);
   border-radius: 50%;
+  cursor: pointer;
+}
+.layer-swatch input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.layer-swatch:focus-within {
+  outline: 2px solid var(--sl-accent);
+  outline-offset: 1px;
+}
+.layer-count {
+  flex: none;
+  color: var(--sl-text-muted);
+  font-size: var(--sl-font-xs);
+}
+.layer-row.layer-construction .layer-name {
+  font-style: italic;
+}
+.layer-row.layer-construction .layer-swatch {
+  border-style: dashed;
 }
 .layer-toggle,
 .layer-remove,
@@ -856,6 +946,13 @@ canvas {
   color: var(--sl-text-primary);
   cursor: pointer;
 }
+.workspace .file-menu button,
+.workspace .help-menu button,
+.workspace .canvas-context-menu button {
+  border-color: transparent;
+  border-radius: 4px;
+  background: transparent;
+}
 .workspace button:has(> svg:only-child) {
   display: inline-flex;
   align-items: center;
@@ -893,25 +990,8 @@ html.kb-focus .workspace select:focus {
 .workspace button[aria-pressed='true'] svg {
   color: var(--sl-accent);
 }
-.layer-sidebar-handle {
-  position: absolute;
-  z-index: 6;
-  top: 50%;
-  right: 0;
-  display: grid;
-  place-items: center;
-  width: var(--sl-button-height);
-  height: var(--sl-button-height);
-  padding: 0;
-  transform: translateY(-50%);
-  border-radius: 6px;
-}
-.layer-sidebar-handle svg {
-  width: 18px;
-  height: 18px;
-}
-.workspace.layers-open .layer-sidebar-handle {
-  right: clamp(240px, 30vw, 330px);
+.layers-toggle {
+  margin-left: auto;
 }
 .workspace .layer-panel.layer-sidebar {
   position: relative;
@@ -921,9 +1001,10 @@ html.kb-focus .workspace select:focus {
   top: auto;
   right: auto;
   bottom: auto;
-  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   box-sizing: border-box;
-  align-content: start;
   width: 100%;
   min-width: 0;
   max-width: none;
@@ -940,6 +1021,10 @@ html.kb-focus .workspace select:focus {
   .drawing-name {
     display: none;
   }
+  /* Header menus collapse to icons; aria-label and title keep the name. */
+  .menu-trigger > span:not(.menu-chevron) {
+    display: none;
+  }
   .workspace {
     grid-template-columns: var(--sl-rail-width) minmax(0, 1fr) 0;
   }
@@ -949,9 +1034,6 @@ html.kb-focus .workspace select:focus {
         45vw,
         280px
       );
-  }
-  .workspace.layers-open .layer-sidebar-handle {
-    right: clamp(220px, 45vw, 280px);
   }
   .status-left {
     gap: var(--sl-space-8);

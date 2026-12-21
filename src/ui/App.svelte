@@ -15,10 +15,7 @@
     getHatchPattern,
     HATCH_PATTERNS,
   } from '../core/entities/hatch';
-  import {
-    computeSelectedGroup,
-    selectedLayerId,
-  } from '../core/entities/selection';
+  import { selectedLayerId } from '../core/entities/selection';
   import { mergeImportedDocument } from '../core/storage/importMerge';
   import type { HatchEntityData } from '../core/storage/DocumentSchema';
   import type {
@@ -140,7 +137,6 @@
   let scene: SceneCanvas;
   let overlay: OverlayCanvas;
   let selectedEntityIds = $state<string[]>([]);
-  let selectedGroup = $state(false);
   let zoomPercent = $state('100%');
   let cursorPosition = $state({ x: 0, y: 0 });
   const transformTools: ActiveTool[] = [
@@ -220,6 +216,8 @@
   let gridSpacing = $state(initialDrawingSettings.gridSpacing);
   let percentPoint = $state(initialDrawingSettings.percentPoint);
   let gridStepPx = $state(20);
+  // Grid is drawn and snapped to only while enabled and spaced at least 5 px apart.
+  let gridVisible = $derived(gridEnabled && gridStepPx >= 5);
   let gridOriginX = $state(0);
   let gridOriginY = $state(0);
   let activeThemeId = $state(initialPreferences.themeId ?? DEFAULT_THEME_ID);
@@ -413,7 +411,6 @@
     lastCreatedEntity = null;
     chainEntityIds = [];
     selectedEntityIds = [];
-    selectedGroup = false;
     selectedPoints = [];
     pointsDrag = null;
     selectedDimensionIds = [];
@@ -638,6 +635,17 @@
     scene.setSelectedIds(scene.getSelectedIds());
     syncSelectionFromScene();
   }
+  let layerObjectCounts = $derived.by(() => {
+    const counts: Record<string, number> = {};
+    if (!layersOpen) return counts;
+    for (const item of [
+      ...drawing.entities,
+      ...drawing.dimensions,
+      ...(drawing.hatches ?? []),
+    ])
+      counts[item.layerId] = (counts[item.layerId] ?? 0) + 1;
+    return counts;
+  });
   function selectionLayerLabel(): string {
     const layerIds = new Set<string>();
     for (const id of selectedEntityIds) {
@@ -683,7 +691,7 @@
     );
     scene.setDocument(drawing);
   }
-  function moveLayer(id: string, offset: -1 | 1) {
+  function moveLayer(id: string, offset: number) {
     const next = reorderLayer(drawing, id, offset);
     if (!next) return;
     recordChange();
@@ -910,7 +918,6 @@
         (dimension.lineStyle ?? layer.lineStyle) !== 'hidden'
       );
     });
-    selectedGroup = computeSelectedGroup(drawing.entities, selectedEntityIds);
   }
 
   function selectAllEntities() {
@@ -982,7 +989,6 @@
       );
       scene.setDocument(drawing);
     }
-    selectedGroup = computeSelectedGroup(drawing.entities, selectedEntityIds);
     syncSelectionFromScene();
     clearTransformState();
   }
@@ -1017,7 +1023,6 @@
       );
       scene.setDocument(drawing);
     }
-    selectedGroup = computeSelectedGroup(drawing.entities, selectedEntityIds);
     syncSelectionFromScene();
     clearTransformState();
   }
@@ -1313,7 +1318,6 @@
     drawing.entities = drawing.entities.map((entity) =>
       ids.has(entity.id) ? { ...entity, groupId } : entity,
     );
-    selectedGroup = true;
     scene.setDocument(drawing);
   }
 
@@ -1327,7 +1331,6 @@
     drawing.entities = drawing.entities.map((entity) =>
       ids.has(entity.id) ? { ...entity, groupId: undefined } : entity,
     );
-    selectedGroup = false;
     scene.setDocument(drawing);
   }
 
@@ -1399,7 +1402,6 @@
     selectedEntityIds = [];
     selectedDimensionIds = [];
     selectedPoints = [];
-    selectedGroup = false;
     overlay.drawAssistant(
       scene.camera,
       [],
@@ -1428,7 +1430,6 @@
       selectedDimensionIds = [];
       selectedPoints = [];
     }
-    selectedGroup = computeSelectedGroup(drawing.entities, selectedEntityIds);
     const dimensionId = !hit
       ? dimensionHitAt(
           drawing.dimensions,
@@ -1442,7 +1443,6 @@
       selectedEntityIds = [];
       selectedPoints = [];
       selectedDimensionIds = [dimensionId];
-      selectedGroup = false;
       const bounds = sceneElement.parentElement!.getBoundingClientRect();
       contextMenu = {
         x: Math.max(
@@ -2020,7 +2020,6 @@
     scene.clearSelection();
     overlay.clear();
     selectedEntityIds = [];
-    selectedGroup = false;
     assistant.reset();
     clearStatusMessage();
     fileMenuOpen = false;
@@ -2459,7 +2458,8 @@
               showConstructionLines: !constructionGuidesSuppressed,
               filter: snapFilter,
               snapOverride: snapOverride ?? undefined,
-              gridSpacing,
+              // 0 disables the grid snap candidate while the grid is not drawn.
+              gridSpacing: gridVisible ? gridSpacing : 0,
               percentPoint: percentPoint / 100,
               lockedConstraint,
               baseAngles,
@@ -2626,10 +2626,6 @@
         if (activeTool === 'move' && event.shiftKey && !transformBasePoint) {
           scene.selectAt(cursor, true);
           selectedEntityIds = scene.getSelectedIds();
-          selectedGroup = computeSelectedGroup(
-            drawing.entities,
-            selectedEntityIds,
-          );
           activePointer = null;
           return;
         }
@@ -3056,7 +3052,6 @@
             selectedEntityIds = [];
             selectedPoints = [];
             selectedDimensionIds = [dimensionId];
-            selectedGroup = false;
             const dimension = drawing.dimensions.find(
               (candidate) => candidate.id === dimensionId,
             );
@@ -3070,10 +3065,6 @@
               moved && pointerStartScreen
                 ? pointsInRectangle(pointerStartScreen, screen, additive)
                 : [];
-            selectedGroup = computeSelectedGroup(
-              drawing.entities,
-              selectedEntityIds,
-            );
           }
         } else if (!moved && activeTool === 'trim') {
           const hit = scene.selectAt(screen);
@@ -3113,7 +3104,6 @@
               pruneOrphanedDimensions();
               scene.clearSelection();
               selectedEntityIds = [];
-              selectedGroup = false;
               scene.setDocument(drawing);
               assistant.clearWakePoints();
             } else if (!relimit && hit.type === 'line') {
@@ -3884,16 +3874,11 @@
     openKeyboardShortcuts: () => openKeyboardShortcuts(),
     undo: () => undo(),
     redo: () => redo(),
-    toggleGroup: () => {
-      if (selectedGroup) ungroupSelected();
-      else groupSelected();
-    },
-    deleteSelected: () => deleteSelected(),
-  };
-  const layerActions = {
-    toggleOpen: () => {
+    toggleLayers: () => {
       layersOpen = !layersOpen;
     },
+  };
+  const layerActions = {
     add: () => addLayer(),
     beginRename: (event: MouseEvent, layer: LayerData) =>
       beginLayerRename(event, layer),
@@ -3903,7 +3888,7 @@
       layerNameDraft = value;
     },
     setActive: (id: string) => setActiveLayer(id),
-    move: (id: string, offset: -1 | 1) => moveLayer(id, offset),
+    move: (id: string, offset: number) => moveLayer(id, offset),
     update: (id: string, changes: Partial<LayerData>) =>
       updateLayer(id, changes),
     delete: (id: string) => deleteLayer(id),
@@ -4007,13 +3992,16 @@
   let contextHasConstructions = $derived(
     drawing.entities.some((entity) => entity.layerId === CONSTRUCTION_LAYER_ID),
   );
-  let contextDimensionEntity = $derived(
-    contextMenu?.target === 'dimension' && contextMenu.dimensionEntityId
-      ? (drawing.entities.find(
-          (entity) => entity.id === contextMenu.dimensionEntityId,
-        ) ?? null)
-      : null,
-  );
+  let contextDimensionEntity = $derived.by(() => {
+    const dimensionEntityId =
+      contextMenu?.target === 'dimension'
+        ? contextMenu.dimensionEntityId
+        : undefined;
+    return dimensionEntityId
+      ? (drawing.entities.find((entity) => entity.id === dimensionEntityId) ??
+          null)
+      : null;
+  });
   let contextCanUngroup = $derived(
     selectedEntityIds.some(
       (id) =>
@@ -4040,13 +4028,11 @@
     language={locale}
     {fileMenuOpen}
     {helpMenuOpen}
+    {layersOpen}
     {currentName}
     {isDirty}
     {canUndo}
     {canRedo}
-    {selectedGroup}
-    selectedEntityCount={selectedEntityIds.length}
-    selectedDimensionCount={selectedDimensionIds.length}
     actions={headerActions}
   />
 
@@ -4058,7 +4044,7 @@
   />
 
   <section
-    class={`drawing-area ${gridEnabled && gridStepPx >= 5 ? 'grid-visible' : ''}`}
+    class={`drawing-area ${gridVisible ? 'grid-visible' : ''}`}
     style={`--grid-step:${gridStepPx}px;--grid-x:${gridOriginX}px;--grid-y:${gridOriginY}px`}
   >
     <div class="canvas-stack">
@@ -4136,6 +4122,7 @@
   <LayerSidebar
     open={layersOpen}
     layers={drawing.layers}
+    objectCounts={layerObjectCounts}
     activeLayerId={drawing.activeLayerId}
     {editingLayerId}
     {layerNameDraft}

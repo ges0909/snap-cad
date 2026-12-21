@@ -15,33 +15,28 @@
     openKeyboardShortcuts: () => void;
     undo: () => void;
     redo: () => void;
-    toggleGroup: () => void;
-    deleteSelected: () => void;
+    toggleLayers: () => void;
   };
 
   let {
     language,
     fileMenuOpen,
     helpMenuOpen,
+    layersOpen,
     currentName,
     isDirty,
     canUndo,
     canRedo,
-    selectedGroup,
-    selectedEntityCount,
-    selectedDimensionCount,
     actions,
   }: {
     language: Locale;
     fileMenuOpen: boolean;
     helpMenuOpen: boolean;
+    layersOpen: boolean;
     currentName: string | undefined;
     isDirty: boolean;
     canUndo: boolean;
     canRedo: boolean;
-    selectedGroup: boolean;
-    selectedEntityCount: number;
-    selectedDimensionCount: number;
     actions: HeaderActions;
   } = $props();
 
@@ -143,6 +138,17 @@
           <ToolIcon name="openFile" /><span>{tr('menu.open')}</span>
         </button>
         <span class="file-menu-divider"></span>
+        <button role="menuitem" disabled={!canUndo} onclick={actions.undo}>
+          <ToolIcon name="undo" /><span>{tr('menu.undo')}</span><kbd>
+            Ctrl+Z
+          </kbd>
+        </button>
+        <button role="menuitem" disabled={!canRedo} onclick={actions.redo}>
+          <ToolIcon name="redo" /><span>{tr('menu.redo')}</span><kbd>
+            Ctrl+Y
+          </kbd>
+        </button>
+        <span class="file-menu-divider"></span>
         <button role="menuitem" onclick={actions.openApplicationSettings}>
           <ToolIcon name="settings" /><span>
             {tr('menu.applicationSettings')}
@@ -202,35 +208,14 @@
     <span class="drawing-name-text">{currentName ?? tr('app.untitled')}</span>
     <span class={{ 'saved-dot': true, unsaved: isDirty }}></span>
   </div>
-  <div class="top-actions">
-    <button
-      aria-label={tr('menu.undo')}
-      title={tr('menu.undo')}
-      disabled={!canUndo}
-      onclick={actions.undo}
-    >
-      <ToolIcon name="undo" />
-    </button><button
-      aria-label={tr('menu.redo')}
-      title={tr('menu.redo')}
-      disabled={!canRedo}
-      onclick={actions.redo}
-    >
-      <ToolIcon name="redo" />
-    </button><button
-      title={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')}
-      aria-label={tr(selectedGroup ? 'menu.ungroup' : 'menu.group')}
-      disabled={selectedEntityCount < 2}
-      onclick={actions.toggleGroup}
-    >
-      <ToolIcon name="group" />
-    </button><button
-      aria-label={tr('menu.deleteSelection')}
-      title={tr('menu.deleteSelection')}
-      disabled={selectedEntityCount === 0 && selectedDimensionCount === 0}
-      onclick={actions.deleteSelected}
-    >
-      <ToolIcon name="delete" />
-    </button>
-  </div>
+  <button
+    class={{ 'menu-trigger': true, 'layers-toggle': true, open: layersOpen }}
+    aria-label={tr('layers.title')}
+    title={`${tr('layers.title')} (Ctrl+L)`}
+    aria-expanded={layersOpen}
+    aria-controls={layersOpen ? 'layer-sidebar' : undefined}
+    onclick={actions.toggleLayers}
+  >
+    <ToolIcon name="layers" /><span>{tr('layers.title')}</span>
+  </button>
 </header>

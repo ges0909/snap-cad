@@ -1,8 +1,8 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
-  import ToolIcon from './ToolIcon.svelte';
-  import type { ActiveTool, DimensionOption } from './AppTypes';
   import type { GeometryEntityData } from '../core/storage/DocumentSchema';
+  import type { ActiveTool, DimensionOption } from './AppTypes';
+  import ToolIcon from './ToolIcon.svelte';
 
   type ContextMenuActions = {
     chooseTool: (tool: ActiveTool) => void;
@@ -179,7 +179,7 @@
       </button>
     {/if}
   {:else if menu.target === 'dimensionSelected'}
-    <button role="menuitem" onclick={() => actions.delete}>
+    <button role="menuitem" onclick={actions.delete}>
       <ToolIcon name="delete" /><span>{tr('dimensionMenu.delete')}</span>
     </button>
   {:else}

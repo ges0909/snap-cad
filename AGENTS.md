@@ -12,7 +12,7 @@
 
 ## 2. Commands
 
-- `npm run check` — `tsc --noEmit` (covers `src/**/*.ts` only; `.svelte` files are currently **not** type-checked).
+- `npm run check` — `tsc --noEmit` for `src/**/*.ts`, then `svelte-check` for the `.svelte` files.
 - `npm test -- --run` — run `vitest` unit tests once.
 - `npm run build` — Vite production build into `dist/`.
 - `npm run dev` — local web dev server.
@@ -99,4 +99,3 @@ snapcad/
 - **Open / Backlog:**
   - DXF export for radial/angular dimensions; rectangle point-stretch.
   - Configurable nudge distance, cross-app/system clipboard, optional SVG export.
-  - Add `.svelte` type-checking (e.g. `svelte-check`) to `npm run check`.

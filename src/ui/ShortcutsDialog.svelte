@@ -66,6 +66,7 @@
     <span>{tr('shortcuts.commitHud')}</span><kbd>Enter</kbd>
     <span>{tr('shortcuts.cancel')}</span><kbd>Esc</kbd>
     <span>{tr('shortcuts.nextHudField')}</span><kbd>Tab</kbd>
+    <span>{tr('layers.reorder')}</span><kbd>Alt+↑/↓</kbd>
     <span>{tr('menu.open')}</span><kbd>Ctrl+O</kbd>
     <span>{tr('menu.new')}</span><kbd>Ctrl+N</kbd>
     <span>{tr('menu.editObjects')}</span><kbd>Ctrl+I</kbd>

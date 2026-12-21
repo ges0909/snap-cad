@@ -39,6 +39,9 @@
     | 'fill'
     | 'visible'
     | 'locked'
+    | 'unlocked'
+    | 'hidden'
+    | 'grip'
     | 'deleteLayer'
     | 'chevronUp'
     | 'chevronDown';
@@ -217,6 +220,34 @@
   {:else if name === 'locked'}
     <rect x="5" y="11" width="14" height="10" rx="2" /><path
       d="M8 11V7a4 4 0 0 1 8 0v4"
+    />
+  {:else if name === 'unlocked'}
+    <rect x="5" y="11" width="14" height="10" rx="2" /><path
+      d="M8 11V7a4 4 0 0 1 7.5-2"
+    />
+  {:else if name === 'hidden'}
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" /><path
+      d="M4 4l16 16"
+    />
+  {:else if name === 'grip'}
+    <circle cx="9" cy="6" r="1.2" fill="currentColor" stroke="none" /><circle
+      cx="15"
+      cy="6"
+      r="1.2"
+      fill="currentColor"
+      stroke="none"
+    /><circle cx="9" cy="12" r="1.2" fill="currentColor" stroke="none" /><circle
+      cx="15"
+      cy="12"
+      r="1.2"
+      fill="currentColor"
+      stroke="none"
+    /><circle cx="9" cy="18" r="1.2" fill="currentColor" stroke="none" /><circle
+      cx="15"
+      cy="18"
+      r="1.2"
+      fill="currentColor"
+      stroke="none"
     />
   {:else if name === 'deleteLayer'}
     <path d="M6 6l12 12M18 6 6 18" />
