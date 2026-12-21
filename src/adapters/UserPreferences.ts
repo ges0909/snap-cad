@@ -13,6 +13,7 @@ export interface UserPreferences {
   defaultLayerStyle?: LayerStyleData;
   gridEnabled?: boolean;
   snapEnabled?: boolean;
+  showOrigin?: boolean;
   gridSpacing?: number;
   percentPoint?: number;
   snapFilter?: SnapFilter;
@@ -87,6 +88,7 @@ export function loadUserPreferences(): UserPreferences {
       defaultLayerStyle,
       gridEnabled,
       snapEnabled,
+      showOrigin,
       gridSpacing,
       percentPoint,
       snapFilter,
@@ -106,6 +108,7 @@ export function loadUserPreferences(): UserPreferences {
       ...(parsedLayerStyle ? { defaultLayerStyle: parsedLayerStyle } : {}),
       ...(typeof gridEnabled === 'boolean' ? { gridEnabled } : {}),
       ...(typeof snapEnabled === 'boolean' ? { snapEnabled } : {}),
+      ...(typeof showOrigin === 'boolean' ? { showOrigin } : {}),
       ...(typeof gridSpacing === 'number' &&
       Number.isFinite(gridSpacing) &&
       gridSpacing > 0

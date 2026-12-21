@@ -20,8 +20,14 @@
     | 'group'
     | 'delete'
     | 'snap'
+    | 'grid'
+    | 'origin'
+    | 'zoomIn'
+    | 'zoomOut'
+    | 'fit'
     | 'layers'
     | 'settings'
+    | 'drawingSettings'
     | 'fileMenu'
     | 'help'
     | 'keyboard'
@@ -141,6 +147,20 @@
       cy="12"
       r="6.5"
     /><path d="m12 9 3 3-3 3-3-3 3-3Z" />
+  {:else if name === 'grid'}
+    <path
+      d="M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01"
+    />
+  {:else if name === 'origin'}
+    <path d="M6 19V5m0 0L3.5 8M6 5l2.5 3M6 19h13m0 0-3-2.5M19 19l-3 2.5" />
+  {:else if name === 'zoomIn'}
+    <circle cx="11" cy="11" r="6.5" /><path d="m16 16 5 5M11 8v6M8 11h6" />
+  {:else if name === 'zoomOut'}
+    <circle cx="11" cy="11" r="6.5" /><path d="m16 16 5 5M8 11h6" />
+  {:else if name === 'fit'}
+    <path
+      d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"
+    />
   {:else if name === 'fileMenu'}
     <path
       d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11l2 2h5.5A1.5 1.5 0 0 1 20 7.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5Z"
@@ -181,10 +201,33 @@
     <path d="m12 2 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5" /><path
       d="m3 17 9 5 9-5"
     />
-  {:else if name === 'settings'}
-    <path
-      d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
-    /><circle cx="12" cy="12" r="3" />
+  {:else if name === 'settings' || name === 'drawingSettings'}
+    {#if name === 'drawingSettings'}
+      <!-- Cut-out so the paper sheet sits on top of the gear's lower-right quadrant. -->
+      <mask id="drawing-settings-cutout">
+        <rect width="24" height="24" fill="white" stroke="none" />
+        <rect
+          x="12.2"
+          y="11.2"
+          width="11"
+          height="12"
+          fill="black"
+          stroke="none"
+        />
+      </mask>
+    {/if}
+    <g
+      mask={name === 'drawingSettings'
+        ? 'url(#drawing-settings-cutout)'
+        : undefined}
+    >
+      <path
+        d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.51a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+      /><circle cx="12" cy="12" r="3" />
+    </g>
+    {#if name === 'drawingSettings'}
+      <path d="M13.5 12.5H19l2.5 2.5V22h-8Z" /><path d="M19 12.5V15h2.5" />
+    {/if}
   {:else if name === 'undo'}
     <path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
   {:else if name === 'redo'}

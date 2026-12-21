@@ -710,30 +710,12 @@ canvas {
 .layer-properties label.layer-color input {
   width: 32px;
 }
-.view-controls {
-  position: absolute;
-  right: 18px;
-  bottom: 14px;
-  display: flex;
-  align-items: center;
-  gap: var(--sl-space-9);
-  padding: var(--sl-space-5) var(--sl-space-7);
-  border: 1px solid var(--sl-border);
-  border-radius: 8px;
-  background: var(--sl-bg-elevated);
-  color: var(--sl-text-muted);
-  font-size: 10px;
-}
-.view-controls button {
-  min-width: 20px;
-  height: 20px;
-}
 .canvas-message {
   position: absolute;
   z-index: 3;
   left: 18px;
   bottom: 14px;
-  max-width: calc(100% - 190px);
+  max-width: calc(100% - 36px);
   padding: var(--sl-space-5) var(--sl-space-9);
   border: 1px solid var(--sl-border);
   border-radius: 7px;
@@ -859,24 +841,50 @@ canvas {
 }
 /* .workspace prefix: beats the zero-specificity :where() input defaults
    further down the stylesheet. */
-.workspace .status-layer-select {
-  min-width: 90px;
-  max-width: 160px;
+.status-layer-label {
+  flex: none;
+  color: var(--sl-text-muted);
+  font-size: var(--sl-font-xs);
+}
+.status-layer-swatch {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  border: 1px solid var(--sl-text-muted);
+  border-radius: 50%;
+}
+.status-layer {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-space-7);
   height: var(--sl-button-height);
-  padding: var(--sl-space-4) var(--sl-space-8);
+  padding-left: var(--sl-space-8);
   border: 1px solid var(--sl-border-strong);
   border-radius: 6px;
   background: var(--sl-surface);
+}
+.status-layer:hover {
+  background: var(--sl-surface-hover);
+}
+.workspace .status-layer-select {
+  min-width: 90px;
+  max-width: 160px;
+  height: 100%;
+  padding: var(--sl-space-4) var(--sl-space-8) var(--sl-space-4) 0;
+  border: 0;
+  background: transparent;
   color: var(--sl-text-primary);
   font-size: var(--sl-font-xs);
 }
-.workspace .status-layer-select:hover {
-  background: var(--sl-surface-hover);
+/* The popup list ignores the transparent select background; give options their own colors. */
+.workspace .status-layer-select option {
+  background: var(--sl-bg-elevated);
+  color: var(--sl-text-primary);
 }
 .status-toggle {
+  min-width: var(--sl-button-height);
   min-height: var(--sl-button-height);
-  padding: var(--sl-space-4) var(--sl-space-8);
-  font-size: var(--sl-font-xs);
+  padding: 0;
 }
 .status-toggle svg {
   width: 18px;

@@ -34,6 +34,14 @@ describe('UserPreferences', () => {
     });
   });
 
+  it('keeps a boolean showOrigin and drops other types', () => {
+    stubLocalStorage();
+    saveUserPreferences({ showOrigin: false });
+    expect(loadUserPreferences()).toEqual({ showOrigin: false });
+    store.set('snapcad.preferences', JSON.stringify({ showOrigin: 'no' }));
+    expect(loadUserPreferences()).toEqual({});
+  });
+
   it('returns empty preferences when nothing is stored or JSON is invalid', () => {
     stubLocalStorage();
     expect(loadUserPreferences()).toEqual({});

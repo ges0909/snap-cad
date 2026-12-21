@@ -176,8 +176,8 @@
   },
   "menu": {
     "file": "File",
-    "applicationSettings": "Application settings...",
-    "drawingSettings": "Drawing settings...",
+    "applicationSettings": "Options...",
+    "drawingSettings": "Drawing...",
     "help": "Help",
     "keyboardShortcuts": "Keyboard shortcuts",
     "new": "New",
@@ -201,7 +201,8 @@
   },
   "status": {
     "grid": "Grid",
-    "snap": "Snap"
+    "snap": "Snap",
+    "origin": "Origin"
   },
   "theme": {
     "selector": "Theme",
@@ -217,7 +218,7 @@
   },
   "settings": {
     "title": "Settings",
-    "applicationTitle": "Application settings",
+    "applicationTitle": "Options",
     "general": "General",
     "newLayer": "New layers",
     "appearance": "Appearance",
@@ -229,7 +230,7 @@
     "theme": "Theme"
   },
   "drawingSettings": {
-    "title": "Drawing settings",
+    "title": "Drawing",
     "units": "Units",
     "precision": "Precision",
     "gridAndSnap": "Grid and snapping",

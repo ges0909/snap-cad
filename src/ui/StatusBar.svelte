@@ -6,6 +6,7 @@
     UnitSystem,
   } from '../core/storage/DocumentSchema';
   import type { ActiveTool } from './AppTypes';
+  import ToolIcon from './ToolIcon.svelte';
 
   type StatusBarActions = {
     fieldInput: (field: string, value: string) => void;
@@ -13,6 +14,10 @@
     activeLayerChange: (id: string) => void;
     toggleGrid: () => void;
     toggleSnap: () => void;
+    toggleOrigin: () => void;
+    zoomOut: () => void;
+    zoomIn: () => void;
+    fit: () => void;
   };
 
   let {
@@ -26,6 +31,7 @@
     activeLayerId,
     gridEnabled,
     snapEnabled,
+    showOrigin,
     zoomPercent,
     language,
     actions,
@@ -40,10 +46,15 @@
     activeLayerId: string;
     gridEnabled: boolean;
     snapEnabled: boolean;
+    showOrigin: boolean;
     zoomPercent: string;
     language: Locale;
     actions: StatusBarActions;
   } = $props();
+
+  let activeLayerColor = $derived(
+    layers.find((layer) => layer.id === activeLayerId)?.color ?? 'transparent',
+  );
 
   function tr(key: TranslationKey): string {
     void language;
@@ -88,35 +99,74 @@
     </div>
   {/if}
   <div class="status-right">
-    <select
-      class="status-layer-select"
-      aria-label={tr('layers.select')}
-      title={tr('layers.select')}
-      value={activeLayerId}
-      onchange={(event) => actions.activeLayerChange(event.currentTarget.value)}
-    >
-      {#each layers as layer (layer.id)}<option
-          value={layer.id}
-          disabled={layer.locked || !layer.visible}
-        >
-          {layer.name}
-        </option>{/each}
-    </select><button
-      class={gridEnabled ? 'status-toggle on' : 'status-toggle'}
-      aria-label={tr('status.grid')}
-      title={tr('status.grid')}
-      aria-pressed={gridEnabled}
-      onclick={actions.toggleGrid}
-    >
-      {tr('status.grid')}
-    </button><button
+    <div class="status-layer">
+      <span class="status-layer-label" aria-hidden="true">
+        {tr('layers.title')}
+      </span><span
+        class="status-layer-swatch"
+        style={`background:${activeLayerColor}`}
+        aria-hidden="true"
+      ></span><select
+        class="status-layer-select"
+        aria-label={tr('layers.select')}
+        title={tr('layers.select')}
+        value={activeLayerId}
+        onchange={(event) =>
+          actions.activeLayerChange(event.currentTarget.value)}
+      >
+        {#each layers as layer (layer.id)}<option
+            value={layer.id}
+            disabled={layer.locked || !layer.visible}
+          >
+            {layer.name}
+          </option>{/each}
+      </select>
+    </div>
+    <span class="control-divider"></span><button
       class={snapEnabled ? 'status-toggle on' : 'status-toggle'}
       aria-label={tr('status.snap')}
       title={tr('status.snap')}
       aria-pressed={snapEnabled}
       onclick={actions.toggleSnap}
     >
-      {tr('status.snap')}
-    </button><span class="zoom-readout">{zoomPercent}</span>
+      <ToolIcon name="snap" />
+    </button><button
+      class={gridEnabled ? 'status-toggle on' : 'status-toggle'}
+      aria-label={tr('status.grid')}
+      title={tr('status.grid')}
+      aria-pressed={gridEnabled}
+      onclick={actions.toggleGrid}
+    >
+      <ToolIcon name="grid" />
+    </button><span class="control-divider"></span><button
+      class={showOrigin ? 'status-toggle on' : 'status-toggle'}
+      aria-label={tr('status.origin')}
+      title={tr('status.origin')}
+      aria-pressed={showOrigin}
+      onclick={actions.toggleOrigin}
+    >
+      <ToolIcon name="origin" />
+    </button><button
+      class="status-toggle"
+      aria-label={tr('canvas.zoomOut')}
+      title={tr('canvas.zoomOut')}
+      onclick={actions.zoomOut}
+    >
+      <ToolIcon name="zoomOut" />
+    </button><span class="zoom-readout">{zoomPercent}</span><button
+      class="status-toggle"
+      aria-label={tr('canvas.zoomIn')}
+      title={tr('canvas.zoomIn')}
+      onclick={actions.zoomIn}
+    >
+      <ToolIcon name="zoomIn" />
+    </button><button
+      class="status-toggle"
+      aria-label={tr('menu.fit')}
+      title={tr('menu.fit')}
+      onclick={actions.fit}
+    >
+      <ToolIcon name="fit" />
+    </button>
   </div>
 </footer>

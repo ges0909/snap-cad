@@ -155,7 +155,9 @@
           </span>
         </button>
         <button role="menuitem" onclick={actions.openDrawingSettings}>
-          <ToolIcon name="fileMenu" /><span>{tr('menu.drawingSettings')}</span>
+          <ToolIcon name="drawingSettings" /><span>
+            {tr('menu.drawingSettings')}
+          </span>
         </button>
         <span class="file-menu-divider"></span>
         <button role="menuitem" onclick={() => actions.saveDrawing(false)}>

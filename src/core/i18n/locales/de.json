@@ -176,8 +176,8 @@
   },
   "menu": {
     "file": "Datei",
-    "applicationSettings": "Anwendungseinstellungen...",
-    "drawingSettings": "Zeichnungseinstellungen...",
+    "applicationSettings": "Optionen...",
+    "drawingSettings": "Zeichnung...",
     "help": "Hilfe",
     "keyboardShortcuts": "Tastenkürzel",
     "new": "Neu",
@@ -201,7 +201,8 @@
   },
   "status": {
     "grid": "Raster",
-    "snap": "Fang"
+    "snap": "Fang",
+    "origin": "Ursprung"
   },
   "theme": {
     "selector": "Design",
@@ -217,7 +218,7 @@
   },
   "settings": {
     "title": "Einstellungen",
-    "applicationTitle": "Anwendungseinstellungen",
+    "applicationTitle": "Optionen",
     "general": "Allgemein",
     "newLayer": "Neue Layer",
     "appearance": "Darstellung",
@@ -229,7 +230,7 @@
     "theme": "Design"
   },
   "drawingSettings": {
-    "title": "Zeichnungseinstellungen",
+    "title": "Zeichnung",
     "units": "Einheiten",
     "precision": "Präzision",
     "gridAndSnap": "Raster und Fang",

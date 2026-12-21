@@ -68,6 +68,13 @@
     type DrawingTool,
     type ExactInput,
   } from '../core/tools/DrawingToolMachine';
+  import {
+    applyEntityParameters,
+    entityParameterFields,
+    entityParameterValue,
+    type EntityParameterField,
+    type EntityParameterValues,
+  } from '../core/entities/parameters';
   import { cornerTrimAtPoint, trimEntityAtPoint } from '../core/tools/trim';
   import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
   import { convertDocumentUnits } from '../core/storage/unitConversion';
@@ -208,6 +215,7 @@
   let hudValues = $state<Record<string, string>>({});
   let hudFieldIndex = $state(0);
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
+  let showOrigin = $state(initialPreferences.showOrigin ?? true);
   let snapFilter = $state<SnapFilter>({
     ...initialDrawingSettings.snapFilter,
   });
@@ -1082,8 +1090,24 @@
     );
   }
 
+  // The single selected entity whose size can be typed in the status line.
+  function parameterEntity() {
+    return activeTool === 'select' &&
+      selectedEntityIds.length === 1 &&
+      selectedDimensionIds.length === 0
+      ? entityMap.get(selectedEntityIds[0]!)
+      : undefined;
+  }
+  function selectionEditable(): boolean {
+    return activeTool === 'select' && statusFields.length > 0;
+  }
+
   function activeInputFields(): readonly string[] {
-    if (activeTool === 'select' || activeTool === 'mirror') return [];
+    if (activeTool === 'select') {
+      const entity = parameterEntity();
+      return entity ? entityParameterFields(entity) : [];
+    }
+    if (activeTool === 'mirror') return [];
     if (activeTool === 'move' || activeTool === 'copy')
       return transformBasePoint ? ['x', 'y'] : [];
     if (activeTool === 'rotate') return transformBasePoint ? ['angle'] : [];
@@ -1100,7 +1124,21 @@
     return activeInputFields();
   });
 
+  // Typed values belong to one entity: drop them when the selection changes.
+  $effect(() => {
+    void selectedEntityIds.join();
+    untrack(() => {
+      if (activeTool === 'select') hudValues = {};
+    });
+  });
+
   function liveStatusValue(field: string): number | undefined {
+    if (activeTool === 'select') {
+      const entity = parameterEntity();
+      return entity
+        ? entityParameterValue(entity, field as EntityParameterField)
+        : undefined;
+    }
     if (field === 'x' || field === 'y') {
       const base =
         activeTool === 'move' || activeTool === 'copy'
@@ -1818,9 +1856,44 @@
     hudValues = {};
   }
 
+  // Enter in select: apply typed sizes to the selected entity (one undo step).
+  function commitEntityParameters() {
+    const entity = parameterEntity();
+    if (!entity) return;
+    const values: EntityParameterValues = {};
+    for (const field of statusFields) {
+      const draft = hudValues[field];
+      if (draft === undefined || draft.trim() === '') continue;
+      const value = evaluateExpression(draft, drawing.units);
+      if (value === null || !Number.isFinite(value)) {
+        setStatusMessage(tr('statusMessage.invalidInput'));
+        return;
+      }
+      values[field as EntityParameterField] = value;
+    }
+    if (Object.keys(values).length === 0) return;
+    const next = applyEntityParameters(entity, values);
+    if (!next) {
+      setStatusMessage(tr('operations.invalid'));
+      return;
+    }
+    recordChange();
+    drawing.entities = drawing.entities.map((candidate) =>
+      candidate.id === entity.id ? next : candidate,
+    );
+    scene.setDocument(drawing);
+    syncSelectionFromScene();
+    clearTransformState();
+    (globalThis.document.activeElement as HTMLElement | null)?.blur();
+  }
+
   function commitHud(copyModifier = false) {
     if (isDimensionTool(activeTool)) {
       commitDimensionDistance();
+      return;
+    }
+    if (activeTool === 'select') {
+      commitEntityParameters();
       return;
     }
     const input: ExactInput & { x?: number; y?: number; factor?: number } = {};
@@ -2203,6 +2276,11 @@
   $effect(() => {
     applyTheme(activeTheme);
   });
+  $effect(() => {
+    // Read first: `scene?.f(x)` skips evaluating x while scene is unset, so the effect would track nothing.
+    const show = showOrigin;
+    scene?.setShowOrigin(show);
+  });
   function preferencesSnapshot(themeId = activeThemeId) {
     return {
       themeId,
@@ -2211,6 +2289,7 @@
       defaultLayerStyle,
       gridEnabled,
       snapEnabled,
+      showOrigin,
       gridSpacing,
       percentPoint,
       snapFilter,
@@ -2293,6 +2372,7 @@
     scene = new SceneCanvas(sceneElement);
     overlay = new OverlayCanvas(overlayElement);
     applyTheme(activeTheme);
+    scene.setShowOrigin(showOrigin);
     scene.setDocument(drawing);
     savedContent = serializeDocument(drawing);
     const resizeObserver = new ResizeObserver(() => {
@@ -3734,7 +3814,7 @@
         return;
       }
       if (
-        (operationActive || isDrawingTool(activeTool)) &&
+        (operationActive || isDrawingTool(activeTool) || selectionEditable()) &&
         event.key === 'Tab' &&
         (!formControl || hudInput)
       ) {
@@ -3752,6 +3832,7 @@
       } else if (
         (operationActive ||
           isDrawingTool(activeTool) ||
+          selectionEditable() ||
           (isDimensionTool(activeTool) && dimensionDistanceReady())) &&
         event.key === 'Enter' &&
         (!formControl || hudInput)
@@ -3761,6 +3842,7 @@
       } else if (
         (operationActive ||
           isDrawingTool(activeTool) ||
+          selectionEditable() ||
           (isDimensionTool(activeTool) && dimensionDistanceReady())) &&
         /^[0-9.,+-]$/.test(event.key) &&
         !textEntry
@@ -3909,6 +3991,12 @@
       snapEnabled = !snapEnabled;
       if (!snapEnabled) overlay.clear();
     },
+    toggleOrigin: () => {
+      showOrigin = !showOrigin;
+    },
+    zoomOut: () => zoomBy(1 / 1.2),
+    zoomIn: () => zoomBy(1.2),
+    fit: fitDrawing,
   };
   let statusInputItems = $derived(
     statusFields.map((field) => ({ field, value: statusFieldValue(field) })),
@@ -4076,26 +4164,6 @@
         actions={contextMenuActions}
       />
     {/if}
-    <div class="view-controls">
-      <button
-        aria-label={tr('canvas.zoomOut')}
-        title={tr('canvas.zoomOut')}
-        onclick={() => zoomBy(1 / 1.2)}
-      >
-        −
-      </button><button
-        aria-label={tr('canvas.zoomIn')}
-        title={tr('canvas.zoomIn')}
-        onclick={() => zoomBy(1.2)}
-      >
-        +
-      </button><span class="control-divider"></span><button
-        title={tr('menu.fit')}
-        onclick={fitDrawing}
-      >
-        {tr('menu.fit')}
-      </button>
-    </div>
     {#if activeTool === 'select' && selectedDimensionIds.length === 1}
       <DimensionTextHud
         language={locale}
@@ -4143,6 +4211,7 @@
     activeLayerId={drawing.activeLayerId}
     {gridEnabled}
     {snapEnabled}
+    {showOrigin}
     {zoomPercent}
     language={locale}
     actions={statusActions}

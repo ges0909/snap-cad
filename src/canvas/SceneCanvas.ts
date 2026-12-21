@@ -34,6 +34,7 @@ function lineDash(style: LineStyle, scale: number): number[] {
 export class SceneCanvas {
   readonly camera = new ViewportCamera();
   private theme: ResolvedTheme = getBuiltInTheme('dark')!;
+  private showOrigin = true;
   private context: CanvasRenderingContext2D | null;
   private document: SnapCadDocument | null = null;
   private readonly selected = new Set<string>();
@@ -63,6 +64,11 @@ export class SceneCanvas {
       const entity = entities.get(id);
       if (!entity || !this.isSelectable(entity)) this.selected.delete(id);
     }
+    this.render();
+  }
+
+  setShowOrigin(show: boolean): void {
+    this.showOrigin = show;
     this.render();
   }
 
@@ -299,6 +305,7 @@ export class SceneCanvas {
     const { width, height } = this.canvas.getBoundingClientRect();
     context.clearRect(0, 0, width, height);
     if (!document) return;
+    if (this.showOrigin) this.drawOrigin(context, width, height);
     const layers = new Map(document.layers.map((layer) => [layer.id, layer]));
     for (const hatch of document.hatches ?? []) {
       const layer = layers.get(hatch.layerId);
@@ -352,6 +359,46 @@ export class SceneCanvas {
         dimension.lineStyle ?? layer.lineStyle,
       );
     }
+  }
+
+  // Origin marker: red X axis, green Y axis (Y up); fixed screen size.
+  private drawOrigin(
+    context: CanvasRenderingContext2D,
+    width: number,
+    height: number,
+  ): void {
+    const axisLength = 36;
+    const head = 6;
+    const o = this.camera.worldToScreen({ x: 0, y: 0 });
+    if (
+      o.x < -axisLength ||
+      o.y < -axisLength ||
+      o.x > width + axisLength ||
+      o.y > height + axisLength
+    )
+      return;
+    context.save();
+    context.lineWidth = 1.5;
+    context.lineCap = 'round';
+    const axis = (dx: number, dy: number, color: string) => {
+      context.strokeStyle = color;
+      context.fillStyle = color;
+      context.beginPath();
+      context.moveTo(o.x, o.y);
+      context.lineTo(o.x + dx * axisLength, o.y + dy * axisLength);
+      context.stroke();
+      const tipX = o.x + dx * axisLength;
+      const tipY = o.y + dy * axisLength;
+      context.beginPath();
+      context.moveTo(tipX + dx * head, tipY + dy * head);
+      context.lineTo(tipX - dx * 2 - dy * 3, tipY - dy * 2 + dx * 3);
+      context.lineTo(tipX - dx * 2 + dy * 3, tipY - dy * 2 - dx * 3);
+      context.closePath();
+      context.fill();
+    };
+    axis(1, 0, '#e0524d');
+    axis(0, -1, '#3fb27f');
+    context.restore();
   }
 
   private drawEntity(
