@@ -2,6 +2,7 @@ import type {
   DimensionAnchorRef,
   DimensionEntityData,
   GeometryEntityData,
+  LayerData,
   Point2D,
   SnapCadDocument,
 } from '../storage/DocumentSchema';
@@ -17,6 +18,8 @@ import {
   subtract,
   type Vector2,
 } from '../math/Vector2';
+import type { SnapResult } from '../assistant/SnapTypes';
+import { dimensionLayerId } from '../layers/LayerManager';
 
 export interface DimensionGeometry {
   dimensionId: string;
@@ -503,4 +506,272 @@ export function dimensionHitAt(
       best = { id: dimension.id, distance: bestDistance };
   }
   return best?.id ?? null;
+}
+
+/**
+ * Creates a dimension anchor reference from a snap result and the target point.
+ * Pure function: no DOM, no UI dependencies.
+ */
+export function makeDimensionAnchor(
+  point: { x: number; y: number },
+  snap: SnapResult | null,
+  entities: readonly GeometryEntityData[],
+): DimensionAnchorRef {
+  const entityId = snap?.entityIds?.[0];
+  const entity = entities.find((candidate) => candidate.id === entityId);
+  if (!entityId || !entity || !snap)
+    return {
+      entityId: '',
+      anchorType: 'endpoint_start',
+      fallbackPoint: { ...point },
+    };
+  if (snap.type === 'center')
+    return { entityId, anchorType: 'center', fallbackPoint: { ...point } };
+  if (snap.type === 'midpoint') {
+    if (entity.type === 'rectangle') {
+      const corners = rectangleCorners(
+        entity.origin,
+        entity.width,
+        entity.height,
+        entity.rotation,
+      );
+      const segmentIndex = corners.reduce((best, corner, index) => {
+        const next = corners[(index + 1) % corners.length]!;
+        const current = Math.hypot(
+          (corner.x + next.x) / 2 - point.x,
+          (corner.y + next.y) / 2 - point.y,
+        );
+        const bestStart = corners[best]!,
+          bestEnd = corners[(best + 1) % corners.length]!;
+        const previous = Math.hypot(
+          (bestStart.x + bestEnd.x) / 2 - point.x,
+          (bestStart.y + bestEnd.y) / 2 - point.y,
+        );
+        return current < previous ? index : best;
+      }, 0);
+      return {
+        entityId,
+        anchorType: 'midpoint',
+        segmentIndex,
+        fallbackPoint: { ...point },
+      };
+    }
+    if (entity.type === 'polyline' && entity.vertices.length > 1) {
+      const segmentCount = entity.vertices.length - 1 + (entity.closed ? 1 : 0);
+      const segmentIndex = Array.from(
+        { length: segmentCount },
+        (_, index) => index,
+      ).reduce((best, index) => {
+        const vertex = entity.vertices[index]!;
+        const next = entity.vertices[(index + 1) % entity.vertices.length]!;
+        const current = Math.hypot(
+          (vertex.x + next.x) / 2 - point.x,
+          (vertex.y + next.y) / 2 - point.y,
+        );
+        const bestStart = entity.vertices[best]!,
+          bestEnd = entity.vertices[(best + 1) % entity.vertices.length]!;
+        const previous = Math.hypot(
+          (bestStart.x + bestEnd.x) / 2 - point.x,
+          (bestStart.y + bestEnd.y) / 2 - point.y,
+        );
+        return current < previous ? index : best;
+      }, 0);
+      return {
+        entityId,
+        anchorType: 'midpoint',
+        segmentIndex,
+        fallbackPoint: { ...point },
+      };
+    }
+    return { entityId, anchorType: 'midpoint', fallbackPoint: { ...point } };
+  }
+  if (snap.type === 'quadrant')
+    return { entityId, anchorType: 'quadrant', fallbackPoint: { ...point } };
+  if (snap.type === 'endpoint' || snap.type === 'vertex') {
+    if (entity.type === 'line') {
+      const anchorType =
+        Math.hypot(entity.start.x - point.x, entity.start.y - point.y) <=
+        Math.hypot(entity.end.x - point.x, entity.end.y - point.y)
+          ? ('endpoint_start' as const)
+          : ('endpoint_end' as const);
+      return { entityId, anchorType, fallbackPoint: { ...point } };
+    }
+    if (entity.type === 'arc') {
+      const start = {
+        x: entity.center.x + Math.cos(entity.startAngle) * entity.radius,
+        y: entity.center.y + Math.sin(entity.startAngle) * entity.radius,
+      };
+      const anchorType =
+        Math.hypot(start.x - point.x, start.y - point.y) < 1e-6
+          ? ('endpoint_start' as const)
+          : ('endpoint_end' as const);
+      return { entityId, anchorType, fallbackPoint: { ...point } };
+    }
+    if (entity.type === 'rectangle') {
+      const corners = rectangleCorners(
+        entity.origin,
+        entity.width,
+        entity.height,
+        entity.rotation,
+      );
+      const cornerIndex = corners.reduce(
+        (best, corner, index) =>
+          Math.hypot(corner.x - point.x, corner.y - point.y) <
+          Math.hypot(corners[best]!.x - point.x, corners[best]!.y - point.y)
+            ? index
+            : best,
+        0,
+      );
+      return {
+        entityId,
+        anchorType: snap.type === 'vertex' ? 'vertex' : 'corner',
+        cornerIndex,
+        fallbackPoint: { ...point },
+      };
+    }
+    if (entity.type === 'polyline' && snap.type === 'vertex') {
+      const vertexIndex = entity.vertices.reduce(
+        (best, vertex, index) =>
+          Math.hypot(vertex.x - point.x, vertex.y - point.y) <
+          Math.hypot(
+            entity.vertices[best]!.x - point.x,
+            entity.vertices[best]!.y - point.y,
+          )
+            ? index
+            : best,
+        0,
+      );
+      return {
+        entityId,
+        anchorType: 'vertex',
+        vertexIndex,
+        fallbackPoint: { ...point },
+      };
+    }
+  }
+  return {
+    entityId: '',
+    anchorType: 'endpoint_start',
+    fallbackPoint: { ...point },
+  };
+}
+
+/**
+ * Builds a dimension entity for the currently active dimension tool.
+ * Pure function: no DOM, no UI dependencies.
+ */
+export function buildActiveDimension(input: {
+  activeTool: string;
+  dimensionPoints: Vector2[];
+  dimensionAnchors: DimensionAnchorRef[];
+  dimensionRadialTargetId?: string | null;
+  dimensionRadialMode?: 'radius' | 'diameter';
+  dimensionAngularLines?: string[];
+  layers: readonly LayerData[];
+  activeLayerId: string;
+  entities: readonly GeometryEntityData[];
+  place: Vector2;
+  id?: string;
+  distanceOverride?: number;
+}): DimensionEntityData | null {
+  const {
+    activeTool,
+    dimensionPoints,
+    dimensionAnchors,
+    dimensionRadialTargetId,
+    dimensionRadialMode = 'radius',
+    dimensionAngularLines = [],
+    layers,
+    activeLayerId,
+    entities,
+    place,
+    id = 'dim-preview',
+    distanceOverride,
+  } = input;
+  const layerId = dimensionLayerId(layers, activeLayerId);
+  if (
+    activeTool === 'dimensionLinear' &&
+    dimensionPoints.length === 2 &&
+    dimensionAnchors.length === 2
+  ) {
+    const first = dimensionPoints[0]!,
+      second = dimensionPoints[1]!;
+    const orientation = linearOrientationForPlacement(first, second, place);
+    return {
+      id,
+      type: 'dimension_linear',
+      layerId,
+      orientation,
+      anchor1: dimensionAnchors[0]!,
+      anchor2: dimensionAnchors[1]!,
+      offsetDistance:
+        distanceOverride ??
+        (orientation === 'horizontal' ? place.y - first.y : place.x - first.x),
+    };
+  }
+  if (
+    activeTool === 'dimensionAligned' &&
+    dimensionPoints.length === 2 &&
+    dimensionAnchors.length === 2
+  ) {
+    return {
+      id,
+      type: 'dimension_aligned',
+      layerId,
+      anchor1: dimensionAnchors[0]!,
+      anchor2: dimensionAnchors[1]!,
+      offsetDistance:
+        distanceOverride ??
+        alignedOffsetDistance(dimensionPoints[0]!, dimensionPoints[1]!, place),
+    };
+  }
+  if (activeTool === 'dimensionRadial' && dimensionRadialTargetId) {
+    const entity = entities.find(
+      (candidate) => candidate.id === dimensionRadialTargetId,
+    );
+    if (!entity || (entity.type !== 'circle' && entity.type !== 'arc'))
+      return null;
+    const dx = place.x - entity.center.x,
+      dy = place.y - entity.center.y;
+    return {
+      id,
+      type: 'dimension_radial',
+      layerId,
+      mode: dimensionRadialMode,
+      targetEntityId: entity.id,
+      leaderAngle: Math.atan2(dy, dx),
+      leaderLength:
+        distanceOverride ?? Math.max(0, Math.hypot(dx, dy) - entity.radius),
+    };
+  }
+  if (activeTool === 'dimensionAngular' && dimensionAngularLines.length === 2) {
+    const first = entities.find(
+      (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
+        entity.id === dimensionAngularLines[0] && entity.type === 'line',
+    );
+    const second = entities.find(
+      (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
+        entity.id === dimensionAngularLines[1] && entity.type === 'line',
+    );
+    if (!first || !second) return null;
+    const center = lineIntersection(
+      first.start,
+      first.end,
+      second.start,
+      second.end,
+    );
+    if (!center) return null;
+    return {
+      id,
+      type: 'dimension_angular',
+      layerId,
+      line1EntityId: first.id,
+      line2EntityId: second.id,
+      arcRadius: Math.max(
+        1,
+        distanceOverride ?? Math.hypot(place.x - center.x, place.y - center.y),
+      ),
+    };
+  }
+  return null;
 }

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   alignedOffsetDistance,
+  buildActiveDimension,
   dimensionHitAt,
   linearOrientationForPlacement,
+  makeDimensionAnchor,
   resolveAnchor,
   resolveDimension,
 } from './DimensionGeometry';
@@ -10,6 +12,7 @@ import type {
   GeometryEntityData,
   SnapCadDocument,
 } from '../storage/DocumentSchema';
+import type { SnapResult } from '../assistant/SnapTypes';
 
 const document: SnapCadDocument = {
   format: 'snapcad',
@@ -440,5 +443,278 @@ describe('associative dimensions', () => {
     );
     expect(aligned.segments[2]![0].x).toBeCloseTo(-2.4);
     expect(aligned.segments[2]![0].y).toBeCloseTo(1.8);
+  });
+});
+
+describe('makeDimensionAnchor', () => {
+  const entities: GeometryEntityData[] = [
+    {
+      id: 'line-1',
+      type: 'line',
+      layerId: 'layer-0',
+      start: { x: 0, y: 0 },
+      end: { x: 10, y: 0 },
+    },
+    {
+      id: 'rect-1',
+      type: 'rectangle',
+      layerId: 'layer-0',
+      origin: { x: 0, y: 0 },
+      width: 4,
+      height: 2,
+      rotation: 0,
+    },
+    {
+      id: 'poly-1',
+      type: 'polyline',
+      layerId: 'layer-0',
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ],
+      closed: false,
+    },
+  ];
+
+  it('returns fallback when snap is null', () => {
+    const result = makeDimensionAnchor({ x: 5, y: 5 }, null, entities);
+    expect(result).toEqual({
+      entityId: '',
+      anchorType: 'endpoint_start',
+      fallbackPoint: { x: 5, y: 5 },
+    });
+  });
+
+  it('returns fallback when snap has empty entityIds', () => {
+    const snap: SnapResult = {
+      type: 'endpoint',
+      point: { x: 0, y: 0 },
+      screenDistance: 0,
+      entityIds: [],
+    };
+    const result = makeDimensionAnchor({ x: 5, y: 5 }, snap, entities);
+    expect(result).toEqual({
+      entityId: '',
+      anchorType: 'endpoint_start',
+      fallbackPoint: { x: 5, y: 5 },
+    });
+  });
+
+  it('returns center anchor for center snap', () => {
+    const snap: SnapResult = {
+      type: 'center',
+      point: { x: 5, y: 5 },
+      screenDistance: 0,
+      entityIds: ['line-1'],
+    };
+    const result = makeDimensionAnchor({ x: 5, y: 5 }, snap, entities);
+    expect(result).toEqual({
+      entityId: 'line-1',
+      anchorType: 'center',
+      fallbackPoint: { x: 5, y: 5 },
+    });
+  });
+
+  it('computes midpoint segmentIndex for rectangle', () => {
+    // Rectangle corners: (0,0), (4,0), (4,2), (0,2)
+    // Edge midpoints: (2,0), (4,1), (2,2), (0,1)
+    // Point near (4,1) should select segment index 1
+    const snap: SnapResult = {
+      type: 'midpoint',
+      point: { x: 4, y: 1 },
+      screenDistance: 0,
+      entityIds: ['rect-1'],
+    };
+    const result = makeDimensionAnchor({ x: 4, y: 1 }, snap, entities);
+    expect(result).toEqual({
+      entityId: 'rect-1',
+      anchorType: 'midpoint',
+      segmentIndex: 1,
+      fallbackPoint: { x: 4, y: 1 },
+    });
+  });
+
+  it('computes midpoint segmentIndex for polyline', () => {
+    // Polyline vertices: (0,0), (10,0), (10,10)
+    // Segments: (0,0)-(10,0) mid=(5,0), (10,0)-(10,10) mid=(10,5)
+    // Point near (10,5) should select segment index 1
+    const snap: SnapResult = {
+      type: 'midpoint',
+      point: { x: 10, y: 5 },
+      screenDistance: 0,
+      entityIds: ['poly-1'],
+    };
+    const result = makeDimensionAnchor({ x: 10, y: 5 }, snap, entities);
+    expect(result).toEqual({
+      entityId: 'poly-1',
+      anchorType: 'midpoint',
+      segmentIndex: 1,
+      fallbackPoint: { x: 10, y: 5 },
+    });
+  });
+
+  it('returns endpoint_start for line endpoint snap near start', () => {
+    const snap: SnapResult = {
+      type: 'endpoint',
+      point: { x: 0, y: 0 },
+      screenDistance: 0,
+      entityIds: ['line-1'],
+    };
+    const result = makeDimensionAnchor({ x: 0, y: 0 }, snap, entities);
+    expect(result).toEqual({
+      entityId: 'line-1',
+      anchorType: 'endpoint_start',
+      fallbackPoint: { x: 0, y: 0 },
+    });
+  });
+
+  it('returns endpoint_end for line endpoint snap near end', () => {
+    const snap: SnapResult = {
+      type: 'endpoint',
+      point: { x: 10, y: 0 },
+      screenDistance: 0,
+      entityIds: ['line-1'],
+    };
+    const result = makeDimensionAnchor({ x: 10, y: 0 }, snap, entities);
+    expect(result).toEqual({
+      entityId: 'line-1',
+      anchorType: 'endpoint_end',
+      fallbackPoint: { x: 10, y: 0 },
+    });
+  });
+});
+
+describe('buildActiveDimension', () => {
+  const layers = [
+    {
+      id: 'layer-0',
+      name: 'Layer 0',
+      color: '#000000',
+      lineWidth: 1,
+      lineStyle: 'solid' as const,
+      visible: true,
+      locked: false,
+    },
+    {
+      id: 'layer-dimensions',
+      name: 'Dimensions',
+      color: '#7fa8c9',
+      lineWidth: 0.8,
+      lineStyle: 'solid' as const,
+      visible: true,
+      locked: false,
+    },
+  ];
+
+  const entities: GeometryEntityData[] = [
+    {
+      id: 'line-1',
+      type: 'line',
+      layerId: 'layer-0',
+      start: { x: 0, y: 0 },
+      end: { x: 10, y: 0 },
+    },
+  ];
+
+  it('builds linear dimension with 2 points and 2 anchors', () => {
+    const anchors = [
+      {
+        entityId: 'line-1',
+        anchorType: 'endpoint_start' as const,
+        fallbackPoint: { x: 0, y: 0 },
+      },
+      {
+        entityId: 'line-1',
+        anchorType: 'endpoint_end' as const,
+        fallbackPoint: { x: 10, y: 0 },
+      },
+    ];
+    const result = buildActiveDimension({
+      activeTool: 'dimensionLinear',
+      dimensionPoints: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      dimensionAnchors: anchors,
+      layers,
+      activeLayerId: 'layer-0',
+      entities,
+      place: { x: 5, y: 5 },
+      id: 'dim-1',
+    });
+    expect(result).toEqual({
+      id: 'dim-1',
+      type: 'dimension_linear',
+      layerId: 'layer-dimensions',
+      orientation: 'horizontal',
+      anchor1: anchors[0],
+      anchor2: anchors[1],
+      offsetDistance: 5,
+    });
+  });
+
+  it('builds linear dimension with distanceOverride', () => {
+    const anchors = [
+      {
+        entityId: 'line-1',
+        anchorType: 'endpoint_start' as const,
+        fallbackPoint: { x: 0, y: 0 },
+      },
+      {
+        entityId: 'line-1',
+        anchorType: 'endpoint_end' as const,
+        fallbackPoint: { x: 10, y: 0 },
+      },
+    ];
+    const result = buildActiveDimension({
+      activeTool: 'dimensionLinear',
+      dimensionPoints: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      dimensionAnchors: anchors,
+      layers,
+      activeLayerId: 'layer-0',
+      entities,
+      place: { x: 5, y: 5 },
+      id: 'dim-1',
+      distanceOverride: 3,
+    });
+    expect(result).toEqual({
+      id: 'dim-1',
+      type: 'dimension_linear',
+      layerId: 'layer-dimensions',
+      orientation: 'horizontal',
+      anchor1: anchors[0],
+      anchor2: anchors[1],
+      offsetDistance: 3,
+    });
+  });
+
+  it('returns null for linear dimension without 2 points', () => {
+    const result = buildActiveDimension({
+      activeTool: 'dimensionLinear',
+      dimensionPoints: [{ x: 0, y: 0 }],
+      dimensionAnchors: [],
+      layers,
+      activeLayerId: 'layer-0',
+      entities,
+      place: { x: 5, y: 5 },
+    });
+    expect(result).toBeNull();
+  });
+
+  it('returns null for unknown tool', () => {
+    const result = buildActiveDimension({
+      activeTool: 'unknownTool',
+      dimensionPoints: [],
+      dimensionAnchors: [],
+      layers,
+      activeLayerId: 'layer-0',
+      entities,
+      place: { x: 5, y: 5 },
+    });
+    expect(result).toBeNull();
   });
 });

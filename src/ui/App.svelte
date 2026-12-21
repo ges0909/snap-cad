@@ -13,6 +13,8 @@
     getHatchPattern,
     HATCH_PATTERNS,
   } from '../core/entities/hatch';
+  import { computeSelectedGroup } from '../core/entities/selection';
+  import { mergeImportedDocument } from '../core/storage/importMerge';
   import type { HatchEntityData } from '../core/storage/DocumentSchema';
   import type {
     SnapCadDocument,
@@ -49,6 +51,8 @@
     linearOrientationForPlacement,
     lineIntersection,
     resolveDimension,
+    buildActiveDimension,
+    makeDimensionAnchor,
   } from '../core/entities/DimensionGeometry';
   import {
     DrawingToolMachine,
@@ -100,6 +104,14 @@
   import LayerSidebar from './LayerSidebar.svelte';
   import StatusBar from './StatusBar.svelte';
   import ToolRail from './ToolRail.svelte';
+  import ContextMenu from './ContextMenu.svelte';
+  import HatchDialog from './HatchDialog.svelte';
+  import ShortcutsDialog from './ShortcutsDialog.svelte';
+  import EditObjectsDialog from './EditObjectsDialog.svelte';
+  import OperationDialog from './OperationDialog.svelte';
+  import SelectionMaskDialog from './SelectionMaskDialog.svelte';
+  import DimensionTextHud from './DimensionTextHud.svelte';
+  import ToolModesHud from './ToolModesHud.svelte';
   import './App.css';
 
   let { storage }: { storage: FileStorageProvider } = $props();
@@ -246,14 +258,14 @@
   }
   let fileMenuOpen = $state(false);
   let helpMenuOpen = $state(false);
-  let keyboardDialog: HTMLDialogElement;
-  let editDialog: HTMLDialogElement;
+  let keyboardOpen = $state(false);
+  let editOpen = $state(false);
   let editLayerId = $state('');
   let editColor = $state('#e2e8f0');
   let editLineWidth = $state(1);
   let editLineStyle = $state<LineStyle>('solid');
-  let operationDialog: HTMLDialogElement;
-  let hatchDialog: HTMLDialogElement;
+  let operationOpen = $state(false);
+  let hatchOpen = $state(false);
   let hatchPatternId = $state('lines-45');
   let hatchSpacing = $state(2);
   let hatchAngleDeg = $state(45);
@@ -292,12 +304,28 @@
     drawing.layers.find((layer) => layer.id === drawing.activeLayerId) ??
       drawing.layers[0]!,
   );
+  let entityMap = $derived(
+    new Map(drawing.entities.map((entity) => [entity.id, entity])),
+  );
+  let layerMap = $derived(
+    new Map(drawing.layers.map((layer) => [layer.id, layer])),
+  );
+  let dimensionMap = $derived(
+    new Map(drawing.dimensions.map((dimension) => [dimension.id, dimension])),
+  );
   let canUndo = $state(false);
   let canRedo = $state(false);
   let isDirty = $state(false);
   let undoStack: string[] = [];
   let redoStack: string[] = [];
   let savedContent = '';
+  const CONTEXT_MENU_HEIGHT_ENTITY = 560;
+  const CONTEXT_MENU_HEIGHT_SELECTION = 900;
+  const CONTEXT_MENU_HEIGHT_CANVAS = 450;
+  const DOUBLE_CLICK_MS = 350;
+  const DOUBLE_CLICK_DISTANCE_PX = 6;
+  const GRIP_HIT_RADIUS_PX = 8;
+  const WAKE_DEBOUNCE_MS = 301;
   const assistant = new SnapEngine();
   const snapTypes: SnapType[] = [
     'intersection',
@@ -322,7 +350,7 @@
   let additionalAnglesInput = $state(
     initialPreferences.additionalAngles ?? '45;-45',
   );
-  let selectionMaskDialog: HTMLDialogElement;
+  let selectionMaskOpen = $state(false);
   let maskTypes = $state<Record<string, boolean>>({
     line: true,
     polyline: true,
@@ -339,15 +367,30 @@
     canUndo = undoStack.length > 0;
     canRedo = redoStack.length > 0;
   }
-  function recordChange() {
-    undoStack.push(serializeDocument(drawing));
+  function recordChangeWithContent(content: string) {
+    undoStack.push(content);
     if (undoStack.length > 100) undoStack.shift();
     redoStack = [];
-    syncHistoryButtons();
     isDirty = true;
+    syncHistoryButtons();
   }
-  function replaceDrawing(next: SnapCadDocument, resetHistory = false) {
-    drawing = next;
+  function recordChange() {
+    recordChangeWithContent(serializeDocument(drawing));
+  }
+  function combinedBounds(
+    entities: import('../core/storage/DocumentSchema').GeometryEntityData[],
+  ) {
+    return entities.map(entityBounds).reduce(
+      (acc, b) => ({
+        minX: Math.min(acc.minX, b.minX),
+        minY: Math.min(acc.minY, b.minY),
+        maxX: Math.max(acc.maxX, b.maxX),
+        maxY: Math.max(acc.maxY, b.maxY),
+      }),
+      { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity },
+    );
+  }
+  function resetTransientInteractionState() {
     transformBasePoint = null;
     gripDrag = null;
     lastCreatedEntity = null;
@@ -370,8 +413,12 @@
     scene.setSelectionFilter(null);
     cachedSnapSource = null;
     toolMachine.cancel();
-    resetPointerInteraction?.();
     if (isTransformTool(activeTool)) activeTool = 'select';
+  }
+  function replaceDrawing(next: SnapCadDocument, resetHistory = false) {
+    drawing = next;
+    resetTransientInteractionState();
+    resetPointerInteraction?.();
     scene.clearSelection();
     scene.setDocument(drawing);
     overlay.clear();
@@ -388,29 +435,7 @@
     drawing = parseDocument(content);
     scene.setDocument(drawing);
     scene.clearSelection();
-    selectedEntityIds = [];
-    selectedGroup = false;
-    transformBasePoint = null;
-    gripDrag = null;
-    lastCreatedEntity = null;
-    chainEntityIds = [];
-    selectedPoints = [];
-    pointsDrag = null;
-    selectedDimensionIds = [];
-    operationActive = false;
-    dimensionPoints = [];
-    dimensionAnchors = [];
-    dimensionRadialTargetId = null;
-    dimensionAngularLines = [];
-    hudValues = {};
-    constructionGuidesSuppressed = false;
-    guideSuppressionPosition = null;
-    snapOverride = null;
-    selectionMaskActive = false;
-    scene.setSelectionFilter(null);
-    cachedSnapSource = null;
-    toolMachine.cancel();
-    if (isTransformTool(activeTool)) activeTool = 'select';
+    resetTransientInteractionState();
     overlay.clear();
     assistant.reset();
     isDirty = serializeDocument(drawing) !== savedContent;
@@ -629,12 +654,8 @@
     return (
       selectedEntityIds.length > 0 &&
       selectedEntityIds.every((id) => {
-        const entity = drawing.entities.find(
-          (candidate) => candidate.id === id,
-        );
-        const layer = drawing.layers.find(
-          (candidate) => candidate.id === entity?.layerId,
-        );
+        const entity = entityMap.get(id);
+        const layer = entity ? layerMap.get(entity.layerId) : undefined;
         return !!entity && !!layer?.visible && !layer.locked;
       })
     );
@@ -760,13 +781,13 @@
     scene.setSelectedIds(selectedEntityIds);
     syncSelectionFromScene();
     cachedSnapSource = null;
-    selectionMaskDialog?.close();
+    selectionMaskOpen = false;
   }
   function clearSelectionMask(): void {
     selectionMaskActive = false;
     scene.setSelectionFilter(null);
     cachedSnapSource = null;
-    selectionMaskDialog?.close();
+    selectionMaskOpen = false;
   }
   function openSelectionMaskDialog(): void {
     contextMenu = null;
@@ -780,7 +801,7 @@
     maskColors = Object.fromEntries(
       [...colors].map((color) => [color, maskColors[color] !== false]),
     );
-    selectionMaskDialog?.showModal();
+    selectionMaskOpen = true;
   }
 
   function syncSelectionFromScene() {
@@ -800,13 +821,7 @@
         (dimension.lineStyle ?? layer.lineStyle) !== 'hidden'
       );
     });
-    selectedGroup =
-      selectedEntityIds.length > 0 &&
-      selectedEntityIds.every(
-        (id) =>
-          drawing.entities.find((entity) => entity.id === id)?.groupId !==
-          undefined,
-      );
+    selectedGroup = computeSelectedGroup(drawing.entities, selectedEntityIds);
   }
 
   function selectAllEntities() {
@@ -878,13 +893,7 @@
       );
       scene.setDocument(drawing);
     }
-    selectedGroup =
-      selectedEntityIds.length > 0 &&
-      selectedEntityIds.every(
-        (id) =>
-          drawing.entities.find((entity) => entity.id === id)?.groupId !==
-          undefined,
-      );
+    selectedGroup = computeSelectedGroup(drawing.entities, selectedEntityIds);
     syncSelectionFromScene();
     clearTransformState();
   }
@@ -919,13 +928,7 @@
       );
       scene.setDocument(drawing);
     }
-    selectedGroup =
-      selectedEntityIds.length > 0 &&
-      selectedEntityIds.every(
-        (id) =>
-          drawing.entities.find((entity) => entity.id === id)?.groupId !==
-          undefined,
-      );
+    selectedGroup = computeSelectedGroup(drawing.entities, selectedEntityIds);
     syncSelectionFromScene();
     clearTransformState();
   }
@@ -1053,17 +1056,13 @@
 
   function selectionGrips() {
     if (activeTool !== 'select' || selectedEntityIds.length !== 1) return [];
-    const entity = drawing.entities.find(
-      (candidate) => candidate.id === selectedEntityIds[0],
-    );
+    const entity = entityMap.get(selectedEntityIds[0]);
     return entity ? entityGrips(entity) : [];
   }
 
   function selectedPointPositions() {
     return selectedPoints.flatMap((selected) => {
-      const entity = drawing.entities.find(
-        (candidate) => candidate.id === selected.entityId,
-      );
+      const entity = entityMap.get(selected.entityId);
       if (!entity) return [];
       const match = entityPoints(entity).find(
         (point) => point.index === selected.index,
@@ -1147,7 +1146,9 @@
       setStatusMessage(tr('statusMessage.invalidInput'));
       return;
     }
-    const dimension = buildActiveDimension(cursorPosition, createId(), value);
+    const dimension = buildActiveDimension(
+      dimensionBuildInput(cursorPosition, createId(), value),
+    );
     if (!dimension) return;
     recordChange();
     drawing.dimensions = [...drawing.dimensions, dimension];
@@ -1175,15 +1176,7 @@
 
   function pasteClipboard() {
     if (!clipboardEntities.length) return;
-    const bounds = clipboardEntities.map(entityBounds).reduce(
-      (acc, b) => ({
-        minX: Math.min(acc.minX, b.minX),
-        minY: Math.min(acc.minY, b.minY),
-        maxX: Math.max(acc.maxX, b.maxX),
-        maxY: Math.max(acc.maxY, b.maxY),
-      }),
-      { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity },
-    );
+    const bounds = combinedBounds(clipboardEntities);
     const { width, height } = scene.camera.viewportSize;
     const target = scene.camera.screenToWorld({ x: width / 2, y: height / 2 });
     const delta = {
@@ -1323,15 +1316,13 @@
       selectedDimensionIds = [];
       selectedPoints = [];
     }
-    selectedGroup =
-      selectedEntityIds.length > 0 &&
-      selectedEntityIds.every(
-        (id) =>
-          drawing.entities.find((entity) => entity.id === id)?.groupId !==
-          undefined,
-      );
+    selectedGroup = computeSelectedGroup(drawing.entities, selectedEntityIds);
     const bounds = sceneElement.parentElement!.getBoundingClientRect();
-    const menuHeight = hit ? 560 : selectedEntityIds.length > 0 ? 900 : 450;
+    const menuHeight = hit
+      ? CONTEXT_MENU_HEIGHT_ENTITY
+      : selectedEntityIds.length > 0
+        ? CONTEXT_MENU_HEIGHT_SELECTION
+        : CONTEXT_MENU_HEIGHT_CANVAS;
     contextMenu = {
       x: Math.max(4, Math.min(event.clientX - bounds.left, bounds.width - 220)),
       y: Math.max(
@@ -1344,7 +1335,7 @@
 
   function openKeyboardShortcuts() {
     helpMenuOpen = false;
-    keyboardDialog?.showModal();
+    keyboardOpen = true;
   }
 
   function openEditObjects() {
@@ -1359,7 +1350,7 @@
     editColor = entity.color ?? layer?.color ?? '#e2e8f0';
     editLineWidth = entity.lineWidth ?? layer?.lineWidth ?? 1;
     editLineStyle = entity.lineStyle ?? layer?.lineStyle ?? 'solid';
-    editDialog?.showModal();
+    editOpen = true;
   }
 
   function applyEditObjects() {
@@ -1435,11 +1426,11 @@
       setStatusMessage(tr('statusMessage.selectClosedBoundaries'));
       return;
     }
-    hatchDialog?.showModal();
+    hatchOpen = true;
   }
   function applyHatchDialog() {
     createHatch('pattern', hatchPatternId, hatchSpacing, hatchAngleDeg);
-    hatchDialog?.close();
+    hatchOpen = false;
   }
   function openOperationDialog(kind: OperationKind) {
     if (!canTransformSelection()) return;
@@ -1450,15 +1441,7 @@
       const ids = new Set(selectedEntityIds);
       const selected = drawing.entities.filter((entity) => ids.has(entity.id));
       if (selected.length) {
-        const bounds = selected.map(entityBounds).reduce(
-          (acc, b) => ({
-            minX: Math.min(acc.minX, b.minX),
-            minY: Math.min(acc.minY, b.minY),
-            maxX: Math.max(acc.maxX, b.maxX),
-            maxY: Math.max(acc.maxY, b.maxY),
-          }),
-          { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity },
-        );
+        const bounds = combinedBounds(selected);
         opCenterX = Number(
           ((bounds.minX + bounds.maxX) / 2).toFixed(drawing.precision),
         );
@@ -1473,19 +1456,19 @@
           (entity) => entity.type === 'line' || entity.type === 'polyline',
         )?.id ?? '';
     }
-    operationDialog?.showModal();
+    operationOpen = true;
   }
 
   function applyOperation() {
     operationError = false;
     if (!canTransformSelection()) {
-      operationDialog.close();
+      operationOpen = false;
       return;
     }
     const ids = new Set(selectedEntityIds);
     const selected = drawing.entities.filter((entity) => ids.has(entity.id));
     if (!selected.length) {
-      operationDialog.close();
+      operationOpen = false;
       return;
     }
     let copies: import('../core/storage/DocumentSchema').GeometryEntityData[] =
@@ -1583,7 +1566,7 @@
       }
     }
     if (!copies.length) {
-      operationDialog.close();
+      operationOpen = false;
       return;
     }
     recordChange();
@@ -1594,7 +1577,7 @@
     scene.setDocument(drawing);
     scene.setSelectedIds(selectedEntityIds);
     syncSelectionFromScene();
-    operationDialog.close();
+    operationOpen = false;
   }
 
   function setLanguage(next: Locale) {
@@ -1603,275 +1586,26 @@
     clearStatusMessage();
   }
 
-  function makeDimensionAnchor(
-    point: { x: number; y: number },
-    snap: import('../core/assistant/SnapTypes').SnapResult | null,
+  function dimensionBuildInput(
+    place: import('../core/math/Vector2').Vector2,
+    id?: string,
+    distanceOverride?: number,
   ) {
-    const entityId = snap?.entityIds?.[0];
-    const entity = drawing.entities.find(
-      (candidate) => candidate.id === entityId,
-    );
-    if (!entityId || !entity || !snap)
-      return {
-        entityId: '',
-        anchorType: 'endpoint_start' as const,
-        fallbackPoint: { ...point },
-      };
-    if (snap.type === 'center')
-      return {
-        entityId,
-        anchorType: 'center' as const,
-        fallbackPoint: { ...point },
-      };
-    if (snap.type === 'midpoint') {
-      if (entity.type === 'rectangle') {
-        const corners = rectangleCorners(
-          entity.origin,
-          entity.width,
-          entity.height,
-          entity.rotation,
-        );
-        const segmentIndex = corners.reduce((best, corner, index) => {
-          const next = corners[(index + 1) % corners.length]!;
-          const current = Math.hypot(
-            (corner.x + next.x) / 2 - point.x,
-            (corner.y + next.y) / 2 - point.y,
-          );
-          const bestStart = corners[best]!,
-            bestEnd = corners[(best + 1) % corners.length]!;
-          const previous = Math.hypot(
-            (bestStart.x + bestEnd.x) / 2 - point.x,
-            (bestStart.y + bestEnd.y) / 2 - point.y,
-          );
-          return current < previous ? index : best;
-        }, 0);
-        return {
-          entityId,
-          anchorType: 'midpoint' as const,
-          segmentIndex,
-          fallbackPoint: { ...point },
-        };
-      }
-      if (entity.type === 'polyline' && entity.vertices.length > 1) {
-        const segmentCount =
-          entity.vertices.length - 1 + (entity.closed ? 1 : 0);
-        const segmentIndex = Array.from(
-          { length: segmentCount },
-          (_, index) => index,
-        ).reduce((best, index) => {
-          const vertex = entity.vertices[index]!;
-          const next = entity.vertices[(index + 1) % entity.vertices.length]!;
-          const current = Math.hypot(
-            (vertex.x + next.x) / 2 - point.x,
-            (vertex.y + next.y) / 2 - point.y,
-          );
-          const bestStart = entity.vertices[best]!,
-            bestEnd = entity.vertices[(best + 1) % entity.vertices.length]!;
-          const previous = Math.hypot(
-            (bestStart.x + bestEnd.x) / 2 - point.x,
-            (bestStart.y + bestEnd.y) / 2 - point.y,
-          );
-          return current < previous ? index : best;
-        }, 0);
-        return {
-          entityId,
-          anchorType: 'midpoint' as const,
-          segmentIndex,
-          fallbackPoint: { ...point },
-        };
-      }
-      return {
-        entityId,
-        anchorType: 'midpoint' as const,
-        fallbackPoint: { ...point },
-      };
-    }
-    if (snap.type === 'quadrant')
-      return {
-        entityId,
-        anchorType: 'quadrant' as const,
-        fallbackPoint: { ...point },
-      };
-    if (snap.type === 'endpoint' || snap.type === 'vertex') {
-      if (entity.type === 'line') {
-        const anchorType =
-          Math.hypot(entity.start.x - point.x, entity.start.y - point.y) <=
-          Math.hypot(entity.end.x - point.x, entity.end.y - point.y)
-            ? ('endpoint_start' as const)
-            : ('endpoint_end' as const);
-        return { entityId, anchorType, fallbackPoint: { ...point } };
-      }
-      if (entity.type === 'arc') {
-        const start = {
-          x: entity.center.x + Math.cos(entity.startAngle) * entity.radius,
-          y: entity.center.y + Math.sin(entity.startAngle) * entity.radius,
-        };
-        const anchorType =
-          Math.hypot(start.x - point.x, start.y - point.y) < 1e-6
-            ? ('endpoint_start' as const)
-            : ('endpoint_end' as const);
-        return { entityId, anchorType, fallbackPoint: { ...point } };
-      }
-      if (entity.type === 'rectangle') {
-        const corners = rectangleCorners(
-          entity.origin,
-          entity.width,
-          entity.height,
-          entity.rotation,
-        );
-        const cornerIndex = corners.reduce(
-          (best, corner, index) =>
-            Math.hypot(corner.x - point.x, corner.y - point.y) <
-            Math.hypot(corners[best]!.x - point.x, corners[best]!.y - point.y)
-              ? index
-              : best,
-          0,
-        );
-        return {
-          entityId,
-          anchorType:
-            snap.type === 'vertex' ? ('vertex' as const) : ('corner' as const),
-          cornerIndex,
-          fallbackPoint: { ...point },
-        };
-      }
-      if (entity.type === 'polyline' && snap.type === 'vertex') {
-        const vertexIndex = entity.vertices.reduce(
-          (best, vertex, index) =>
-            Math.hypot(vertex.x - point.x, vertex.y - point.y) <
-            Math.hypot(
-              entity.vertices[best]!.x - point.x,
-              entity.vertices[best]!.y - point.y,
-            )
-              ? index
-              : best,
-          0,
-        );
-        return {
-          entityId,
-          anchorType: 'vertex' as const,
-          vertexIndex,
-          fallbackPoint: { ...point },
-        };
-      }
-    }
     return {
-      entityId: '',
-      anchorType: 'endpoint_start' as const,
-      fallbackPoint: { ...point },
+      activeTool,
+      dimensionPoints,
+      dimensionAnchors,
+      dimensionRadialTargetId,
+      dimensionRadialMode,
+      dimensionAngularLines,
+      layers: drawing.layers,
+      activeLayerId: drawing.activeLayerId,
+      entities: drawing.entities,
+      place,
+      id,
+      distanceOverride,
     };
   }
-
-  function buildActiveDimension(
-    place: import('../core/math/Vector2').Vector2,
-    id = 'dim-preview',
-    distanceOverride?: number,
-  ): import('../core/storage/DocumentSchema').DimensionEntityData | null {
-    if (
-      activeTool === 'dimensionLinear' &&
-      dimensionPoints.length === 2 &&
-      dimensionAnchors.length === 2
-    ) {
-      const first = dimensionPoints[0]!,
-        second = dimensionPoints[1]!;
-      const orientation = linearOrientationForPlacement(first, second, place);
-      return {
-        id,
-        type: 'dimension_linear',
-        layerId: dimensionLayerId(drawing.layers, drawing.activeLayerId),
-        orientation,
-        anchor1: dimensionAnchors[0]!,
-        anchor2: dimensionAnchors[1]!,
-        offsetDistance:
-          distanceOverride ??
-          (orientation === 'horizontal'
-            ? place.y - first.y
-            : place.x - first.x),
-      };
-    }
-    if (
-      activeTool === 'dimensionAligned' &&
-      dimensionPoints.length === 2 &&
-      dimensionAnchors.length === 2
-    ) {
-      return {
-        id,
-        type: 'dimension_aligned',
-        layerId: dimensionLayerId(drawing.layers, drawing.activeLayerId),
-        anchor1: dimensionAnchors[0]!,
-        anchor2: dimensionAnchors[1]!,
-        offsetDistance:
-          distanceOverride ??
-          alignedOffsetDistance(
-            dimensionPoints[0]!,
-            dimensionPoints[1]!,
-            place,
-          ),
-      };
-    }
-    if (activeTool === 'dimensionRadial' && dimensionRadialTargetId) {
-      const entity = drawing.entities.find(
-        (candidate) => candidate.id === dimensionRadialTargetId,
-      );
-      if (!entity || (entity.type !== 'circle' && entity.type !== 'arc'))
-        return null;
-      const dx = place.x - entity.center.x,
-        dy = place.y - entity.center.y;
-      return {
-        id,
-        type: 'dimension_radial',
-        layerId: dimensionLayerId(drawing.layers, drawing.activeLayerId),
-        mode: dimensionRadialMode,
-        targetEntityId: entity.id,
-        leaderAngle: Math.atan2(dy, dx),
-        leaderLength:
-          distanceOverride ?? Math.max(0, Math.hypot(dx, dy) - entity.radius),
-      };
-    }
-    if (
-      activeTool === 'dimensionAngular' &&
-      dimensionAngularLines.length === 2
-    ) {
-      const first = drawing.entities.find(
-        (
-          entity,
-        ): entity is Extract<
-          import('../core/storage/DocumentSchema').GeometryEntityData,
-          { type: 'line' }
-        > => entity.id === dimensionAngularLines[0] && entity.type === 'line',
-      );
-      const second = drawing.entities.find(
-        (
-          entity,
-        ): entity is Extract<
-          import('../core/storage/DocumentSchema').GeometryEntityData,
-          { type: 'line' }
-        > => entity.id === dimensionAngularLines[1] && entity.type === 'line',
-      );
-      if (!first || !second) return null;
-      const center = lineIntersection(
-        first.start,
-        first.end,
-        second.start,
-        second.end,
-      );
-      if (!center) return null;
-      return {
-        id,
-        type: 'dimension_angular',
-        layerId: dimensionLayerId(drawing.layers, drawing.activeLayerId),
-        line1EntityId: first.id,
-        line2EntityId: second.id,
-        arcRadius: Math.max(
-          1,
-          distanceOverride ??
-            Math.hypot(place.x - center.x, place.y - center.y),
-        ),
-      };
-    }
-    return null;
-  }
-
   function dimensionHintKey(): TranslationKey {
     if (activeTool === 'dimensionRadial')
       return dimensionRadialTargetId
@@ -2194,70 +1928,11 @@
       ]);
       if (!result) return;
       const imported = importDxf(result.content);
-      const layerMap = new Map<string, string>();
-      const entityMap = new Map<string, string>();
       recordChange();
-      for (const layer of imported.layers) {
-        const newId = createId();
-        layerMap.set(layer.id, newId);
-        drawing.layers = [...drawing.layers, { ...layer, id: newId }];
-      }
-      const importedEntities = imported.entities.map((entity) => {
-        const newId = createId();
-        entityMap.set(entity.id, newId);
-        return {
-          ...entity,
-          id: newId,
-          layerId: layerMap.get(entity.layerId) ?? drawing.activeLayerId,
-        };
-      });
-      drawing.entities = [...drawing.entities, ...importedEntities];
-      const importedDimensions = imported.dimensions.map((dimension) => {
-        const layerId =
-          layerMap.get(dimension.layerId) ?? drawing.activeLayerId;
-        if (
-          dimension.type === 'dimension_linear' ||
-          dimension.type === 'dimension_aligned'
-        ) {
-          return {
-            ...dimension,
-            id: createId(),
-            layerId,
-            anchor1: {
-              ...dimension.anchor1,
-              entityId:
-                entityMap.get(dimension.anchor1.entityId) ??
-                dimension.anchor1.entityId,
-            },
-            anchor2: {
-              ...dimension.anchor2,
-              entityId:
-                entityMap.get(dimension.anchor2.entityId) ??
-                dimension.anchor2.entityId,
-            },
-          };
-        }
-        if (dimension.type === 'dimension_radial') {
-          return {
-            ...dimension,
-            id: createId(),
-            layerId,
-            targetEntityId:
-              entityMap.get(dimension.targetEntityId) ??
-              dimension.targetEntityId,
-          };
-        }
-        return {
-          ...dimension,
-          id: createId(),
-          layerId,
-          line1EntityId:
-            entityMap.get(dimension.line1EntityId) ?? dimension.line1EntityId,
-          line2EntityId:
-            entityMap.get(dimension.line2EntityId) ?? dimension.line2EntityId,
-        };
-      });
-      drawing.dimensions = [...drawing.dimensions, ...importedDimensions];
+      const merged = mergeImportedDocument(drawing, imported, createId);
+      drawing.layers = [...drawing.layers, ...merged.layers];
+      drawing.entities = [...drawing.entities, ...merged.entities];
+      drawing.dimensions = [...drawing.dimensions, ...merged.dimensions];
       scene.setDocument(drawing);
       scene.fitToContent();
       assistant.reset();
@@ -2529,6 +2204,8 @@
     };
 
     const updateAssistant = (event: PointerEvent, scheduleWake = true) => {
+      const baseAngles = parsedBaseAngles();
+      const additionalAngles = parsedAdditionalAngles();
       lastPointerEvent = event;
       if (wakeTimer) {
         clearTimeout(wakeTimer);
@@ -2603,8 +2280,8 @@
               gridSpacing,
               percentPoint: percentPoint / 100,
               lockedConstraint,
-              baseAngles: parsedBaseAngles(),
-              additionalAnchorAngles: parsedAdditionalAngles(),
+              baseAngles,
+              additionalAnchorAngles: additionalAngles,
             },
           )
         : null;
@@ -2616,16 +2293,14 @@
           ? toolMachine.preview(drawing.activeLayerId)
           : null;
       const activeDimension = isDimensionTool(activeTool)
-        ? buildActiveDimension(cursorPosition)
+        ? buildActiveDimension(dimensionBuildInput(cursorPosition))
         : null;
       const dimensionPreview = activeDimension
         ? resolveDimension(activeDimension, drawing)
         : null;
       const selectedDimension =
         selectedDimensionIds.length === 1
-          ? drawing.dimensions.find(
-              (dimension) => dimension.id === selectedDimensionIds[0],
-            )
+          ? dimensionMap.get(selectedDimensionIds[0])
           : undefined;
       const selectedDimensionGeometry = selectedDimension
         ? resolveDimension(selectedDimension, drawing)
@@ -2644,8 +2319,8 @@
         linesVisible
           ? assistant.getConstructionLines(
               activeAnchor,
-              parsedBaseAngles(),
-              parsedAdditionalAngles(),
+              baseAngles,
+              additionalAngles,
             )
           : [],
         currentSnap,
@@ -2662,7 +2337,7 @@
         wakeTimer = setTimeout(() => {
           wakeTimer = undefined;
           updateAssistant(event, false);
-        }, 301);
+        }, WAKE_DEBOUNCE_MS);
       }
     };
 
@@ -2686,11 +2361,11 @@
         const now = performance.now();
         const isDoubleClick =
           lastPointerDown !== null &&
-          now - lastPointerDown.time < 350 &&
+          now - lastPointerDown.time < DOUBLE_CLICK_MS &&
           Math.hypot(
             event.clientX - lastPointerDown.x,
             event.clientY - lastPointerDown.y,
-          ) < 6;
+          ) < DOUBLE_CLICK_DISTANCE_PX;
         lastPointerDown = { time: now, x: event.clientX, y: event.clientY };
         if (
           isDoubleClick &&
@@ -2768,13 +2443,10 @@
         if (activeTool === 'move' && event.shiftKey && !transformBasePoint) {
           scene.selectAt(cursor, true);
           selectedEntityIds = scene.getSelectedIds();
-          selectedGroup =
-            selectedEntityIds.length > 0 &&
-            selectedEntityIds.every(
-              (id) =>
-                drawing.entities.find((entity) => entity.id === id)?.groupId !==
-                undefined,
-            );
+          selectedGroup = computeSelectedGroup(
+            drawing.entities,
+            selectedEntityIds,
+          );
           activePointer = null;
           return;
         }
@@ -2792,7 +2464,10 @@
       ) {
         const hit = selectedPointPositions().findIndex((position) => {
           const screen = scene.camera.worldToScreen(position);
-          return Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <= 8;
+          return (
+            Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <=
+            GRIP_HIT_RADIUS_PX
+          );
         });
         if (hit >= 0) {
           const byEntity = new Map<
@@ -2831,7 +2506,10 @@
         const grips = selectionGrips();
         const gripIndex = grips.findIndex((grip) => {
           const screen = scene.camera.worldToScreen(grip);
-          return Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <= 8;
+          return (
+            Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <=
+            GRIP_HIT_RADIUS_PX
+          );
         });
         if (gripIndex >= 0) {
           const entity = drawing.entities.find(
@@ -3128,20 +2806,12 @@
         }
         if (gripDrag) {
           if (serializeDocument(drawing) !== gripDrag.originalContent) {
-            undoStack.push(gripDrag.originalContent);
-            if (undoStack.length > 100) undoStack.shift();
-            redoStack = [];
-            isDirty = true;
-            syncHistoryButtons();
+            recordChangeWithContent(gripDrag.originalContent);
           }
           gripDrag = null;
         } else if (pointsDrag) {
           if (serializeDocument(drawing) !== pointsDrag.originalContent) {
-            undoStack.push(pointsDrag.originalContent);
-            if (undoStack.length > 100) undoStack.shift();
-            redoStack = [];
-            isDirty = true;
-            syncHistoryButtons();
+            recordChangeWithContent(pointsDrag.originalContent);
           }
           pointsDrag = null;
         } else if (selectDragMoving && transformBasePoint) {
@@ -3217,13 +2887,10 @@
               moved && pointerStartScreen
                 ? pointsInRectangle(pointerStartScreen, screen, additive)
                 : [];
-            selectedGroup =
-              selectedEntityIds.length > 0 &&
-              selectedEntityIds.every(
-                (id) =>
-                  drawing.entities.find((entity) => entity.id === id)
-                    ?.groupId !== undefined,
-              );
+            selectedGroup = computeSelectedGroup(
+              drawing.entities,
+              selectedEntityIds,
+            );
           }
         } else if (!moved && activeTool === 'trim') {
           const hit = scene.selectAt(screen);
@@ -3291,7 +2958,9 @@
             activeTool === 'dimensionAligned')
         ) {
           if (dimensionPoints.length === 2) {
-            const dimension = buildActiveDimension(world, createId());
+            const dimension = buildActiveDimension(
+              dimensionBuildInput(world, createId()),
+            );
             if (dimension) {
               recordChange();
               drawing.dimensions = [...drawing.dimensions, dimension];
@@ -3303,14 +2972,16 @@
             dimensionPoints = [...dimensionPoints, world];
             dimensionAnchors = [
               ...dimensionAnchors,
-              makeDimensionAnchor(world, currentSnap),
+              makeDimensionAnchor(world, currentSnap, drawing.entities),
             ];
           }
           constructionGuidesSuppressed = true;
           guideSuppressionPosition = { x: event.clientX, y: event.clientY };
         } else if (!moved && activeTool === 'dimensionRadial') {
           if (dimensionRadialTargetId) {
-            const dimension = buildActiveDimension(world, createId());
+            const dimension = buildActiveDimension(
+              dimensionBuildInput(world, createId()),
+            );
             if (dimension) {
               recordChange();
               drawing.dimensions = [...drawing.dimensions, dimension];
@@ -3324,7 +2995,9 @@
           }
         } else if (!moved && activeTool === 'dimensionAngular') {
           if (dimensionAngularLines.length === 2) {
-            const dimension = buildActiveDimension(world, createId());
+            const dimension = buildActiveDimension(
+              dimensionBuildInput(world, createId()),
+            );
             if (dimension) {
               recordChange();
               drawing.dimensions = [...drawing.dimensions, dimension];
@@ -3399,48 +3072,22 @@
     };
     const keyDown = (event: KeyboardEvent) => {
       globalThis.document.documentElement.classList.add('kb-focus');
-      if (settingsOpen) {
+      const dialogGates: [boolean, () => void, (() => void)?][] = [
+        [settingsOpen, () => (settingsOpen = false)],
+        [keyboardOpen, () => (keyboardOpen = false)],
+        [editOpen, () => (editOpen = false)],
+        [hatchOpen, () => (hatchOpen = false)],
+        [operationOpen, () => (operationOpen = false), applyOperation],
+        [selectionMaskOpen, () => (selectionMaskOpen = false)],
+      ];
+      for (const [isOpen, close, onEnter] of dialogGates) {
+        if (!isOpen) continue;
         if (event.key === 'Escape') {
           event.preventDefault();
-          settingsOpen = false;
-        }
-        return;
-      }
-      if (keyboardDialog?.open) {
-        if (event.key === 'Escape') {
+          close();
+        } else if (event.key === 'Enter' && onEnter) {
           event.preventDefault();
-          keyboardDialog.close();
-        }
-        return;
-      }
-      if (editDialog?.open) {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          editDialog.close();
-        }
-        return;
-      }
-      if (hatchDialog?.open) {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          hatchDialog.close();
-        }
-        return;
-      }
-      if (operationDialog?.open) {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          operationDialog.close();
-        } else if (event.key === 'Enter') {
-          event.preventDefault();
-          applyOperation();
-        }
-        return;
-      }
-      if (selectionMaskDialog?.open) {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          selectionMaskDialog.close();
+          onEnter();
         }
         return;
       }
@@ -3993,6 +3640,65 @@
   let statusInputItems = $derived(
     statusFields.map((field) => ({ field, value: statusFieldValue(field) })),
   );
+
+  const contextMenuActions = {
+    chooseTool: (tool: ActiveTool) => {
+      chooseTool(tool);
+      contextMenu = null;
+    },
+    construction: () => {
+      createConstructionAtCursor();
+      contextMenu = null;
+    },
+    deleteConstructions: () => {
+      deleteConstructions();
+      contextMenu = null;
+    },
+    selectionMask: () => openSelectionMaskDialog(),
+    group: () => {
+      groupSelected();
+      contextMenu = null;
+    },
+    ungroup: () => {
+      ungroupSelected();
+      contextMenu = null;
+    },
+    delete: () => {
+      deleteSelected();
+      contextMenu = null;
+    },
+    toFront: () => {
+      bringSelectionToFront();
+      contextMenu = null;
+    },
+    toBack: () => {
+      sendSelectionToBack();
+      contextMenu = null;
+    },
+    fill: () => {
+      createHatch('solid');
+      contextMenu = null;
+    },
+    hatch: () => {
+      openHatchDialog();
+      contextMenu = null;
+    },
+    operation: (kind: OperationKind) => openOperationDialog(kind),
+  };
+  let contextHasConstructions = $derived(
+    drawing.entities.some((entity) => entity.layerId === CONSTRUCTION_LAYER_ID),
+  );
+  let contextCanUngroup = $derived(
+    selectedEntityIds.some(
+      (id) =>
+        drawing.entities.find((entity) => entity.id === id)?.groupId !==
+        undefined,
+    ),
+  );
+  let contextHasBoundaries = $derived(closedBoundaryIds().length > 0);
+  let maskColorOptions = $derived([
+    ...new Set(drawing.entities.map((entity) => effectiveEntityColor(entity))),
+  ]);
 </script>
 
 <svelte:head>
@@ -4047,350 +3753,16 @@
       <div class="canvas-message" role="status">{contextMessage()}</div>
     {/if}
     {#if contextMenu}
-      <div
-        class="canvas-context-menu"
-        role="menu"
-        tabindex="-1"
-        style={`left:${contextMenu.x}px;top:${contextMenu.y}px`}
-        onpointerdown={(event) => event.stopPropagation()}
-      >
-        {#if contextMenu.target === 'canvas'}
-          <button
-            role="menuitem"
-            onclick={() => {
-              chooseTool('select');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="select" /><span>{tr('tools.select')}</span>
-          </button>
-          <span class="context-menu-divider"></span>
-          <button
-            role="menuitem"
-            onclick={() => {
-              chooseTool('line');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="line" /><span>{tr('tools.line')}</span>
-          </button>
-          <button
-            role="menuitem"
-            onclick={() => {
-              chooseTool('polyline');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="polyline" /><span>{tr('tools.polyline')}</span>
-          </button>
-          <button
-            role="menuitem"
-            onclick={() => {
-              chooseTool('rectangle');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="rectangle" /><span>{tr('tools.rectangle')}</span>
-          </button>
-          <button
-            role="menuitem"
-            onclick={() => {
-              chooseTool('circle');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="circle" /><span>{tr('tools.circle')}</span>
-          </button>
-          <button
-            role="menuitem"
-            onclick={() => {
-              chooseTool('arc');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="arc" /><span>{tr('tools.arc')}</span>
-          </button>
-          <button
-            role="menuitem"
-            onclick={() => {
-              chooseTool('dimensionLinear');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="dimension" /><span>
-              {tr('tools.dimensionLinear')}
-            </span>
-          </button>
-          <button
-            role="menuitem"
-            onclick={() => {
-              chooseTool('dimensionAligned');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="dimension" /><span>
-              {tr('tools.dimensionAligned')}
-            </span>
-          </button>
-          <button
-            role="menuitem"
-            onclick={() => {
-              chooseTool('dimensionRadial');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="dimension" /><span>
-              {tr('tools.dimensionRadial')}
-            </span>
-          </button>
-          <button
-            role="menuitem"
-            onclick={() => {
-              chooseTool('dimensionAngular');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="dimension" /><span>
-              {tr('tools.dimensionAngular')}
-            </span>
-          </button>
-          <button
-            role="menuitem"
-            onclick={() => {
-              chooseTool('trim');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="trim" /><span>{tr('tools.trim')}</span>
-          </button>
-          <span class="context-menu-divider"></span>
-          <button
-            role="menuitem"
-            onclick={() => {
-              createConstructionAtCursor();
-              contextMenu = null;
-            }}
-          >
-            <span>{tr('shortcuts.construction')}</span><kbd>Ctrl+K</kbd>
-          </button>
-          <button
-            role="menuitem"
-            disabled={!drawing.entities.some(
-              (entity) => entity.layerId === CONSTRUCTION_LAYER_ID,
-            )}
-            onclick={() => {
-              deleteConstructions();
-              contextMenu = null;
-            }}
-          >
-            <span>{tr('shortcuts.deleteConstructions')}</span>
-          </button>
-          <button role="menuitem" onclick={openSelectionMaskDialog}>
-            <span>{tr('shortcuts.selectionMask')}</span>
-          </button>
-          {#if selectedEntityIds.length > 0}<span class="context-menu-divider"
-            ></span>{/if}
-        {:else}
-          <button
-            role="menuitem"
-            onclick={() => {
-              chooseTool('select');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="select" /><span>{tr('tools.select')}</span>
-          </button>
-          <span class="context-menu-divider"></span>
-          <button
-            role="menuitem"
-            onclick={() => {
-              createConstructionAtCursor();
-              contextMenu = null;
-            }}
-          >
-            <span>{tr('shortcuts.construction')}</span><kbd>Ctrl+K</kbd>
-          </button>
-          <button
-            role="menuitem"
-            disabled={!drawing.entities.some(
-              (entity) => entity.layerId === CONSTRUCTION_LAYER_ID,
-            )}
-            onclick={() => {
-              deleteConstructions();
-              contextMenu = null;
-            }}
-          >
-            <span>{tr('shortcuts.deleteConstructions')}</span>
-          </button>
-          <button role="menuitem" onclick={openSelectionMaskDialog}>
-            <span>{tr('shortcuts.selectionMask')}</span>
-          </button>
-          <span class="context-menu-divider"></span>
-        {/if}
-        {#if selectedEntityIds.length > 0}
-          <button
-            role="menuitem"
-            disabled={!canTransformSelection()}
-            onclick={() => {
-              chooseTool('move');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="move" /><span>{tr('tools.move')}</span>
-          </button>
-          <button
-            role="menuitem"
-            disabled={!canTransformSelection()}
-            onclick={() => {
-              chooseTool('copy');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="copy" /><span>{tr('tools.copy')}</span>
-          </button>
-          <button
-            role="menuitem"
-            disabled={!canTransformSelection()}
-            onclick={() => {
-              chooseTool('rotate');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="rotate" /><span>{tr('tools.rotate')}</span>
-          </button>
-          <button
-            role="menuitem"
-            disabled={!canTransformSelection()}
-            onclick={() => {
-              chooseTool('mirror');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="mirror" /><span>{tr('tools.mirror')}</span>
-          </button>
-          <button
-            role="menuitem"
-            disabled={!canTransformSelection()}
-            onclick={() => {
-              chooseTool('scale');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="scale" /><span>{tr('tools.scale')}</span>
-          </button>
-          <span class="context-menu-divider"></span>
-          <button
-            role="menuitem"
-            disabled={selectedEntityIds.length < 2}
-            onclick={() => {
-              groupSelected();
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="group" /><span>{tr('menu.group')}</span>
-          </button>
-          <button
-            role="menuitem"
-            disabled={!selectedEntityIds.some(
-              (id) =>
-                drawing.entities.find((entity) => entity.id === id)?.groupId !==
-                undefined,
-            )}
-            onclick={() => {
-              ungroupSelected();
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="group" /><span>{tr('menu.ungroup')}</span>
-          </button>
-          <button
-            role="menuitem"
-            onclick={() => {
-              deleteSelected();
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="delete" /><span>{tr('menu.deleteSelection')}</span>
-          </button>
-          <button
-            role="menuitem"
-            onclick={() => {
-              bringSelectionToFront();
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="bringToFront" /><span>
-              {tr('menu.bringToFront')}
-            </span>
-          </button>
-          <button
-            role="menuitem"
-            onclick={() => {
-              sendSelectionToBack();
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="sendToBack" /><span>{tr('menu.sendToBack')}</span>
-          </button>
-          <button
-            role="menuitem"
-            disabled={closedBoundaryIds().length === 0}
-            onclick={() => {
-              createHatch('solid');
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="fill" /><span>{tr('menu.fill')}</span><kbd>
-              Ctrl+B
-            </kbd>
-          </button>
-          <button
-            role="menuitem"
-            disabled={closedBoundaryIds().length === 0}
-            onclick={() => {
-              openHatchDialog();
-              contextMenu = null;
-            }}
-          >
-            <ToolIcon name="hatch" /><span>{tr('menu.hatch')}</span><kbd>
-              Ctrl+H
-            </kbd>
-          </button>
-          <span class="context-menu-divider"></span>
-          <button
-            role="menuitem"
-            disabled={!canTransformSelection()}
-            onclick={() => openOperationDialog('linear')}
-          >
-            <ToolIcon name="duplicateLinear" /><span>
-              {tr('tools.duplicateLinear')}
-            </span>
-          </button>
-          <button
-            role="menuitem"
-            disabled={!canTransformSelection()}
-            onclick={() => openOperationDialog('polar')}
-          >
-            <ToolIcon name="duplicatePolar" /><span>
-              {tr('tools.duplicatePolar')}
-            </span>
-          </button>
-          <button
-            role="menuitem"
-            disabled={!canTransformSelection()}
-            onclick={() => openOperationDialog('offset')}
-          >
-            <ToolIcon name="offset" /><span>{tr('tools.offset')}</span>
-          </button>
-          <button
-            role="menuitem"
-            disabled={!canTransformSelection()}
-            onclick={() => openOperationDialog('path')}
-          >
-            <ToolIcon name="copyPath" /><span>{tr('tools.copyPath')}</span>
-          </button>
-        {/if}
-      </div>
+      <ContextMenu
+        menu={contextMenu}
+        language={locale}
+        selectedEntityCount={selectedEntityIds.length}
+        canTransform={canTransformSelection()}
+        hasConstructions={contextHasConstructions}
+        canUngroup={contextCanUngroup}
+        hasClosedBoundaries={contextHasBoundaries}
+        actions={contextMenuActions}
+      />
     {/if}
     <div class="view-controls">
       <button
@@ -4413,139 +3785,25 @@
       </button>
     </div>
     {#if activeTool === 'select' && selectedDimensionIds.length === 1}
-      <div class="context-hud" role="group" aria-label={tr('canvas.dimension')}>
-        <label class="hud-field">
-          <span>{tr('hud.text')}</span><input
-            type="text"
-            autocomplete="off"
-            bind:value={dimensionTextDraft}
-            aria-label={tr('hud.text')}
-            onkeydown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                event.stopPropagation();
-                applyDimensionText();
-              }
-            }}
-          />
-        </label>
-        <label class="hud-field">
-          <span>{tr('hud.toleranceUpper')}</span><input
-            type="text"
-            inputmode="decimal"
-            autocomplete="off"
-            bind:value={dimTolUpperDraft}
-            aria-label={tr('hud.toleranceUpper')}
-            onkeydown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                event.stopPropagation();
-                applyDimensionText();
-              }
-            }}
-          />
-        </label>
-        <label class="hud-field">
-          <span>{tr('hud.toleranceLower')}</span><input
-            type="text"
-            inputmode="decimal"
-            autocomplete="off"
-            bind:value={dimTolLowerDraft}
-            aria-label={tr('hud.toleranceLower')}
-            onkeydown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                event.stopPropagation();
-                applyDimensionText();
-              }
-            }}
-          />
-        </label>
-        <button class="hud-mode" onclick={applyDimensionText}>
-          {tr('menu.apply')}
-        </button>
-        <span class="hud-shortcut"># = {tr('hud.associative')}</span>
-      </div>
+      <DimensionTextHud
+        language={locale}
+        bind:dimensionTextDraft
+        bind:dimTolUpperDraft
+        bind:dimTolLowerDraft
+        onapply={applyDimensionText}
+      />
     {/if}
     {#if isDimensionTool(activeTool) || activeTool === 'trim' || activeTool === 'arc'}
-      <div
-        class="context-hud"
-        role="group"
-        aria-label={tr(`tools.${activeTool}` as 'tools.line')}
-      >
-        {#if isDimensionTool(activeTool)}
-          <div class="hud-modes">
-            {#each dimensionTools as tool}
-              <button
-                class={activeTool === tool ? 'hud-mode active' : 'hud-mode'}
-                aria-pressed={activeTool === tool}
-                onclick={() => chooseTool(tool)}
-              >
-                {tr(`tools.${tool}` as TranslationKey)}
-              </button>
-            {/each}
-          </div>
-          {#if activeTool === 'dimensionRadial'}
-            <div class="hud-modes">
-              <button
-                class={dimensionRadialMode === 'radius'
-                  ? 'hud-mode active'
-                  : 'hud-mode'}
-                aria-pressed={dimensionRadialMode === 'radius'}
-                onclick={() => (dimensionRadialMode = 'radius')}
-              >
-                R
-              </button>
-              <button
-                class={dimensionRadialMode === 'diameter'
-                  ? 'hud-mode active'
-                  : 'hud-mode'}
-                aria-pressed={dimensionRadialMode === 'diameter'}
-                onclick={() => (dimensionRadialMode = 'diameter')}
-              >
-                Ø
-              </button>
-            </div>
-          {/if}
-        {:else}
-          {#if activeTool === 'trim'}
-            <div class="hud-modes">
-              <button
-                class={!trimRelimit ? 'hud-mode active' : 'hud-mode'}
-                aria-pressed={!trimRelimit}
-                onclick={() => (trimRelimit = false)}
-              >
-                {tr('tools.trim')}
-              </button>
-              <button
-                class={trimRelimit ? 'hud-mode active' : 'hud-mode'}
-                aria-pressed={trimRelimit}
-                onclick={() => (trimRelimit = true)}
-              >
-                {tr('tools.relimit')}
-              </button>
-            </div>
-          {/if}
-          {#if activeTool === 'arc'}
-            <div class="hud-modes">
-              <button
-                class={arcCounterClockwise ? 'hud-mode active' : 'hud-mode'}
-                aria-pressed={arcCounterClockwise}
-                onclick={() => setArcDirection(true)}
-              >
-                {tr('hud.ccw')}
-              </button>
-              <button
-                class={!arcCounterClockwise ? 'hud-mode active' : 'hud-mode'}
-                aria-pressed={!arcCounterClockwise}
-                onclick={() => setArcDirection(false)}
-              >
-                {tr('hud.cw')}
-              </button>
-            </div>
-          {/if}
-        {/if}
-      </div>
+      <ToolModesHud
+        language={locale}
+        {activeTool}
+        isDimensionTool={isDimensionTool(activeTool)}
+        bind:dimensionRadialMode
+        bind:trimRelimit
+        {arcCounterClockwise}
+        onArcDirectionChange={setArcDirection}
+        onChooseTool={chooseTool}
+      />
     {/if}
   </section>
 
@@ -4583,373 +3841,68 @@
     language={locale}
     actions={statusActions}
   />
-  <dialog
-    class="keyboard-dialog"
-    bind:this={hatchDialog}
-    aria-labelledby="hatch-dialog-title"
-  >
-    <div class="keyboard-dialog-heading">
-      <h2 id="hatch-dialog-title">{tr('hatch.title')}</h2>
-      <button
-        class="keyboard-dialog-close"
-        aria-label={tr('shortcuts.close')}
-        title={tr('shortcuts.close')}
-        onclick={() => hatchDialog.close()}
-      >
-        ×
-      </button>
-    </div>
-    <div class="shortcut-grid">
-      <span>{tr('hatch.pattern')}</span>
-      <select bind:value={hatchPatternId} aria-label={tr('hatch.pattern')}>
-        {#each HATCH_PATTERNS as pattern}<option value={pattern.id}>
-            {pattern.name}
-          </option>{/each}
-      </select>
-      <span>{tr('hatch.spacing')}</span>
-      <input
-        type="number"
-        min="0.001"
-        step="0.5"
-        bind:value={hatchSpacing}
-        aria-label={tr('hatch.spacing')}
-      />
-      <span>{tr('hatch.angle')}</span>
-      <input
-        type="number"
-        step="1"
-        bind:value={hatchAngleDeg}
-        aria-label={tr('hatch.angle')}
-      />
-    </div>
-    <div class="edit-objects-actions">
-      <button onclick={applyHatchDialog}>{tr('menu.apply')}</button>
-      <button onclick={() => hatchDialog.close()}>
-        {tr('shortcuts.close')}
-      </button>
-    </div>
-  </dialog>
-  <dialog
-    class="keyboard-dialog shortcuts-dialog"
-    bind:this={keyboardDialog}
-    aria-labelledby="keyboard-shortcuts-title"
-  >
-    <div class="keyboard-dialog-heading">
-      <h2 id="keyboard-shortcuts-title">{tr('shortcuts.title')}</h2>
-      <button
-        class="keyboard-dialog-close"
-        aria-label={tr('shortcuts.close')}
-        title={tr('shortcuts.close')}
-        onclick={() => keyboardDialog.close()}
-      >
-        ×
-      </button>
-    </div>
-    <div class="shortcut-grid shortcut-grid-2col">
-      <span>{tr('menu.save')}</span><kbd>Ctrl+S</kbd>
-      <span>{tr('menu.undo')}</span><kbd>Ctrl+Z</kbd>
-      <span>{tr('menu.redo')}</span><kbd>Ctrl+Shift+Z / Ctrl+Y</kbd>
-      <span>{tr('shortcuts.selectAll')}</span><kbd>Ctrl+A</kbd>
-      <span>{tr('shortcuts.cut')}</span><kbd>Ctrl+X</kbd>
-      <span>{tr('shortcuts.copy')}</span><kbd>Ctrl+C</kbd>
-      <span>{tr('shortcuts.paste')}</span><kbd>Ctrl+V</kbd>
-      <span>{tr('menu.group')}</span><kbd>Ctrl+G</kbd>
-      <span>{tr('menu.ungroup')}</span><kbd>Ctrl+Shift+G</kbd>
-      <span>{tr('menu.deleteSelection')}</span><kbd>Delete / Backspace</kbd>
-      <span>{tr('shortcuts.nudge')}</span><kbd>↑ ↓ ← →</kbd>
-      <span>{tr('shortcuts.nudgeFast')}</span><kbd>Ctrl+↑/↓/←/→</kbd>
-      <span>{tr('shortcuts.copyModifier')}</span><kbd>Ctrl / Alt</kbd>
-      <span>{tr('shortcuts.addSelectModifier')}</span><kbd>
-        Shift / Ctrl / Cmd
-      </kbd>
-      <span>{tr('shortcuts.snapOverride')}</span><kbd>
-        C E G I M N O P Q T V Z %
-      </kbd>
-      <span>{tr('shortcuts.radialMode')}</span><kbd>Tab</kbd>
-      <span>{tr('shortcuts.commitHud')}</span><kbd>Enter</kbd>
-      <span>{tr('shortcuts.cancel')}</span><kbd>Esc</kbd>
-      <span>{tr('shortcuts.nextHudField')}</span><kbd>Tab</kbd>
-      <span>{tr('menu.open')}</span><kbd>Ctrl+O</kbd>
-      <span>{tr('menu.new')}</span><kbd>Ctrl+N</kbd>
-      <span>{tr('menu.editObjects')}</span><kbd>Ctrl+I</kbd>
-      <span>{tr('layers.title')}</span><kbd>Ctrl+L</kbd>
-      <span>{tr('menu.fit')}</span><kbd>Ctrl+F</kbd>
-      <span>{tr('shortcuts.construction')}</span><kbd>Ctrl+K</kbd>
-      <span>{tr('shortcuts.construction')}</span><kbd>Ctrl+Shift+drag</kbd>
-      <span>{tr('tools.select')}</span><kbd>V</kbd>
-      <span>{tr('tools.line')}</span><kbd>L</kbd>
-      <span>{tr('tools.polyline')}</span><kbd>P</kbd>
-      <span>{tr('tools.rectangle')}</span><kbd>R</kbd>
-      <span>{tr('tools.circle')}</span><kbd>C</kbd>
-      <span>{tr('tools.arc')}</span><kbd>A</kbd>
-      <span>{tr('tools.trim')}</span><kbd>T</kbd>
-      <span>{tr('tools.move')}</span><kbd>M</kbd>
-      <span>{tr('tools.copy')}</span><kbd>O</kbd>
-      <span>{tr('shortcuts.dimensionCycle')}</span><kbd>D</kbd>
-      <span>{tr('tools.rotate')}</span><kbd>Shift+R</kbd>
-      <span>{tr('tools.mirror')}</span><kbd>Shift+M</kbd>
-      <span>{tr('tools.scale')}</span><kbd>Shift+S</kbd>
-    </div>
-  </dialog>
-  <dialog
-    class="keyboard-dialog"
-    bind:this={editDialog}
-    aria-labelledby="edit-objects-title"
-  >
-    <div class="keyboard-dialog-heading">
-      <h2 id="edit-objects-title">{tr('menu.editObjects')}</h2>
-      <button
-        class="keyboard-dialog-close"
-        aria-label={tr('shortcuts.close')}
-        title={tr('shortcuts.close')}
-        onclick={() => editDialog.close()}
-      >
-        ×
-      </button>
-    </div>
-    <div class="shortcut-grid">
-      <span>{tr('layers.title')}</span>
-      <select bind:value={editLayerId} aria-label={tr('layers.title')}>
-        {#each drawing.layers as layer (layer.id)}<option value={layer.id}>
-            {layer.name}
-          </option>{/each}
-      </select>
-      <span>{tr('layers.color')}</span>
-      <input
-        type="color"
-        bind:value={editColor}
-        aria-label={tr('layers.color')}
-      />
-      <span>{tr('layers.lineWidth')}</span>
-      <input
-        type="number"
-        min="0.1"
-        step="0.1"
-        bind:value={editLineWidth}
-        aria-label={tr('layers.lineWidth')}
-      />
-      <span>{tr('layers.lineStyle')}</span>
-      <select bind:value={editLineStyle} aria-label={tr('layers.lineStyle')}>
-        {#each ['solid', 'dashed', 'center', 'hidden'] as style}<option
-            value={style}
-          >
-            {tr(`layers.styles.${style}` as TranslationKey)}
-          </option>{/each}
-      </select>
-    </div>
-    <div class="edit-objects-actions">
-      <button onclick={applyEditObjects}>{tr('menu.apply')}</button>
-      <button onclick={() => editDialog.close()}>
-        {tr('shortcuts.close')}
-      </button>
-    </div>
-  </dialog>
-  <dialog
-    class="keyboard-dialog"
-    bind:this={operationDialog}
-    aria-labelledby="operation-dialog-title"
-  >
-    <div class="keyboard-dialog-heading">
-      <h2 id="operation-dialog-title">
-        {tr(operationTitleKey(operationKind))}
-      </h2>
-      <button
-        class="keyboard-dialog-close"
-        aria-label={tr('shortcuts.close')}
-        title={tr('shortcuts.close')}
-        onclick={() => operationDialog.close()}
-      >
-        ×
-      </button>
-    </div>
-    <div class="shortcut-grid">
-      {#if operationKind === 'linear'}
-        <span>{tr('operations.countX')}</span><input
-          type="number"
-          min="1"
-          step="1"
-          bind:value={opCountX}
-          aria-label={tr('operations.countX')}
-        />
-        <span>{tr('operations.countY')}</span><input
-          type="number"
-          min="1"
-          step="1"
-          bind:value={opCountY}
-          aria-label={tr('operations.countY')}
-        />
-        <span>{tr('operations.stepX')}</span><input
-          type="number"
-          step="any"
-          bind:value={opStepX}
-          aria-label={tr('operations.stepX')}
-        />
-        <span>{tr('operations.stepY')}</span><input
-          type="number"
-          step="any"
-          bind:value={opStepY}
-          aria-label={tr('operations.stepY')}
-        />
-      {:else if operationKind === 'polar'}
-        <span>{tr('operations.count')}</span><input
-          type="number"
-          min="2"
-          step="1"
-          bind:value={opCount}
-          aria-label={tr('operations.count')}
-        />
-        <span>{tr('operations.centerX')}</span><input
-          type="number"
-          step="any"
-          bind:value={opCenterX}
-          aria-label={tr('operations.centerX')}
-        />
-        <span>{tr('operations.centerY')}</span><input
-          type="number"
-          step="any"
-          bind:value={opCenterY}
-          aria-label={tr('operations.centerY')}
-        />
-        <span>{tr('operations.totalAngle')}</span><input
-          type="number"
-          step="any"
-          bind:value={opTotalAngle}
-          aria-label={tr('operations.totalAngle')}
-        />
-        <span>{tr('operations.rotateObjects')}</span><input
-          type="checkbox"
-          bind:checked={opRotateObjects}
-          aria-label={tr('operations.rotateObjects')}
-        />
-      {:else if operationKind === 'offset'}
-        <span>{tr('operations.distance')}</span><input
-          type="number"
-          step="any"
-          bind:value={opDistance}
-          aria-label={tr('operations.distance')}
-        />
-      {:else}
-        <span>{tr('operations.path')}</span>
-        <select bind:value={opPathId} aria-label={tr('operations.path')}>
-          {#each drawing.entities.filter((entity) => entity.type === 'line' || entity.type === 'polyline') as path (path.id)}
-            <option value={path.id}>
-              {entityLabel(path.type)} · {path.id}
-            </option>
-          {/each}
-        </select>
-        <span>{tr('operations.count')}</span><input
-          type="number"
-          min="2"
-          step="1"
-          bind:value={opPathCount}
-          aria-label={tr('operations.count')}
-        />
-        <span>{tr('operations.step')}</span><input
-          type="number"
-          step="any"
-          bind:value={opPathStep}
-          aria-label={tr('operations.step')}
-        />
-        <span>{tr('operations.rotateToPath')}</span><input
-          type="checkbox"
-          bind:checked={opRotateToPath}
-          aria-label={tr('operations.rotateToPath')}
-        />
-      {/if}
-    </div>
-    {#if operationError}<p class="operation-error">
-        {tr('operations.invalid')}
-      </p>{/if}
-    <div class="edit-objects-actions">
-      <button onclick={applyOperation}>{tr('menu.apply')}</button>
-      <button onclick={() => operationDialog.close()}>
-        {tr('shortcuts.close')}
-      </button>
-    </div>
-  </dialog>
-  <dialog
-    class="keyboard-dialog"
-    bind:this={selectionMaskDialog}
-    aria-labelledby="selection-mask-title"
-  >
-    <div class="keyboard-dialog-heading">
-      <h2 id="selection-mask-title">{tr('shortcuts.selectionMask')}</h2>
-      <button
-        class="keyboard-dialog-close"
-        aria-label={tr('shortcuts.close')}
-        title={tr('shortcuts.close')}
-        onclick={() => selectionMaskDialog.close()}
-      >
-        ×
-      </button>
-    </div>
-    <div class="shortcut-grid">
-      <span>{tr('shortcuts.maskTypes')}</span>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        {#each ['line', 'polyline', 'rectangle', 'circle', 'arc'] as type}
-          <label style="display:flex;align-items:center;gap:4px;">
-            <input
-              type="checkbox"
-              checked={maskTypes[type] !== false}
-              aria-label={tr(`tools.${type}` as TranslationKey)}
-              onchange={(event) =>
-                (maskTypes = {
-                  ...maskTypes,
-                  [type]: event.currentTarget.checked,
-                })}
-            />
-            {tr(`tools.${type}` as TranslationKey)}
-          </label>
-        {/each}
-      </div>
-      <span>{tr('shortcuts.maskLayers')}</span>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        {#each drawing.layers as layer (layer.id)}
-          <label style="display:flex;align-items:center;gap:4px;">
-            <input
-              type="checkbox"
-              checked={maskLayers[layer.id] !== false}
-              aria-label={layer.name}
-              onchange={(event) =>
-                (maskLayers = {
-                  ...maskLayers,
-                  [layer.id]: event.currentTarget.checked,
-                })}
-            />
-            {layer.name}
-          </label>
-        {/each}
-      </div>
-      <span>{tr('shortcuts.maskColors')}</span>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;">
-        {#each [...new Set(drawing.entities.map( (entity) => effectiveEntityColor(entity) ))] as color}
-          <label style="display:flex;align-items:center;gap:4px;">
-            <input
-              type="checkbox"
-              checked={maskColors[color] !== false}
-              aria-label={color}
-              onchange={(event) =>
-                (maskColors = {
-                  ...maskColors,
-                  [color]: event.currentTarget.checked,
-                })}
-            />
-            <span
-              style={`display:inline-block;width:12px;height:12px;border-radius:2px;background:${color};border:1px solid #555;`}
-            ></span>
-            {color}
-          </label>
-        {/each}
-      </div>
-    </div>
-    <div class="edit-objects-actions">
-      <button onclick={applySelectionMask}>{tr('menu.apply')}</button>
-      <button onclick={clearSelectionMask}>{tr('shortcuts.clearMask')}</button>
-      <button onclick={() => selectionMaskDialog.close()}>
-        {tr('shortcuts.close')}
-      </button>
-    </div>
-  </dialog>
+  <HatchDialog
+    open={hatchOpen}
+    onclose={() => (hatchOpen = false)}
+    language={locale}
+    bind:hatchPatternId
+    bind:hatchSpacing
+    bind:hatchAngleDeg
+    onapply={applyHatchDialog}
+  />
+  <ShortcutsDialog
+    open={keyboardOpen}
+    onclose={() => (keyboardOpen = false)}
+    language={locale}
+  />
+  <EditObjectsDialog
+    open={editOpen}
+    onclose={() => (editOpen = false)}
+    language={locale}
+    layers={drawing.layers}
+    bind:editLayerId
+    bind:editColor
+    bind:editLineWidth
+    bind:editLineStyle
+    onapply={applyEditObjects}
+  />
+  <OperationDialog
+    open={operationOpen}
+    onclose={() => (operationOpen = false)}
+    language={locale}
+    {operationKind}
+    titleKey={operationTitleKey(operationKind)}
+    {operationError}
+    entities={drawing.entities}
+    {entityLabel}
+    onapply={applyOperation}
+    bind:opCountX
+    bind:opCountY
+    bind:opStepX
+    bind:opStepY
+    bind:opCount
+    bind:opCenterX
+    bind:opCenterY
+    bind:opTotalAngle
+    bind:opRotateObjects
+    bind:opDistance
+    bind:opPathId
+    bind:opPathCount
+    bind:opPathStep
+    bind:opRotateToPath
+  />
+  <SelectionMaskDialog
+    open={selectionMaskOpen}
+    onclose={() => (selectionMaskOpen = false)}
+    language={locale}
+    layers={drawing.layers}
+    colors={maskColorOptions}
+    bind:maskTypes
+    bind:maskLayers
+    bind:maskColors
+    onapply={applySelectionMask}
+    onclear={clearSelectionMask}
+  />
   <SettingsDialog
     open={settingsOpen}
     themes={allThemes}

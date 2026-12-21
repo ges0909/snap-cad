@@ -1,0 +1,236 @@
+import { describe, expect, it } from 'vitest';
+import { mergeImportedDocument } from './importMerge';
+import type { SnapCadDocument } from './DocumentSchema';
+
+function makeIdFactory() {
+  let counter = 0;
+  return () => `new-${++counter}`;
+}
+
+function makeDocument(overrides: Partial<SnapCadDocument>): SnapCadDocument {
+  return {
+    format: 'snapcad',
+    version: 1,
+    units: 'mm',
+    precision: 2,
+    activeLayerId: 'target-layer',
+    layers: [
+      {
+        id: 'target-layer',
+        name: 'Target',
+        color: '#123456',
+        lineWidth: 1,
+        lineStyle: 'solid',
+        visible: true,
+        locked: false,
+      },
+    ],
+    entities: [],
+    dimensions: [],
+    ...overrides,
+  };
+}
+
+describe('mergeImportedDocument', () => {
+  it('remaps colliding IDs to fresh unique IDs and fixes references', () => {
+    const target = makeDocument({
+      entities: [
+        {
+          id: 'line-1',
+          type: 'line',
+          layerId: 'target-layer',
+          start: { x: 0, y: 0 },
+          end: { x: 1, y: 1 },
+        },
+      ],
+    });
+    const imported = makeDocument({
+      activeLayerId: 'imported-layer',
+      layers: [
+        {
+          id: 'target-layer', // collides with target layer ID
+          name: 'Imported',
+          color: '#654321',
+          lineWidth: 2,
+          lineStyle: 'dashed',
+          visible: true,
+          locked: false,
+        },
+      ],
+      entities: [
+        {
+          id: 'line-1',
+          type: 'line',
+          layerId: 'target-layer',
+          start: { x: 5, y: 5 },
+          end: { x: 6, y: 6 },
+        }, // collides with target entity ID
+        {
+          id: 'line-2',
+          type: 'line',
+          layerId: 'target-layer',
+          start: { x: 7, y: 7 },
+          end: { x: 8, y: 8 },
+        },
+      ],
+      dimensions: [
+        {
+          id: 'line-1', // collides too
+          type: 'dimension_linear',
+          layerId: 'target-layer',
+          orientation: 'horizontal',
+          anchor1: {
+            entityId: 'line-1',
+            anchorType: 'endpoint_start',
+            fallbackPoint: { x: 5, y: 5 },
+          },
+          anchor2: {
+            entityId: 'line-2',
+            anchorType: 'endpoint_end',
+            fallbackPoint: { x: 8, y: 8 },
+          },
+          offsetDistance: 10,
+        },
+      ],
+    });
+
+    const result = mergeImportedDocument(target, imported, makeIdFactory());
+
+    // All imported IDs are replaced, none collides with target IDs
+    const allIds = [
+      ...result.layers.map((l) => l.id),
+      ...result.entities.map((e) => e.id),
+      ...result.dimensions.map((d) => d.id),
+    ];
+    expect(new Set(allIds).size).toBe(allIds.length);
+    expect(allIds).not.toContain('line-1');
+    expect(allIds).not.toContain('target-layer');
+
+    // Layer mapping: imported layer got a fresh ID, entities point to it
+    const [mappedLayer] = result.layers;
+    expect(mappedLayer.name).toBe('Imported');
+    expect(result.entities.map((e) => e.layerId)).toEqual([
+      mappedLayer.id,
+      mappedLayer.id,
+    ]);
+
+    // Dimension references point to the remapped entity IDs
+    const [dim] = result.dimensions;
+    expect(dim.type).toBe('dimension_linear');
+    if (dim.type === 'dimension_linear') {
+      expect(dim.anchor1.entityId).toBe(result.entities[0].id);
+      expect(dim.anchor2.entityId).toBe(result.entities[1].id);
+      expect(dim.layerId).toBe(mappedLayer.id);
+    }
+  });
+
+  it('remaps non-colliding IDs as well (always fresh IDs)', () => {
+    const target = makeDocument({});
+    const imported = makeDocument({
+      layers: [
+        {
+          id: 'imported-layer',
+          name: 'Imported',
+          color: '#654321',
+          lineWidth: 1,
+          lineStyle: 'solid',
+          visible: true,
+          locked: false,
+        },
+      ],
+      entities: [
+        {
+          id: 'free-line',
+          type: 'line',
+          layerId: 'imported-layer',
+          start: { x: 0, y: 0 },
+          end: { x: 1, y: 1 },
+        },
+      ],
+    });
+
+    const result = mergeImportedDocument(target, imported, makeIdFactory());
+
+    expect(result.layers[0].id).not.toBe('imported-layer');
+    expect(result.entities[0].id).not.toBe('free-line');
+    expect(result.entities[0].layerId).toBe(result.layers[0].id);
+  });
+
+  it('falls back to target activeLayerId for unmapped layers', () => {
+    const target = makeDocument({});
+    const imported = makeDocument({
+      entities: [
+        {
+          id: 'line-1',
+          type: 'line',
+          layerId: 'unknown-layer',
+          start: { x: 0, y: 0 },
+          end: { x: 1, y: 1 },
+        },
+      ],
+      dimensions: [
+        {
+          id: 'dim-1',
+          type: 'dimension_radial',
+          layerId: 'unknown-layer',
+          mode: 'radius',
+          targetEntityId: 'line-1',
+          leaderAngle: 0,
+          leaderLength: 5,
+        },
+      ],
+    });
+
+    const result = mergeImportedDocument(target, imported, makeIdFactory());
+
+    expect(result.entities[0].layerId).toBe('target-layer');
+    expect(result.dimensions[0].layerId).toBe('target-layer');
+    // Entity reference is still remapped
+    const dim = result.dimensions[0];
+    expect(dim.type).toBe('dimension_radial');
+    if (dim.type === 'dimension_radial') {
+      expect(dim.targetEntityId).toBe(result.entities[0].id);
+    }
+  });
+
+  it('remaps angular dimension line references', () => {
+    const target = makeDocument({});
+    const imported = makeDocument({
+      entities: [
+        {
+          id: 'line-1',
+          type: 'line',
+          layerId: 'target-layer',
+          start: { x: 0, y: 0 },
+          end: { x: 1, y: 0 },
+        },
+        {
+          id: 'line-2',
+          type: 'line',
+          layerId: 'target-layer',
+          start: { x: 0, y: 0 },
+          end: { x: 0, y: 1 },
+        },
+      ],
+      dimensions: [
+        {
+          id: 'dim-1',
+          type: 'dimension_angular',
+          layerId: 'target-layer',
+          line1EntityId: 'line-1',
+          line2EntityId: 'line-2',
+          arcRadius: 5,
+        },
+      ],
+    });
+
+    const result = mergeImportedDocument(target, imported, makeIdFactory());
+
+    const dim = result.dimensions[0];
+    expect(dim.type).toBe('dimension_angular');
+    if (dim.type === 'dimension_angular') {
+      expect(dim.line1EntityId).toBe(result.entities[0].id);
+      expect(dim.line2EntityId).toBe(result.entities[1].id);
+    }
+  });
+});
