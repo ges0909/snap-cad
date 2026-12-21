@@ -85,8 +85,10 @@
         onchange={(event) =>
           onUnitsChange(event.currentTarget.value as UnitSystem)}
       >
-        <option value="mm">mm</option>
-        <option value="inch">inch</option>
+        <option value="mm">{tr('units.mm')}</option>
+        <option value="cm">{tr('units.cm')}</option>
+        <option value="m">{tr('units.m')}</option>
+        <option value="inch">{tr('units.inch')}</option>
       </select>
     </label>
     <label class="settings-row">

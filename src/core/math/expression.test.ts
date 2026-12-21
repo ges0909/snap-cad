@@ -76,3 +76,21 @@ describe('evaluateExpression', () => {
     expect(evaluateExpression('(1+2', 'mm')).toBeNull();
   });
 });
+
+describe('evaluateExpression document units', () => {
+  it('interprets unitless input in the document unit', () => {
+    expect(evaluateExpression('5', 'cm')).toBe(5);
+    expect(evaluateExpression('5', 'm')).toBe(5);
+    expect(evaluateExpression('5', 'inch')).toBe(5);
+  });
+
+  it('converts unit suffixes into the document unit', () => {
+    expect(evaluateExpression('5cm', 'cm')).toBe(5);
+    expect(evaluateExpression('5mm', 'cm')).toBeCloseTo(0.5, 12);
+    expect(evaluateExpression('1m', 'cm')).toBeCloseTo(100, 12);
+    expect(evaluateExpression('500mm', 'm')).toBeCloseTo(0.5, 12);
+    expect(evaluateExpression('25.4mm', 'inch')).toBeCloseTo(1, 12);
+    expect(evaluateExpression('1in', 'cm')).toBeCloseTo(2.54, 12);
+    expect(evaluateExpression('5cm+2mm', 'm')).toBeCloseTo(0.052, 12);
+  });
+});

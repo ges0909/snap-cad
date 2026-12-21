@@ -23,6 +23,26 @@ describe('DrawingToolMachine', () => {
     });
   });
 
+  it('ignores repeated clicks at the same point instead of a zero-length line', () => {
+    const machine = new DrawingToolMachine();
+    machine.click({ x: 5, y: 5 }, 'layer-0', 'line-1');
+    expect(machine.click({ x: 5, y: 5 }, 'layer-0', 'line-1')).toBeNull();
+    expect(machine.pointCount).toBe(1);
+    expect(machine.click({ x: 8, y: 5 }, 'layer-0', 'line-1')).toMatchObject({
+      type: 'line',
+      start: { x: 5, y: 5 },
+      end: { x: 8, y: 5 },
+    });
+  });
+
+  it('rejects three-click arcs with zero sweep', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('arc');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-1');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'arc-1');
+    expect(machine.click({ x: 20, y: 0 }, 'layer-0', 'arc-1')).toBeNull();
+  });
+
   it('previews rectangles and builds their positive dimensions in any drag direction', () => {
     const machine = new DrawingToolMachine();
     machine.setTool('rectangle');

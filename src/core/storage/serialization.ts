@@ -36,8 +36,8 @@ export function validateDocument(
     throw new Error('Unsupported document format');
   if (document.version !== 1)
     throw new Error(`Unsupported document version: ${document.version}`);
-  if (document.units !== 'mm' && document.units !== 'inch')
-    throw new Error('Document units must be mm or inch');
+  if (!document.units || !['mm', 'cm', 'm', 'inch'].includes(document.units))
+    throw new Error('Document units must be mm, cm, m or inch');
   if (
     !Number.isInteger(document.precision) ||
     document.precision! < 0 ||

@@ -145,6 +145,19 @@ describe('document serialization', () => {
     expect(parseDocument(serializeDocument(document))).toEqual(document);
   });
 
+  it('accepts all document units and rejects unknown ones', () => {
+    for (const units of ['mm', 'cm', 'm', 'inch'] as const) {
+      const document: SnapCadDocument = { ...sample, units };
+      expect(parseDocument(serializeDocument(document)).units).toBe(units);
+    }
+    expect(() =>
+      serializeDocument({
+        ...sample,
+        units: 'yd',
+      } as unknown as SnapCadDocument),
+    ).toThrow('Document units');
+  });
+
   it('rejects invalid formats and unresolved active layers', () => {
     expect(() => parseDocument('{')).toThrow('not valid JSON');
     expect(() =>

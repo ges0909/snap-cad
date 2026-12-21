@@ -5,6 +5,7 @@ import type {
   LayerData,
   Point2D,
   SnapCadDocument,
+  UnitSystem,
 } from './DocumentSchema';
 import { createDefaultLayer } from '../layers/LayerManager';
 import {
@@ -13,6 +14,20 @@ import {
   resolveDimension,
 } from '../entities/DimensionGeometry';
 import { validateDocument, anglesCoincide } from './serialization';
+
+const INSUNITS_BY_UNIT: Record<UnitSystem, string> = {
+  mm: '4',
+  cm: '5',
+  m: '6',
+  inch: '1',
+};
+const UNIT_BY_INSUNITS: Record<number, UnitSystem> = {
+  0: 'mm',
+  1: 'inch',
+  4: 'mm',
+  5: 'cm',
+  6: 'm',
+};
 
 interface Pair {
   code: number;
@@ -64,7 +79,7 @@ export function exportDxf(
     '9',
     '$INSUNITS',
     '70',
-    document.units === 'inch' ? '1' : '4',
+    INSUNITS_BY_UNIT[document.units],
     '0',
     'ENDSEC',
     '0',
@@ -243,9 +258,8 @@ export function importDxf(contents: string): SnapCadDocument {
   );
   const insunits =
     unitsHeaderIndex < 0 ? 0 : Number(pairs[unitsHeaderIndex + 1]?.value);
-  if (![0, 1, 4].includes(insunits))
-    throw new Error(`Unsupported DXF units: ${insunits}`);
-  const units = insunits === 1 ? 'inch' : 'mm';
+  const units = UNIT_BY_INSUNITS[insunits];
+  if (!units) throw new Error(`Unsupported DXF units: ${insunits}`);
   const layers = parseLayers(pairs);
   const layerByName = new Map(
     layers.map((layer) => [layer.name.toLowerCase(), layer]),

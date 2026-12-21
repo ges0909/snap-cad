@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mergeImportedDocument } from './importMerge';
+import { importDxf } from './dxf';
+import { convertDocumentUnits } from './unitConversion';
 import type { SnapCadDocument } from './DocumentSchema';
 
 function makeIdFactory() {
@@ -316,5 +318,49 @@ describe('mergeImportedDocument', () => {
     expect(ungrouped!.groupId).toBeUndefined();
     // Dimensions of the same imported group get the same remapped id.
     expect(result.dimensions[0]!.groupId).toBe(first!.groupId);
+  });
+
+  it('keeps real sizes when an inch DXF is merged into a mm document', () => {
+    // This is the flow importDrawingDxf uses: convert to the target units first.
+    const dxf = [
+      '0',
+      'SECTION',
+      '2',
+      'HEADER',
+      '9',
+      '$INSUNITS',
+      '70',
+      '1',
+      '0',
+      'ENDSEC',
+      '0',
+      'SECTION',
+      '2',
+      'ENTITIES',
+      '0',
+      'LINE',
+      '8',
+      'Imported',
+      '10',
+      '0',
+      '20',
+      '0',
+      '11',
+      '10',
+      '21',
+      '0',
+      '0',
+      'ENDSEC',
+      '0',
+      'EOF',
+    ].join('\n');
+    const target = makeDocument({});
+    const imported = convertDocumentUnits(importDxf(dxf), target.units);
+    const result = mergeImportedDocument(target, imported, makeIdFactory());
+    const line = result.entities[0];
+    if (line?.type !== 'line') throw new Error('expected line');
+    // 10 inches must become 254 mm, not 10 mm.
+    expect(line.end.x).toBeCloseTo(254, 9);
+    expect(line.end.y).toBeCloseTo(0, 9);
   });
 });

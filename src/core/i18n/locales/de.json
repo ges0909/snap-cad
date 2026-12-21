@@ -233,6 +233,12 @@
     "snapFilter": "Fangtypen",
     "defaultLayer": "Standard für neue Layer"
   },
+  "units": {
+    "mm": "mm",
+    "cm": "cm",
+    "m": "m",
+    "inch": "Zoll"
+  },
   "hatch": {
     "title": "Schraffur",
     "pattern": "Muster",

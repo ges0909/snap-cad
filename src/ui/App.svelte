@@ -70,6 +70,7 @@
   } from '../core/tools/DrawingToolMachine';
   import { cornerTrimAtPoint, trimEntityAtPoint } from '../core/tools/trim';
   import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
+  import { convertDocumentUnits } from '../core/storage/unitConversion';
   import {
     parseDocument,
     serializeDocument,
@@ -453,8 +454,19 @@
   function updateDocumentUnits(units: UnitSystem) {
     if (drawing.units === units) return;
     recordChange();
-    drawing = { ...drawing, units };
+    drawing = convertDocumentUnits(drawing, units);
+    const settings = normalizeDrawingSettings(
+      drawing.drawingSettings ?? applicationDrawingSettings(),
+    );
+    drawing = { ...drawing, drawingSettings: settings };
+    applyDrawingSettings(settings);
     scene.setDocument(drawing);
+    scene.clearSelection();
+    resetTransientInteractionState();
+    resetPointerInteraction?.();
+    overlay.clear();
+    assistant.reset();
+    syncGridPattern();
   }
   function updateDocumentPrecision(precision: number) {
     if (!Number.isFinite(precision)) return;
@@ -2001,8 +2013,9 @@
 
   async function saveDrawing(saveAs = false) {
     try {
+      const content = serializeDocument(drawing);
       const result = await storage.saveFile(
-        serializeDocument(drawing),
+        content,
         currentName ?? tr('files.untitledSnap'),
         [{ name: tr('files.snapDrawing'), extensions: ['snap'] }],
         saveAs ? undefined : currentPath,
@@ -2012,8 +2025,9 @@
         if (result.confirmed && result.path) {
           currentPath = result.path;
           currentName = result.name;
-          savedContent = serializeDocument(drawing);
-          isDirty = false;
+          savedContent = content;
+          // Edits made while the write was in flight are not on disk yet.
+          isDirty = serializeDocument(drawing) !== content;
           setStatusMessage(tr('statusMessage.saved'));
         } else {
           setStatusMessage(tr('statusMessage.downloadStarted'));
@@ -2055,7 +2069,10 @@
         { name: tr('files.dxfDrawing'), extensions: ['dxf'] },
       ]);
       if (!result) return;
-      const imported = importDxf(result.content);
+      const imported = convertDocumentUnits(
+        importDxf(result.content),
+        drawing.units,
+      );
       recordChange();
       const merged = mergeImportedDocument(drawing, imported, createId);
       drawing.layers = [...drawing.layers, ...merged.layers];
@@ -3339,7 +3356,6 @@
       const hudInput =
         event.target instanceof Element &&
         !!event.target.closest('.hud-field input');
-      if (event.key === 'Escape' && contextMenu) contextMenu = null;
       const snapKeys: Record<string, SnapType | 'none'> = {
         c: 'center',
         e: 'endpoint',
@@ -3770,8 +3786,12 @@
       if (!target?.closest('.file-menu-wrap')) fileMenuOpen = false;
       if (!target?.closest('.help-menu-wrap')) helpMenuOpen = false;
     };
+    const warnUnsavedChanges = (event: BeforeUnloadEvent) => {
+      if (isDirty) event.preventDefault();
+    };
     window.addEventListener('keyup', keyUp);
     window.addEventListener('pointerdown', closeContextMenu);
+    window.addEventListener('beforeunload', warnUnsavedChanges);
     return () => {
       resetPointerInteraction = undefined;
       resizeObserver.disconnect();
@@ -3785,6 +3805,7 @@
       window.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
       window.removeEventListener('pointerdown', closeContextMenu);
+      window.removeEventListener('beforeunload', warnUnsavedChanges);
       if (wakeTimer) clearTimeout(wakeTimer);
       if (statusTimer) clearTimeout(statusTimer);
     };

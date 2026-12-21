@@ -233,6 +233,12 @@
     "snapFilter": "Snap types",
     "defaultLayer": "Default for new layers"
   },
+  "units": {
+    "mm": "mm",
+    "cm": "cm",
+    "m": "m",
+    "inch": "inch"
+  },
   "hatch": {
     "title": "Crosshatch",
     "pattern": "Pattern",

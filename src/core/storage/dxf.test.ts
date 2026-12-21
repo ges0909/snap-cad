@@ -481,3 +481,19 @@ describe('DXF export warnings', () => {
     expect(warnings).toHaveLength(0);
   });
 });
+
+describe('DXF units', () => {
+  it('exports and imports all document units', () => {
+    for (const [units, code] of [
+      ['mm', '4'],
+      ['cm', '5'],
+      ['m', '6'],
+      ['inch', '1'],
+    ] as const) {
+      const document = { ...linearDocument([]), units };
+      const dxf = exportDxf(document, () => {});
+      expect(dxf).toContain(`$INSUNITS\n70\n${code}`);
+      expect(importDxf(dxf).units).toBe(units);
+    }
+  });
+});

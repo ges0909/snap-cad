@@ -58,7 +58,7 @@
     </span><span class="coordinate">
       Y&nbsp; {cursorPosition.y.toFixed(precision)}
     </span><span class="units">
-      {units.toUpperCase()}
+      {tr(`units.${units}`)}
     </span>{#if statusMessage}<span class="status-message">
         {statusMessage}
       </span>{/if}

@@ -4,15 +4,8 @@
  * or non-finite results.
  */
 
-const MM_PER_UNIT: Record<string, number> = {
-  mm: 1,
-  cm: 10,
-  m: 1000,
-  in: 25.4,
-  '"': 25.4,
-  "'": 304.8,
-  "''": 25.4,
-};
+import { MM_PER_UNIT } from './units';
+import type { UnitSystem } from '../storage/DocumentSchema';
 
 // Longest first: mm before m, '' before '.
 const UNIT_SUFFIXES = ["''", 'mm', 'cm', 'in', 'm', '"', "'"];
@@ -43,7 +36,7 @@ class Parser {
 
   constructor(
     private readonly input: string,
-    private readonly units: 'mm' | 'inch',
+    private readonly units: UnitSystem,
   ) {}
 
   parseExpression(): number {
@@ -125,7 +118,7 @@ class Parser {
       }
       // Unitless literals are already in document units; unit literals are
       // converted via millimeters into the document unit.
-      return this.units === 'mm' ? mm : mm / 25.4;
+      return mm / MM_PER_UNIT[this.units];
     }
     return value;
   }
@@ -155,7 +148,7 @@ class Parser {
 
 export function evaluateExpression(
   input: string,
-  units: 'mm' | 'inch',
+  units: UnitSystem,
 ): number | null {
   if (input.trim() === '') return null;
   const parser = new Parser(input, units);

@@ -1,6 +1,7 @@
 import type { GeometryEntityData, Point2D } from '../storage/DocumentSchema';
 import type { Vector2 } from '../math/Vector2';
-import { distance } from '../math/Vector2';
+import { distance, equals } from '../math/Vector2';
+import { anglesCoincide } from '../storage/serialization';
 
 export type DrawingTool = 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc';
 export interface ExactInput {
@@ -83,6 +84,9 @@ export class DrawingToolMachine {
   ): GeometryEntityData | null {
     this.cursor = { ...point };
     if (this.activeTool === 'polyline') this.activePolylineId ??= id;
+    const previous = this.points.at(-1);
+    // A repeated click at the same point would create a degenerate entity.
+    if (previous && equals(previous, point)) return null;
     this.points.push({ ...point });
     if (this.activeTool === 'polyline' && this.points.length >= 2) {
       this.activePolylineId ??= id;
@@ -316,14 +320,21 @@ export class DrawingToolMachine {
     const arcStart = points[1]!;
     const radius = distance(start, arcStart);
     if (radius <= 0) return null;
+    const startAngle = Math.atan2(
+      arcStart.y - start.y,
+      arcStart.x - start.x,
+    );
+    const endAngle = Math.atan2(end.y - start.y, end.x - start.x);
+    // A zero-sweep arc renders nothing and is rejected by document validation.
+    if (anglesCoincide(startAngle, endAngle)) return null;
     return {
       id,
       layerId,
       type: 'arc',
       center: toPoint(start),
       radius,
-      startAngle: Math.atan2(arcStart.y - start.y, arcStart.x - start.x),
-      endAngle: Math.atan2(end.y - start.y, end.x - start.x),
+      startAngle,
+      endAngle,
       counterClockwise: this.counterClockwise,
     };
   }

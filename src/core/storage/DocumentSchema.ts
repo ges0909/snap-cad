@@ -1,6 +1,6 @@
 import type { SnapFilter } from '../assistant/SnapTypes';
 
-export type UnitSystem = 'mm' | 'inch';
+export type UnitSystem = 'mm' | 'cm' | 'm' | 'inch';
 export type LineStyle = 'solid' | 'dashed' | 'center' | 'hidden';
 
 export interface Point2D {
