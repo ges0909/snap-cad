@@ -148,9 +148,11 @@
       r="6.5"
     /><path d="m12 9 3 3-3 3-3-3 3-3Z" />
   {:else if name === 'grid'}
-    <path
-      d="M6 6h.01M12 6h.01M18 6h.01M6 12h.01M12 12h.01M18 12h.01M6 18h.01M12 18h.01M18 18h.01"
-    />
+    {#each [6, 12, 18] as y}
+      {#each [6, 12, 18] as x}
+        <circle cx={x} cy={y} r="1.6" fill="currentColor" stroke="none" />
+      {/each}
+    {/each}
   {:else if name === 'origin'}
     <path d="M6 19V5m0 0L3.5 8M6 5l2.5 3M6 19h13m0 0-3-2.5M19 19l-3 2.5" />
   {:else if name === 'zoomIn'}
