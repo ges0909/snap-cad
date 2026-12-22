@@ -9,6 +9,7 @@ import {
   reassignToLayer,
   reorderLayer,
 } from './LayerManager';
+import { CONSTRUCTION_LAYER_ID } from '../assistant/PermanentConstruction';
 import type { SnapCadDocument } from '../storage/DocumentSchema';
 
 describe('default layers and document helpers', () => {
@@ -112,6 +113,38 @@ describe('default layers and document helpers', () => {
     expect(next.entities[0]!.layerId).toBe(GEOMETRY_LAYER_ID);
     expect(next.dimensions[0]!.layerId).toBe(GEOMETRY_LAYER_ID);
     expect(next.hatches?.[0]?.layerId).toBe(GEOMETRY_LAYER_ID);
+  });
+
+  it('removes construction lines with their layer instead of moving them', () => {
+    const document = createEmptyDocument({
+      geometry: 'Drawing',
+      dimensions: 'Dimensions',
+    });
+    const withConstruction: SnapCadDocument = {
+      ...document,
+      layers: [
+        ...document.layers,
+        { ...document.layers[0]!, id: CONSTRUCTION_LAYER_ID, name: 'Help' },
+      ],
+      entities: [
+        {
+          id: 'helper',
+          type: 'line',
+          layerId: CONSTRUCTION_LAYER_ID,
+          start: { x: 0, y: 0 },
+          end: { x: 1, y: 0 },
+        },
+        {
+          id: 'kept',
+          type: 'line',
+          layerId: GEOMETRY_LAYER_ID,
+          start: { x: 0, y: 0 },
+          end: { x: 0, y: 1 },
+        },
+      ],
+    };
+    const next = removeLayer(withConstruction, CONSTRUCTION_LAYER_ID)!;
+    expect(next.entities.map((entity) => entity.id)).toEqual(['kept']);
   });
 
   it('reorders layers while preserving active layer and content', () => {

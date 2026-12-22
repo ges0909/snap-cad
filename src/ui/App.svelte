@@ -612,7 +612,10 @@
     const next = removeLayer(drawing, id);
     if (!next) return;
     recordChange();
+    const entitiesBefore = drawing.entities;
     drawing = next;
+    pruneOrphanedHatches();
+    pruneOrphanedDimensions(entitiesBefore);
     scene.setDocument(drawing);
     scene.setSelectedIds(scene.getSelectedIds());
     syncSelectionFromScene();

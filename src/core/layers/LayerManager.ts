@@ -1,4 +1,5 @@
 import type { SnapFilter } from '../assistant/SnapTypes';
+import { CONSTRUCTION_LAYER_ID } from '../assistant/PermanentConstruction';
 import type {
   DrawingSettings,
   LayerData,
@@ -134,9 +135,16 @@ export function removeLayer(
     layers: document.layers.filter((layer) => layer.id !== id),
     activeLayerId:
       document.activeLayerId === id ? fallback.id : document.activeLayerId,
-    entities: document.entities.map((entity) =>
-      entity.layerId === id ? { ...entity, layerId: fallback.id } : entity,
-    ),
+    // Construction lines are helpers: they go with their layer instead of
+    // becoming geometry; callers prune hatches and dimensions that used them.
+    entities:
+      id === CONSTRUCTION_LAYER_ID
+        ? document.entities.filter((entity) => entity.layerId !== id)
+        : document.entities.map((entity) =>
+            entity.layerId === id
+              ? { ...entity, layerId: fallback.id }
+              : entity,
+          ),
     dimensions: document.dimensions.map((dimension) =>
       dimension.layerId === id
         ? { ...dimension, layerId: fallback.id }
