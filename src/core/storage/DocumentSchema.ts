@@ -39,6 +39,10 @@ export interface BaseEntityData {
   color?: string; // undefined = BY_LAYER
   lineWidth?: number; // undefined = BY_LAYER
   lineStyle?: LineStyle; // undefined = BY_LAYER
+  /** Provenance: e.g. "agent" for agent-created entities. */
+  origin?: string;
+  /** Batch identifier for agent-created entities. */
+  batchId?: string;
 }
 
 export interface LineEntityData extends BaseEntityData {

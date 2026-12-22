@@ -140,15 +140,21 @@
   import type { DimensionOption } from '../core/entities/dimensionAuto';
   import { DocumentHistory } from '../core/history/DocumentHistory';
   import {
-    acceptProposal,
+    acceptProposal as acceptProposalSession,
     beginAgentSession,
     createIdleSession,
     endAgentSession,
     isLocked,
-    rejectProposal,
+    rejectProposal as rejectProposalSession,
     stopAgentSession,
     type AgentSession,
   } from '../core/commands/session';
+  import {
+    acceptProposal as acceptProposalDocument,
+    createProposal,
+    findLastAgentBatch,
+    type Proposal,
+  } from '../core/commands/proposal';
   import type { Vector2 } from '../core/math/Vector2';
   import {
     tangentGestureConstraint,
@@ -249,6 +255,7 @@
   let hudFieldIndex = $state(0);
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
   let agentSession = $state<AgentSession>(createIdleSession());
+  let agentProposal = $state<Proposal | null>(null);
   let showOrigin = $state(initialPreferences.showOrigin ?? true);
   // First-start card; Help > Getting started shows it again.
   let introSeen = $state(initialPreferences.introSeen ?? false);
@@ -439,7 +446,7 @@
     recordChangeWithContent(serializeDocument(drawing));
   }
   // ---------------------------------------------------------------------------
-  // Agent session lock (Phase 2)
+  // Agent session lock (Phase 2) & Proposal mode (Phase 3)
   // ---------------------------------------------------------------------------
   function startAgentSession() {
     if (isLocked(agentSession)) return;
@@ -454,16 +461,44 @@
     agentSession = endAgentSession(agentSession);
   }
   function acceptAgentProposal() {
-    agentSession = acceptProposal(agentSession);
+    if (!agentProposal) {
+      agentSession = acceptProposalSession(agentSession);
+      return;
+    }
+    // Accept: merge proposal into document as one undo step.
+    recordChangeWithContent(serializeDocument(drawing));
+    const result = acceptProposalDocument(drawing, agentProposal);
+    drawing = result.document;
+    scene.setDocument(drawing);
+    agentProposal = null;
+    agentSession = acceptProposalSession(agentSession);
+    syncHistoryButtons();
   }
   function rejectAgentProposal() {
-    agentSession = rejectProposal(agentSession);
+    agentProposal = null;
+    agentSession = rejectProposalSession(agentSession);
   }
   function setProposalPendingState(hasProposal: boolean) {
     agentSession = { ...agentSession, hasProposal };
     if (hasProposal && agentSession.state === 'agent_running') {
       agentSession = { ...agentSession, state: 'proposal_pending' };
     }
+  }
+  function setAgentProposal(proposal: Proposal | null) {
+    agentProposal = proposal;
+    if (proposal) {
+      setProposalPendingState(true);
+    } else if (agentSession.state === 'proposal_pending') {
+      agentSession = { ...agentSession, state: 'idle', hasProposal: false };
+    }
+  }
+  function selectLastAgentBatch() {
+    const batch = findLastAgentBatch(drawing);
+    if (!batch) return;
+    selectedEntityIds = batch.entities.map((e) => e.id);
+    selectedDimensionIds = batch.dimensions.map((d) => d.id);
+    scene.setSelectedIds(selectedEntityIds);
+    syncSelectionFromScene();
   }
   function combinedBounds(entities: GeometryEntityData[]) {
     return entities.map(entityBounds).reduce(unionBounds, null);
