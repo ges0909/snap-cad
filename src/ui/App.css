@@ -949,6 +949,12 @@ canvas {
   color: var(--sl-text-muted);
   font-size: var(--sl-font-xs);
 }
+/* Narrow windows: the select keeps its aria-label and title. */
+@media (max-width: 1100px) {
+  .status-layer-label {
+    display: none;
+  }
+}
 .color-select {
   position: relative;
   display: inline-flex;
