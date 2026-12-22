@@ -115,4 +115,4 @@ snapcad/
   - Visible move grip as an alternative to `Shift`+drag (undecided).
   - Auto-save / crash recovery for unsaved drawings (only a `beforeunload` warning today).
   - Command shortcuts in `App.svelte` are wired by hand instead of from `COMMAND_SHORTCUTS`.
-  - E2E runs in Chromium only; `App.svelte` has almost no unit coverage (see `.agents/tasks/9-architecture-review-report.md`).
+  - E2E runs in Chromium only; `App.svelte` has almost no unit coverage (see `docs/tasks/9-architecture-review-and-reorg.md`).

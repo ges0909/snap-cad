@@ -1,0 +1,238 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
+import { drawAndSelectRectangle, openApp, type Point } from './helpers';
+
+// Characterization tests: they pin today's observable behaviour of App.svelte
+// (via the saved .snap file) before it is split up
+// (docs/tasks/9-architecture-review-and-reorg.md, phase 4).
+
+test.beforeEach(async ({ page }) => {
+  // Without the File System Access API, saving falls back to a download and
+  // opening to <input type="file">, both observable from Playwright.
+  await page.addInitScript(() => {
+    delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+  });
+});
+
+async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.keyboard.press('Control+s'),
+  ]);
+  return JSON.parse(readFileSync((await download.path())!, 'utf8'));
+}
+
+async function fileMenu(page: Page, item: string) {
+  await page.getByRole('button', { name: 'File', exact: true }).click();
+  await page.getByRole('menuitem', { name: item, exact: true }).click();
+}
+
+async function openFile(
+  page: Page,
+  item: string,
+  name: string,
+  contents: string,
+) {
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    fileMenu(page, item),
+  ]);
+  await chooser.setFiles({
+    name,
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from(contents),
+  });
+}
+
+async function drawCircle(page: Page, center: Point, radius: number) {
+  await page.keyboard.press('c');
+  await page.mouse.click(center.x, center.y);
+  await page.mouse.click(center.x + radius, center.y);
+  await page.keyboard.press('v');
+}
+
+const types = (drawing: SnapCadDocument) =>
+  drawing.entities.map((entity) => entity.type);
+
+test('undo and redo step through the drawing history', async ({ page }) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  await page.keyboard.press('Escape');
+  await drawCircle(page, { x: origin.x + 200, y: origin.y }, 30);
+  expect(types(await savedDrawing(page))).toEqual(['rectangle', 'circle']);
+
+  await page.keyboard.press('Control+z');
+  expect(types(await savedDrawing(page))).toEqual(['rectangle']);
+  await page.keyboard.press('Control+z');
+  expect(types(await savedDrawing(page))).toEqual([]);
+
+  await page.keyboard.press('Control+y');
+  expect(types(await savedDrawing(page))).toEqual(['rectangle']);
+  await page.keyboard.press('Control+Shift+z');
+  expect(types(await savedDrawing(page))).toEqual(['rectangle', 'circle']);
+
+  // A new change after undo drops the redo branch.
+  await page.keyboard.press('Control+z');
+  await drawCircle(page, { x: origin.x - 200, y: origin.y }, 20);
+  await page.keyboard.press('Control+y');
+  const drawing = await savedDrawing(page);
+  expect(types(drawing)).toEqual(['rectangle', 'circle']);
+  expect(drawing.entities[1]).toMatchObject({ radius: 20 });
+});
+
+test('a saved drawing opens again unchanged', async ({ page }) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  await page.keyboard.press('Escape');
+  await drawCircle(page, { x: origin.x + 200, y: origin.y }, 30);
+  const saved = await savedDrawing(page);
+  expect(saved).toMatchObject({ format: 'snapcad', version: 1, units: 'mm' });
+
+  // A download is not a confirmed save: New still asks before discarding.
+  const confirms: string[] = [];
+  page.on('dialog', (dialog) => {
+    confirms.push(dialog.type());
+    void dialog.accept();
+  });
+  await fileMenu(page, 'New');
+  expect(confirms).toEqual(['confirm']);
+  expect(types(await savedDrawing(page))).toEqual([]);
+
+  await openFile(page, 'Open...', 'drawing.snap', JSON.stringify(saved));
+  const reopened = await savedDrawing(page);
+  expect(reopened.entities).toEqual(saved.entities);
+  expect(reopened.layers).toEqual(saved.layers);
+
+  // Opening replaces the history: there is nothing to undo.
+  await page.keyboard.press('Control+z');
+  expect((await savedDrawing(page)).entities).toEqual(saved.entities);
+});
+
+test('DXF import adds geometry and associative dimensions', async ({
+  page,
+}) => {
+  await openApp(page);
+  const dxf = [
+    ...['0', 'SECTION', '2', 'HEADER', '9', '$INSUNITS', '70', '4'],
+    ...['0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES'],
+    ...['0', 'LINE', '8', 'walls', '10', '0', '20', '0', '11', '50', '21', '0'],
+    ...['0', 'CIRCLE', '8', 'walls', '10', '20', '20', '20', '40', '5'],
+    ...['0', 'DIMENSION', '8', 'walls', '70', '4'],
+    ...['10', '20', '20', '20', '15', '25', '25', '20', '40', '3', '1', ''],
+    ...['0', 'ENDSEC', '0', 'EOF'],
+  ].join('\n');
+  await openFile(page, 'Import DXF...', 'plan.dxf', dxf);
+
+  const drawing = await savedDrawing(page);
+  expect(types(drawing)).toEqual(['line', 'circle']);
+  expect(drawing.layers.map((layer) => layer.name)).toContain('walls');
+  expect(drawing.dimensions).toHaveLength(1);
+  expect(drawing.dimensions[0]).toMatchObject({
+    type: 'dimension_radial',
+    mode: 'radius',
+    targetEntityId: drawing.entities[1]!.id,
+  });
+
+  // The import is one undo step.
+  await page.keyboard.press('Control+z');
+  const undone = await savedDrawing(page);
+  expect(undone.entities).toEqual([]);
+  expect(undone.dimensions).toEqual([]);
+});
+
+test.describe('operations on a selected rectangle', () => {
+  async function operation(page: Page, origin: Point, item: string) {
+    const corners = await drawAndSelectRectangle(page, origin, 40, 20);
+    await page.mouse.click(origin.x, corners.bl.y, { button: 'right' });
+    await page.getByRole('menuitem', { name: item }).click();
+    return page.getByRole('dialog');
+  }
+
+  test('linear duplicate creates the copies as one undo step', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    const dialog = await operation(page, origin, 'Linear Duplicate');
+    await dialog.getByLabel('Columns').fill('3');
+    await dialog.getByLabel('Rows').fill('1');
+    await dialog.getByLabel('Step X').fill('100');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+
+    const drawing = await savedDrawing(page);
+    expect(types(drawing)).toEqual(['rectangle', 'rectangle', 'rectangle']);
+    const xs = drawing.entities.map((entity) =>
+      entity.type === 'rectangle' ? entity.origin.x : NaN,
+    );
+    expect(xs[1]! - xs[0]!).toBeCloseTo(100);
+    expect(xs[2]! - xs[0]!).toBeCloseTo(200);
+
+    await page.keyboard.press('Control+z');
+    expect(types(await savedDrawing(page))).toEqual(['rectangle']);
+  });
+
+  test('offset adds a parallel outline', async ({ page }) => {
+    const origin = await openApp(page);
+    const dialog = await operation(page, origin, 'Offset');
+    await dialog.getByLabel('Offset distance').fill('10');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities).toHaveLength(2);
+  });
+
+  test('hatch fills the closed outline', async ({ page }) => {
+    const origin = await openApp(page);
+    const dialog = await operation(page, origin, 'Hatch…');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.hatches).toHaveLength(1);
+    expect(drawing.hatches![0]).toMatchObject({ kind: 'pattern' });
+
+    // Deleting the outline also removes its hatch.
+    await page.keyboard.press('v');
+    await page.mouse.click(origin.x, origin.y + 20);
+    await page.keyboard.press('Delete');
+    const deleted = await savedDrawing(page);
+    expect(deleted.entities).toEqual([]);
+    expect(deleted.hatches ?? []).toEqual([]);
+  });
+});
+
+test('layer actions are saved with the drawing', async ({ page }) => {
+  const origin = await openApp(page);
+  const before = await savedDrawing(page);
+  const sidebar = page.getByRole('complementary', { name: 'Layers' });
+  if (!(await sidebar.isVisible()))
+    await page.getByRole('button', { name: 'Toggle layer sidebar' }).click();
+
+  await sidebar.getByRole('button', { name: 'New Layer' }).click();
+  const added = await savedDrawing(page);
+  expect(added.layers).toHaveLength(before.layers.length + 1);
+  const layer = added.layers.at(-1)!;
+  // The new layer becomes the active layer and receives new geometry.
+  expect(added.activeLayerId).toBe(layer.id);
+  await drawCircle(page, origin, 30);
+  expect((await savedDrawing(page)).entities[0]!.layerId).toBe(layer.id);
+
+  await sidebar
+    .getByRole('button', { name: `Visible: ${layer.name}`, exact: true })
+    .click();
+  await sidebar
+    .getByRole('button', { name: `Locked: ${layer.name}`, exact: true })
+    .click();
+  const toggled = await savedDrawing(page);
+  expect(toggled.layers.at(-1)).toMatchObject({
+    visible: false,
+    locked: true,
+  });
+
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Control+z');
+  expect((await savedDrawing(page)).layers.at(-1)).toMatchObject({
+    visible: true,
+    locked: false,
+  });
+});
