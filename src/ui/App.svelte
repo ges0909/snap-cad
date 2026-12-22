@@ -150,8 +150,6 @@
     type AgentSession,
   } from '../core/commands/session';
   import {
-    acceptProposal as acceptProposalDocument,
-    createProposal,
     findLastAgentBatch,
     type Proposal,
   } from '../core/commands/proposal';
@@ -258,6 +256,9 @@
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
   let agentSession = $state<AgentSession>(createIdleSession());
   let agentProposal = $state<Proposal | null>(null);
+  let agentWorkingDocument = $state<SnapCadDocument | null>(null);
+  let agentBaseContent = $state('');
+  let agentBatchId = $state('');
   let agentConnected = $state(false);
   // Subscribe to connection changes
   $effect(() => {
@@ -271,12 +272,10 @@
       if (event.type === 'sessionStopped') {
         agentSession = stopAgentSession(agentSession);
       } else if (event.type === 'proposalAccepted') {
-        agentProposal = null;
-        scene.setProposal([], []);
+        clearAgentProposal();
         agentSession = acceptProposalSession(agentSession);
       } else if (event.type === 'proposalRejected') {
-        agentProposal = null;
-        scene.setProposal([], []);
+        clearAgentProposal();
         agentSession = rejectProposalSession(agentSession);
       }
     });
@@ -481,35 +480,44 @@
   // ---------------------------------------------------------------------------
   function startAgentSession() {
     if (isLocked(agentSession)) return;
-    // Record once so the whole agent session is one undo step.
-    recordChangeWithContent(serializeDocument(drawing));
+    // Proposal mode: agent commands work on a copy, the document only
+    // changes on Accept (one undo step). No record here.
+    agentBaseContent = serializeDocument(drawing);
+    agentWorkingDocument = parseDocument(agentBaseContent);
+    agentBatchId = createId();
     agentSession = beginAgentSession(agentSession, Date.now());
   }
   function stopAgentSessionHandler() {
+    // Stop ends the session at once; the proposal remains for review.
     agentSession = stopAgentSession(agentSession);
   }
   function endAgentSessionHandler() {
     agentSession = endAgentSession(agentSession);
+    if (agentSession.state === 'idle') clearAgentProposal();
   }
   function acceptAgentProposal() {
-    if (!agentProposal) {
+    if (!agentWorkingDocument) {
       agentSession = acceptProposalSession(agentSession);
       return;
     }
-    // Accept: merge proposal into document as one undo step.
+    // Accept: working document becomes the drawing, one undo step.
     recordChangeWithContent(serializeDocument(drawing));
-    const result = acceptProposalDocument(drawing, agentProposal);
-    drawing = result.document;
+    drawing = agentWorkingDocument;
     scene.setDocument(drawing);
-    scene.setProposal([], []);
-    agentProposal = null;
+    clearAgentProposal();
     agentSession = acceptProposalSession(agentSession);
     syncHistoryButtons();
   }
   function rejectAgentProposal() {
-    scene.setProposal([], []);
-    agentProposal = null;
+    clearAgentProposal();
     agentSession = rejectProposalSession(agentSession);
+  }
+  function clearAgentProposal() {
+    agentWorkingDocument = null;
+    agentProposal = null;
+    agentBaseContent = '';
+    agentBatchId = '';
+    scene.setProposal(null);
   }
   function setProposalPendingState(hasProposal: boolean) {
     agentSession = { ...agentSession, hasProposal };
@@ -517,17 +525,34 @@
       agentSession = { ...agentSession, state: 'proposal_pending' };
     }
   }
-  function setAgentProposal(proposal: Proposal | null) {
-    agentProposal = proposal;
-    if (proposal) {
-      setProposalPendingState(true);
-      scene.setProposal(proposal.entities, proposal.dimensions);
-    } else {
-      scene.setProposal([], []);
-      if (agentSession.state === 'proposal_pending') {
-        agentSession = { ...agentSession, state: 'idle', hasProposal: false };
-      }
+  /** Recompute the proposal (new/changed entities) from the working document. */
+  function updateProposalFromWorkingDocument() {
+    const working = agentWorkingDocument;
+    scene.setProposal(working);
+    if (!working || !agentBaseContent) {
+      agentProposal = null;
+      setProposalPendingState(false);
+      return;
     }
+    const base = parseDocument(agentBaseContent);
+    const baseEntities = new Map(base.entities.map((e) => [e.id, e]));
+    const baseDimensions = new Map(base.dimensions.map((d) => [d.id, d]));
+    const entities = working.entities.filter((e) => {
+      const b = baseEntities.get(e.id);
+      return !b || JSON.stringify(b) !== JSON.stringify(e);
+    });
+    const dimensions = working.dimensions.filter((d) => {
+      const b = baseDimensions.get(d.id);
+      return !b || JSON.stringify(b) !== JSON.stringify(d);
+    });
+    const changed =
+      entities.length > 0 ||
+      dimensions.length > 0 ||
+      JSON.stringify(working.layers) !== JSON.stringify(base.layers);
+    agentProposal = changed
+      ? { proposalId: agentBatchId, entities, dimensions, neededLayers: [] }
+      : null;
+    setProposalPendingState(changed);
   }
   function selectLastAgentBatch() {
     const batch = findLastAgentBatch(drawing);
@@ -540,6 +565,32 @@
   // ---------------------------------------------------------------------------
   // Agent command dispatcher (Phase 4)
   // ---------------------------------------------------------------------------
+  /** Tags newly created entities/dimensions with agent provenance. */
+  function tagCreatedEntities(
+    doc: SnapCadDocument,
+    changedIds: string[],
+  ): SnapCadDocument {
+    const ids = new Set(changedIds);
+    const tag = <T extends { id: string }>(item: T): T =>
+      ids.has(item.id)
+        ? { ...item, origin: 'agent', batchId: agentBatchId }
+        : item;
+    return {
+      ...doc,
+      entities: doc.entities.map(tag),
+      dimensions: doc.dimensions.map(tag),
+    };
+  }
+  /** Strips the full document from a command result for the wire. */
+  function trimCommandResult(result: {
+    ok: boolean;
+    document?: unknown;
+    [key: string]: unknown;
+  }): unknown {
+    if (!result.ok) return result;
+    const { document: _document, ...rest } = result;
+    return rest;
+  }
   async function handleAgentCommand(
     method: string,
     params: Record<string, unknown>,
@@ -571,34 +622,37 @@
         : { ok: true, proposal: null };
     }
 
+    const isQuery = method.startsWith('query.');
+    // Lock from the first agent command: modifying commands auto-begin a session.
+    if (!isQuery && !isLocked(agentSession)) startAgentSession();
+    // During a session, all commands (including queries) see the working document.
+    const doc = agentWorkingDocument ?? drawing;
+
     // Query commands (don't modify the document)
     if (method === 'query.listEntities') {
-      const result = commands.listEntities(drawing, params as never);
-      return { ok: true, entities: result };
+      return { ok: true, entities: commands.listEntities(doc, params as never) };
     }
     if (method === 'query.getEntity') {
-      const entity = commands.getEntity(drawing, params.entityId as string);
-      return entity ? { ok: true, entity } : { ok: false, error: { code: 'ENTITY_NOT_FOUND', message: 'Entity not found' } };
+      const entity = commands.getEntity(doc, params.entityId as string);
+      return entity
+        ? { ok: true, entity }
+        : { ok: false, error: { code: 'ENTITY_NOT_FOUND', message: 'Entity not found' } };
     }
     if (method === 'query.getBounds') {
-      const bounds = commands.getBounds(drawing, params as never);
-      return { ok: true, bounds };
+      return { ok: true, bounds: commands.getBounds(doc, params as never) };
     }
     if (method === 'query.getDocumentInfo') {
-      const info = commands.getDocumentInfo(drawing);
-      return { ok: true, ...info };
+      return { ok: true, ...commands.getDocumentInfo(doc) };
     }
     if (method === 'query.measure') {
-      const result = commands.measure(drawing, params as never);
-      return { ok: true, ...result };
+      return { ok: true, ...commands.measure(doc, params as never) };
     }
     if (method === 'query.validate') {
-      const result = commands.validate(drawing);
-      return { ok: true, ...result };
+      return { ok: true, ...commands.validate(doc) };
     }
 
-    // Create commands
-    const createMap: Record<string, (doc: typeof drawing, p: never) => ReturnType<typeof commands.addLine>> = {
+    // Create commands — tag new entities with agent provenance.
+    const createMap: Record<string, (doc: SnapCadDocument, p: never) => ReturnType<typeof commands.addLine>> = {
       'entity.addLine': commands.addLine,
       'entity.addPolyline': commands.addPolyline,
       'entity.addRectangle': commands.addRectangle,
@@ -607,17 +661,16 @@
       'layer.add': commands.addLayer,
     };
     if (method in createMap) {
-      const result = createMap[method](drawing, params as never);
+      const result = createMap[method](doc, params as never);
       if (result.ok) {
-        drawing = result.document;
-        scene.setDocument(drawing);
-        recordChangeWithContent(serializeDocument(drawing));
+        agentWorkingDocument = tagCreatedEntities(result.document, result.changedIds);
+        updateProposalFromWorkingDocument();
       }
-      return result;
+      return trimCommandResult(result);
     }
 
     // Edit commands
-    const editMap: Record<string, (doc: typeof drawing, p: never) => ReturnType<typeof commands.move>> = {
+    const editMap: Record<string, (doc: SnapCadDocument, p: never) => ReturnType<typeof commands.move>> = {
       'entity.move': commands.move,
       'entity.copy': commands.copy,
       'entity.rotate': commands.rotate,
@@ -630,17 +683,16 @@
       'entity.polarDuplicate': commands.polarDuplicate,
     };
     if (method in editMap) {
-      const result = editMap[method](drawing, params as never);
+      const result = editMap[method](doc, params as never);
       if (result.ok) {
-        drawing = result.document;
-        scene.setDocument(drawing);
-        recordChangeWithContent(serializeDocument(drawing));
+        agentWorkingDocument = tagCreatedEntities(result.document, result.changedIds);
+        updateProposalFromWorkingDocument();
       }
-      return result;
+      return trimCommandResult(result);
     }
 
     // Dimension commands
-    const dimMap: Record<string, (doc: typeof drawing, p: never) => ReturnType<typeof commands.addDimensionLinear>> = {
+    const dimMap: Record<string, (doc: SnapCadDocument, p: never) => ReturnType<typeof commands.addDimensionLinear>> = {
       'dimension.addLinear': commands.addDimensionLinear,
       'dimension.addAligned': commands.addDimensionAligned,
       'dimension.addRadial': commands.addDimensionRadial,
@@ -649,13 +701,12 @@
       'dimension.setTolerance': commands.setDimensionTolerance,
     };
     if (method in dimMap) {
-      const result = dimMap[method](drawing, params as never);
+      const result = dimMap[method](doc, params as never);
       if (result.ok) {
-        drawing = result.document;
-        scene.setDocument(drawing);
-        recordChangeWithContent(serializeDocument(drawing));
+        agentWorkingDocument = tagCreatedEntities(result.document, result.changedIds);
+        updateProposalFromWorkingDocument();
       }
-      return result;
+      return trimCommandResult(result);
     }
 
     return { ok: false, error: { code: 'INVALID_INPUT', message: `Unknown method: ${method}` } };
