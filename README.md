@@ -29,7 +29,7 @@
 - **Web App:** Vite PWA (`vite-plugin-pwa`) with offline asset precaching
 - **File Access:** File System Access API with file-input and download fallbacks
 - **Type Checking:** `tsc` (TypeScript) + `svelte-check` (Svelte components)
-- **Testing:** Vitest
+- **Testing:** Vitest (unit/coverage) + Playwright (E2E)
 
 ---
 
@@ -42,12 +42,33 @@ npm install
 npm run dev
 ```
 
-The type check (`tsc` and `svelte-check`), unit tests, and production build are:
+The type check (`tsc` and `svelte-check`), unit tests, coverage measurement, and production build are:
 
 ```bash
 npm run check
 npm test -- --run
+npm run test:coverage
 npm run build
+```
+
+Coverage uses the V8 provider and includes TypeScript and Svelte sources while excluding tests, specs, declaration files, and type-only contracts. Open `coverage/index.html` for the HTML report or inspect `coverage/coverage-final.json` for JSON data. The `coverage/` directory is ignored by Git.
+
+For end-to-end tests, install the Chromium browser once and run Playwright:
+
+```bash
+npx playwright install chromium
+npm run test:e2e
+```
+
+On Linux with a distribution package manager, use `npx playwright install --with-deps chromium` to install the required system libraries as well. See the [Playwright installation guide](https://playwright.dev/docs/intro#installing-browsers) for other systems.
+
+Playwright starts the Vite dev server automatically. Tests live in `tests/e2e/`; failure traces are written to `test-results/`.
+
+If your Linux uses Homebrew and Chromium cannot find `nspr`/`nss`, install them and prefix the test command with the Homebrew library path:
+
+```bash
+brew install nspr nss
+LD_LIBRARY_PATH="$(brew --prefix)/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}" npm run test:e2e
 ```
 
 After `npm run build`, serve `dist/` from any static web host. To preview it locally, run
@@ -82,6 +103,8 @@ snapcad/
 │   ├── adapters/               # BrowserStorage.ts, UserPreferences.ts; future VsCodeStorage.ts adapter
 │   ├── canvas/                 # Dual-Layer HTML5 Canvas renderer & viewport camera
 │   └── ui/                     # Svelte 5 UI: App, tool rail, layer sidebar, dialogs & HUDs
+├── playwright.config.ts        # Playwright E2E configuration
+├── tests/e2e/                  # Browser-based E2E tests
 ├── AGENTS.md                   # Master technical specification & implementation roadmap
 └── README.md
 ```

@@ -1,4 +1,4 @@
-import { defineConfig } from 'vite';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -28,5 +28,22 @@ export default defineConfig({
       },
     }),
   ],
+  test: {
+    exclude: [...configDefaults.exclude, 'tests/e2e/**'],
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,svelte}'],
+      exclude: [
+        'src/**/*.test.*',
+        'src/**/*.spec.*',
+        'src/**/*.d.ts',
+        // Type-only contracts have no runtime statements to measure.
+        'src/core/storage/DocumentSchema.ts',
+        'src/core/storage/FileStorageProvider.ts',
+      ],
+      reporter: ['text', 'html', 'json'],
+      reportsDirectory: './coverage',
+    },
+  },
   server: { port: 5173, strictPort: true },
 });
