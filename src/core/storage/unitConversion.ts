@@ -117,6 +117,11 @@ export function convertDocumentUnits(
       ? {
           ...document.drawingSettings,
           gridSpacing: document.drawingSettings.gridSpacing * factor,
+          ...(document.drawingSettings.nudgeDistance !== undefined
+            ? {
+                nudgeDistance: document.drawingSettings.nudgeDistance * factor,
+              }
+            : {}),
           defaultLayerStyle: {
             ...document.drawingSettings.defaultLayerStyle,
             lineWidth:

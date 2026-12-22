@@ -109,3 +109,26 @@ test.describe('editing a selected rectangle', () => {
     ).toBeVisible();
   });
 });
+
+test('arrow keys move by the nudge distance of the drawing', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await page.getByRole('button', { name: 'File', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Drawing...' }).click();
+  const field = page.getByLabel('Nudge distance (arrow keys)');
+  await field.fill('20');
+  await field.press('Enter');
+  await page.keyboard.press('Escape');
+
+  const corners = await drawAndSelectRectangle(page, origin);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Control+ArrowUp');
+
+  // 20 right, 40 up (Ctrl doubles); world y points up, screen y down.
+  await page.mouse.move(corners.tr.x + 20, corners.tr.y - 40);
+  await expect(helpLine(page)).toContainText('change shape');
+  await expect(
+    page.locator('.statusbar').getByLabel('Width', { exact: true }),
+  ).toHaveValue('200.00');
+});

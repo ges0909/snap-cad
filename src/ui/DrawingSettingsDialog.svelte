@@ -127,6 +127,22 @@
       />
     </label>
     <label class="settings-row">
+      {tr('drawingSettings.nudgeDistance')}
+      <input
+        type="number"
+        min="0.001"
+        step="any"
+        value={settings.nudgeDistance ?? 1}
+        aria-label={tr('drawingSettings.nudgeDistance')}
+        onchange={(event) => {
+          const value = Number(event.currentTarget.value);
+          onSettingsChange({
+            nudgeDistance: Number.isFinite(value) && value > 0 ? value : 1,
+          });
+        }}
+      />
+    </label>
+    <label class="settings-row">
       {tr('assistant.percentPoint')}
       <input
         type="number"

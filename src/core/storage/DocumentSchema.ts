@@ -23,6 +23,8 @@ export interface LayerData extends LayerStyleData {
 
 export interface DrawingSettings {
   gridSpacing: number;
+  /** Arrow-key step in drawing units; missing in older files, then 1. */
+  nudgeDistance?: number;
   percentPoint: number;
   snapFilter: SnapFilter;
   baseAngles: string;

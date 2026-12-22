@@ -176,6 +176,25 @@ describe('.snap contract', () => {
     expect(parseDocument(serializeDocument(full))).toEqual(full);
   });
 
+  it('loads drawing settings without a nudge distance from older files', () => {
+    const settings = {
+      gridSpacing: 10,
+      percentPoint: 50,
+      snapFilter: {},
+      baseAngles: '0;90',
+      additionalAngles: '',
+      defaultLayerStyle: {
+        color: '#ffffff',
+        lineWidth: 1,
+        lineStyle: 'solid' as const,
+      },
+    };
+    const older = { ...full, drawingSettings: settings };
+    expect(parseDocument(JSON.stringify(older)).drawingSettings).toEqual(
+      settings,
+    );
+  });
+
   it('refuses a file that is not a snapcad object', () => {
     expect(() => parseDocument('null')).toThrow('must be a JSON object');
     expect(() => parseDocument('[]')).toThrow('Unsupported document format');
@@ -278,6 +297,24 @@ describe('.snap contract', () => {
       'negative vertex index',
       (d) => (d.dimensions[3].anchor1.vertexIndex = -1),
       'Dimension segment contains invalid geometry',
+    ],
+    [
+      'nudge distance of zero',
+      (d) =>
+        (d.drawingSettings = {
+          gridSpacing: 10,
+          nudgeDistance: 0,
+          percentPoint: 50,
+          snapFilter: {},
+          baseAngles: '',
+          additionalAngles: '',
+          defaultLayerStyle: {
+            color: '#fff',
+            lineWidth: 1,
+            lineStyle: 'solid',
+          },
+        }),
+      'invalid drawing settings',
     ],
     [
       'quadrant index out of range',

@@ -210,7 +210,8 @@
     "precision": "Precision",
     "gridAndSnap": "Grid and snapping",
     "snapFilter": "Snap types",
-    "defaultLayer": "Default for new layers"
+    "defaultLayer": "Default for new layers",
+    "nudgeDistance": "Nudge distance (arrow keys)"
   },
   "colors": {
     "custom": "Custom color…"
@@ -317,7 +318,7 @@
     "copy": "Copy",
     "paste": "Paste",
     "nudge": "Nudge",
-    "nudgeFast": "Nudge by 2 units",
+    "nudgeFast": "Nudge by double distance",
     "snapOverride": "Snap mode override",
     "radialMode": "Switch radius / diameter",
     "commitHud": "Commit input",

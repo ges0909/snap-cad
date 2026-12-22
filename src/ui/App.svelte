@@ -240,6 +240,7 @@
   let snapOverride = $state<SnapType | 'none' | null>(null);
   let gridEnabled = $state(initialPreferences.gridEnabled ?? true);
   let gridSpacing = $state(initialDrawingSettings.gridSpacing);
+  let nudgeDistance = $state(initialDrawingSettings.nudgeDistance ?? 1);
   let percentPoint = $state(initialDrawingSettings.percentPoint);
   let gridStepPx = $state(20);
   // Grid is drawn and snapped to only while enabled and spaced at least 5 px apart.
@@ -379,6 +380,7 @@
   let additionalAnglesInput = $state(initialDrawingSettings.additionalAngles);
   let drawingSettings = $derived<DrawingSettings>({
     gridSpacing,
+    nudgeDistance,
     percentPoint,
     snapFilter,
     baseAngles: baseAnglesInput,
@@ -462,6 +464,7 @@
   }
   function applyDrawingSettings(settings: DrawingSettings) {
     gridSpacing = settings.gridSpacing;
+    nudgeDistance = settings.nudgeDistance ?? 1;
     percentPoint = settings.percentPoint;
     snapFilter = { ...settings.snapFilter };
     baseAnglesInput = settings.baseAngles;
@@ -1499,7 +1502,6 @@
     syncSelectionFromScene();
   }
 
-  // shortcut: fixed 1-unit nudge (doubled with Ctrl), add configurable preference when settings UI exists
   function nudgeSelected(dx: number, dy: number) {
     if (!canTransformSelection()) return;
     const ids = new Set(selectedEntityIds);
@@ -2468,6 +2470,7 @@
       showOrigin,
       introSeen,
       gridSpacing,
+      nudgeDistance,
       percentPoint,
       snapFilter,
       baseAngles: baseAnglesInput,
@@ -3876,7 +3879,8 @@
         ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
       ) {
         event.preventDefault();
-        const step = event.ctrlKey || event.metaKey ? 2 : 1;
+        // Arrow keys move by the drawing's nudge distance, Ctrl doubles it.
+        const step = (event.ctrlKey || event.metaKey ? 2 : 1) * nudgeDistance;
         nudgeSelected(
           event.key === 'ArrowRight'
             ? step

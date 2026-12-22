@@ -17,6 +17,7 @@ export interface UserPreferences {
   showOrigin?: boolean;
   introSeen?: boolean;
   gridSpacing?: number;
+  nudgeDistance?: number;
   percentPoint?: number;
   snapFilter?: SnapFilter;
   baseAngles?: string;
@@ -94,6 +95,7 @@ export function loadUserPreferences(): UserPreferences {
       showOrigin,
       introSeen,
       gridSpacing,
+      nudgeDistance,
       percentPoint,
       snapFilter,
       baseAngles,
@@ -126,6 +128,11 @@ export function loadUserPreferences(): UserPreferences {
       Number.isFinite(gridSpacing) &&
       gridSpacing > 0
         ? { gridSpacing }
+        : {}),
+      ...(typeof nudgeDistance === 'number' &&
+      Number.isFinite(nudgeDistance) &&
+      nudgeDistance > 0
+        ? { nudgeDistance }
         : {}),
       ...(typeof percentPoint === 'number' &&
       Number.isFinite(percentPoint) &&

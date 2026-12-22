@@ -33,6 +33,7 @@ export function normalizeDrawingSettings(
 ): DrawingSettings {
   return {
     gridSpacing: settings.gridSpacing ?? 10,
+    nudgeDistance: settings.nudgeDistance ?? 1,
     percentPoint: settings.percentPoint ?? 50,
     snapFilter: { ...DEFAULT_SNAP_FILTER, ...settings.snapFilter },
     baseAngles: settings.baseAngles ?? '0;90',

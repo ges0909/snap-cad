@@ -24,7 +24,10 @@ function createDocument(
     precision: 2,
     activeLayerId: 'layer',
     layers: [layer],
-    drawingSettings: normalizeDrawingSettings({ gridSpacing: 10 }),
+    drawingSettings: normalizeDrawingSettings({
+      gridSpacing: 10,
+      nudgeDistance: 5,
+    }),
     entities: [
       {
         id: 'line',
@@ -198,6 +201,7 @@ describe('convertDocumentUnits', () => {
     expect(hatch?.boundaries).toEqual(['rect']);
     expect(result.layers[0].lineWidth).toBeCloseTo(0.1, 12);
     expect(result.drawingSettings?.gridSpacing).toBeCloseTo(1, 12);
+    expect(result.drawingSettings?.nudgeDistance).toBeCloseTo(0.5, 12);
     if (!source.drawingSettings) throw new Error('expected drawing settings');
     expect(result.drawingSettings?.defaultLayerStyle.lineWidth).toBeCloseTo(
       source.drawingSettings.defaultLayerStyle.lineWidth * 0.1,

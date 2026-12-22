@@ -38,6 +38,7 @@ describe('default layers and document helpers', () => {
     });
     expect(document.drawingSettings).toMatchObject({
       gridSpacing: 5,
+      nudgeDistance: 1,
       percentPoint: 50,
       baseAngles: '0;90',
       additionalAngles: '45;-45',

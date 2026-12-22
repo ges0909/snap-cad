@@ -210,7 +210,8 @@
     "precision": "Präzision",
     "gridAndSnap": "Raster und Fang",
     "snapFilter": "Fangtypen",
-    "defaultLayer": "Standard für neue Ebenen"
+    "defaultLayer": "Standard für neue Ebenen",
+    "nudgeDistance": "Verschiebeschritt (Pfeiltasten)"
   },
   "colors": {
     "custom": "Eigene Farbe…"
@@ -317,7 +318,7 @@
     "copy": "Kopieren",
     "paste": "Einfügen",
     "nudge": "Objekt verschieben",
-    "nudgeFast": "Mit 2 Einheiten verschieben",
+    "nudgeFast": "Mit doppeltem Schritt verschieben",
     "snapOverride": "Fangmodus vorübergehend wählen",
     "radialMode": "Radius / Durchmesser wechseln",
     "commitHud": "Eingabe übernehmen",

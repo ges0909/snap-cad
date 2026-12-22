@@ -88,6 +88,10 @@ export function validateDocument(
       typeof settings.gridSpacing !== 'number' ||
       !Number.isFinite(settings.gridSpacing) ||
       settings.gridSpacing <= 0 ||
+      (settings.nudgeDistance !== undefined &&
+        (typeof settings.nudgeDistance !== 'number' ||
+          !Number.isFinite(settings.nudgeDistance) ||
+          settings.nudgeDistance <= 0)) ||
       typeof settings.percentPoint !== 'number' ||
       !Number.isFinite(settings.percentPoint) ||
       settings.percentPoint < 1 ||
