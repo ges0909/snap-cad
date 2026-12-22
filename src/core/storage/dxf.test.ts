@@ -791,3 +791,136 @@ describe('DXF units', () => {
     }
   });
 });
+
+describe('DXF radial and angular dimensions', () => {
+  const geometryDocument = (
+    dimensions: SnapCadDocument['dimensions'],
+  ): SnapCadDocument => ({
+    ...linearDocument(dimensions),
+    entities: [
+      {
+        id: 'circle',
+        type: 'circle',
+        layerId: layer.id,
+        center: { x: 10, y: 5 },
+        radius: 3,
+      },
+      {
+        id: 'line-a',
+        type: 'line',
+        layerId: layer.id,
+        start: { x: 0, y: 0 },
+        end: { x: 10, y: 0 },
+      },
+      {
+        id: 'line-b',
+        type: 'line',
+        layerId: layer.id,
+        start: { x: 0, y: 0 },
+        end: { x: 5, y: 5 },
+      },
+    ],
+  });
+
+  it('round trips radius, diameter and angular dimensions associatively', () => {
+    const document = geometryDocument([
+      {
+        id: 'r',
+        type: 'dimension_radial',
+        layerId: layer.id,
+        mode: 'radius',
+        targetEntityId: 'circle',
+        leaderAngle: Math.PI / 4,
+        leaderLength: 2,
+      },
+      {
+        id: 'd',
+        type: 'dimension_radial',
+        layerId: layer.id,
+        mode: 'diameter',
+        targetEntityId: 'circle',
+        leaderAngle: -Math.PI / 3,
+        leaderLength: 4,
+        textOverride: '2x #',
+      },
+      {
+        id: 'a',
+        type: 'dimension_angular',
+        layerId: layer.id,
+        line1EntityId: 'line-a',
+        line2EntityId: 'line-b',
+        arcRadius: 6,
+      },
+    ]);
+    const warnings: string[] = [];
+    const dxf = exportDxf(document, (message) => warnings.push(message));
+    expect(warnings).toEqual([]);
+    expect(dxf).toContain('2x <>');
+    const imported = importDxf(dxf, () => warnings.push('import'));
+    expect(warnings).toEqual([]);
+    const [circle, lineA, lineB] = imported.entities;
+    const [radius, diameter, angular] = imported.dimensions;
+    expect(radius).toMatchObject({
+      type: 'dimension_radial',
+      mode: 'radius',
+      targetEntityId: circle!.id,
+      leaderLength: 2,
+    });
+    expect(radius).not.toHaveProperty('textOverride');
+    expect(diameter).toMatchObject({
+      type: 'dimension_radial',
+      mode: 'diameter',
+      targetEntityId: circle!.id,
+      leaderLength: 4,
+      textOverride: '2x #',
+    });
+    expect(angular).toMatchObject({
+      type: 'dimension_angular',
+      line1EntityId: lineA!.id,
+      line2EntityId: lineB!.id,
+    });
+    for (const [index, original] of document.dimensions.entries()) {
+      const before = resolveDimension(original, document);
+      const after = resolveDimension(imported.dimensions[index]!, imported);
+      expect(after.text).toBe(before.text);
+      expect(after.textPosition.x).toBeCloseTo(before.textPosition.x);
+      expect(after.textPosition.y).toBeCloseTo(before.textPosition.y);
+    }
+  });
+
+  it('warns and skips radial or angular dimensions whose geometry is missing', () => {
+    const dxf = exportDxf(
+      geometryDocument([
+        {
+          id: 'r',
+          type: 'dimension_radial',
+          layerId: layer.id,
+          mode: 'radius',
+          targetEntityId: 'circle',
+          leaderAngle: 0,
+          leaderLength: 2,
+        },
+        {
+          id: 'a',
+          type: 'dimension_angular',
+          layerId: layer.id,
+          line1EntityId: 'line-a',
+          line2EntityId: 'line-b',
+          arcRadius: 6,
+        },
+      ]),
+    );
+    // Drop the geometry so only the dimensions remain in the file.
+    const onlyDimensions = dxf.replace(
+      /0\nCIRCLE\n[\s\S]*?(?=0\nDIMENSION)/,
+      '',
+    );
+    let warnings = 0;
+    const imported = importDxf(onlyDimensions, () => {
+      warnings += 1;
+    });
+    expect(imported.entities).toHaveLength(0);
+    expect(imported.dimensions).toHaveLength(0);
+    expect(warnings).toBe(2);
+  });
+});

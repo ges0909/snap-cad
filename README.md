@@ -15,7 +15,7 @@
 - **Open & Portable File Formats:**
   - **Native Format (`.snap`):** Human-readable, Git-friendly JSON format preserving full layer states, custom settings, and dimension associativity.
   - **SVG Export (`.svg`):** Export the visible drawing at real size for sharing, printing or placing in documents.
-  - **CAD Interchange (`.dxf`):** Import and export ASCII DXF for lines, circles, arcs, polylines, and linear/aligned dimensions. Radial and angular dimensions are not imported or exported.
+  - **CAD Interchange (`.dxf`):** Import and export ASCII DXF for lines, circles, arcs, polylines, and linear, aligned, radial and angular dimensions. Imported radial and angular dimensions attach to the matching circle, arc or lines.
 - **Multi-Language Support (i18n):** Full localization in **English (`en`)** and **German (`de`)**, including all UI controls and live cursor snap tooltips.
 - **Portable Web App:** Runs in modern browsers and can be installed as a standalone PWA; storage uses the File System Access API where available and browser-based file pickers/downloads elsewhere.
 - **VS Code Extension Ready:** Modular storage and UI architecture prepared for a future VS Code Custom Editor extension.

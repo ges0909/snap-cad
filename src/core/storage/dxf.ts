@@ -10,6 +10,7 @@ import type {
 import { createDefaultLayer } from '../layers/LayerManager';
 import {
   alignedOffsetDistance,
+  lineIntersection,
   resolveAnchor,
   resolveDimension,
 } from '../entities/DimensionGeometry';
@@ -194,18 +195,78 @@ export function exportDxf(
     const layer =
       document.layers.find((candidate) => candidate.id === dimension.layerId)
         ?.name ?? '0';
-    if (
-      dimension.type !== 'dimension_linear' &&
-      dimension.type !== 'dimension_aligned'
-    ) {
-      onWarning?.(
-        `DXF export skips dimension ${dimension.id} (${dimension.type}): only linear and aligned dimensions are supported.`,
+    const geometry = resolveDimension(dimension, document);
+    const text = dxfText(dimension, document.precision);
+    if (dimension.type === 'dimension_radial') {
+      const target = document.entities.find(
+        (entity) => entity.id === dimension.targetEntityId,
+      );
+      if (!target || (target.type !== 'circle' && target.type !== 'arc')) {
+        onWarning?.(
+          `DXF export skips dimension ${dimension.id} (${dimension.type}): its circle or arc is missing.`,
+        );
+        continue;
+      }
+      const dx = Math.cos(dimension.leaderAngle) * target.radius,
+        dy = Math.sin(dimension.leaderAngle) * target.radius;
+      const diameter = dimension.mode === 'diameter';
+      // Radius (4): 10 = center; diameter (3): 10 = opposite point. 15 = point on the curve.
+      const definition = diameter
+        ? { x: target.center.x - dx, y: target.center.y - dy }
+        : target.center;
+      lines.push(
+        '0',
+        'DIMENSION',
+        '8',
+        layer,
+        '70',
+        diameter ? '3' : '4',
+        ...dxfPoint(10, definition),
+        ...dxfPoint(11, geometry.textPosition),
+        ...dxfPoint(15, { x: target.center.x + dx, y: target.center.y + dy }),
+        '40',
+        String(dimension.leaderLength),
+        '1',
+        text,
+      );
+      continue;
+    }
+    if (dimension.type === 'dimension_angular') {
+      const [line1, line2] = [
+        dimension.line1EntityId,
+        dimension.line2EntityId,
+      ].map((lineId) =>
+        document.entities.find(
+          (entity) => entity.id === lineId && entity.type === 'line',
+        ),
+      );
+      if (line1?.type !== 'line' || line2?.type !== 'line') {
+        onWarning?.(
+          `DXF export skips dimension ${dimension.id} (${dimension.type}): one of its lines is missing.`,
+        );
+        continue;
+      }
+      // Angular 2-line (2): 13-14 first line, 15-10 second line, 16 = point on the dimension arc.
+      lines.push(
+        '0',
+        'DIMENSION',
+        '8',
+        layer,
+        '70',
+        '2',
+        ...dxfPoint(10, line2.end),
+        ...dxfPoint(11, geometry.textPosition),
+        ...dxfPoint(13, line1.start),
+        ...dxfPoint(14, line1.end),
+        ...dxfPoint(15, line2.start),
+        ...dxfPoint(16, geometry.textPosition),
+        '1',
+        text,
       );
       continue;
     }
     const first = resolveAnchor(dimension.anchor1, document.entities);
     const second = resolveAnchor(dimension.anchor2, document.entities);
-    const geometry = resolveDimension(dimension, document);
     lines.push(
       '0',
       'DIMENSION',
@@ -232,7 +293,7 @@ export function exportDxf(
       '30',
       '0',
       '1',
-      geometry.text,
+      text,
     );
     if (dimension.type === 'dimension_linear')
       lines.push('50', dimension.orientation === 'vertical' ? '90' : '0');
@@ -275,6 +336,10 @@ export function importDxf(
   );
   const entities: GeometryEntityData[] = [];
   const dimensions: DimensionEntityData[] = [];
+  // Radial and angular dimensions reference entities that may follow them in the file.
+  const pending: Array<
+    (entities: GeometryEntityData[]) => DimensionEntityData | null
+  > = [];
   let inEntitiesSection = false;
   for (let index = 0; index < pairs.length; index++) {
     if (pairs[index]?.code !== 0) continue;
@@ -354,9 +419,7 @@ export function importDxf(
               anchorType: 'endpoint_start' as const,
               fallbackPoint: second,
             },
-            ...(group.some((pair) => pair.code === 1 && pair.value !== '')
-              ? { textOverride: value(1, '') }
-              : {}),
+            ...textOverrideFromDxf(value(1, '')),
           };
           if (aligned) {
             dimensions.push({
@@ -383,8 +446,88 @@ export function importDxf(
                   : textPoint.x - first.x,
             });
           }
+        } else if (dimensionType === 3 || dimensionType === 4) {
+          requireGroups(group, [10, 20, 15, 25]);
+          const definition = { x: number(10), y: number(20) },
+            point = { x: number(15), y: number(25) };
+          const diameter = dimensionType === 3;
+          const center = diameter
+            ? {
+                x: (definition.x + point.x) / 2,
+                y: (definition.y + point.y) / 2,
+              }
+            : definition;
+          const radius = Math.hypot(point.x - center.x, point.y - center.y);
+          const textPoint = { x: number(11, point.x), y: number(21, point.y) };
+          const leaderLength =
+            optionalNumber(40) ??
+            Math.max(
+              0,
+              Math.hypot(textPoint.x - center.x, textPoint.y - center.y) -
+                radius,
+            );
+          const layerId = layer.id;
+          const text = textOverrideFromDxf(value(1, ''));
+          pending.push((all) => {
+            const target = all.find(
+              (entity) =>
+                (entity.type === 'circle' || entity.type === 'arc') &&
+                near(entity.center, center, entity.radius) &&
+                nearly(entity.radius, radius, entity.radius),
+            );
+            return target
+              ? {
+                  id: '',
+                  type: 'dimension_radial',
+                  layerId,
+                  mode: diameter ? 'diameter' : 'radius',
+                  targetEntityId: target.id,
+                  leaderAngle: Math.atan2(
+                    point.y - center.y,
+                    point.x - center.x,
+                  ),
+                  leaderLength,
+                  ...text,
+                }
+              : null;
+          });
+        } else if (dimensionType === 2) {
+          requireGroups(group, [13, 23, 14, 24, 15, 25, 10, 20]);
+          const a = { x: number(13), y: number(23) },
+            b = { x: number(14), y: number(24) },
+            c = { x: number(15), y: number(25) },
+            d = { x: number(10), y: number(20) };
+          const center = lineIntersection(a, b, c, d);
+          if (!center) throw new Error('Parallel angular dimension lines');
+          const arcPoint = {
+            x: number(16, number(11)),
+            y: number(26, number(21)),
+          };
+          const arcRadius = Math.hypot(
+            arcPoint.x - center.x,
+            arcPoint.y - center.y,
+          );
+          const layerId = layer.id;
+          const text = textOverrideFromDxf(value(1, ''));
+          pending.push((all) => {
+            const line1 = all.find((entity) => containsPoints(entity, a, b));
+            const line2 = all.find(
+              (entity) => entity !== line1 && containsPoints(entity, c, d),
+            );
+            return line1 && line2 && arcRadius > 0
+              ? {
+                  id: '',
+                  type: 'dimension_angular',
+                  layerId,
+                  line1EntityId: line1.id,
+                  line2EntityId: line2.id,
+                  arcRadius,
+                  ...text,
+                }
+              : null;
+          });
         } else {
-          // Angular/radial (and other unsupported) dimension types are skipped.
+          // Ordinate and other dimension types are not supported.
           onWarning?.();
         }
         continue;
@@ -461,6 +604,16 @@ export function importDxf(
       onWarning?.();
     }
   }
+  for (const resolve of pending) {
+    const dimension = resolve(entities);
+    // Without its circle, arc or lines the dimension cannot stay associative.
+    if (!dimension) onWarning?.();
+    else
+      dimensions.push({
+        ...dimension,
+        id: id('dxf-dim', dimensions.length + 1),
+      });
+  }
   const fallbackLayer = layers[0] ?? createDefaultLayer();
   const document: SnapCadDocument = {
     format: 'snapcad',
@@ -477,6 +630,66 @@ export function importDxf(
 }
 
 const ROTATION_TOLERANCE_DEG = 1e-6;
+const MATCH_TOLERANCE = 1e-6;
+
+function nearly(a: number, b: number, scale: number): boolean {
+  return Math.abs(a - b) <= MATCH_TOLERANCE * Math.max(1, Math.abs(scale));
+}
+function near(a: Point2D, b: Point2D, scale: number): boolean {
+  return nearly(Math.hypot(a.x - b.x, a.y - b.y), 0, scale);
+}
+/** True when both points lie on the infinite line through a line entity. */
+function containsPoints(
+  entity: GeometryEntityData,
+  ...points: Point2D[]
+): boolean {
+  if (entity.type !== 'line') return false;
+  const dx = entity.end.x - entity.start.x,
+    dy = entity.end.y - entity.start.y;
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return false;
+  return points.every((point) =>
+    nearly(
+      ((point.x - entity.start.x) * dy - (point.y - entity.start.y) * dx) /
+        length,
+      0,
+      length,
+    ),
+  );
+}
+
+function dxfPoint(code: number, point: Point2D): string[] {
+  return [
+    String(code),
+    String(point.x),
+    String(code + 10),
+    String(point.y),
+    String(code + 20),
+    '0',
+  ];
+}
+
+/** DXF group 1: empty = measured value, `<>` stands for the measured value inside a text (our `#`). */
+function dxfText(dimension: DimensionEntityData, precision: number): string {
+  const tolerances = [
+    dimension.toleranceUpper === undefined
+      ? null
+      : `+${Math.abs(dimension.toleranceUpper).toFixed(precision)}`,
+    dimension.toleranceLower === undefined
+      ? null
+      : `-${Math.abs(dimension.toleranceLower).toFixed(precision)}`,
+  ].filter((part) => part !== null);
+  const text = [
+    (dimension.textOverride ?? '#').replaceAll('#', '<>'),
+    ...(tolerances.length > 0 ? [tolerances.join('/')] : []),
+  ].join(' ');
+  return text === '<>' ? '' : text;
+}
+function textOverrideFromDxf(text: string): { textOverride?: string } {
+  return text === '' || text === '<>'
+    ? {}
+    : { textOverride: text.replaceAll('<>', '#') };
+}
 
 /** Orientation of a linear dimension from its DXF group 50 rotation (degrees), or null when not axis-aligned. */
 function linearOrientationFromRotation(

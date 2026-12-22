@@ -223,9 +223,10 @@ describe('ASCII DXF interchange', () => {
     expect(imported.dimensions).toHaveLength(1);
     expect(imported.dimensions[0]).toMatchObject({
       type: 'dimension_linear',
-      textOverride: '2.00',
       anchor1: { fallbackPoint: { x: 1, y: 2 } },
     });
+    // The measured value stays associative instead of becoming fixed text.
+    expect(imported.dimensions[0]).not.toHaveProperty('textOverride');
   });
 
   it('round trips layer color and line style via DXF', () => {
