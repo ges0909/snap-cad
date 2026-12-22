@@ -755,6 +755,7 @@
       'dimension.addAligned': commands.addDimensionAligned,
       'dimension.addRadial': commands.addDimensionRadial,
       'dimension.addAngular': commands.addDimensionAngular,
+      'dimension.addAuto': commands.addDimensionAuto,
       'dimension.setText': commands.setDimensionText,
       'dimension.setTolerance': commands.setDimensionTolerance,
     };

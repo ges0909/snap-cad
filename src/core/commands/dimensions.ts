@@ -8,6 +8,7 @@ import { dimensionLayerId } from '../layers/LayerManager';
 import type {
   AddDimensionAlignedParams,
   AddDimensionAngularParams,
+  AddDimensionAutoParams,
   AddDimensionLinearParams,
   AddDimensionRadialParams,
   CommandFailure,
@@ -250,6 +251,99 @@ export function addDimensionAngular(
     changedIds: [dimension.id],
     data: { dimension },
   };
+}
+
+export function addDimensionAuto(
+  document: SnapCadDocument,
+  params: AddDimensionAutoParams,
+  generateId: IdGenerator = defaultIdGenerator,
+): CommandOutcome<{ dimension: DimensionEntityData }> {
+  const entity = document.entities.find((e) => e.id === params.entityId);
+  if (!entity) {
+    return fail(
+      document,
+      'ENTITY_NOT_FOUND',
+      `Entity not found: ${params.entityId}`,
+      params.entityId,
+    );
+  }
+
+  // Two lines -> angular dimension
+  if (entity.type === 'line' && params.secondEntityId) {
+    const line2 = document.entities.find((e) => e.id === params.secondEntityId);
+    if (!line2 || line2.type !== 'line') {
+      return fail(
+        document,
+        'INVALID_REFERENCE',
+        `Second entity not found or not a line: ${params.secondEntityId}`,
+        params.secondEntityId,
+      );
+    }
+    return addDimensionAngular(
+      document,
+      {
+        line1EntityId: entity.id,
+        line2EntityId: line2.id,
+        arcRadius: params.arcRadius ?? 10,
+        layerId: params.layerId,
+      },
+      generateId,
+    );
+  }
+
+  if (params.secondEntityId) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'secondEntityId is only valid together with a line entity',
+      params.entityId,
+    );
+  }
+
+  // Single line -> aligned dimension along its length
+  if (entity.type === 'line') {
+    return addDimensionAligned(
+      document,
+      {
+        anchor1: {
+          entityId: entity.id,
+          anchorType: 'endpoint_start',
+          fallbackPoint: entity.start,
+        },
+        anchor2: {
+          entityId: entity.id,
+          anchorType: 'endpoint_end',
+          fallbackPoint: entity.end,
+        },
+        offsetDistance: params.offsetDistance ?? 10,
+        layerId: params.layerId,
+      },
+      generateId,
+    );
+  }
+
+  // Circle / arc -> radial dimension
+  if (entity.type === 'circle' || entity.type === 'arc') {
+    return addDimensionRadial(
+      document,
+      {
+        targetEntityId: entity.id,
+        mode: params.mode ?? 'radius',
+        leaderAngle: params.leaderAngle ?? 0,
+        leaderLength: params.leaderLength ?? entity.radius * 2,
+        layerId: params.layerId,
+      },
+      generateId,
+    );
+  }
+
+  // Rectangle / polyline: ambiguous (which side, which segment?)
+  return fail(
+    document,
+    'INVALID_INPUT',
+    `Automatic dimensioning is not supported for entity type '${entity.type}'`,
+    entity.id,
+  );
 }
 
 export function setDimensionText(

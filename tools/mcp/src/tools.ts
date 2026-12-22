@@ -407,6 +407,25 @@ export const TOOLS: ToolDefinition[] = [
     method: 'dimension.addAngular',
   },
   {
+    name: 'add_dimension_auto',
+    description: 'Add a dimension chosen automatically from the entity type: line -> aligned length, circle/arc -> radial, two lines (with secondEntityId) -> angular. Rectangle/polyline are rejected as ambiguous.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        entityId: { type: 'string', description: 'Entity to dimension' },
+        secondEntityId: { type: 'string', description: 'Second line entity for angular dimension' },
+        offsetDistance: { type: 'number', description: 'Offset for aligned line dimension (default 10)' },
+        mode: { type: 'string', enum: ['radius', 'diameter'], description: 'Radial mode (default radius)' },
+        leaderAngle: { type: 'number', description: 'Leader angle in radians (default 0)' },
+        leaderLength: { type: 'number', description: 'Leader length (default 2x radius)' },
+        arcRadius: { type: 'number', description: 'Arc radius for angular dimension (default 10)' },
+        layerId: { type: 'string' },
+      },
+      required: ['entityId'],
+    },
+    method: 'dimension.addAuto',
+  },
+  {
     name: 'set_dimension_text',
     description: 'Set or clear the text override on a dimension.',
     inputSchema: {

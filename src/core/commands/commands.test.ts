@@ -24,6 +24,7 @@ import {
 import {
   addDimensionAligned,
   addDimensionAngular,
+  addDimensionAuto,
   addDimensionLinear,
   addDimensionRadial,
   setDimensionText,
@@ -576,6 +577,96 @@ describe('dimension commands', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.document.dimensions[0]!.type).toBe('dimension_angular');
+    }
+  });
+
+  it('addDimensionAuto creates an aligned dimension for a line', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = addDimensionAuto(doc, { entityId: lineId }, testId);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.dimensions[0]!.type).toBe('dimension_aligned');
+    }
+  });
+
+  it('addDimensionAuto creates a radial dimension for a circle', () => {
+    let doc = makeDocument();
+    const circleResult = addCircle(
+      doc,
+      { center: { x: 0, y: 0 }, radius: 5 },
+      testId,
+    );
+    if (!circleResult.ok) throw new Error('Failed to create circle');
+    doc = circleResult.document;
+    const circleId = doc.entities[0]!.id;
+
+    const result = addDimensionAuto(doc, { entityId: circleId }, testId);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const dim = result.document.dimensions[0]!;
+      expect(dim.type).toBe('dimension_radial');
+      if (dim.type === 'dimension_radial') {
+        expect(dim.mode).toBe('radius');
+        expect(dim.leaderLength).toBe(10); // default 2x radius
+      }
+    }
+  });
+
+  it('addDimensionAuto creates an angular dimension for two lines', () => {
+    let doc = makeDocument();
+    const line1Result = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
+      testId,
+    );
+    if (!line1Result.ok) throw new Error('Failed to create line 1');
+    doc = line1Result.document;
+    const line2Result = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 0, y: 10 } },
+      testId,
+    );
+    if (!line2Result.ok) throw new Error('Failed to create line 2');
+    doc = line2Result.document;
+    const line1Id = doc.entities[0]!.id;
+    const line2Id = doc.entities[1]!.id;
+
+    const result = addDimensionAuto(
+      doc,
+      { entityId: line1Id, secondEntityId: line2Id },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.dimensions[0]!.type).toBe('dimension_angular');
+    }
+  });
+
+  it('addDimensionAuto rejects rectangle as ambiguous', () => {
+    let doc = makeDocument();
+    const rectResult = addRectangle(
+      doc,
+      { origin: { x: 0, y: 0 }, width: 10, height: 5 },
+      testId,
+    );
+    if (!rectResult.ok) throw new Error('Failed to create rectangle');
+    doc = rectResult.document;
+    const rectId = doc.entities[0]!.id;
+
+    const result = addDimensionAuto(doc, { entityId: rectId }, testId);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addDimensionAuto rejects unknown entity', () => {
+    const doc = makeDocument();
+    const result = addDimensionAuto(doc, { entityId: 'nope' }, testId);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('ENTITY_NOT_FOUND');
     }
   });
 

@@ -126,6 +126,7 @@ export const AgentMethods = {
   ADD_DIMENSION_ALIGNED: 'dimension.addAligned',
   ADD_DIMENSION_RADIAL: 'dimension.addRadial',
   ADD_DIMENSION_ANGULAR: 'dimension.addAngular',
+  ADD_DIMENSION_AUTO: 'dimension.addAuto',
   SET_DIMENSION_TEXT: 'dimension.setText',
   SET_DIMENSION_TOLERANCE: 'dimension.setTolerance',
 

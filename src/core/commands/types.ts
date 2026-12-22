@@ -217,6 +217,24 @@ export interface AddDimensionAngularParams {
   layerId?: string;
 }
 
+export interface AddDimensionAutoParams {
+  /** Entity to dimension: line, circle or arc. With secondEntityId, two lines for an angular dimension. */
+  entityId: string;
+  /** Optional second line entity for an angular dimension. */
+  secondEntityId?: string;
+  /** Offset for an aligned line dimension (default 10 document units). */
+  offsetDistance?: number;
+  /** Radial mode for circle/arc (default 'radius'). */
+  mode?: 'radius' | 'diameter';
+  /** Leader angle in radians for circle/arc (default 0). */
+  leaderAngle?: number;
+  /** Leader length for circle/arc (default 2× radius). */
+  leaderLength?: number;
+  /** Arc radius for an angular dimension (default 10 document units). */
+  arcRadius?: number;
+  layerId?: string;
+}
+
 export interface SetDimensionTextParams {
   dimensionId: string;
   textOverride?: string;
