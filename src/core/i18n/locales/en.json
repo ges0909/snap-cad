@@ -272,7 +272,8 @@
       "secondPoint": "set second point",
       "placeDimension": "place dimension",
       "placeLeader": "place leader",
-      "placeArc": "place angle arc"
+      "placeArc": "place angle arc",
+      "duplicateLast": "duplicate last object"
     },
     "context": {
       "empty": "Empty area",

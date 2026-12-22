@@ -27,6 +27,8 @@ export interface HelpItem {
   action: TranslationKey;
   /** Only offered while a single object with typeable size fields is selected. */
   needsEditable?: true;
+  /** Only offered once the tool has created an object that can be duplicated. */
+  needsLastEntity?: true;
 }
 
 export interface HeldModifiers {
@@ -133,6 +135,13 @@ const type = (action: TranslationKey): HelpItem => ({
   gesture: 'type',
   action,
 });
+// Ctrl/Alt+click at a drawing tool's first point copies the last created object there.
+const duplicateLast: HelpItem = {
+  modifiers: ['copy'],
+  gesture: 'click',
+  action: 'help.action.duplicateLast',
+  needsLastEntity: true,
+};
 const copyClick = (action: TranslationKey = 'help.action.copy'): HelpItem => ({
   modifiers: ['copy'],
   gesture: 'click',
@@ -140,7 +149,11 @@ const copyClick = (action: TranslationKey = 'help.action.copy'): HelpItem => ({
 });
 
 const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
-  lineStart: [click('help.action.setStart'), type('help.action.enterXY')],
+  lineStart: [
+    click('help.action.setStart'),
+    type('help.action.enterXY'),
+    duplicateLast,
+  ],
   lineNext: [
     click('help.action.setNext'),
     type('help.action.enterLengthAngle'),
@@ -150,17 +163,29 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     type('help.action.enterLengthAngle'),
     { modifiers: [], gesture: 'dblClick', action: 'help.action.finishChain' },
   ],
-  rectStart: [click('help.action.firstCorner'), type('help.action.enterXY')],
+  rectStart: [
+    click('help.action.firstCorner'),
+    type('help.action.enterXY'),
+    duplicateLast,
+  ],
   rectEnd: [
     click('help.action.oppositeCorner'),
     type('help.action.enterWidthHeight'),
   ],
-  circleCenter: [click('help.action.centerPoint'), type('help.action.enterXY')],
+  circleCenter: [
+    click('help.action.centerPoint'),
+    type('help.action.enterXY'),
+    duplicateLast,
+  ],
   circleRadius: [
     click('help.action.radiusPoint'),
     type('help.action.enterRadiusDiameter'),
   ],
-  arcCenter: [click('help.action.centerPoint'), type('help.action.enterXY')],
+  arcCenter: [
+    click('help.action.centerPoint'),
+    type('help.action.enterXY'),
+    duplicateLast,
+  ],
   arcStart: [click('help.action.setStart'), type('help.action.enterXY')],
   arcEnd: [click('help.action.endPoint'), type('help.action.enterRadiusAngle')],
   trim: [
@@ -292,8 +317,13 @@ export function toolReferenceItems(): {
 }
 
 /** Items for the message line while a tool waits for its next step. */
-export function stepHint(step: HelpStep): readonly HelpItem[] {
-  return STEP_ITEMS[step];
+export function stepHint(
+  step: HelpStep,
+  options: { hasLastEntity: boolean } = { hasLastEntity: true },
+): readonly HelpItem[] {
+  return STEP_ITEMS[step].filter(
+    (item) => !item.needsLastEntity || options.hasLastEntity,
+  );
 }
 
 /** Items for the message line (at most three) in the given pointer context. */

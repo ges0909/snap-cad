@@ -240,7 +240,7 @@
       "enterSize": "Größe eingeben",
       "setStart": "Startpunkt setzen",
       "setNext": "Punkt setzen",
-      "firstCorner": "ersten Eckpunkt setzen",
+      "firstCorner": "erste Ecke setzen",
       "oppositeCorner": "Gegenecke setzen",
       "centerPoint": "Mittelpunkt setzen",
       "radiusPoint": "Radiuspunkt setzen",
@@ -272,7 +272,8 @@
       "secondPoint": "zweiten Punkt setzen",
       "placeDimension": "Maß platzieren",
       "placeLeader": "Führungslinie platzieren",
-      "placeArc": "Winkelbogen platzieren"
+      "placeArc": "Winkelbogen platzieren",
+      "duplicateLast": "duplizieren"
     },
     "context": {
       "empty": "Leere Fläche",

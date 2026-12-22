@@ -54,6 +54,17 @@ test.describe('message line and pointer shape in the select tool', () => {
     await page.mouse.click(origin.x - 100, origin.y + 50);
     await expect(helpLine(page)).toContainText('set opposite corner');
     await expect(helpLine(page)).toContainText('enter width / height');
+    await expect(helpLine(page)).not.toContainText('duplicate');
+
+    // After the first rectangle, the first step offers to duplicate it.
+    await page.mouse.click(origin.x + 100, origin.y - 50);
+    await expect(helpLine(page)).toContainText('set first corner');
+    await expect(helpLine(page)).toContainText('duplicate last object');
+    await page.keyboard.down('Alt');
+    await expect(helpLine(page).locator('.help-item.active')).toContainText(
+      'duplicate last object',
+    );
+    await page.keyboard.up('Alt');
   });
 
   test('marks the tool shortcuts in the tool rail tooltips', async ({

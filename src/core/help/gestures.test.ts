@@ -109,6 +109,13 @@ describe('help gestures', () => {
     ]);
   });
 
+  it('offers duplicating only once the tool has drawn something', () => {
+    const actions = (hasLastEntity: boolean) =>
+      stepHint('rectStart', { hasLastEntity }).map((item) => item.action);
+    expect(actions(true)).toContain('help.action.duplicateLast');
+    expect(actions(false)).not.toContain('help.action.duplicateLast');
+  });
+
   it('treats Ctrl and Alt alike for copy but only Ctrl for relimit', () => {
     const move = stepHint('moveTarget');
     expect(highlightStates(move, { ...none, alt: true })).toEqual([

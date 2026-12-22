@@ -4276,7 +4276,9 @@
       />
     {:else if helpStep()}
       <HelpLine
-        items={stepHint(helpStep()!)}
+        items={stepHint(helpStep()!, {
+          hasLastEntity: lastCreatedEntity !== null,
+        })}
         held={{ shift: heldShift, ctrl: heldCtrl, alt: heldAlt }}
         language={locale}
       />
