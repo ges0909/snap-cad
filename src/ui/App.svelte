@@ -84,7 +84,7 @@
     type HelpStep,
     type HoverContext,
   } from '../core/help/gestures';
-  import { toolForKey } from '../core/help/shortcuts';
+  import { commandForKey, toolForKey } from '../core/help/shortcuts';
   import { cornerTrimAtPoint, trimEntityAtPoint } from '../core/tools/trim';
   import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
   import { convertDocumentUnits } from '../core/storage/unitConversion';
@@ -2496,6 +2496,26 @@
     return cachedSnapEntities;
   }
 
+  const commandActions: Partial<Record<TranslationKey, () => void>> = {
+    'menu.new': newDrawing,
+    'menu.open': () => void openDrawing(),
+    'menu.save': () => void saveDrawing(),
+    'menu.undo': undo,
+    'menu.redo': redo,
+    'shortcuts.selectAll': selectAllEntities,
+    'shortcuts.cut': cutSelectionToClipboard,
+    'shortcuts.copy': copySelectionToClipboard,
+    'shortcuts.paste': pasteClipboard,
+    'menu.group': groupSelected,
+    'menu.ungroup': ungroupSelected,
+    'menu.editObjects': openEditObjects,
+    'menu.fill': () => createHatch('solid'),
+    'menu.hatch': openHatchDialog,
+    'layers.title': () => (layersOpen = !layersOpen),
+    'menu.fit': fitDrawing,
+    'shortcuts.construction': createConstructionAtCursor,
+  };
+
   onMount(() => {
     scene = new SceneCanvas(sceneElement);
     overlay = new OverlayCanvas(overlayElement);
@@ -3672,130 +3692,13 @@
           return;
         }
       }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'z'
-      ) {
-        event.preventDefault();
-        if (event.shiftKey) redo();
-        else undo();
-        return;
-      }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'y'
-      ) {
-        event.preventDefault();
-        redo();
-        return;
-      }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 's'
-      ) {
-        event.preventDefault();
-        void saveDrawing();
-        return;
-      }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'o'
-      ) {
-        event.preventDefault();
-        void openDrawing();
-        return;
-      }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'n'
-      ) {
-        event.preventDefault();
-        newDrawing();
-        return;
-      }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'b'
-      ) {
-        event.preventDefault();
-        createHatch('solid');
-        return;
-      }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'h'
-      ) {
-        event.preventDefault();
-        openHatchDialog();
-        return;
-      }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'l'
-      ) {
-        event.preventDefault();
-        layersOpen = !layersOpen;
-        return;
-      }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'k'
-      ) {
-        event.preventDefault();
-        createConstructionAtCursor();
-        return;
-      }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'f'
-      ) {
-        event.preventDefault();
-        fitDrawing();
-        return;
-      }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'i'
-      ) {
-        event.preventDefault();
-        openEditObjects();
-        return;
-      }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'a'
-      ) {
-        event.preventDefault();
-        selectAllEntities();
-        return;
-      }
       if (!textEntry && (event.ctrlKey || event.metaKey)) {
-        const lower = event.key.toLowerCase();
-        if (lower === 'c') {
+        // Ctrl+letter commands come from the list the shortcuts dialog shows.
+        const command = commandForKey(event.key, event.shiftKey);
+        const action = command ? commandActions[command] : undefined;
+        if (action) {
           event.preventDefault();
-          copySelectionToClipboard();
-          return;
-        }
-        if (lower === 'x') {
-          event.preventDefault();
-          cutSelectionToClipboard();
-          return;
-        }
-        if (lower === 'v') {
-          event.preventDefault();
-          pasteClipboard();
+          action();
           return;
         }
       }
@@ -3841,16 +3744,6 @@
               ? -step
               : 0,
         );
-        return;
-      }
-      if (
-        !textEntry &&
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'g'
-      ) {
-        event.preventDefault();
-        if (event.shiftKey) ungroupSelected();
-        else groupSelected();
         return;
       }
       if (!textEntry && (event.key === 'Delete' || event.key === 'Backspace')) {

@@ -5,6 +5,7 @@ import {
   COMMAND_SHORTCUTS,
   INPUT_SHORTCUTS,
   TOOL_SHORTCUTS,
+  commandForKey,
   commandKeys,
   toolForKey,
 } from './shortcuts';
@@ -28,6 +29,39 @@ describe('shortcuts', () => {
     expect(toolForKey('d', false)).toBe('dimensionAuto');
     expect(toolForKey('x', false)).toBeNull();
     expect(toolForKey('l', true)).toBeNull();
+  });
+
+  it('resolve Ctrl+letter keys to the command the dialog shows', () => {
+    // Every Ctrl+letter combination App.svelte handles, with the expected command.
+    const expected: Record<string, string> = {
+      N: 'menu.new',
+      O: 'menu.open',
+      S: 'menu.save',
+      Z: 'menu.undo',
+      'Shift+Z': 'menu.redo',
+      Y: 'menu.redo',
+      A: 'shortcuts.selectAll',
+      X: 'shortcuts.cut',
+      C: 'shortcuts.copy',
+      V: 'shortcuts.paste',
+      G: 'menu.group',
+      'Shift+G': 'menu.ungroup',
+      I: 'menu.editObjects',
+      B: 'menu.fill',
+      H: 'menu.hatch',
+      L: 'layers.title',
+      F: 'menu.fit',
+      K: 'shortcuts.construction',
+    };
+    for (const [combo, command] of Object.entries(expected)) {
+      const shift = combo.startsWith('Shift+');
+      expect(commandForKey(combo.slice(-1).toLowerCase(), shift)).toBe(command);
+    }
+    // Shift is ignored where no Shift variant exists.
+    expect(commandForKey('s', true)).toBe('menu.save');
+    expect(commandForKey('y', true)).toBe('menu.redo');
+    expect(commandForKey('q', false)).toBeNull();
+    expect(commandForKey('ArrowUp', false)).toBeNull();
   });
 
   it('give tooltips the keys of a command', () => {

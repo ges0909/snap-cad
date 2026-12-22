@@ -1,7 +1,8 @@
 import type { TranslationKey } from '../i18n';
 
 // Keyboard shortcuts shown in the shortcuts dialog, the tool rail tooltips and the
-// context menu. The key handling itself lives in App.svelte; keep both in sync.
+// context menu. App.svelte resolves tool keys and Ctrl+letter commands through
+// toolForKey and commandForKey; other keys (arrows, Delete, HUD) it handles itself.
 
 /** Tool hotkeys by tool id (the ids of ActiveTool in core/tools/ToolTypes.ts). */
 export const TOOL_SHORTCUTS = {
@@ -73,6 +74,26 @@ export const INPUT_SHORTCUTS: readonly Shortcut[] = [
   { label: 'shortcuts.radialMode', keys: 'Tab' },
   { label: 'shortcuts.snapOverride', keys: 'C E G I M N O P Q T V Z %' },
 ];
+
+/**
+ * Command of a Ctrl/Cmd+letter shortcut. An exact Shift match wins (Ctrl+Shift+Z
+ * = redo); otherwise Shift is ignored (Ctrl+Shift+S still saves).
+ */
+export function commandForKey(
+  key: string,
+  shift: boolean,
+): TranslationKey | null {
+  const letter = key.toUpperCase();
+  let fallback: TranslationKey | null = null;
+  for (const { label, keys } of COMMAND_SHORTCUTS)
+    for (const combo of keys.split(' / ')) {
+      const match = /^Ctrl\+(Shift\+)?([A-Z])$/.exec(combo);
+      if (!match || match[2] !== letter) continue;
+      if (!!match[1] === shift) return label;
+      fallback ??= label;
+    }
+  return fallback;
+}
 
 /** Keys of a command shown in the shortcuts dialog, for tooltips. */
 export function commandKeys(label: TranslationKey): string | undefined {
