@@ -82,10 +82,23 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 
 ## Offene Entscheidungen
 
-Diese Stellen verstoßen gegen „ein Begriff pro Sache“. Bis zur Entscheidung bleibt der heutige Text.
+Diese Stellen verstoßen gegen „ein Begriff pro Sache“ oder weichen von den Handbüchern in `docs/guides/` ab. Bis zur Entscheidung bleibt der heutige Text. Fundstellen: DraftBoard deutsch (`DBP41-DE_MAN.md`), englisch (`DBP41-EN_MAN.md`), Graphite (`Graphite_v13SE_UG.md`).
 
-1. **„Anpassen“ und „Einpassen“** liegen sehr nah beieinander, bedeuten aber Trimm-Modus und Ansicht. Vorschlag: Relimit heißt „Begrenzen“.
-2. **„Hilfslinie“ für zwei Dinge:** die kurz erscheinenden Linien beim Zeichnen und die dauerhaften Linien (`Ctrl+K`). Vorschlag: die dauerhaften heißen „Konstruktionslinien“, wie in `AGENTS.md` und im Konzept.
-3. **„Objekt verschieben“ für zwei Aktionen:** Pfeiltasten (`shortcuts.nudge`) und `Shift`+Ziehen am Griffpunkt (`help.action.moveWhole`). Vorschlag: Pfeiltasten heißen „Mit Pfeiltasten verschieben“.
-4. **„Zeichnung“ für zwei Dinge:** den Menüpunkt für die Zeichnungseinstellungen und den Namen der ersten Ebene (`layers.drawingName`). Vorschlag: die erste Ebene heißt „Geometrie“.
-5. **„Versetzt“** (`tools.offset`) ist kein Verb wie die anderen Werkzeugnamen. Vorschlag: „Parallele“ oder „Versetzen“.
+1. **„Anpassen“ und „Einpassen“** liegen sehr nah beieinander, bedeuten aber Trimm-Modus und Ansicht.
+   - Handbuch: „Funktion Anpassen“ ist dort genau der Trimm-Modus, umgeschaltet mit `Strg` (DE ~6028, EN „Relimit“ ~5276). Die Ansicht heißt „Zoom Alles“, Kürzel `Strg+F` (DE ~10992, EN „Zoom All“ ~9816).
+   - Vorschlag: „Anpassen“ bleibt. „Einpassen“ wird zu „Zoom Alles“ (englisch „Zoom All“), wie im Handbuch und mit demselben Kürzel.
+2. **„Hilfslinie“ für zwei Dinge:** die kurz erscheinenden Linien beim Zeichnen und die dauerhaften Linien (`Ctrl+K`).
+   - Handbuch: beide heißen Hilfslinien, unterschieden als „Hilfslinien des Zeichenassistenten“ und „Permanente Hilfslinien“ (DE Inhaltsverzeichnis ~73–74, EN „Drawing Assistant Construction Lines“ / „Permanent Construction Lines“).
+   - Vorschlag: die dauerhaften heißen „Permanente Hilfslinien“ (englisch „Permanent construction lines“), die kurzen bleiben „Hilfslinien“. Damit ist der frühere Vorschlag „Konstruktionslinien“ verworfen.
+3. **„Objekt verschieben“ für zwei Aktionen:** Pfeiltasten (`shortcuts.nudge`) und `Shift`+Ziehen am Griffpunkt (`help.action.moveWhole`).
+   - Handbuch: DraftBoard kennt das Verschieben mit Pfeiltasten nicht. Graphite nennt es „Nudge“ (~8177), ohne deutsche Fassung.
+   - Vorschlag: Pfeiltasten heißen „Mit Pfeiltasten verschieben“.
+4. **„Zeichnung“ für zwei Dinge:** den Menüpunkt für die Zeichnungseinstellungen und den Namen der ersten Ebene (`layers.drawingName`).
+   - Handbuch: keine Vorgabe für den Namen der ersten Ebene.
+   - Vorschlag: die erste Ebene heißt „Geometrie“.
+5. **„Versetzt“** (`tools.offset`) ist kein Verb wie die anderen Werkzeugnamen.
+   - Handbuch: „Äquidistante“ im Menü Bearbeiten, „erzeugt äquidistante Kopien“ (DE ~7160), englisch „Offset“.
+   - Vorschlag: „Äquidistante“ wie im Handbuch, oder für Laien verständlicher „Parallele“. Das ist eine Abwägung zwischen Handbuch-Treue und Einfachheit.
+6. **„Ebene“ statt „Layer“:** Die App nutzt seit Kurzem „Ebene“.
+   - Handbuch: DraftBoard deutsch sagt durchgehend „Layer“ (über 240 Stellen, „Layeranzeige“, „sogenannte Layer“). „Ebene“ steht dort nur für geometrische Ebenen wie die X-Y-Ebene (~13989).
+   - Vorschlag: entscheiden, ob die App dem Handbuch folgt („Layer“) oder bei „Ebene“ bleibt, weil das für Laien geläufiger ist. Beides ist vertretbar, nur nicht gemischt.
