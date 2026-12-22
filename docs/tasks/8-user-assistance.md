@@ -15,7 +15,7 @@ Das Handbuch (`docs/guides/`, Graphite) kennt dafür vier Bausteine: **Smart Poi
 ## 2. Ausgangslage
 
 - **Hinweiszeile (`canvas-message`, unten links):** Nennt den nächsten Schritt für Zeichen-, Bemaßungs- und Transformationswerkzeuge. Für das Auswahlwerkzeug gibt es nichts.
-- **Statusleiste:** Koordinaten, Einheit, Eingabefelder, Ebene, Schalter. Nicht kontextabhängig für Gesten.
+- **Statusleiste:** Koordinaten, Einheit, Eingabefelder, Layer, Schalter. Nicht kontextabhängig für Gesten.
 - **Zeiger:** Nur die Formen „Auswahl“ und „Verschieben“ (Kreuz). Skalieren und Kopieren sehen gleich aus.
 - **Tastenkürzel-Dialog:** Listet Tasten. Mausgesten fehlen.
 - **Tooltips:** Nur an den Symbolknöpfen. Kürzel stehen dort nicht durchgängig.
