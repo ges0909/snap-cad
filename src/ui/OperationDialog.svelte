@@ -1,3 +1,22 @@
+<script lang="ts" module>
+  export interface OperationValues {
+    countX: number;
+    countY: number;
+    stepX: number;
+    stepY: number;
+    count: number;
+    centerX: number;
+    centerY: number;
+    totalAngle: number;
+    rotateObjects: boolean;
+    distance: number;
+    pathId: string;
+    pathCount: number;
+    pathStep: number;
+    rotateToPath: boolean;
+  }
+</script>
+
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import type { GeometryEntityData } from '../core/storage/DocumentSchema';
@@ -12,20 +31,7 @@
     entities,
     entityLabel,
     onapply,
-    opCountX = $bindable(),
-    opCountY = $bindable(),
-    opStepX = $bindable(),
-    opStepY = $bindable(),
-    opCount = $bindable(),
-    opCenterX = $bindable(),
-    opCenterY = $bindable(),
-    opTotalAngle = $bindable(),
-    opRotateObjects = $bindable(),
-    opDistance = $bindable(),
-    opPathId = $bindable(),
-    opPathCount = $bindable(),
-    opPathStep = $bindable(),
-    opRotateToPath = $bindable(),
+    values = $bindable(),
   }: {
     open: boolean;
     onclose: () => void;
@@ -36,20 +42,7 @@
     entities: GeometryEntityData[];
     entityLabel: (type: GeometryEntityData['type']) => string;
     onapply: () => void;
-    opCountX: number;
-    opCountY: number;
-    opStepX: number;
-    opStepY: number;
-    opCount: number;
-    opCenterX: number;
-    opCenterY: number;
-    opTotalAngle: number;
-    opRotateObjects: boolean;
-    opDistance: number;
-    opPathId: string;
-    opPathCount: number;
-    opPathStep: number;
-    opRotateToPath: boolean;
+    values: OperationValues;
   } = $props();
 
   let dialog = $state<HTMLDialogElement>();
@@ -91,26 +84,26 @@
         type="number"
         min="1"
         step="1"
-        bind:value={opCountX}
+        bind:value={values.countX}
         aria-label={tr('operations.countX')}
       />
       <span>{tr('operations.countY')}</span><input
         type="number"
         min="1"
         step="1"
-        bind:value={opCountY}
+        bind:value={values.countY}
         aria-label={tr('operations.countY')}
       />
       <span>{tr('operations.stepX')}</span><input
         type="number"
         step="any"
-        bind:value={opStepX}
+        bind:value={values.stepX}
         aria-label={tr('operations.stepX')}
       />
       <span>{tr('operations.stepY')}</span><input
         type="number"
         step="any"
-        bind:value={opStepY}
+        bind:value={values.stepY}
         aria-label={tr('operations.stepY')}
       />
     {:else if operationKind === 'polar'}
@@ -118,42 +111,42 @@
         type="number"
         min="2"
         step="1"
-        bind:value={opCount}
+        bind:value={values.count}
         aria-label={tr('operations.count')}
       />
       <span>{tr('operations.centerX')}</span><input
         type="number"
         step="any"
-        bind:value={opCenterX}
+        bind:value={values.centerX}
         aria-label={tr('operations.centerX')}
       />
       <span>{tr('operations.centerY')}</span><input
         type="number"
         step="any"
-        bind:value={opCenterY}
+        bind:value={values.centerY}
         aria-label={tr('operations.centerY')}
       />
       <span>{tr('operations.totalAngle')}</span><input
         type="number"
         step="any"
-        bind:value={opTotalAngle}
+        bind:value={values.totalAngle}
         aria-label={tr('operations.totalAngle')}
       />
       <span>{tr('operations.rotateObjects')}</span><input
         type="checkbox"
-        bind:checked={opRotateObjects}
+        bind:checked={values.rotateObjects}
         aria-label={tr('operations.rotateObjects')}
       />
     {:else if operationKind === 'offset'}
       <span>{tr('operations.distance')}</span><input
         type="number"
         step="any"
-        bind:value={opDistance}
+        bind:value={values.distance}
         aria-label={tr('operations.distance')}
       />
     {:else}
       <span>{tr('operations.path')}</span>
-      <select bind:value={opPathId} aria-label={tr('operations.path')}>
+      <select bind:value={values.pathId} aria-label={tr('operations.path')}>
         {#each entities.filter((entity) => entity.type === 'line' || entity.type === 'polyline') as path (path.id)}
           <option value={path.id}>
             {entityLabel(path.type)} · {path.id}
@@ -164,18 +157,18 @@
         type="number"
         min="2"
         step="1"
-        bind:value={opPathCount}
+        bind:value={values.pathCount}
         aria-label={tr('operations.count')}
       />
       <span>{tr('operations.step')}</span><input
         type="number"
         step="any"
-        bind:value={opPathStep}
+        bind:value={values.pathStep}
         aria-label={tr('operations.step')}
       />
       <span>{tr('operations.rotateToPath')}</span><input
         type="checkbox"
-        bind:checked={opRotateToPath}
+        bind:checked={values.rotateToPath}
         aria-label={tr('operations.rotateToPath')}
       />
     {/if}

@@ -21,7 +21,6 @@
   import type {
     SnapCadDocument,
     DrawingSettings,
-    LineStyle,
     LayerData,
     LayerStyleData,
     UnitSystem,
@@ -146,8 +145,12 @@
   import HelpLine from './HelpLine.svelte';
   import HatchDialog from './HatchDialog.svelte';
   import ShortcutsDialog from './ShortcutsDialog.svelte';
-  import EditObjectsDialog from './EditObjectsDialog.svelte';
-  import OperationDialog from './OperationDialog.svelte';
+  import EditObjectsDialog, {
+    type EditValues,
+  } from './EditObjectsDialog.svelte';
+  import OperationDialog, {
+    type OperationValues,
+  } from './OperationDialog.svelte';
   import SelectionMaskDialog from './SelectionMaskDialog.svelte';
   import DimensionTextHud from './DimensionTextHud.svelte';
   import ToolModesHud from './ToolModesHud.svelte';
@@ -275,29 +278,33 @@
   let helpMenuOpen = $state(false);
   let keyboardOpen = $state(false);
   let editOpen = $state(false);
-  let editLayerId = $state('');
-  let editColor = $state('#e2e8f0');
-  let editLineWidth = $state(1);
-  let editLineStyle = $state<LineStyle>('solid');
   let operationOpen = $state(false);
   let hatchOpen = $state(false);
   type OperationKind = 'linear' | 'polar' | 'offset' | 'path';
   let operationKind = $state<OperationKind>('linear');
   let operationError = $state(false);
-  let opCountX = $state(2);
-  let opCountY = $state(1);
-  let opStepX = $state(10);
-  let opStepY = $state(10);
-  let opCount = $state(4);
-  let opCenterX = $state(0);
-  let opCenterY = $state(0);
-  let opTotalAngle = $state(360);
-  let opRotateObjects = $state(true);
-  let opDistance = $state(10);
-  let opPathId = $state('');
-  let opPathCount = $state(2);
-  let opPathStep = $state(10);
-  let opRotateToPath = $state(false);
+  let editValues = $state<EditValues>({
+    layerId: '',
+    color: '#e2e8f0',
+    lineWidth: 1,
+    lineStyle: 'solid',
+  });
+  let operationValues = $state<OperationValues>({
+    countX: 2,
+    countY: 1,
+    stepX: 10,
+    stepY: 10,
+    count: 4,
+    centerX: 0,
+    centerY: 0,
+    totalAngle: 360,
+    rotateObjects: true,
+    distance: 10,
+    pathId: '',
+    pathCount: 2,
+    pathStep: 10,
+    rotateToPath: false,
+  });
   let contextMenu = $state<{
     x: number;
     y: number;
@@ -1630,10 +1637,10 @@
     const layer = drawing.layers.find(
       (candidate) => candidate.id === entity.layerId,
     );
-    editLayerId = entity.layerId;
-    editColor = entity.color ?? layer?.color ?? '#e2e8f0';
-    editLineWidth = entity.lineWidth ?? layer?.lineWidth ?? 1;
-    editLineStyle = entity.lineStyle ?? layer?.lineStyle ?? 'solid';
+    editValues.layerId = entity.layerId;
+    editValues.color = entity.color ?? layer?.color ?? '#e2e8f0';
+    editValues.lineWidth = entity.lineWidth ?? layer?.lineWidth ?? 1;
+    editValues.lineStyle = entity.lineStyle ?? layer?.lineStyle ?? 'solid';
     editOpen = true;
   }
 
@@ -1641,7 +1648,7 @@
     if (!selectedEntityIds.length) return;
     const ids = new Set(selectedEntityIds);
     const targetLayer = drawing.layers.find(
-      (layer) => layer.id === editLayerId,
+      (layer) => layer.id === editValues.layerId,
     );
     const canMoveToTarget =
       !!targetLayer && !targetLayer.locked && targetLayer.visible;
@@ -1650,10 +1657,10 @@
       ids.has(entity.id)
         ? {
             ...entity,
-            layerId: canMoveToTarget ? editLayerId : entity.layerId,
-            color: editColor,
-            lineWidth: Math.max(0.1, Number(editLineWidth) || 0.1),
-            lineStyle: editLineStyle,
+            layerId: canMoveToTarget ? editValues.layerId : entity.layerId,
+            color: editValues.color,
+            lineWidth: Math.max(0.1, Number(editValues.lineWidth) || 0.1),
+            lineStyle: editValues.lineStyle,
           }
         : entity,
     );
@@ -1730,16 +1737,16 @@
       const selected = drawing.entities.filter((entity) => ids.has(entity.id));
       const bounds = combinedBounds(selected);
       if (bounds) {
-        opCenterX = Number(
+        operationValues.centerX = Number(
           ((bounds.minX + bounds.maxX) / 2).toFixed(drawing.precision),
         );
-        opCenterY = Number(
+        operationValues.centerY = Number(
           ((bounds.minY + bounds.maxY) / 2).toFixed(drawing.precision),
         );
       }
     }
     if (kind === 'path') {
-      opPathId =
+      operationValues.pathId =
         drawing.entities.find(
           (entity) => entity.type === 'line' || entity.type === 'polyline',
         )?.id ?? '';
@@ -1762,15 +1769,15 @@
     let copies: import('../core/storage/DocumentSchema').GeometryEntityData[] =
       [];
     if (operationKind === 'linear') {
-      const countX = Math.floor(opCountX),
-        countY = Math.floor(opCountY);
+      const countX = Math.floor(operationValues.countX),
+        countY = Math.floor(operationValues.countY);
       if (
         !Number.isFinite(countX) ||
         !Number.isFinite(countY) ||
         countX < 1 ||
         countY < 1 ||
-        !Number.isFinite(opStepX) ||
-        !Number.isFinite(opStepY)
+        !Number.isFinite(operationValues.stepX) ||
+        !Number.isFinite(operationValues.stepY)
       ) {
         operationError = true;
         return;
@@ -1779,37 +1786,37 @@
         selected,
         countX,
         countY,
-        opStepX,
-        opStepY,
+        operationValues.stepX,
+        operationValues.stepY,
         createId,
       );
     } else if (operationKind === 'polar') {
-      const count = Math.floor(opCount);
+      const count = Math.floor(operationValues.count);
       if (
         !Number.isFinite(count) ||
         count < 2 ||
-        !Number.isFinite(opCenterX) ||
-        !Number.isFinite(opCenterY) ||
-        !Number.isFinite(opTotalAngle)
+        !Number.isFinite(operationValues.centerX) ||
+        !Number.isFinite(operationValues.centerY) ||
+        !Number.isFinite(operationValues.totalAngle)
       ) {
         operationError = true;
         return;
       }
       copies = polarDuplicateEntities(
         selected,
-        { x: opCenterX, y: opCenterY },
+        { x: operationValues.centerX, y: operationValues.centerY },
         count,
-        (opTotalAngle * Math.PI) / 180,
-        opRotateObjects,
+        (operationValues.totalAngle * Math.PI) / 180,
+        operationValues.rotateObjects,
         createId,
       );
     } else if (operationKind === 'offset') {
-      if (!Number.isFinite(opDistance)) {
+      if (!Number.isFinite(operationValues.distance)) {
         operationError = true;
         return;
       }
       const offset = cloneEntities(selected, { x: 0, y: 0 }, createId).map(
-        (entity) => offsetEntity(entity, opDistance),
+        (entity) => offsetEntity(entity, operationValues.distance),
       );
       if (offset.some((entity) => entity === null)) {
         operationError = true;
@@ -1825,16 +1832,16 @@
           import('../core/storage/DocumentSchema').GeometryEntityData,
           { type: 'line' | 'polyline' }
         > =>
-          entity.id === opPathId &&
+          entity.id === operationValues.pathId &&
           (entity.type === 'line' || entity.type === 'polyline'),
       );
-      const count = Math.floor(opPathCount);
+      const count = Math.floor(operationValues.pathCount);
       if (
         !path ||
         !Number.isFinite(count) ||
         count < 2 ||
-        !Number.isFinite(opPathStep) ||
-        opPathStep <= 0
+        !Number.isFinite(operationValues.pathStep) ||
+        operationValues.pathStep <= 0
       ) {
         operationError = true;
         return;
@@ -1844,8 +1851,8 @@
           selected,
           path,
           count,
-          opPathStep,
-          opRotateToPath,
+          operationValues.pathStep,
+          operationValues.rotateToPath,
           createId,
         ) ?? [];
       if (copies.length !== (count - 1) * selected.length) {
@@ -4395,11 +4402,8 @@
     onclose={() => (editOpen = false)}
     language={locale}
     layers={drawing.layers}
-    bind:editLayerId
-    bind:editColor
-    bind:editLineWidth
-    bind:editLineStyle
     onapply={applyEditObjects}
+    bind:values={editValues}
   />
   <OperationDialog
     open={operationOpen}
@@ -4411,20 +4415,7 @@
     entities={drawing.entities}
     {entityLabel}
     onapply={applyOperation}
-    bind:opCountX
-    bind:opCountY
-    bind:opStepX
-    bind:opStepY
-    bind:opCount
-    bind:opCenterX
-    bind:opCenterY
-    bind:opTotalAngle
-    bind:opRotateObjects
-    bind:opDistance
-    bind:opPathId
-    bind:opPathCount
-    bind:opPathStep
-    bind:opRotateToPath
+    bind:values={operationValues}
   />
   <SelectionMaskDialog
     open={selectionMaskOpen}
