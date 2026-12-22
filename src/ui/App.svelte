@@ -183,7 +183,8 @@
   import ToolModesHud from './ToolModesHud.svelte';
   import './App.css';
 
-  let { storage }: { storage: FileStorageProvider } = $props();
+  import type { AgentPort } from '../core/commands/AgentPort';
+  let { storage, agentBridge }: { storage: FileStorageProvider; agentBridge: AgentPort } = $props();
   const initialPreferences = loadUserPreferences();
   const initialDrawingSettings = normalizeDrawingSettings(initialPreferences);
   setLocale(initialPreferences.language ?? browserLocale());
@@ -256,6 +257,29 @@
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
   let agentSession = $state<AgentSession>(createIdleSession());
   let agentProposal = $state<Proposal | null>(null);
+  let agentConnected = $state(agentBridge.connected);
+  // Subscribe to connection changes
+  $effect(() => {
+    return agentBridge.onConnectionChange((connected) => {
+      agentConnected = connected;
+    });
+  });
+  // Subscribe to events from the bridge
+  $effect(() => {
+    return agentBridge.onEvent((event) => {
+      if (event.type === 'sessionStopped') {
+        agentSession = stopAgentSession(agentSession);
+      } else if (event.type === 'proposalAccepted') {
+        agentProposal = null;
+        scene.setProposal([], []);
+        agentSession = acceptProposalSession(agentSession);
+      } else if (event.type === 'proposalRejected') {
+        agentProposal = null;
+        scene.setProposal([], []);
+        agentSession = rejectProposalSession(agentSession);
+      }
+    });
+  });
   let showOrigin = $state(initialPreferences.showOrigin ?? true);
   // First-start card; Help > Getting started shows it again.
   let introSeen = $state(initialPreferences.introSeen ?? false);
@@ -4303,7 +4327,11 @@
     ? undefined
     : `--sl-layer-sidebar-width: ${layerSidebarWidth}px`}
 >
-  {#if isLocked(agentSession)}
+  {#if !agentConnected && (agentSession.state !== 'idle' || agentProposal)}
+    <div class="agent-banner agent-banner-disconnected" role="status">
+      <span>Agent disconnected</span>
+    </div>
+  {:else if isLocked(agentSession)}
     <div class="agent-banner" role="status">
       <span>
         {agentSession.state === 'agent_running'

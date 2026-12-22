@@ -1274,3 +1274,7 @@ html.kb-focus .workspace select:focus {
 .agent-banner button:hover {
   background: rgba(255, 255, 255, 0.1);
 }
+
+.agent-banner-disconnected {
+  background: var(--sl-bg-error, #c53030);
+}
