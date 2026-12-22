@@ -66,6 +66,6 @@ test('trim highlights the part a click would remove', async ({ page }) => {
 test('status bar tooltips name their shortcut', async ({ page }) => {
   await openApp(page);
   await expect(
-    page.locator('.statusbar').getByTitle('Fit (Ctrl+F)'),
+    page.locator('.statusbar').getByTitle('Zoom All (Ctrl+F)'),
   ).toBeVisible();
 });

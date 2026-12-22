@@ -105,7 +105,7 @@ test.describe('editing a selected rectangle', () => {
     await page.keyboard.up('Control');
     await page.getByRole('button', { name: 'Layers', exact: true }).click();
     await expect(
-      page.locator('.layer-row', { hasText: 'Construction' }),
+      page.locator('.layer-row', { hasText: 'Permanent construction lines' }),
     ).toBeVisible();
   });
 });
