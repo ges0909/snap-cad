@@ -132,6 +132,7 @@
     type DimensionTool,
   } from '../core/tools/ToolTypes';
   import type { DimensionOption } from '../core/entities/dimensionAuto';
+  import { DocumentHistory } from '../core/history/DocumentHistory';
   import {
     dimensionsWithTargets,
     hatchesWithBoundaries,
@@ -335,8 +336,7 @@
   let canUndo = $state(false);
   let canRedo = $state(false);
   let isDirty = $state(false);
-  let undoStack: string[] = [];
-  let redoStack: string[] = [];
+  const documentHistory = new DocumentHistory();
   let savedContent = '';
   const CONTEXT_MENU_HEIGHT_ENTITY = 560;
   const CONTEXT_MENU_HEIGHT_SELECTION = 900;
@@ -396,13 +396,11 @@
   }
 
   function syncHistoryButtons() {
-    canUndo = undoStack.length > 0;
-    canRedo = redoStack.length > 0;
+    canUndo = documentHistory.canUndo;
+    canRedo = documentHistory.canRedo;
   }
   function recordChangeWithContent(content: string) {
-    undoStack.push(content);
-    if (undoStack.length > 100) undoStack.shift();
-    redoStack = [];
+    documentHistory.record(content);
     isDirty = true;
     syncHistoryButtons();
   }
@@ -507,8 +505,7 @@
     overlay.clear();
     assistant.reset();
     if (resetHistory) {
-      undoStack = [];
-      redoStack = [];
+      documentHistory.clear();
       savedContent = serializeDocument(drawing);
       isDirty = false;
     }
@@ -532,16 +529,14 @@
     isDirty = serializeDocument(drawing) !== savedContent;
   }
   function undo() {
-    const previous = undoStack.pop();
+    const previous = documentHistory.undo(serializeDocument(drawing));
     if (!previous) return;
-    redoStack.push(serializeDocument(drawing));
     restoreDrawing(previous);
     syncHistoryButtons();
   }
   function redo() {
-    const next = redoStack.pop();
+    const next = documentHistory.redo(serializeDocument(drawing));
     if (!next) return;
-    undoStack.push(serializeDocument(drawing));
     restoreDrawing(next);
     syncHistoryButtons();
   }
