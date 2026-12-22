@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
+  import ColorSelect from './ColorSelect.svelte';
   import type { LayerData, LineStyle } from '../core/storage/DocumentSchema';
 
   let {
@@ -63,10 +64,11 @@
         </option>{/each}
     </select>
     <span>{tr('layers.color')}</span>
-    <input
-      type="color"
-      bind:value={editColor}
-      aria-label={tr('layers.color')}
+    <ColorSelect
+      value={editColor}
+      label={tr('layers.color')}
+      {language}
+      onChange={(color) => (editColor = color)}
     />
     <span>{tr('layers.lineWidth')}</span>
     <input

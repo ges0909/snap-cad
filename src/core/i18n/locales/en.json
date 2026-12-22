@@ -239,6 +239,9 @@
     "snapFilter": "Snap types",
     "defaultLayer": "Default for new layers"
   },
+  "colors": {
+    "custom": "Custom color…"
+  },
   "units": {
     "mm": "mm",
     "cm": "cm",

@@ -4,6 +4,7 @@
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import { GEOMETRY_LAYER_ID } from '../core/layers/LayerManager';
   import type { LayerData, LineStyle } from '../core/storage/DocumentSchema';
+  import ColorSelect from './ColorSelect.svelte';
   import ToolIcon from './ToolIcon.svelte';
 
   type LayerSidebarActions = {
@@ -202,22 +203,14 @@
             <ToolIcon name="grip" />
           </span>
           <div class="layer-select">
-            <label
-              class="layer-swatch"
-              style={`background:${layer.color}`}
-              title={tr('layers.color')}
-            >
-              <input
-                type="color"
-                aria-label={`${tr('layers.color')}: ${layer.name}`}
-                value={layer.color}
-                onclick={() => actions.setActive(layer.id)}
-                onchange={(event) =>
-                  actions.update(layer.id, {
-                    color: event.currentTarget.value,
-                  })}
-              />
-            </label>
+            <ColorSelect
+              variant="dot"
+              value={layer.color}
+              label={`${tr('layers.color')}: ${layer.name}`}
+              {language}
+              onOpen={() => actions.setActive(layer.id)}
+              onChange={(color) => actions.update(layer.id, { color })}
+            />
             {#if editingLayerId === layer.id}
               <input
                 class="layer-name-input"
@@ -321,15 +314,11 @@
     <div class="layer-footer">
       <div class="layer-properties">
         <label class="layer-color">
-          {tr('layers.color')}<input
-            aria-label={`${tr('layers.color')}: ${activeLayer.name}`}
-            title={tr('layers.color')}
-            type="color"
+          {tr('layers.color')}<ColorSelect
             value={activeLayer.color}
-            onchange={(event) =>
-              actions.update(activeLayer.id, {
-                color: event.currentTarget.value,
-              })}
+            label={`${tr('layers.color')}: ${activeLayer.name}`}
+            {language}
+            onChange={(color) => actions.update(activeLayer.id, { color })}
           />
         </label>
         <label>

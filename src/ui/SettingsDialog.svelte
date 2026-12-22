@@ -1,5 +1,6 @@
 <script lang="ts">
   import { LOCALES, t, type Locale, type TranslationKey } from '../core/i18n';
+  import ColorSelect from './ColorSelect.svelte';
   import LanguageSelect from './LanguageSelect.svelte';
   import type { ResolvedTheme } from '../core/theme/ThemeDefinition';
   import type { FontSizeSetting } from '../adapters/UserPreferences';
@@ -122,15 +123,12 @@
     <h3>{tr('settings.newLayer')}</h3>
     <label class="settings-row">
       {tr('layers.color')}
-      <input
-        type="color"
+      <ColorSelect
         value={defaultLayerStyle.color}
-        aria-label={tr('layers.color')}
-        onchange={(event) =>
-          onDefaultLayerStyleChange({
-            ...defaultLayerStyle,
-            color: event.currentTarget.value,
-          })}
+        label={tr('layers.color')}
+        {language}
+        onChange={(color) =>
+          onDefaultLayerStyleChange({ ...defaultLayerStyle, color })}
       />
     </label>
     <label class="settings-row">

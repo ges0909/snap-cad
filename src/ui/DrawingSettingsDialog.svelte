@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
+  import ColorSelect from './ColorSelect.svelte';
   import type { SnapType } from '../core/assistant/SnapTypes';
   import type {
     DrawingSettings,
@@ -193,16 +194,13 @@
     <h3>{tr('drawingSettings.defaultLayer')}</h3>
     <label class="settings-row">
       {tr('layers.color')}
-      <input
-        type="color"
+      <ColorSelect
         value={settings.defaultLayerStyle.color}
-        aria-label={tr('layers.color')}
-        onchange={(event) =>
+        label={tr('layers.color')}
+        {language}
+        onChange={(color) =>
           onSettingsChange({
-            defaultLayerStyle: {
-              ...settings.defaultLayerStyle,
-              color: event.currentTarget.value,
-            },
+            defaultLayerStyle: { ...settings.defaultLayerStyle, color },
           })}
       />
     </label>

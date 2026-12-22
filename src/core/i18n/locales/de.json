@@ -239,6 +239,9 @@
     "snapFilter": "Fangtypen",
     "defaultLayer": "Standard für neue Ebenen"
   },
+  "colors": {
+    "custom": "Eigene Farbe…"
+  },
   "units": {
     "mm": "mm",
     "cm": "cm",
