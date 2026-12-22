@@ -32,7 +32,7 @@ export type CommandHandler = (
 
 export class AgentBridge implements AgentPort {
   private ws: WebSocket | null = null;
-  private connected = false;
+  private isConnected = false;
   private requestId = 0;
   private pending = new Map<string, PendingRequest>();
   private eventHandlers = new Set<(event: AgentEvent) => void>();
@@ -43,7 +43,7 @@ export class AgentBridge implements AgentPort {
   private commandHandler: CommandHandler | null = null;
 
   get connected(): boolean {
-    return this.connected;
+    return this.isConnected;
   }
 
   /** Set the handler for incoming commands from the MCP server. */
@@ -63,17 +63,17 @@ export class AgentBridge implements AgentPort {
       this.ws = new WebSocket(wsUrl);
 
       const onOpen = () => {
-        this.connected = true;
+        this.isConnected = true;
         this.notifyConnectionChange(true);
         resolve();
       };
       const onError = (event: Event) => {
-        this.connected = false;
+        this.isConnected = false;
         this.notifyConnectionChange(false);
         reject(new Error(`WebSocket error: ${event}`));
       };
       const onClose = () => {
-        this.connected = false;
+        this.isConnected = false;
         this.notifyConnectionChange(false);
         // Attempt reconnect after 2 seconds
         if (this.url) {
@@ -104,7 +104,7 @@ export class AgentBridge implements AgentPort {
       this.ws.close();
       this.ws = null;
     }
-    this.connected = false;
+    this.isConnected = false;
     this.notifyConnectionChange(false);
   }
 
@@ -112,7 +112,7 @@ export class AgentBridge implements AgentPort {
     method: string,
     params: Record<string, unknown>,
   ): Promise<CommandOutcome<T>> {
-    if (!this.connected || !this.ws) {
+    if (!this.isConnected || !this.ws) {
       return Promise.resolve({
         ok: false as const,
         error: { code: 'INVALID_INPUT' as const, message: 'Not connected' },
@@ -215,7 +215,7 @@ export class AgentBridge implements AgentPort {
 
   /** Called by the app to emit events to the agent. */
   emitEvent(event: AgentEvent): void {
-    if (!this.connected || !this.ws) return;
+    if (!this.isConnected || !this.ws) return;
     const message = {
       version: PROTOCOL_VERSION,
       type: 'event',

@@ -282,7 +282,7 @@
     });
   });
   // Set up the command handler for incoming commands from the MCP server
-  $effect(() => {
+  onMount(() => {
     agentBridge.setCommandHandler(async (method, params) => {
       return handleAgentCommand(method, params);
     });

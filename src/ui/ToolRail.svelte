@@ -37,8 +37,7 @@
 </script>
 
 <aside
-  class="toolrail"
-  class:disabled
+  class={`toolrail${disabled ? ' disabled' : ''}`}
   aria-label={tr('canvas.drawingTools')}
 >
   <button
