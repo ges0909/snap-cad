@@ -45,7 +45,7 @@ describe('trim cutters', () => {
     ]);
   });
 
-  it('cuts at every edge of a closed polyline, including the closing one', () => {
+  it('cuts at the closing edge of a polyline and keeps the rest in one piece', () => {
     const triangle: GeometryEntityData = {
       id: 'tri',
       layerId: 'layer',
@@ -65,17 +65,12 @@ describe('trim cutters', () => {
       ids(),
     );
     // Edges cross y=0 at x=6.5 and, via the closing edge (5,2)-(2,-2), at x=3.5.
-    // Picking left of both removes [0, 3.5]. The rest stays split at 6.5 into two
-    // collinear lines: trimming does not merge the untouched intervals.
-    const pieces = (result as LineEntityData[]).map((line) => [
-      line.start.x,
-      line.end.x,
-    ]);
-    expect(pieces).toHaveLength(2);
-    expect(pieces[0]![0]).toBeCloseTo(3.5, 9);
-    expect(pieces[0]![1]).toBeCloseTo(6.5, 9);
-    expect(pieces[1]![0]).toBeCloseTo(6.5, 9);
-    expect(pieces[1]![1]).toBe(10);
+    // Picking left of both removes [0, 3.5]; the rest stays one line, not split at 6.5.
+    expect(result).toHaveLength(1);
+    const [rest] = result as LineEntityData[];
+    expect(rest!.id).toBe('target');
+    expect(rest!.start.x).toBeCloseTo(3.5, 9);
+    expect(rest!.end.x).toBe(10);
   });
 
   it('ignores an open polyline that only touches the line at its own end', () => {

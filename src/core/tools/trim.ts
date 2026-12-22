@@ -161,9 +161,11 @@ export function trimLineAtPoint(
       },
     ];
   }
+  // Keep at most one line on each side of the removed interval; further cuts on the
+  // same side do not split the line, so there are no collinear leftovers.
   const retained: Array<[number, number]> = [];
-  for (let index = 0; index < sorted.length - 1; index++)
-    if (index !== interval) retained.push([sorted[index]!, sorted[index + 1]!]);
+  if (interval > 0) retained.push([0, sorted[interval]!]);
+  if (interval < sorted.length - 2) retained.push([sorted[interval + 1]!, 1]);
   return retained.map(([a, b], index) => ({
     ...target,
     id: index === 0 ? target.id : createId(),
