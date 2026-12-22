@@ -20,15 +20,22 @@
   import type { HatchEntityData } from '../core/storage/DocumentSchema';
   import type {
     SnapCadDocument,
+    DimensionAnchorRef,
     DrawingSettings,
+    GeometryEntityData,
     LayerData,
     LayerStyleData,
+    Point2D,
     UnitSystem,
   } from '../core/storage/DocumentSchema';
   import { SceneCanvas } from '../canvas/SceneCanvas';
   import { OverlayCanvas } from '../canvas/OverlayCanvas';
   import { SnapEngine } from '../core/assistant/SnapEngine';
-  import type { SnapFilter, SnapType } from '../core/assistant/SnapTypes';
+  import type {
+    SnapFilter,
+    SnapResult,
+    SnapType,
+  } from '../core/assistant/SnapTypes';
   import {
     applyGrip,
     cloneEntities,
@@ -184,20 +191,16 @@
   let heldCtrl = $state(false);
   let heldAlt = $state(false);
   let heldCopy = $derived(heldCtrl || heldAlt);
-  let transformBasePoint = $state<
-    import('../core/storage/DocumentSchema').Point2D | null
-  >(null);
+  let transformBasePoint = $state<Point2D | null>(null);
   let gripDrag = $state<{
     entityId: string;
     index: number;
-    point: import('../core/math/Vector2').Vector2;
-    entity: import('../core/storage/DocumentSchema').GeometryEntityData;
+    point: Vector2;
+    entity: GeometryEntityData;
     originalContent: string;
   } | null>(null);
   let arcCounterClockwise = $state(true);
-  let lastCreatedEntity = $state<
-    import('../core/storage/DocumentSchema').GeometryEntityData | null
-  >(null);
+  let lastCreatedEntity = $state<GeometryEntityData | null>(null);
   let chainEntityIds: string[] = [];
   let selectedPoints = $state<{ entityId: string; index: number }[]>([]);
   let selectedDimensionIds = $state<string[]>([]);
@@ -207,18 +210,15 @@
   let trimRelimit = $state(false);
   let pointsDrag = $state<{
     groups: {
-      entity: import('../core/storage/DocumentSchema').GeometryEntityData;
+      entity: GeometryEntityData;
       indices: number[];
     }[];
-    start: import('../core/math/Vector2').Vector2;
+    start: Vector2;
     originalContent: string;
   } | null>(null);
-  let clipboardEntities: import('../core/storage/DocumentSchema').GeometryEntityData[] =
-    [];
-  let dimensionPoints = $state<import('../core/math/Vector2').Vector2[]>([]);
-  let dimensionAnchors = $state<
-    import('../core/storage/DocumentSchema').DimensionAnchorRef[]
-  >([]);
+  let clipboardEntities: GeometryEntityData[] = [];
+  let dimensionPoints = $state<Vector2[]>([]);
+  let dimensionAnchors = $state<DimensionAnchorRef[]>([]);
   let dimensionRadialTargetId = $state<string | null>(null);
   let dimensionRadialMode = $state<'radius' | 'diameter'>('radius');
   let dimensionAngularLines = $state<string[]>([]);
@@ -416,9 +416,7 @@
   function recordChange() {
     recordChangeWithContent(serializeDocument(drawing));
   }
-  function combinedBounds(
-    entities: import('../core/storage/DocumentSchema').GeometryEntityData[],
-  ) {
+  function combinedBounds(entities: GeometryEntityData[]) {
     return entities.map(entityBounds).reduce(unionBounds, null);
   }
   function resetTransientInteractionState() {
@@ -542,10 +540,7 @@
   function confirmDiscardChanges() {
     return !isDirty || globalThis.confirm(tr('statusMessage.discardChanges'));
   }
-  function updateLayer(
-    id: string,
-    changes: Partial<import('../core/storage/DocumentSchema').LayerData>,
-  ) {
+  function updateLayer(id: string, changes: Partial<LayerData>) {
     const target = drawing.layers.find((layer) => layer.id === id);
     if (
       !target ||
@@ -579,10 +574,7 @@
     editingLayerId = layer.id;
     layerNameDraft = layer.name;
   }
-  function finishLayerRename(
-    layer: import('../core/storage/DocumentSchema').LayerData,
-    commit: boolean,
-  ) {
+  function finishLayerRename(layer: LayerData, commit: boolean) {
     const name = layerNameDraft.trim();
     if (commit && name && name !== layer.name) updateLayer(layer.id, { name });
     editingLayerId = null;
@@ -847,9 +839,7 @@
     scene.setSelectedIds(selectedEntityIds);
     syncSelectionFromScene();
   }
-  function effectiveEntityColor(
-    entity: import('../core/storage/DocumentSchema').GeometryEntityData,
-  ): string {
+  function effectiveEntityColor(entity: GeometryEntityData): string {
     const layer = drawing.layers.find(
       (candidate) => candidate.id === entity.layerId,
     );
@@ -858,10 +848,7 @@
       : (layer?.color ?? '#e2e8f0');
   }
   function selectionMaskPredicate():
-    | ((
-        entity: import('../core/storage/DocumentSchema').GeometryEntityData,
-      ) => boolean)
-    | null {
+    ((entity: GeometryEntityData) => boolean) | null {
     if (!selectionMaskActive) return null;
     return (entity) => {
       if (maskTypes[entity.type] === false) return false;
@@ -963,7 +950,7 @@
   }
 
   function transformSelectedTo(
-    target: import('../core/storage/DocumentSchema').Point2D,
+    target: Point2D,
     copyMode = activeTool === 'copy',
   ) {
     if (!transformBasePoint || !canTransformSelection()) {
@@ -1001,9 +988,7 @@
 
   // Shared commit for rotate/mirror/scale: replace in place or append clones (fresh IDs, remapped groups).
   function applyEntityTransform(
-    transform: (
-      entity: import('../core/storage/DocumentSchema').GeometryEntityData,
-    ) => import('../core/storage/DocumentSchema').GeometryEntityData,
+    transform: (entity: GeometryEntityData) => GeometryEntityData,
     copyMode: boolean,
   ) {
     if (!canTransformSelection()) {
@@ -1034,10 +1019,7 @@
   }
 
   // Pointer commit for rotate (direction click = angle from base point) and mirror (second axis point).
-  function commitPointerTransform(
-    target: import('../core/math/Vector2').Vector2,
-    copyModifier: boolean,
-  ) {
+  function commitPointerTransform(target: Vector2, copyModifier: boolean) {
     if (!transformBasePoint || !canTransformSelection()) {
       clearTransformState();
       return;
@@ -1076,7 +1058,7 @@
   }
 
   // Overlay preview for an active transform; typed values win over the cursor, as on commit.
-  function transformPreview(target: import('../core/math/Vector2').Vector2) {
+  function transformPreview(target: Vector2) {
     if (!transformBasePoint) return null;
     const base = transformBasePoint;
     const ids = new Set(selectedEntityIds);
@@ -1672,9 +1654,7 @@
     scene.setDocument(drawing);
   }
 
-  function entityLabel(
-    type: import('../core/storage/DocumentSchema').GeometryEntityData['type'],
-  ) {
+  function entityLabel(type: GeometryEntityData['type']) {
     return tr(`tools.${type}` as TranslationKey);
   }
 
@@ -1771,8 +1751,7 @@
       operationOpen = false;
       return;
     }
-    let copies: import('../core/storage/DocumentSchema').GeometryEntityData[] =
-      [];
+    let copies: GeometryEntityData[] = [];
     if (operationKind === 'linear') {
       const countX = Math.floor(operationValues.countX),
         countY = Math.floor(operationValues.countY);
@@ -1827,14 +1806,13 @@
         operationError = true;
         return;
       }
-      copies =
-        offset as import('../core/storage/DocumentSchema').GeometryEntityData[];
+      copies = offset as GeometryEntityData[];
     } else {
       const path = drawing.entities.find(
         (
           entity,
         ): entity is Extract<
-          import('../core/storage/DocumentSchema').GeometryEntityData,
+          GeometryEntityData,
           { type: 'line' | 'polyline' }
         > =>
           entity.id === operationValues.pathId &&
@@ -1887,7 +1865,7 @@
   }
 
   function dimensionBuildInput(
-    place: import('../core/math/Vector2').Vector2,
+    place: Vector2,
     id?: string,
     distanceOverride?: number,
   ) {
@@ -1929,9 +1907,7 @@
     return 'dimPlace';
   }
 
-  function finishEntity(
-    entity: import('../core/storage/DocumentSchema').GeometryEntityData | null,
-  ) {
+  function finishEntity(entity: GeometryEntityData | null) {
     if (!entity) return;
     lastCreatedEntity = entity;
     recordChange();
@@ -2557,14 +2533,13 @@
     let lastY = 0;
     let moved = false;
     let panGesture = false;
-    let pointerStartWorld: import('../core/math/Vector2').Vector2 | null = null;
+    let pointerStartWorld: Vector2 | null = null;
     let pointerStartScreen: { x: number; y: number } | null = null;
     let pointerHadDrawingOperation = false;
     let pointerStartedDrawingOperation = false;
     let selectDragCandidate = false;
     let selectDragMoving = false;
-    let currentSnap: import('../core/assistant/SnapTypes').SnapResult | null =
-      null;
+    let currentSnap: SnapResult | null = null;
     let lastPointerEvent: PointerEvent | null = null;
     let snapOverrideKey: string | null = null;
     let tangentGestureStart: {
@@ -2750,9 +2725,7 @@
       }
     };
 
-    const placeDrawingPoint = (
-      world: import('../core/math/Vector2').Vector2,
-    ) => {
+    const placeDrawingPoint = (world: Vector2) => {
       const entity = toolMachine.click(
         world,
         drawing.activeLayerId,
@@ -2789,7 +2762,7 @@
         const byEntity = new Map<
           string,
           {
-            entity: import('../core/storage/DocumentSchema').GeometryEntityData;
+            entity: GeometryEntityData;
             indices: number[];
           }
         >();
@@ -3346,10 +3319,7 @@
             const first = drawing.entities.find(
               (
                 entity,
-              ): entity is Extract<
-                import('../core/storage/DocumentSchema').GeometryEntityData,
-                { type: 'line' }
-              > =>
+              ): entity is Extract<GeometryEntityData, { type: 'line' }> =>
                 entity.id === dimensionAngularLines[0] &&
                 entity.type === 'line',
             );
@@ -3387,10 +3357,7 @@
         const first = drawing.entities.find(
           (
             candidate,
-          ): candidate is Extract<
-            import('../core/storage/DocumentSchema').GeometryEntityData,
-            { type: 'line' }
-          > =>
+          ): candidate is Extract<GeometryEntityData, { type: 'line' }> =>
             candidate.id === dimensionAutoFirstLineId &&
             candidate.type === 'line',
         );
