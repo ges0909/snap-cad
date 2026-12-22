@@ -22,6 +22,13 @@ export const TOOL_SHORTCUTS = {
 
 export type ShortcutTool = keyof typeof TOOL_SHORTCUTS;
 
+/** Tool whose hotkey is `key` (any case) with or without Shift, or null. */
+export function toolForKey(key: string, shift: boolean): ShortcutTool | null {
+  const wanted = `${shift ? 'Shift+' : ''}${key.toUpperCase()}`;
+  const tools = Object.keys(TOOL_SHORTCUTS) as ShortcutTool[];
+  return tools.find((tool) => TOOL_SHORTCUTS[tool] === wanted) ?? null;
+}
+
 /** Dialog label of a tool hotkey; D cycles through all dimension tools. */
 export function toolShortcutLabel(tool: ShortcutTool): TranslationKey {
   return tool === 'dimensionAuto'

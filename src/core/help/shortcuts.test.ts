@@ -5,6 +5,7 @@ import {
   COMMAND_SHORTCUTS,
   INPUT_SHORTCUTS,
   TOOL_SHORTCUTS,
+  toolForKey,
 } from './shortcuts';
 
 function has(key: string): boolean {
@@ -18,6 +19,14 @@ describe('shortcuts', () => {
   it('give every tool its own hotkey', () => {
     const keys = Object.values(TOOL_SHORTCUTS);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it('resolve pressed keys to the tool the dialog shows', () => {
+    expect(toolForKey('r', false)).toBe('rectangle');
+    expect(toolForKey('R', true)).toBe('rotate');
+    expect(toolForKey('d', false)).toBe('dimensionAuto');
+    expect(toolForKey('x', false)).toBeNull();
+    expect(toolForKey('l', true)).toBeNull();
   });
 
   it('do not assign one command key combination twice', () => {

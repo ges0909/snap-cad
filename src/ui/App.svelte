@@ -84,6 +84,7 @@
     type HelpStep,
     type HoverContext,
   } from '../core/help/gestures';
+  import { toolForKey } from '../core/help/shortcuts';
   import { cornerTrimAtPoint, trimEntityAtPoint } from '../core/tools/trim';
   import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
   import { convertDocumentUnits } from '../core/storage/unitConversion';
@@ -3776,43 +3777,18 @@
         !event.metaKey &&
         !event.altKey
       ) {
-        const key = event.key.toLowerCase();
-        if (event.shiftKey) {
-          const shiftedTools: Record<string, ActiveTool> = {
-            r: 'rotate',
-            m: 'mirror',
-            s: 'scale',
-          };
-          const shifted = shiftedTools[key];
-          if (shifted) {
-            event.preventDefault();
-            chooseTool(shifted);
-            return;
-          }
-        } else {
-          if (key === 'd') {
-            event.preventDefault();
-            const index = dimensionTools.indexOf(activeTool as DimensionTool);
-            chooseTool(dimensionTools[(index + 1) % dimensionTools.length]!);
-            return;
-          }
-          const toolKeys: Record<string, ActiveTool> = {
-            v: 'select',
-            l: 'line',
-            p: 'polyline',
-            r: 'rectangle',
-            c: 'circle',
-            a: 'arc',
-            t: 'trim',
-            m: 'move',
-            o: 'copy',
-          };
-          const tool = toolKeys[key];
-          if (tool) {
-            event.preventDefault();
-            chooseTool(tool);
-            return;
-          }
+        // Hotkeys come from the shared list that the shortcuts dialog shows.
+        const tool = toolForKey(event.key, event.shiftKey);
+        if (tool === 'dimensionAuto') {
+          event.preventDefault();
+          const index = dimensionTools.indexOf(activeTool as DimensionTool);
+          chooseTool(dimensionTools[(index + 1) % dimensionTools.length]!);
+          return;
+        }
+        if (tool) {
+          event.preventDefault();
+          chooseTool(tool);
+          return;
         }
       }
       if (
