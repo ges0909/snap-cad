@@ -1190,6 +1190,17 @@
     return null;
   }
 
+  // Index of the grip of the single selected entity under the screen point, or -1.
+  function gripIndexAt(screenPoint: { x: number; y: number }): number {
+    return selectionGrips().findIndex((grip) => {
+      const screen = scene.camera.worldToScreen(grip);
+      return (
+        Math.hypot(screen.x - screenPoint.x, screen.y - screenPoint.y) <=
+        GRIP_HIT_RADIUS_PX
+      );
+    });
+  }
+
   function selectionGrips() {
     if (activeTool !== 'select' || selectedEntityIds.length !== 1) return [];
     const entity = entityMap.get(selectedEntityIds[0]);
@@ -2769,13 +2780,7 @@
         !event.shiftKey
       ) {
         const grips = selectionGrips();
-        const gripIndex = grips.findIndex((grip) => {
-          const screen = scene.camera.worldToScreen(grip);
-          return (
-            Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <=
-            GRIP_HIT_RADIUS_PX
-          );
-        });
+        const gripIndex = gripIndexAt(cursor);
         if (gripIndex >= 0) {
           const entity = drawing.entities.find(
             (candidate) => candidate.id === selectedEntityIds[0],
@@ -2791,18 +2796,29 @@
         }
       }
       selectDragMoving = false;
+      // Shift on a grip moves the whole object by that grip point (plain drag resizes).
+      const moveGrip =
+        event.button === 0 &&
+        activeTool === 'select' &&
+        event.shiftKey &&
+        selectedEntityIds.length === 1 &&
+        canTransformSelection()
+          ? (selectionGrips()[gripIndexAt(cursor)] ?? null)
+          : null;
       selectDragCandidate =
         event.button === 0 &&
         activeTool === 'select' &&
-        !event.shiftKey &&
         canTransformSelection() &&
-        (() => {
-          const hit = scene.hitAt(cursor);
-          return !!hit && selectedEntityIds.includes(hit.id);
-        })();
+        (!!moveGrip ||
+          (!event.shiftKey &&
+            (() => {
+              const hit = scene.hitAt(cursor);
+              return !!hit && selectedEntityIds.includes(hit.id);
+            })()));
       pointerStartScreen = cursor;
-      pointerStartWorld =
-        currentSnap?.point ?? scene.camera.screenToWorld(cursor);
+      pointerStartWorld = moveGrip
+        ? { ...moveGrip }
+        : (currentSnap?.point ?? scene.camera.screenToWorld(cursor));
       if (
         event.button === 0 &&
         drawingTool &&
