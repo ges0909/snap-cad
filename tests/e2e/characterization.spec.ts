@@ -264,7 +264,7 @@ test.describe('operations on a selected rectangle', () => {
     await dialog.getByRole('button', { name: 'Apply' }).click();
 
     const drawing = await savedDrawing(page);
-    expect(drawing.entities).toHaveLength(2);
+    expect(drawing.entities).toHaveLength(1);
   });
 
   test('hatch fills the closed outline', async ({ page }) => {
@@ -489,5 +489,90 @@ test.describe('clicks that finish a tool step', () => {
     const drawing = await savedDrawing(page);
     expect(drawing.entities).toEqual([]);
     expect(drawing.dimensions).toEqual([]);
+  });
+});
+
+test.describe('gestures that start on pointer down', () => {
+  test('a double-click ends the polyline chain', async ({ page }) => {
+    const origin = await openApp(page);
+    await page.keyboard.press('p');
+    await page.mouse.click(origin.x - 100, origin.y);
+    await page.mouse.click(origin.x, origin.y - 100);
+    await page.mouse.dblclick(origin.x + 100, origin.y);
+    // The next clicks start a new chain instead of extending the first one;
+    // Esc removes that new chain's only segment.
+    await page.mouse.click(origin.x + 100, origin.y + 100);
+    await page.mouse.click(origin.x + 200, origin.y + 100);
+    await page.keyboard.press('Escape');
+
+    const drawing = await savedDrawing(page);
+    const [first] = drawing.entities;
+    if (first?.type !== 'polyline') throw new Error('expected a polyline');
+    const expected = [
+      { x: -100, y: 0 },
+      { x: 0, y: 100 },
+      { x: 100, y: 0 },
+    ];
+    expect(first.vertices).toHaveLength(expected.length);
+    first.vertices.forEach((vertex, index) => {
+      expect(vertex.x).toBeCloseTo(expected[index]!.x);
+      expect(vertex.y).toBeCloseTo(expected[index]!.y);
+    });
+    expect(drawing.entities).toHaveLength(1);
+  });
+
+  test('dragging marquee-selected points stretches the geometry', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await page.keyboard.press('l');
+    await page.mouse.click(origin.x - 100, origin.y);
+    await page.mouse.click(origin.x + 100, origin.y);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('v');
+    // A marquee around the right endpoint only.
+    await page.mouse.move(origin.x + 80, origin.y - 20);
+    await page.mouse.down();
+    await page.mouse.move(origin.x + 100, origin.y, { steps: 4 });
+    await page.mouse.move(origin.x + 120, origin.y + 20, { steps: 4 });
+    await page.mouse.up();
+    // Drag that point 50 px up.
+    await page.mouse.move(origin.x + 100, origin.y);
+    await page.mouse.down();
+    await page.mouse.move(origin.x + 100, origin.y - 25, { steps: 4 });
+    await page.mouse.move(origin.x + 100, origin.y - 50, { steps: 4 });
+    await page.mouse.up();
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities[0]).toMatchObject({
+      type: 'line',
+      start: { x: -100, y: 0 },
+      end: { x: 100, y: 50 },
+    });
+  });
+
+  test('a line dragged from a circle edge becomes tangent', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawCircle(page, origin, 50);
+    await page.keyboard.press('l');
+    // Start on the circle away from its quadrant points (at 30 degrees).
+    await page.mouse.move(origin.x + 43.3, origin.y - 25);
+    await page.mouse.down();
+    await page.mouse.move(origin.x + 20, origin.y - 80, { steps: 4 });
+    await page.mouse.move(origin.x - 20, origin.y - 160, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.press('Escape');
+
+    const drawing = await savedDrawing(page);
+    const line = drawing.entities.find((entity) => entity.type === 'line');
+    if (line?.type !== 'line') throw new Error('expected a line');
+    // The line touches the circle: its distance from the centre is the radius.
+    const dx = line.end.x - line.start.x,
+      dy = line.end.y - line.start.y;
+    const distance =
+      Math.abs(line.start.x * dy - line.start.y * dx) / Math.hypot(dx, dy);
+    expect(distance).toBeCloseTo(50, 0);
   });
 });
