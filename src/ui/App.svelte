@@ -2556,26 +2556,31 @@
         sceneElement.hasPointerCapture(releasedPointer)
       )
         sceneElement.releasePointerCapture(releasedPointer);
+      endPointerGesture();
       lastPointerDown = null;
       lastPointerEvent = null;
       lastX = 0;
       lastY = 0;
       currentSnap = null;
-      selectDragCandidate = false;
-      selectDragMoving = false;
+      hudFieldIndex = 0;
+    };
+    /** Ends the current press: clears the gesture state, keeps double-click and snap state. */
+    function endPointerGesture() {
+      activePointer = null;
+      snapOverride = null;
+      snapOverrideKey = null;
+      lockedConstraint = undefined;
+      tangentGestureStart = null;
+      constructionGestureStart = null;
       panGesture = false;
       moved = false;
       pointerStartWorld = null;
       pointerStartScreen = null;
       pointerHadDrawingOperation = false;
       pointerStartedDrawingOperation = false;
-      snapOverride = null;
-      snapOverrideKey = null;
-      hudFieldIndex = 0;
-      lockedConstraint = undefined;
-      tangentGestureStart = null;
-      constructionGestureStart = null;
-    };
+      selectDragCandidate = false;
+      selectDragMoving = false;
+    }
 
     refreshAssistant = () => {
       if (lastPointerEvent) updateAssistant(lastPointerEvent, false, true);
@@ -3435,15 +3440,7 @@
           lockedConstraint = undefined;
           tangentGestureStart = null;
           updateAssistant(event);
-          activePointer = null;
-          moved = false;
-          pointerStartWorld = null;
-          pointerStartScreen = null;
-          pointerHadDrawingOperation = false;
-          pointerStartedDrawingOperation = false;
-          selectDragCandidate = false;
-          selectDragMoving = false;
-          panGesture = false;
+          endPointerGesture();
           return;
         }
         if (gripDrag) {
@@ -3517,20 +3514,7 @@
         tangentGestureStart = null;
         updateAssistant(event);
       }
-      activePointer = null;
-      snapOverride = null;
-      snapOverrideKey = null;
-      lockedConstraint = undefined;
-      tangentGestureStart = null;
-      constructionGestureStart = null;
-      panGesture = false;
-      moved = false;
-      pointerStartWorld = null;
-      pointerStartScreen = null;
-      pointerHadDrawingOperation = false;
-      pointerStartedDrawingOperation = false;
-      selectDragCandidate = false;
-      selectDragMoving = false;
+      endPointerGesture();
     };
     // Interrupted drags (pointercancel/lostpointercapture) must not hang:
     // keep already-applied geometry, record history, drop pending transforms.
