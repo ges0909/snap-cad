@@ -568,6 +568,48 @@ export function dimensionsInArea(
     .map((dimension) => dimension.id);
 }
 
+// Screen size of the measurement label as SceneCanvas draws it (12 px font, 4 px padding,
+// box from 1 to 17 px above the text anchor). Width per character is an estimate.
+const TEXT_CHAR_PX = 7;
+const TEXT_PAD_PX = 4;
+const TEXT_TOP_PX = 17;
+const TEXT_BOTTOM_PX = 1;
+
+/** Whether `point` lies on the drawn label box of `geometry`; `worldPerPixel` = 1 / zoom. */
+export function isOnDimensionText(
+  geometry: DimensionGeometry,
+  point: Vector2,
+  worldPerPixel: number,
+): boolean {
+  if (!geometry.text) return false;
+  const halfWidth =
+    ((geometry.text.length * TEXT_CHAR_PX) / 2 + TEXT_PAD_PX) * worldPerPixel;
+  const dx = point.x - geometry.textPosition.x;
+  const dy = point.y - geometry.textPosition.y;
+  return (
+    Math.abs(dx) <= halfWidth &&
+    dy >= TEXT_BOTTOM_PX * worldPerPixel &&
+    dy <= TEXT_TOP_PX * worldPerPixel
+  );
+}
+
+/** Id of the topmost selectable dimension whose label is under `point`, or null. */
+export function dimensionTextHitAt(
+  dimensions: readonly DimensionEntityData[],
+  document: SnapCadDocument,
+  point: Vector2,
+  worldPerPixel: number,
+): string | null {
+  for (let index = dimensions.length - 1; index >= 0; index--) {
+    const dimension = dimensions[index]!;
+    if (!isDimensionSelectable(dimension, document)) continue;
+    const geometry = resolveDimension(dimension, document);
+    if (geometry.segments.length === 0 && !geometry.arc) continue;
+    if (isOnDimensionText(geometry, point, worldPerPixel)) return dimension.id;
+  }
+  return null;
+}
+
 /** Id of the dimension nearest to `point` within `tolerance`, or null. Hidden and locked layers are skipped. */
 export function dimensionHitAt(
   dimensions: readonly DimensionEntityData[],

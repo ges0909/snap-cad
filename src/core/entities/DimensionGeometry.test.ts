@@ -8,6 +8,7 @@ import {
   alignedOffsetDistance,
   buildActiveDimension,
   dimensionHitAt,
+  dimensionTextHitAt,
   dimensionsInArea,
   linearOrientationForPlacement,
   makeDimensionAnchor,
@@ -925,5 +926,56 @@ describe('dimension multi-selection', () => {
     expect(
       selectableDimensionIds(withDimension.dimensions, withDimension),
     ).toEqual(['dim']);
+  });
+});
+
+describe('dimension label hits', () => {
+  const dimension = {
+    id: 'dim',
+    layerId: 'layer-0',
+    type: 'dimension_linear' as const,
+    orientation: 'horizontal' as const,
+    offsetDistance: 3,
+    anchor1: {
+      entityId: 'line-a',
+      anchorType: 'endpoint_start' as const,
+      fallbackPoint: { x: 0, y: 0 },
+    },
+    anchor2: {
+      entityId: 'line-a',
+      anchorType: 'endpoint_end' as const,
+      fallbackPoint: { x: 3, y: 4 },
+    },
+  };
+  const doc: SnapCadDocument = { ...document, dimensions: [dimension] };
+  // Label "3.00" is anchored at (1.5, 3); at zoom 10 one pixel is 0.1 world units.
+  const wpp = 0.1;
+
+  it('hits the middle of the drawn label above its anchor', () => {
+    expect(
+      dimensionTextHitAt(doc.dimensions, doc, { x: 1.5, y: 3.9 }, wpp),
+    ).toBe('dim');
+    expect(
+      dimensionTextHitAt(doc.dimensions, doc, { x: 2.8, y: 3.5 }, wpp),
+    ).toBe('dim');
+  });
+
+  it('misses below the anchor and beside the label', () => {
+    expect(
+      dimensionTextHitAt(doc.dimensions, doc, { x: 1.5, y: 2.9 }, wpp),
+    ).toBeNull();
+    expect(
+      dimensionTextHitAt(doc.dimensions, doc, { x: 4, y: 3.5 }, wpp),
+    ).toBeNull();
+  });
+
+  it('skips locked layers', () => {
+    const locked: SnapCadDocument = {
+      ...doc,
+      layers: [{ ...document.layers[0]!, locked: true }],
+    };
+    expect(
+      dimensionTextHitAt(locked.dimensions, locked, { x: 1.5, y: 3.9 }, wpp),
+    ).toBeNull();
   });
 });

@@ -53,6 +53,7 @@
   import {
     alignedOffsetDistance,
     dimensionHitAt,
+    dimensionTextHitAt,
     dimensionsInArea,
     selectableDimensionIds,
     linearOrientationForPlacement,
@@ -1219,12 +1220,23 @@
     });
   }
 
+  // A dimension label wins over the geometry under it, so measurements stay clickable.
+  function dimensionTextAt(world: { x: number; y: number }): string | null {
+    return dimensionTextHitAt(
+      drawing.dimensions,
+      drawing,
+      world,
+      1 / scene.camera.scale,
+    );
+  }
+
   // What the select tool would act on at the screen point; drives hints and pointer shape.
   function hoverContextAt(
     screenPoint: { x: number; y: number },
     world: { x: number; y: number },
   ): HoverContext {
     if (gripIndexAt(screenPoint) >= 0) return 'grip';
+    if (dimensionTextAt(world)) return 'dimension';
     const hit = scene.hitAt(screenPoint);
     if (hit)
       return selectedEntityIds.includes(hit.id) && canTransformSelection()
@@ -1539,7 +1551,10 @@
       x: event.clientX - canvasBounds.left,
       y: event.clientY - canvasBounds.top,
     };
-    const hit = scene.hitAt(screenPoint);
+    const labelDimension = dimensionTextAt(
+      scene.camera.screenToWorld(screenPoint),
+    );
+    const hit = labelDimension ? null : scene.hitAt(screenPoint);
     if (hit && !scene.getSelectedIds().includes(hit.id))
       scene.selectAt(screenPoint);
     selectedEntityIds = scene.getSelectedIds();
@@ -1547,14 +1562,16 @@
       selectedDimensionIds = [];
       selectedPoints = [];
     }
-    const dimensionId = !hit
-      ? dimensionHitAt(
-          drawing.dimensions,
-          drawing,
-          scene.camera.screenToWorld(screenPoint),
-          8 / scene.camera.scale,
-        )
-      : null;
+    const dimensionId =
+      labelDimension ??
+      (!hit
+        ? dimensionHitAt(
+            drawing.dimensions,
+            drawing,
+            scene.camera.screenToWorld(screenPoint),
+            8 / scene.camera.scale,
+          )
+        : null);
     if (dimensionId) {
       scene.clearSelection();
       selectedEntityIds = [];
@@ -3198,20 +3215,26 @@
           }
         } else if (activeTool === 'select') {
           const additive = event.shiftKey || event.ctrlKey || event.metaKey;
+          const labelDimension = moved
+            ? null
+            : dimensionTextAt(scene.camera.screenToWorld(screen));
           const hit =
             moved && pointerStartScreen
               ? (scene.selectInRectangle(pointerStartScreen, screen, additive),
                 null)
-              : scene.selectAt(screen, additive);
+              : labelDimension
+                ? null
+                : scene.selectAt(screen, additive);
           const dimensionId =
-            !moved && !hit
+            labelDimension ??
+            (!moved && !hit
               ? dimensionHitAt(
                   drawing.dimensions,
                   drawing,
                   world,
                   8 / scene.camera.scale,
                 )
-              : null;
+              : null);
           if (moved && pointerStartScreen) {
             const first = scene.camera.screenToWorld(pointerStartScreen);
             const inArea = dimensionsInArea(
