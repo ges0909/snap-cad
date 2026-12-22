@@ -183,6 +183,23 @@ test.describe('operations on a selected rectangle', () => {
     await expect(dialog.getByLabel('Center Y')).toHaveValue('30');
   });
 
+  test('paste centres the clipboard in the viewport', async ({ page }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, { x: origin.x + 100, y: origin.y });
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+v');
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities.map((entity) => entity.type)).toEqual([
+      'rectangle',
+      'rectangle',
+    ]);
+    expect(drawing.entities[1]).toMatchObject({
+      origin: { x: -100, y: -50 },
+      width: 200,
+      height: 100,
+    });
+  });
+
   test('offset adds a parallel outline', async ({ page }) => {
     const origin = await openApp(page);
     const dialog = await operation(page, origin, 'Offset');

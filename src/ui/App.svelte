@@ -1426,7 +1426,8 @@
     const ids = new Set(selectedEntityIds);
     clipboardEntities = drawing.entities
       .filter((entity) => ids.has(entity.id))
-      .map((entity) => structuredClone(entity));
+      // $state proxies cannot be cloned with structuredClone.
+      .map((entity) => $state.snapshot(entity));
   }
 
   function cutSelectionToClipboard() {
