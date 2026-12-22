@@ -32,11 +32,11 @@ Agent / MCP client  <--stdio/MCP-->  Bridge server (Node, localhost)  <--WebSock
 
 State after the architecture reorganisation (`docs/tasks/9-architecture-review-and-reorg.md`): the geometry operations already live in `core` (see the module list above). `App.svelte` (about 4,300 lines) still owns the document state (`drawing`, `recordChange`, `applyDocument`, `commit*`, `applyOperation`, `updateLayer`, `updateDocumentUnits`, …), and `DocumentHistory` stores serialized snapshots. Audit these functions first and extract the document-changing parts into `core/commands/`, so the UI uses the same code. Do not duplicate logic; move it and keep the E2E characterization tests (`tests/e2e/characterization.spec.ts`) green after each step.
 
-1. **Create:** `addLine`, `addPolyline`, `addRectangle`, `addCircle`, `addArc`, `addLayer`.
+1. **Create:** `addLine`, `addPolyline`, `addRectangle`, `addCircle`, `addArc`, `addLayer`. Note: `LayerManager` today has no `addLayer` function (only `createDefaultLayer`, `removeLayer`, `reassignToLayer`, `reorderLayer`); layer creation logic is new.
 2. **Edit:** `move`, `copy`, `rotate`, `mirror`, `scale`, `offset`, `trim`, `linearDuplicate`, `polarDuplicate`, `delete`, `setLayer`.
 3. **Dimensions:** `addDimensionLinear`, `addDimensionAligned`, `addDimensionRadial`, `addDimensionAngular`, `addDimensionAuto`, `setDimensionText`, `setDimensionTolerance`. References are `{entityId, anchor}`.
-4. **Queries:** `listEntities` (filter by layer/type), `getEntity`, `getBounds`, `getAnchors(entityId)`, `measure`, `intersections`, `snapPoints`, `getDocumentInfo` (units, layers, revision).
-5. **Validation:** `validate` reports open contours, duplicates, dangling dimension references, undimensioned contours, entities on locked/hidden layers.
+4. **Queries:** `listEntities` (filter by layer/type), `getEntity`, `getBounds`, `getAnchors(entityId)`, `measure`, `intersections`, `snapPoints`, `getDocumentInfo` (units, layers, revision). Note: `SnapCadDocument` has no `revision` field today — decide whether revision is persisted in `.snap` files or tracked only in the session/bridge layer.
+5. **Validation:** `validate` reports open contours, duplicates, dangling dimension references, undimensioned contours, entities on locked/hidden layers. Note: this is largely new logic — `core/entities/integrity.ts` today only has `hatchesWithBoundaries` and `dimensionsWithTargets`.
 6. **Rules:**
    - Inputs use the HUD parsers (formulas, unit suffixes) and are converted to document units.
    - Every command returns created/changed IDs and the new document revision.
@@ -60,10 +60,10 @@ State after the architecture reorganisation (`docs/tasks/9-architecture-review-a
 ## Phase 3: Proposal Mode
 
 - Agent commands write to a proposal (a set of entities and dimensions tagged with a `proposalId`), not to the final document structure.
-- Render: proposal in `SceneCanvas` with distinct style (for example translucent) on top of the real objects. The agent can snap to and reference proposal objects (`SnapEngine` gets them as extra candidates for agent commands only). The user's own snapping ignores them. Proposal objects cannot be selected or edited by the user.
+- Render: proposal in `SceneCanvas` with distinct style (for example translucent) on top of the real objects. The agent can snap to and reference proposal objects (`SnapEngine` gets them as extra candidates for agent commands only — note: `SnapEngine.snap()` currently accepts only document entities, so an `extraEntities` parameter or separate method is needed). The user's own snapping ignores them. Proposal objects cannot be selected or edited by the user.
 - Proposal objects keep their intended target layer as a property. Layers that the proposal needs are created only on accept.
 - **Accept:** converts the proposal into normal entities on their target layers as **one undo step**. **Reject:** discards it, no undo step.
-- Schema: optional field `origin` (for example `"agent"`) and optional `batchId` on entities and dimensions. Old `.snap` files stay valid. DXF ignores the fields. Menu action "Select last agent batch".
+- Schema: optional field `origin` (for example `"agent"`) and optional `batchId` on entities and dimensions (new fields to add to `BaseEntityData` and dimension types in `DocumentSchema.ts`). Old `.snap` files stay valid (serialization preserves unknown fields). DXF ignores the fields. Menu action "Select last agent batch".
 - Undo/Redo stays blocked while a session runs and while a proposal is pending; the user must accept or reject first.
 
 ## Phase 4: Bridge (live)
@@ -100,4 +100,5 @@ All optional; text queries are the default.
 
 ## Open Points
 
-None. Possible later extension: unlock user drawing and snapping during review (needs reference repair on Accept).
+- **Revision counter storage**: Should `revision` be persisted in `.snap` files (schema change) or tracked only in the session/bridge layer (not persisted)? Decide before Phase 1.
+- Possible later extension: unlock user drawing and snapping during review (needs reference repair on Accept).
