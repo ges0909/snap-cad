@@ -110,6 +110,40 @@ test('a saved drawing opens again unchanged', async ({ page }) => {
   expect((await savedDrawing(page)).entities).toEqual(saved.entities);
 });
 
+test.describe('replacing the drawing resets the running operation', () => {
+  async function startMove(page: Page) {
+    const origin = await openApp(page);
+    const corners = await drawAndSelectRectangle(page, origin);
+    await page.keyboard.press('m');
+    await page.mouse.click(corners.bl.x, corners.bl.y);
+    await expect(page.getByRole('button', { name: /^Move/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  }
+  async function expectReset(page: Page) {
+    await expect(
+      page.getByRole('button', { name: 'Select (V)' }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(
+      page.locator('.statusbar').getByLabel('Width', { exact: true }),
+    ).toHaveCount(0);
+  }
+
+  test('on undo', async ({ page }) => {
+    await startMove(page);
+    await page.keyboard.press('Control+z');
+    await expectReset(page);
+  });
+
+  test('on New', async ({ page }) => {
+    await startMove(page);
+    page.on('dialog', (dialog) => void dialog.accept());
+    await fileMenu(page, 'New');
+    await expectReset(page);
+  });
+});
+
 test('DXF import adds geometry and associative dimensions', async ({
   page,
 }) => {
