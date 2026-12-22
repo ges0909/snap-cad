@@ -516,6 +516,7 @@
     syncGridPattern();
   }
   function updateDocumentUnits(units: UnitSystem) {
+    if (isLocked(agentSession)) return;
     if (drawing.units === units) return;
     recordChange();
     drawing = convertDocumentUnits(drawing, units);
@@ -592,6 +593,7 @@
     return !isDirty || globalThis.confirm(tr('statusMessage.discardChanges'));
   }
   function updateLayer(id: string, changes: Partial<LayerData>) {
+    if (isLocked(agentSession)) return;
     const target = drawing.layers.find((layer) => layer.id === id);
     if (
       !target ||
@@ -660,6 +662,7 @@
     scene.setDocument(drawing);
   }
   function deleteLayer(id: string) {
+    if (isLocked(agentSession)) return;
     const next = removeLayer(drawing, id);
     if (!next) return;
     recordChange();
@@ -672,6 +675,7 @@
     syncSelectionFromScene();
   }
   function moveSelectionToLayer(layerId: string) {
+    if (isLocked(agentSession)) return;
     const target = drawing.layers.find((layer) => layer.id === layerId);
     if (!target || target.locked || !target.visible) return;
     const entityIds = new Set(selectedEntityIds);
@@ -2889,6 +2893,11 @@
     };
     const pointerDown = (event: PointerEvent) => {
       contextMenu = null;
+      // While agent session is locked, force select tool and block drawing.
+      if (isLocked(agentSession) && activeTool !== 'select') {
+        activeTool = 'select';
+        toolMachine.cancel();
+      }
       if (event.button !== 0 && event.button !== 1) return;
       if (event.button === 0) {
         const now = performance.now();
@@ -3136,6 +3145,16 @@
       }
     };
     const pointerMove = (event: PointerEvent) => {
+      // While locked, only update cursor position; skip drawing previews.
+      if (isLocked(agentSession)) {
+        const bounds = sceneElement.getBoundingClientRect();
+        const screen = {
+          x: event.clientX - bounds.left,
+          y: event.clientY - bounds.top,
+        };
+        cursorPosition = scene.camera.screenToWorld(screen);
+        return;
+      }
       const positioningPoint =
         operationActive || pointerStartedDrawingOperation;
       if (
@@ -3489,6 +3508,8 @@
     };
     const pointerUp = (event: PointerEvent) => {
       if (activePointer !== event.pointerId) return;
+      // While locked, only handle pan end; skip all editing logic.
+      if (isLocked(agentSession) && !panGesture) return;
       if (!panGesture) {
         updateAssistant(event);
         const bounds = sceneElement.getBoundingClientRect();
@@ -3644,6 +3665,29 @@
           onEnter();
         }
         return;
+      }
+      // While agent session is locked, block editing shortcuts.
+      // Allow: Escape, zoom (Ctrl+0, +/-), pan.
+      if (isLocked(agentSession)) {
+        const key = event.key.toLowerCase();
+        const isZoom =
+          (event.ctrlKey && (key === '0' || key === '+' || key === '-')) ||
+          key === 'escape';
+        const isToolHotkey = !event.ctrlKey && !event.metaKey && !event.altKey &&
+          ['v', 'l', 'p', 'r', 'c', 'a', 't', 'm', 'o', 'd'].includes(key);
+        const isEditingShortcut =
+          (event.ctrlKey || event.metaKey) &&
+          ['x', 'c', 'v', 'z', 'y'].includes(key);
+        const isDelete = key === 'delete' || key === 'backspace';
+        const isNudge = key.startsWith('arrow');
+        if (isToolHotkey || isEditingShortcut || isDelete || isNudge) {
+          event.preventDefault();
+          return;
+        }
+        if (!isZoom) {
+          // Block all other keys while locked except zoom/escape.
+          if (!textEntry) event.preventDefault();
+        }
       }
       const textEntry =
         event.target instanceof HTMLInputElement ||
