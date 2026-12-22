@@ -321,3 +321,60 @@ test('layer actions are saved with the drawing', async ({ page }) => {
     locked: false,
   });
 });
+
+test('Ctrl shortcuts run their commands', async ({ page }) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+
+  // Ctrl+B fills the selected outline, Ctrl+H opens the hatch dialog.
+  await page.keyboard.press('Control+b');
+  expect((await savedDrawing(page)).hatches).toMatchObject([{ kind: 'solid' }]);
+  await page.keyboard.press('Control+h');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+z');
+  // Undo clears the selection; select the rectangle again.
+  await page.mouse.click(origin.x, origin.y + 50);
+
+  // Ctrl+X cuts, Ctrl+V pastes back.
+  await page.keyboard.press('Control+x');
+  expect((await savedDrawing(page)).entities).toEqual([]);
+  await page.keyboard.press('Control+v');
+  expect(types(await savedDrawing(page))).toEqual(['rectangle']);
+
+  // Ctrl+G groups, Ctrl+Shift+G ungroups.
+  await drawCircle(page, { x: origin.x + 200, y: origin.y }, 30);
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+g');
+  const grouped = await savedDrawing(page);
+  expect(grouped.entities.every((entity) => entity.groupId)).toBe(true);
+  await page.keyboard.press('Control+Shift+g');
+  const ungrouped = await savedDrawing(page);
+  expect(ungrouped.entities.some((entity) => entity.groupId)).toBe(false);
+
+  // Ctrl+K adds construction lines through the cursor.
+  await page.mouse.move(origin.x - 150, origin.y - 80);
+  const before = (await savedDrawing(page)).entities.length;
+  await page.keyboard.press('Control+k');
+  expect((await savedDrawing(page)).entities.length).toBeGreaterThan(before);
+
+  // Ctrl+F zooms to the drawing, Ctrl+L toggles the layer sidebar.
+  const zoom = page.locator('.statusbar').getByText(/^\d+%$/);
+  await expect(zoom).toHaveText('100%');
+  await page.keyboard.press('Control+f');
+  await expect(zoom).not.toHaveText('100%');
+  const sidebar = page.getByRole('complementary', { name: 'Layers' });
+  const wasOpen = await sidebar.isVisible();
+  await page.keyboard.press('Control+l');
+  await expect(sidebar).toBeVisible({ visible: !wasOpen });
+
+  // Ctrl+O asks for a file, Ctrl+N starts a new drawing after confirming.
+  const [chooser] = await Promise.all([
+    page.waitForEvent('filechooser'),
+    page.keyboard.press('Control+o'),
+  ]);
+  expect(chooser).toBeTruthy();
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.keyboard.press('Control+n');
+  expect((await savedDrawing(page)).entities).toEqual([]);
+});
