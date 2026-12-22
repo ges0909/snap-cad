@@ -571,22 +571,22 @@
     changedIds: string[],
   ): SnapCadDocument {
     const ids = new Set(changedIds);
-    const tag = <T extends { id: string }>(item: T): T =>
-      ids.has(item.id)
-        ? { ...item, provenance: 'agent', batchId: agentBatchId }
-        : item;
     return {
       ...doc,
-      entities: doc.entities.map(tag),
-      dimensions: doc.dimensions.map(tag),
+      entities: doc.entities.map((e) =>
+        ids.has(e.id)
+          ? { ...e, provenance: 'agent', batchId: agentBatchId }
+          : e,
+      ),
+      dimensions: doc.dimensions.map((d) =>
+        ids.has(d.id)
+          ? { ...d, provenance: 'agent', batchId: agentBatchId }
+          : d,
+      ),
     };
   }
   /** Strips the full document from a command result for the wire. */
-  function trimCommandResult(result: {
-    ok: boolean;
-    document?: unknown;
-    [key: string]: unknown;
-  }): unknown {
+  function trimCommandResult(result: commands.CommandOutcome<unknown>): unknown {
     if (!result.ok) return result;
     const { document: _document, ...rest } = result;
     return rest;
@@ -652,7 +652,7 @@
     }
 
     // Create commands — tag new entities with agent provenance.
-    const createMap: Record<string, (doc: SnapCadDocument, p: never) => ReturnType<typeof commands.addLine>> = {
+    const createMap: Record<string, (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>> = {
       'entity.addLine': commands.addLine,
       'entity.addPolyline': commands.addPolyline,
       'entity.addRectangle': commands.addRectangle,
@@ -670,7 +670,7 @@
     }
 
     // Edit commands
-    const editMap: Record<string, (doc: SnapCadDocument, p: never) => ReturnType<typeof commands.move>> = {
+    const editMap: Record<string, (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>> = {
       'entity.move': commands.move,
       'entity.copy': commands.copy,
       'entity.rotate': commands.rotate,
@@ -692,7 +692,7 @@
     }
 
     // Dimension commands
-    const dimMap: Record<string, (doc: SnapCadDocument, p: never) => ReturnType<typeof commands.addDimensionLinear>> = {
+    const dimMap: Record<string, (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>> = {
       'dimension.addLinear': commands.addDimensionLinear,
       'dimension.addAligned': commands.addDimensionAligned,
       'dimension.addRadial': commands.addDimensionRadial,
@@ -3912,6 +3912,15 @@
         }
         return;
       }
+      const textEntry =
+        event.target instanceof HTMLInputElement ||
+        event.target instanceof HTMLSelectElement ||
+        event.target instanceof HTMLTextAreaElement;
+      const formControl =
+        textEntry || event.target instanceof HTMLButtonElement;
+      const hudInput =
+        event.target instanceof Element &&
+        !!event.target.closest('.hud-field input');
       // While agent session is locked, block editing shortcuts.
       // Allow: Escape, zoom (Ctrl+0, +/-), pan.
       if (isLocked(agentSession)) {
@@ -3935,15 +3944,6 @@
           if (!textEntry) event.preventDefault();
         }
       }
-      const textEntry =
-        event.target instanceof HTMLInputElement ||
-        event.target instanceof HTMLSelectElement ||
-        event.target instanceof HTMLTextAreaElement;
-      const formControl =
-        textEntry || event.target instanceof HTMLButtonElement;
-      const hudInput =
-        event.target instanceof Element &&
-        !!event.target.closest('.hud-field input');
       const snapKeys: Record<string, SnapType | 'none'> = {
         c: 'center',
         e: 'endpoint',

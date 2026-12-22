@@ -9,6 +9,7 @@
 import type {
   AgentEvent,
   AgentPort,
+  CommandHandler,
   ErrorMessage,
   ProtocolMessage,
   RequestMessage,
@@ -23,12 +24,6 @@ interface PendingRequest {
   method: string;
   params: Record<string, unknown>;
 }
-
-/** Handler for incoming commands from the MCP server. */
-export type CommandHandler = (
-  method: string,
-  params: Record<string, unknown>,
-) => Promise<unknown>;
 
 export class AgentBridge implements AgentPort {
   private ws: WebSocket | null = null;

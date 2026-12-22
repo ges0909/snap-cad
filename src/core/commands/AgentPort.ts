@@ -54,9 +54,18 @@ export type AgentEvent =
 // AgentPort interface
 // ---------------------------------------------------------------------------
 
+/** Handler for incoming commands from the agent bridge. */
+export type CommandHandler = (
+  method: string,
+  params: Record<string, unknown>,
+) => Promise<unknown>;
+
 export interface AgentPort {
   /** Current connection state. */
   readonly connected: boolean;
+
+  /** Register the handler for incoming commands from the agent. */
+  setCommandHandler(handler: CommandHandler): void;
 
   /** Connect to the agent bridge. */
   connect(url: string, token: string): Promise<void>;
