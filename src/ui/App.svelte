@@ -131,6 +131,7 @@
   import StatusBar from './StatusBar.svelte';
   import ToolRail from './ToolRail.svelte';
   import ContextMenu from './ContextMenu.svelte';
+  import IntroCard from './IntroCard.svelte';
   import HelpLine from './HelpLine.svelte';
   import HatchDialog from './HatchDialog.svelte';
   import ShortcutsDialog from './ShortcutsDialog.svelte';
@@ -231,6 +232,8 @@
   let hudFieldIndex = $state(0);
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
   let showOrigin = $state(initialPreferences.showOrigin ?? true);
+  // First-start card; Help > Getting started shows it again.
+  let introSeen = $state(initialPreferences.introSeen ?? false);
   let snapFilter = $state<SnapFilter>({
     ...initialDrawingSettings.snapFilter,
   });
@@ -1679,6 +1682,11 @@
     keyboardOpen = true;
   }
 
+  function openIntro() {
+    helpMenuOpen = false;
+    introSeen = false;
+  }
+
   function openEditObjects() {
     const entity = drawing.entities.find(
       (candidate) => candidate.id === selectedEntityIds[0],
@@ -2458,6 +2466,7 @@
       gridEnabled,
       snapEnabled,
       showOrigin,
+      introSeen,
       gridSpacing,
       percentPoint,
       snapFilter,
@@ -4137,6 +4146,7 @@
       void exportDrawingDxf();
     },
     openKeyboardShortcuts: () => openKeyboardShortcuts(),
+    openIntro: () => openIntro(),
     undo: () => undo(),
     redo: () => redo(),
     toggleLayers: () => {
@@ -4338,6 +4348,9 @@
       <canvas bind:this={overlayElement} class="overlay" aria-hidden="true"
       ></canvas>
     </div>
+    {#if !introSeen}
+      <IntroCard language={locale} onClose={() => (introSeen = true)} />
+    {/if}
     {#if activeTool === 'select'}
       <HelpLine
         items={hintItems}

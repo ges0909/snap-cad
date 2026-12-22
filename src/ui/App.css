@@ -764,6 +764,37 @@ canvas {
 .workspace.layers-open .layer-sidebar-handle {
   right: var(--sl-layer-sidebar-width, clamp(240px, 30vw, 330px));
 }
+.intro-card {
+  position: absolute;
+  z-index: 3;
+  top: 14px;
+  left: 14px;
+  width: min(360px, calc(100% - 28px));
+  padding: var(--sl-space-12) var(--sl-space-14);
+  border: 1px solid var(--sl-border-strong);
+  border-radius: 10px;
+  background: var(--sl-bg-elevated);
+  box-shadow: 0 8px 26px var(--sl-shadow);
+  color: var(--sl-text-primary);
+  font-size: var(--sl-font-sm);
+}
+.intro-card h2 {
+  margin: 0 0 var(--sl-space-8);
+  font-size: var(--sl-font-md);
+}
+.intro-card ol {
+  display: grid;
+  gap: var(--sl-space-6);
+  margin: 0;
+  padding-left: var(--sl-space-16);
+}
+.intro-card p {
+  margin: var(--sl-space-8) 0;
+  color: var(--sl-text-muted);
+}
+.intro-card button {
+  padding: var(--sl-space-4) var(--sl-space-12);
+}
 .help-line kbd {
   padding: 0 var(--sl-space-4);
   border: 1px solid var(--sl-border-strong);

@@ -15,6 +15,7 @@ export interface UserPreferences {
   gridEnabled?: boolean;
   snapEnabled?: boolean;
   showOrigin?: boolean;
+  introSeen?: boolean;
   gridSpacing?: number;
   percentPoint?: number;
   snapFilter?: SnapFilter;
@@ -91,6 +92,7 @@ export function loadUserPreferences(): UserPreferences {
       gridEnabled,
       snapEnabled,
       showOrigin,
+      introSeen,
       gridSpacing,
       percentPoint,
       snapFilter,
@@ -119,6 +121,7 @@ export function loadUserPreferences(): UserPreferences {
       ...(typeof gridEnabled === 'boolean' ? { gridEnabled } : {}),
       ...(typeof snapEnabled === 'boolean' ? { snapEnabled } : {}),
       ...(typeof showOrigin === 'boolean' ? { showOrigin } : {}),
+      ...(typeof introSeen === 'boolean' ? { introSeen } : {}),
       ...(typeof gridSpacing === 'number' &&
       Number.isFinite(gridSpacing) &&
       gridSpacing > 0

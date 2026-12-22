@@ -171,7 +171,8 @@
     "sendToBack": "Nach hinten",
     "fill": "Füllen",
     "hatch": "Schraffieren…",
-    "fit": "Einpassen"
+    "fit": "Einpassen",
+    "intro": "Erste Schritte"
   },
   "status": {
     "grid": "Raster",
@@ -213,6 +214,15 @@
   },
   "colors": {
     "custom": "Eigene Farbe…"
+  },
+  "intro": {
+    "title": "Erste Schritte",
+    "draw": "Zeichnen: links ein Werkzeug wählen (zum Beispiel Rechteck, R) und zwei Punkte klicken.",
+    "exact": "Genaue Maße: beim Zeichnen eine Zahl tippen, Tab wechselt das Feld, Enter übernimmt.",
+    "edit": "Ändern: ein Objekt anklicken. An der Kante ziehen verschiebt es, am Griffpunkt ziehen ändert die Form.",
+    "dimension": "Bemaßen: D drücken, ein Objekt anklicken und wählen, was gemessen wird.",
+    "more": "Die Zeile unten links sagt immer, was als Nächstes geht. Alle Kürzel: Hilfe > Tastenkürzel.",
+    "close": "Verstanden"
   },
   "help": {
     "title": "Maus und Zusatztasten",

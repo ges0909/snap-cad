@@ -1,6 +1,6 @@
 # Konzept: Hilfestellung für den Zeichner (User Assistance)
 
-Status: Schritte 1 bis 6 umgesetzt, alle Werkzeuge nutzen die gemeinsame Liste (siehe Abschnitt 9). Schritt 7 (Einstiegshinweise) bleibt offen.
+Status: Schritte 1 bis 6 umgesetzt, alle Werkzeuge nutzen die gemeinsame Liste (siehe Abschnitt 9). Schritt 7 (Einstiegshinweise) ist als Karte „Erste Schritte“ umgesetzt.
 
 ## 1. Ziel und Leitsätze
 
@@ -121,7 +121,7 @@ Die offenen Entscheidungen aus Abschnitt 7 wurden so gelöst:
 1. **Ort der Meldungszeile:** Ein fester Ort bleibt die Zeile unten links in der Zeichenfläche (`canvas-message`). `HelpLine.svelte` füllt sie in allen Werkzeugen: im Auswahlwerkzeug nach dem Zeigerkontext, in den anderen nach dem nächsten Schritt des Werkzeugs (`HelpStep`).
 2. **`Shift`-Regel:** Beibehalten und sichtbar gemacht. Die Zeile hebt bei gedrückter Taste das passende Stück hervor, der Zeiger wechselt mit. Sichtbare zweite Wege gibt es im Kontextmenü (Verschieben, Kopieren, Drehen, Spiegeln, Skalieren, jeweils mit Kürzel).
 3. **Tastennamen:** Wie im Dialog „Tastenkürzel“ bleiben die englischen Tastennamen (`Shift`, `Ctrl/Alt`, `Delete`).
-4. **Einstiegshinweise:** Zurückgestellt.
+4. **Einstiegshinweise:** Eine nicht-modale Karte „Erste Schritte“ (`IntroCard.svelte`) erscheint beim ersten Start oben links in der Zeichenfläche: zeichnen, genaue Maße, ändern, bemaßen, plus Verweis auf die Meldungszeile und den Dialog „Tastenkürzel“. „Verstanden“ blendet sie dauerhaft aus (`introSeen` in den Einstellungen), „Hilfe > Erste Schritte“ zeigt sie wieder.
 
 Umgesetzt:
 

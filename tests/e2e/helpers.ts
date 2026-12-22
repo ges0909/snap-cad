@@ -13,6 +13,12 @@ export async function canvasCenter(page: Page): Promise<Point> {
 }
 
 export async function openApp(page: Page): Promise<Point> {
+  // Skip the first-start card; keeps preferences other init scripts have set.
+  await page.addInitScript(() => {
+    const key = 'snapcad.preferences';
+    const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
+    localStorage.setItem(key, JSON.stringify({ introSeen: true, ...stored }));
+  });
   await page.goto('/');
   await expect(page.locator('canvas.scene')).toBeVisible();
   return canvasCenter(page);

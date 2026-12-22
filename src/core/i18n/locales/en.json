@@ -171,7 +171,8 @@
     "sendToBack": "Send backward",
     "fill": "Fill",
     "hatch": "Hatch…",
-    "fit": "Fit"
+    "fit": "Fit",
+    "intro": "Getting started"
   },
   "status": {
     "grid": "Grid",
@@ -213,6 +214,15 @@
   },
   "colors": {
     "custom": "Custom color…"
+  },
+  "intro": {
+    "title": "Getting started",
+    "draw": "Draw: pick a tool on the left (for example Rectangle, R) and click two points.",
+    "exact": "Exact sizes: type a number while drawing, Tab switches the field, Enter applies.",
+    "edit": "Change: click an object. Drag an edge to move it, drag a grip point to change its shape.",
+    "dimension": "Dimension: press D, click an object and choose what to measure.",
+    "more": "The line at the bottom left always tells you what you can do next. All shortcuts: Help > Keyboard shortcuts.",
+    "close": "Got it"
   },
   "help": {
     "title": "Mouse and modifier keys",
