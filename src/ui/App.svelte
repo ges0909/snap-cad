@@ -470,11 +470,13 @@
     const result = acceptProposalDocument(drawing, agentProposal);
     drawing = result.document;
     scene.setDocument(drawing);
+    scene.setProposal([], []);
     agentProposal = null;
     agentSession = acceptProposalSession(agentSession);
     syncHistoryButtons();
   }
   function rejectAgentProposal() {
+    scene.setProposal([], []);
     agentProposal = null;
     agentSession = rejectProposalSession(agentSession);
   }
@@ -488,8 +490,12 @@
     agentProposal = proposal;
     if (proposal) {
       setProposalPendingState(true);
-    } else if (agentSession.state === 'proposal_pending') {
-      agentSession = { ...agentSession, state: 'idle', hasProposal: false };
+      scene.setProposal(proposal.entities, proposal.dimensions);
+    } else {
+      scene.setProposal([], []);
+      if (agentSession.state === 'proposal_pending') {
+        agentSession = { ...agentSession, state: 'idle', hasProposal: false };
+      }
     }
   }
   function selectLastAgentBatch() {

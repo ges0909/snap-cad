@@ -38,6 +38,9 @@ export class SceneCanvas {
   private selectedDimensions: ReadonlySet<string> = new Set();
   private context: CanvasRenderingContext2D | null;
   private document: SnapCadDocument | null = null;
+  private proposalEntities: GeometryEntityData[] = [];
+  private proposalDimensions: import('../core/storage/DocumentSchema').DimensionEntityData[] =
+    [];
   private readonly selected = new Set<string>();
   private readonly index = new SpatialIndex<GeometryEntityData>();
   private readonly entityOrder = new Map<string, number>();
@@ -65,6 +68,16 @@ export class SceneCanvas {
       const entity = entities.get(id);
       if (!entity || !this.isSelectable(entity)) this.selected.delete(id);
     }
+    this.render();
+  }
+
+  /** Sets proposal entities/dimensions to render as a translucent overlay. */
+  setProposal(
+    entities: readonly GeometryEntityData[],
+    dimensions: readonly import('../core/storage/DocumentSchema').DimensionEntityData[],
+  ): void {
+    this.proposalEntities = [...entities];
+    this.proposalDimensions = [...dimensions];
     this.render();
   }
 
@@ -366,6 +379,33 @@ export class SceneCanvas {
         Math.max(0.7, dimension.lineWidth ?? layer.lineWidth),
         dimension.lineStyle ?? layer.lineStyle,
       );
+    }
+    // Render proposal entities/dimensions as a translucent overlay.
+    if (this.proposalEntities.length > 0 || this.proposalDimensions.length > 0) {
+      context.save();
+      context.globalAlpha = 0.5;
+      const proposalDoc: SnapCadDocument = {
+        ...document,
+        entities: this.proposalEntities,
+        dimensions: this.proposalDimensions,
+      };
+      for (const entity of this.proposalEntities) {
+        const layer = layers.get(entity.layerId);
+        if (!layer?.visible) continue;
+        this.drawEntity(context, entity, layer);
+      }
+      for (const dimension of this.proposalDimensions) {
+        const layer = layers.get(dimension.layerId);
+        if (!layer?.visible) continue;
+        this.drawDimension(
+          context,
+          resolveDimension(dimension, proposalDoc),
+          this.displayColor(layer.color),
+          Math.max(0.7, dimension.lineWidth ?? layer.lineWidth),
+          dimension.lineStyle ?? layer.lineStyle,
+        );
+      }
+      context.restore();
     }
   }
 
