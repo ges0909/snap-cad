@@ -131,6 +131,10 @@
     type DimensionTool,
   } from '../core/tools/ToolTypes';
   import type { DimensionOption } from '../core/entities/dimensionAuto';
+  import {
+    dimensionsWithTargets,
+    hatchesWithBoundaries,
+  } from '../core/entities/integrity';
   import Header from './Header.svelte';
   import LayerSidebar from './LayerSidebar.svelte';
   import StatusBar from './StatusBar.svelte';
@@ -1551,23 +1555,13 @@
 
   function pruneOrphanedHatches() {
     if (!drawing.hatches) return;
-    const entityIds = new Set(drawing.entities.map((entity) => entity.id));
-    drawing.hatches = drawing.hatches.filter((hatch) =>
-      hatch.boundaries.every((id) => entityIds.has(id)),
-    );
+    drawing.hatches = hatchesWithBoundaries(drawing.hatches, drawing.entities);
   }
   function pruneOrphanedDimensions() {
-    const entityIds = new Set(drawing.entities.map((entity) => entity.id));
-    drawing.dimensions = drawing.dimensions.filter((dimension) => {
-      if (dimension.type === 'dimension_radial')
-        return entityIds.has(dimension.targetEntityId);
-      if (dimension.type === 'dimension_angular')
-        return (
-          entityIds.has(dimension.line1EntityId) &&
-          entityIds.has(dimension.line2EntityId)
-        );
-      return true;
-    });
+    drawing.dimensions = dimensionsWithTargets(
+      drawing.dimensions,
+      drawing.entities,
+    );
   }
   function deleteSelected() {
     if (!selectedEntityIds.length && !selectedDimensionIds.length) return;
