@@ -77,7 +77,12 @@
     type EntityParameterField,
     type EntityParameterValues,
   } from '../core/entities/parameters';
-  import { hintFor, type HoverContext } from '../core/help/gestures';
+  import {
+    hintFor,
+    stepHint,
+    type HelpStep,
+    type HoverContext,
+  } from '../core/help/gestures';
   import { cornerTrimAtPoint, trimEntityAtPoint } from '../core/tools/trim';
   import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
   import { convertDocumentUnits } from '../core/storage/unitConversion';
@@ -175,7 +180,9 @@
   let operationActive = $state(false);
   let hoverContext = $state<HoverContext>('empty');
   let heldShift = $state(false);
-  let heldCopy = $state(false);
+  let heldCtrl = $state(false);
+  let heldAlt = $state(false);
+  let heldCopy = $derived(heldCtrl || heldAlt);
   let transformBasePoint = $state<
     import('../core/storage/DocumentSchema').Point2D | null
   >(null);
@@ -1184,13 +1191,20 @@
     return value === undefined ? '' : value.toFixed(drawing.precision);
   }
 
-  function contextMessage(): string | null {
-    if (isDimensionTool(activeTool)) return tr(dimensionHintKey());
-    if (activeTool === 'trim')
-      return tr(trimRelimit ? 'hints.relimit' : 'hints.trim');
-    if (isDrawingTool(activeTool)) return tr(drawingHintKey());
-    if (isTransformTool(activeTool))
-      return tr(`hints.${activeTool}` as TranslationKey);
+  // Step the active tool waits for; the message line shows the matching gestures.
+  function helpStep(): HelpStep | null {
+    if (isDimensionTool(activeTool)) return dimensionHelpStep();
+    if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
+    if (isDrawingTool(activeTool)) return drawingHelpStep();
+    const steps: Partial<Record<ActiveTool, readonly [HelpStep, HelpStep]>> = {
+      move: ['moveBase', 'moveTarget'],
+      copy: ['copyBase', 'copyTarget'],
+      rotate: ['rotateBase', 'rotateAngle'],
+      mirror: ['mirrorFirst', 'mirrorSecond'],
+      scale: ['scaleBase', 'scaleFactor'],
+    };
+    const pair = steps[activeTool];
+    if (pair) return pair[transformBasePoint ? 1 : 0];
     return null;
   }
 
@@ -1239,11 +1253,13 @@
   $effect(() => {
     const sync = (event: KeyboardEvent) => {
       heldShift = event.shiftKey;
-      heldCopy = event.ctrlKey || event.altKey;
+      heldCtrl = event.ctrlKey;
+      heldAlt = event.altKey;
     };
     const reset = () => {
       heldShift = false;
-      heldCopy = false;
+      heldCtrl = false;
+      heldAlt = false;
     };
     globalThis.addEventListener('keydown', sync);
     globalThis.addEventListener('keyup', sync);
@@ -1309,19 +1325,13 @@
     return found;
   }
 
-  function drawingHintKey(): TranslationKey {
-    const count = toolPointCount;
-    if (activeTool === 'line' || activeTool === 'polyline')
-      return count === 0 ? 'hints.lineStart' : 'hints.lineNext';
-    if (activeTool === 'rectangle')
-      return count === 0 ? 'hints.rectStart' : 'hints.rectEnd';
-    if (activeTool === 'circle')
-      return count === 0 ? 'hints.circleCenter' : 'hints.circleRadius';
-    return count === 0
-      ? 'hints.arcCenter'
-      : count === 1
-        ? 'hints.arcStart'
-        : 'hints.arcEnd';
+  function drawingHelpStep(): HelpStep {
+    const first = toolPointCount === 0;
+    if (activeTool === 'line') return first ? 'lineStart' : 'lineNext';
+    if (activeTool === 'polyline') return first ? 'lineStart' : 'polylineNext';
+    if (activeTool === 'rectangle') return first ? 'rectStart' : 'rectEnd';
+    if (activeTool === 'circle') return first ? 'circleCenter' : 'circleRadius';
+    return first ? 'arcCenter' : toolPointCount === 1 ? 'arcStart' : 'arcEnd';
   }
 
   function setArcDirection(counterClockwise: boolean) {
@@ -1859,28 +1869,24 @@
       distanceOverride,
     };
   }
-  function dimensionHintKey(): TranslationKey {
+  function dimensionHelpStep(): HelpStep {
     if (activeTool === 'dimensionAuto') {
-      if (dimensionAutoStage === 'select') return 'hints.dimAutoFirst';
-      if (dimensionAutoStage === 'secondLine') return 'hints.dimAutoSecond';
-      if (dimensionAutoTool === 'dimensionRadial')
-        return 'hints.dimRadialPlace';
-      if (dimensionAutoTool === 'dimensionAngular')
-        return 'hints.dimAngularPlace';
-      return 'hints.dimPlace';
+      if (dimensionAutoStage === 'select') return 'dimAutoFirst';
+      if (dimensionAutoStage === 'secondLine') return 'dimAutoSecond';
+      if (dimensionAutoTool === 'dimensionRadial') return 'dimRadialPlace';
+      if (dimensionAutoTool === 'dimensionAngular') return 'dimAngularPlace';
+      return 'dimPlace';
     }
     if (activeTool === 'dimensionRadial')
-      return dimensionRadialTargetId
-        ? 'hints.dimRadialPlace'
-        : 'hints.dimRadial';
+      return dimensionRadialTargetId ? 'dimRadialPlace' : 'dimRadial';
     if (activeTool === 'dimensionAngular') {
-      if (dimensionAngularLines.length === 0) return 'hints.dimAngularFirst';
-      if (dimensionAngularLines.length === 1) return 'hints.dimAngularSecond';
-      return 'hints.dimAngularPlace';
+      if (dimensionAngularLines.length === 0) return 'dimAngularFirst';
+      if (dimensionAngularLines.length === 1) return 'dimAngularSecond';
+      return 'dimAngularPlace';
     }
-    if (dimensionPoints.length === 0) return 'hints.dimFirst';
-    if (dimensionPoints.length === 1) return 'hints.dimSecond';
-    return 'hints.dimPlace';
+    if (dimensionPoints.length === 0) return 'dimFirst';
+    if (dimensionPoints.length === 1) return 'dimSecond';
+    return 'dimPlace';
   }
 
   function finishEntity(
@@ -2556,7 +2562,8 @@
       };
       const world = scene.camera.screenToWorld(cursor);
       heldShift = event.shiftKey;
-      heldCopy = event.ctrlKey || event.altKey;
+      heldCtrl = event.ctrlKey;
+      heldAlt = event.altKey;
       if (activeTool === 'select' && activePointer === null)
         hoverContext = hoverContextAt(cursor, world);
       const copyActive = activeTool === 'copy' || event.ctrlKey || event.altKey;
@@ -4257,11 +4264,15 @@
     {#if activeTool === 'select'}
       <HelpLine
         items={hintItems}
-        held={{ shift: heldShift, copy: heldCopy }}
+        held={{ shift: heldShift, ctrl: heldCtrl, alt: heldAlt }}
         language={locale}
       />
-    {:else if contextMessage()}
-      <div class="canvas-message" role="status">{contextMessage()}</div>
+    {:else if helpStep()}
+      <HelpLine
+        items={stepHint(helpStep()!)}
+        held={{ shift: heldShift, ctrl: heldCtrl, alt: heldAlt }}
+        language={locale}
+      />
     {/if}
     {#if contextMenu}
       <ContextMenu

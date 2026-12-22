@@ -1,6 +1,6 @@
 # Konzept: Hilfestellung für den Zeichner (User Assistance)
 
-Status: Schritte 1 bis 6 umgesetzt (siehe Abschnitt 9). Schritt 7 (Einstiegshinweise) bleibt offen.
+Status: Schritte 1 bis 6 umgesetzt, alle Werkzeuge nutzen die gemeinsame Liste (siehe Abschnitt 9). Schritt 7 (Einstiegshinweise) bleibt offen.
 
 ## 1. Ziel und Leitsätze
 
@@ -118,7 +118,7 @@ Die Mehrfachbedeutung von `Shift` ist das Hauptrisiko für Laien. Mögliche Aufl
 
 Die offenen Entscheidungen aus Abschnitt 7 wurden so gelöst:
 
-1. **Ort der Meldungszeile:** Ein fester Ort bleibt die Zeile unten links in der Zeichenfläche (`canvas-message`). Im Auswahlwerkzeug wird sie von `HelpLine.svelte` gefüllt, in allen anderen Werkzeugen steht dort wie bisher der Text zum nächsten Schritt.
+1. **Ort der Meldungszeile:** Ein fester Ort bleibt die Zeile unten links in der Zeichenfläche (`canvas-message`). `HelpLine.svelte` füllt sie in allen Werkzeugen: im Auswahlwerkzeug nach dem Zeigerkontext, in den anderen nach dem nächsten Schritt des Werkzeugs (`HelpStep`).
 2. **`Shift`-Regel:** Beibehalten und sichtbar gemacht. Die Zeile hebt bei gedrückter Taste das passende Stück hervor, der Zeiger wechselt mit. Sichtbare zweite Wege gibt es im Kontextmenü (Verschieben, Kopieren, Drehen, Spiegeln, Skalieren, jeweils mit Kürzel).
 3. **Tastennamen:** Wie im Dialog „Tastenkürzel“ bleiben die englischen Tastennamen (`Shift`, `Ctrl/Alt`, `Delete`).
 4. **Einstiegshinweise:** Zurückgestellt.
@@ -141,4 +141,12 @@ Umgesetzt:
 | `Shift`          | Verschieben-Werkzeug            | Auswahl statt Verschieben (Handbuch)                        |
 | `Shift`          | Fangen                          | Größerer Radius für Ausrichtung                             |
 
-Die mehrfache Bedeutung von `Shift` bleibt ein bekanntes Risiko. Die Meldungszeile und der Zeiger zeigen sie im Moment der Anwendung an. Für das Verschieben-Werkzeug und das Fangen gibt es noch keine Einträge in der gemeinsamen Liste (nur das Auswahlwerkzeug ist erfasst). Ein nächster Schritt ist, auch die anderen Werkzeuge über die Liste zu beschriften.
+Die mehrfache Bedeutung von `Shift` bleibt ein bekanntes Risiko. Die Meldungszeile und der Zeiger zeigen sie im Moment der Anwendung an.
+
+Befund des Audits: `Ctrl` bedeutet fast überall „Kopieren“ (zusammen mit `Alt`), im Trimmen-Werkzeug aber nur `Ctrl` „Modus umschalten“ (Trimmen ↔ Begrenzen). Das ist eine Ausnahme von der Regel. Sie ist in der Liste als eigener Modifikator `ctrl` erfasst und wird in der Zeile als `Ctrl` (nicht `Ctrl/Alt`) angezeigt. Das Fangen mit `Shift` (größerer Radius für Ausrichtung) steht nicht in der Zeile, weil es keine Aktion des Werkzeugs ist.
+
+Alle Werkzeugschritte stehen jetzt in der gemeinsamen Liste (`HelpStep`): Linie, Polylinie, Rechteck, Kreis, Bogen, Trimmen und Begrenzen, Verschieben, Kopieren, Drehen, Spiegeln, Skalieren und alle Bemaßungswerkzeuge. Die alten Einzeltexte (`hints.*`) sind entfernt.
+
+### Befund aus den E2E-Tests
+
+Die Playwright-Tests (`tests/e2e/`) haben einen Konflikt gefunden: `Ctrl`+`Shift`+Ziehen ist die Geste für eine Konstruktionslinie und hat Vorrang. Am Griffpunkt kopiert deshalb nur `Alt`+`Shift`+Ziehen, nicht `Ctrl`+`Shift`+Ziehen. Das widerspricht der Regel „`Ctrl`/`Alt` = Kopieren“ und ist offen.

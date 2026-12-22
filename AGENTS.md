@@ -14,6 +14,7 @@
 
 - `npm run check` — `tsc --noEmit` for `src/**/*.ts`, then `svelte-check` for the `.svelte` files.
 - `npm test -- --run` — run `vitest` unit tests once.
+- `npm run test:e2e` — Playwright browser tests in `tests/e2e/` (starts the dev server; first run needs `npx playwright install chromium`).
 - `npm run build` — Vite production build into `dist/`.
 - `npm run dev` — local web dev server.
 
@@ -80,12 +81,12 @@ snapcad/
 - Ctrl/Alt+click with a drawing tool duplicates the last created entity at the clicked reference point.
 - Tool hotkeys while idle: `V` select, `L` line, `P` polyline, `R` rectangle, `C` circle, `A` arc, `T` trim, `M` move, `O` copy, `D` cycles the dimension tools (guided → linear → aligned → radial → angular); the guided tool opens a context menu on object click with plain-language measurement goals (line: length/distance/angle, circle/arc: radius/diameter, rectangle: width/height, polyline: segment length); `Shift+R`/`Shift+M`/`Shift+S` rotate/mirror/scale; `Ctrl+O` opens a drawing.
 - Move/Copy & selection gestures: direct drag in `select` (4-way `move` cursor on selected entities), `Ctrl`/`Alt` turns drag/move/commit into Copy, `Shift`-click inside `move` toggles selection, Arrow keys nudge (`1` unit; `Ctrl` = `2×`), `Ctrl+X/C/V` use the in-app clipboard (paste centered in viewport, preserving layer when present).
-- Control-point grips: a single selected entity exposes draggable grips (line endpoints, polyline vertices, rectangle corners, circle center/quadrants, arc center/start/end) that edit geometry with drafting-assistant snapping; `Esc` restores the pre-drag geometry. `Shift`+drag on a grip moves the whole entity (with its dimensions) by that grip point, with all snap modes active (`Ctrl`/`Alt` copies). Rectangle corner drags are axis-aligned. Marquee selection additionally collects position-based control points (line endpoints, polyline vertices, circle/arc centers); dragging selected points moves them together (stretch).
+- Control-point grips: a single selected entity exposes draggable grips (line endpoints, polyline vertices, rectangle corners, circle center/quadrants, arc center/start/end) that edit geometry with drafting-assistant snapping; `Esc` restores the pre-drag geometry. `Shift`+drag on a grip moves the whole entity (with its dimensions) by that grip point, with all snap modes active (`Alt` copies; `Ctrl`+`Shift`+drag is the construction-line gesture and wins). Rectangle corner drags are axis-aligned. Marquee selection additionally collects position-based control points (line endpoints, polyline vertices, circle/arc centers); dragging selected points moves them together (stretch).
 
 ### User Assistance
 
-- Pointer gestures live in one list (`src/core/help/gestures.ts`): context under the pointer, modifiers, gesture, text key. The select tool's message line (`HelpLine.svelte`, bottom left of the canvas), the "Mouse and modifier keys" section of the shortcuts dialog and the pointer shapes (`move`, `copy`, `resize`) all derive from it. `gestures.test.ts` keeps combinations unique, texts in `en`/`de`/`it` and hints under 90 characters. Add a gesture there before adding it to the UI.
-- Modifier rules: `Ctrl`/`Alt` always means copy; `Shift`+click adds to the selection; `Shift`+drag on a grip moves the whole object. Every key-only action needs a visible second way (menu, context menu or button). Concept and audit: `docs/tasks/8-user-assistance.md`.
+- Pointer gestures live in one list (`src/core/help/gestures.ts`): context under the pointer, modifiers, gesture, text key. The message line (`HelpLine.svelte`, bottom left of the canvas: pointer context in the select tool, next step in every other tool via `HelpStep`), the "Mouse and modifier keys" section of the shortcuts dialog and the pointer shapes (`move`, `copy`, `resize`) all derive from it. `gestures.test.ts` keeps combinations unique, texts in `en`/`de`/`it` and hints under 90 characters. Add a gesture there before adding it to the UI.
+- Modifier rules: `Ctrl`/`Alt` means copy (exception: `Ctrl` alone toggles trim/relimit); `Shift`+click adds to the selection; `Shift`+drag on a grip moves the whole object. Every key-only action needs a visible second way (menu, context menu or button). Concept and audit: `docs/tasks/8-user-assistance.md`.
 
 ### Layers, Dimensions & Storage
 

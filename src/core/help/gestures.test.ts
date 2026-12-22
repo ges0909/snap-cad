@@ -5,10 +5,13 @@ import en from '../i18n/locales/en.json';
 import it_ from '../i18n/locales/it.json';
 import {
   HELP_CONTEXTS,
+  HELP_STEPS,
   allHelpItems,
   formatHint,
   highlightStates,
   hintFor,
+  stepHint,
+  type HelpItem,
 } from './gestures';
 
 const LOCALES = { en, de, it: it_ } as const;
@@ -24,14 +27,31 @@ function translator(dictionary: unknown) {
   };
 }
 
+const none = { shift: false, ctrl: false, alt: false };
+
+function combos(items: readonly HelpItem[]): string[] {
+  return items.map(
+    (item) => `${[...item.modifiers].sort().join('+')}|${item.gesture}`,
+  );
+}
+
 describe('help gestures', () => {
   it('never use the same modifier and gesture twice in one context', () => {
     for (const context of HELP_CONTEXTS) {
-      const seen = allHelpItems(context).map(
-        (item) => `${[...item.modifiers].sort().join('+')}|${item.gesture}`,
-      );
+      const seen = combos(allHelpItems(context));
       expect(new Set(seen).size, context).toBe(seen.length);
     }
+    for (const step of HELP_STEPS) {
+      const seen = combos(stepHint(step));
+      expect(new Set(seen).size, step).toBe(seen.length);
+    }
+  });
+
+  it('give every tool step one to three items', () => {
+    for (const step of HELP_STEPS)
+      expect(stepHint(step).length, step).toBeGreaterThan(0);
+    for (const step of HELP_STEPS)
+      expect(stepHint(step).length, step).toBeLessThanOrEqual(3);
   });
 
   it('offer at most three items and a typed-size item only when editable', () => {
@@ -59,21 +79,42 @@ describe('help gestures', () => {
           );
         }
       }
+      for (const step of HELP_STEPS) {
+        const text = formatHint(stepHint(step), translate);
+        expect(text.length, `${locale}/${step}`).toBeLessThanOrEqual(
+          MAX_HINT_LENGTH,
+        );
+      }
     }
   });
 
   it('highlights the item that matches the held modifiers', () => {
     const items = hintFor('grip', { editable: false });
-    expect(highlightStates(items, { shift: false, copy: false })).toEqual([
-      'normal',
-      'normal',
-    ]);
-    expect(highlightStates(items, { shift: true, copy: false })).toEqual([
+    expect(highlightStates(items, none)).toEqual(['normal', 'normal']);
+    expect(highlightStates(items, { ...none, shift: true })).toEqual([
       'dim',
       'active',
     ]);
     // Nothing matches Ctrl here, so nothing is dimmed.
-    expect(highlightStates(items, { shift: false, copy: true })).toEqual([
+    expect(highlightStates(items, { ...none, ctrl: true })).toEqual([
+      'normal',
+      'normal',
+    ]);
+  });
+
+  it('treats Ctrl and Alt alike for copy but only Ctrl for relimit', () => {
+    const move = stepHint('moveTarget');
+    expect(highlightStates(move, { ...none, alt: true })).toEqual([
+      'dim',
+      'dim',
+      'active',
+    ]);
+    const trim = stepHint('trim');
+    expect(highlightStates(trim, { ...none, ctrl: true })).toEqual([
+      'dim',
+      'active',
+    ]);
+    expect(highlightStates(trim, { ...none, alt: true })).toEqual([
       'normal',
       'normal',
     ]);
