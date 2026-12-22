@@ -21,6 +21,26 @@
 
   const isDimensionTool = (tool: ActiveTool) =>
     DIMENSION_TOOLS.includes(tool as DimensionTool);
+  // Same shortcuts as the keyboard handler in App.svelte.
+  const SHORTCUTS: Partial<Record<ActiveTool, string>> = {
+    select: 'V',
+    move: 'M',
+    copy: 'O',
+    rotate: 'Shift+R',
+    mirror: 'Shift+M',
+    scale: 'Shift+S',
+    line: 'L',
+    polyline: 'P',
+    rectangle: 'R',
+    circle: 'C',
+    arc: 'A',
+    dimensionAuto: 'D',
+    trim: 'T',
+  };
+  function label(tool: ActiveTool): string {
+    return `${tr(`tools.${tool}` as TranslationKey)} (${SHORTCUTS[tool]})`;
+  }
+
   function tr(key: TranslationKey): string {
     void language;
     return t(key);
@@ -30,7 +50,7 @@
 <aside class="toolrail" aria-label={tr('canvas.drawingTools')}>
   <button
     class={activeTool === 'select' ? 'tool active' : 'tool'}
-    title={tr('tools.select')}
+    title={label('select')}
     aria-pressed={activeTool === 'select'}
     onclick={() => onSelect('select')}
   >
@@ -39,7 +59,7 @@
   <span class="divider"></span>
   <button
     class={activeTool === 'move' ? 'tool active' : 'tool'}
-    title={tr('tools.move')}
+    title={label('move')}
     aria-label={tr('tools.move')}
     aria-pressed={activeTool === 'move'}
     disabled={!canTransformSelection}
@@ -49,7 +69,7 @@
   </button>
   <button
     class={activeTool === 'copy' ? 'tool active' : 'tool'}
-    title={tr('tools.copy')}
+    title={label('copy')}
     aria-label={tr('tools.copy')}
     aria-pressed={activeTool === 'copy'}
     disabled={!canTransformSelection}
@@ -59,7 +79,7 @@
   </button>
   <button
     class={activeTool === 'rotate' ? 'tool active' : 'tool'}
-    title={tr('tools.rotate')}
+    title={label('rotate')}
     aria-label={tr('tools.rotate')}
     aria-pressed={activeTool === 'rotate'}
     disabled={!canTransformSelection}
@@ -69,7 +89,7 @@
   </button>
   <button
     class={activeTool === 'mirror' ? 'tool active' : 'tool'}
-    title={tr('tools.mirror')}
+    title={label('mirror')}
     aria-label={tr('tools.mirror')}
     aria-pressed={activeTool === 'mirror'}
     disabled={!canTransformSelection}
@@ -79,7 +99,7 @@
   </button>
   <button
     class={activeTool === 'scale' ? 'tool active' : 'tool'}
-    title={tr('tools.scale')}
+    title={label('scale')}
     aria-label={tr('tools.scale')}
     aria-pressed={activeTool === 'scale'}
     disabled={!canTransformSelection}
@@ -90,7 +110,7 @@
   <span class="divider"></span>
   <button
     class={activeTool === 'line' ? 'tool active' : 'tool'}
-    title={tr('tools.line')}
+    title={label('line')}
     aria-pressed={activeTool === 'line'}
     onclick={() => onSelect('line')}
   >
@@ -98,7 +118,7 @@
   </button>
   <button
     class={activeTool === 'polyline' ? 'tool active' : 'tool'}
-    title={tr('tools.polyline')}
+    title={label('polyline')}
     aria-pressed={activeTool === 'polyline'}
     onclick={() => onSelect('polyline')}
   >
@@ -106,7 +126,7 @@
   </button>
   <button
     class={activeTool === 'rectangle' ? 'tool active' : 'tool'}
-    title={tr('tools.rectangle')}
+    title={label('rectangle')}
     aria-pressed={activeTool === 'rectangle'}
     onclick={() => onSelect('rectangle')}
   >
@@ -114,7 +134,7 @@
   </button>
   <button
     class={activeTool === 'circle' ? 'tool active' : 'tool'}
-    title={tr('tools.circle')}
+    title={label('circle')}
     aria-pressed={activeTool === 'circle'}
     onclick={() => onSelect('circle')}
   >
@@ -122,7 +142,7 @@
   </button>
   <button
     class={activeTool === 'arc' ? 'tool active' : 'tool'}
-    title={tr('tools.arc')}
+    title={label('arc')}
     aria-pressed={activeTool === 'arc'}
     onclick={() => onSelect('arc')}
   >
@@ -131,7 +151,7 @@
   <span class="divider"></span>
   <button
     class={isDimensionTool(activeTool) ? 'tool active' : 'tool'}
-    title={tr('tools.dimensionAuto')}
+    title={label('dimensionAuto')}
     aria-pressed={isDimensionTool(activeTool)}
     onclick={() =>
       onSelect(isDimensionTool(activeTool) ? activeTool : 'dimensionAuto')}
@@ -140,7 +160,7 @@
   </button>
   <button
     class={activeTool === 'trim' ? 'tool active' : 'tool'}
-    title={tr('tools.trim')}
+    title={label('trim')}
     aria-pressed={activeTool === 'trim'}
     onclick={() => onSelect('trim')}
   >

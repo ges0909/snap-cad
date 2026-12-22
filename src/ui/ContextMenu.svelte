@@ -217,35 +217,41 @@
         disabled={!canTransform}
         onclick={() => actions.chooseTool('move')}
       >
-        <ToolIcon name="move" /><span>{tr('tools.move')}</span>
+        <ToolIcon name="move" /><span>{tr('tools.move')}</span><kbd>M</kbd>
       </button>
       <button
         role="menuitem"
         disabled={!canTransform}
         onclick={() => actions.chooseTool('copy')}
       >
-        <ToolIcon name="copy" /><span>{tr('tools.copy')}</span>
+        <ToolIcon name="copy" /><span>{tr('tools.copy')}</span><kbd>O</kbd>
       </button>
       <button
         role="menuitem"
         disabled={!canTransform}
         onclick={() => actions.chooseTool('rotate')}
       >
-        <ToolIcon name="rotate" /><span>{tr('tools.rotate')}</span>
+        <ToolIcon name="rotate" /><span>{tr('tools.rotate')}</span><kbd>
+          Shift+R
+        </kbd>
       </button>
       <button
         role="menuitem"
         disabled={!canTransform}
         onclick={() => actions.chooseTool('mirror')}
       >
-        <ToolIcon name="mirror" /><span>{tr('tools.mirror')}</span>
+        <ToolIcon name="mirror" /><span>{tr('tools.mirror')}</span><kbd>
+          Shift+M
+        </kbd>
       </button>
       <button
         role="menuitem"
         disabled={!canTransform}
         onclick={() => actions.chooseTool('scale')}
       >
-        <ToolIcon name="scale" /><span>{tr('tools.scale')}</span>
+        <ToolIcon name="scale" /><span>{tr('tools.scale')}</span><kbd>
+          Shift+S
+        </kbd>
       </button>
       <span class="context-menu-divider"></span>
       <button

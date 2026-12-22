@@ -328,6 +328,9 @@ body {
     grid-template-columns: 1fr;
   }
 }
+.shortcut-heading {
+  margin: var(--sl-space-16) 0 var(--sl-space-8);
+}
 .shortcut-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -445,8 +448,14 @@ canvas {
 .scene.select-mode {
   cursor: default;
 }
-.scene.select-mode.move-cursor {
+.scene.select-mode.cursor-move {
   cursor: move;
+}
+.scene.select-mode.cursor-copy {
+  cursor: copy;
+}
+.scene.select-mode.cursor-resize {
+  cursor: nwse-resize;
 }
 .overlay {
   pointer-events: none;
@@ -724,6 +733,24 @@ canvas {
 }
 .workspace.layers-open .layer-sidebar-handle {
   right: var(--sl-layer-sidebar-width, clamp(240px, 30vw, 330px));
+}
+.help-line kbd {
+  padding: 0 var(--sl-space-4);
+  border: 1px solid var(--sl-border-strong);
+  border-radius: 3px;
+  color: var(--sl-text-primary);
+  font: inherit;
+  font-size: var(--sl-font-xs);
+}
+.help-line .help-separator {
+  margin: 0 var(--sl-space-6);
+}
+.help-line .help-item.dim {
+  opacity: 0.45;
+}
+.help-line .help-item.active {
+  color: var(--sl-text-primary);
+  font-weight: 600;
 }
 .canvas-message {
   position: absolute;

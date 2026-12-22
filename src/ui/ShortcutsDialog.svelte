@@ -1,5 +1,11 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
+  import {
+    HELP_CONTEXTS,
+    allHelpItems,
+    modifierKeys,
+    type HelpItem,
+  } from '../core/help/gestures';
 
   let {
     open,
@@ -16,6 +22,13 @@
   function tr(key: TranslationKey): string {
     void language;
     return t(key);
+  }
+
+  function combo(item: HelpItem): string {
+    return [
+      ...modifierKeys(item),
+      tr(`help.gesture.${item.gesture}` as TranslationKey),
+    ].join('+');
   }
 
   $effect(() => {
@@ -87,5 +100,15 @@
     <span>{tr('tools.rotate')}</span><kbd>Shift+R</kbd>
     <span>{tr('tools.mirror')}</span><kbd>Shift+M</kbd>
     <span>{tr('tools.scale')}</span><kbd>Shift+S</kbd>
+  </div>
+  <h3 class="shortcut-heading">{tr('help.title')}</h3>
+  <div class="shortcut-grid shortcut-grid-2col">
+    {#each HELP_CONTEXTS as context}
+      {#each allHelpItems(context) as item}
+        <span>
+          {tr(`help.context.${context}` as TranslationKey)}: {tr(item.action)}
+        </span><kbd>{combo(item)}</kbd>
+      {/each}
+    {/each}
   </div>
 </dialog>

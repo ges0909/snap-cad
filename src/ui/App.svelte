@@ -77,6 +77,7 @@
     type EntityParameterField,
     type EntityParameterValues,
   } from '../core/entities/parameters';
+  import { hintFor, type HoverContext } from '../core/help/gestures';
   import { cornerTrimAtPoint, trimEntityAtPoint } from '../core/tools/trim';
   import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
   import { convertDocumentUnits } from '../core/storage/unitConversion';
@@ -123,6 +124,7 @@
   import StatusBar from './StatusBar.svelte';
   import ToolRail from './ToolRail.svelte';
   import ContextMenu from './ContextMenu.svelte';
+  import HelpLine from './HelpLine.svelte';
   import HatchDialog from './HatchDialog.svelte';
   import ShortcutsDialog from './ShortcutsDialog.svelte';
   import EditObjectsDialog from './EditObjectsDialog.svelte';
@@ -171,7 +173,9 @@
     drawingTools.includes(tool as DrawingTool);
   let activeTool = $state<ActiveTool>('select');
   let operationActive = $state(false);
-  let selectHoverMove = $state(false);
+  let hoverContext = $state<HoverContext>('empty');
+  let heldShift = $state(false);
+  let heldCopy = $state(false);
   let transformBasePoint = $state<
     import('../core/storage/DocumentSchema').Point2D | null
   >(null);
@@ -1200,6 +1204,56 @@
       );
     });
   }
+
+  // What the select tool would act on at the screen point; drives hints and pointer shape.
+  function hoverContextAt(
+    screenPoint: { x: number; y: number },
+    world: { x: number; y: number },
+  ): HoverContext {
+    if (gripIndexAt(screenPoint) >= 0) return 'grip';
+    const hit = scene.hitAt(screenPoint);
+    if (hit)
+      return selectedEntityIds.includes(hit.id) && canTransformSelection()
+        ? 'selectedObject'
+        : 'object';
+    if (
+      dimensionHitAt(drawing.dimensions, drawing, world, 8 / scene.camera.scale)
+    )
+      return 'dimension';
+    return 'empty';
+  }
+
+  // Pointer shape announces the action before the drag starts and follows Shift/Ctrl/Alt.
+  let sceneClass = $derived.by(() => {
+    if (activeTool !== 'select') return 'scene';
+    let shape = 'default';
+    if (hoverContext === 'selectedObject' && !heldShift)
+      shape = heldCopy ? 'copy' : 'move';
+    else if (hoverContext === 'grip')
+      shape = heldShift ? (heldCopy ? 'copy' : 'move') : 'resize';
+    return `scene select-mode cursor-${shape}`;
+  });
+  let hintItems = $derived(
+    hintFor(hoverContext, { editable: selectionEditable() }),
+  );
+  $effect(() => {
+    const sync = (event: KeyboardEvent) => {
+      heldShift = event.shiftKey;
+      heldCopy = event.ctrlKey || event.altKey;
+    };
+    const reset = () => {
+      heldShift = false;
+      heldCopy = false;
+    };
+    globalThis.addEventListener('keydown', sync);
+    globalThis.addEventListener('keyup', sync);
+    globalThis.addEventListener('blur', reset);
+    return () => {
+      globalThis.removeEventListener('keydown', sync);
+      globalThis.removeEventListener('keyup', sync);
+      globalThis.removeEventListener('blur', reset);
+    };
+  });
 
   function selectionGrips() {
     if (activeTool !== 'select' || selectedEntityIds.length !== 1) return [];
@@ -2501,15 +2555,10 @@
         y: event.clientY - bounds.top,
       };
       const world = scene.camera.screenToWorld(cursor);
-      if (activeTool === 'select' && activePointer === null) {
-        const hover = scene.hitAt(cursor);
-        selectHoverMove =
-          !!hover &&
-          selectedEntityIds.includes(hover.id) &&
-          canTransformSelection();
-      } else if (!selectDragMoving) {
-        selectHoverMove = false;
-      }
+      heldShift = event.shiftKey;
+      heldCopy = event.ctrlKey || event.altKey;
+      if (activeTool === 'select' && activePointer === null)
+        hoverContext = hoverContextAt(cursor, world);
       const copyActive = activeTool === 'copy' || event.ctrlKey || event.altKey;
       const assistantActive =
         snapEnabled &&
@@ -2949,7 +2998,6 @@
           pointerStartWorld
         ) {
           selectDragMoving = true;
-          selectHoverMove = true;
           transformBasePoint = { ...pointerStartWorld };
           constructionGuidesSuppressed = false;
           guideSuppressionPosition = null;
@@ -4200,17 +4248,19 @@
     <div class="canvas-stack">
       <canvas
         bind:this={sceneElement}
-        class={activeTool === 'select'
-          ? selectHoverMove
-            ? 'scene select-mode move-cursor'
-            : 'scene select-mode'
-          : 'scene'}
+        class={sceneClass}
         aria-label={tr('canvas.drawingCanvas')}
       ></canvas>
       <canvas bind:this={overlayElement} class="overlay" aria-hidden="true"
       ></canvas>
     </div>
-    {#if contextMessage()}
+    {#if activeTool === 'select'}
+      <HelpLine
+        items={hintItems}
+        held={{ shift: heldShift, copy: heldCopy }}
+        language={locale}
+      />
+    {:else if contextMessage()}
       <div class="canvas-message" role="status">{contextMessage()}</div>
     {/if}
     {#if contextMenu}

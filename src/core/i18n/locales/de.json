@@ -242,6 +242,37 @@
   "colors": {
     "custom": "Eigene Farbe…"
   },
+  "help": {
+    "title": "Maus und Zusatztasten",
+    "gesture": {
+      "click": "Klicken",
+      "drag": "Ziehen",
+      "dragLeft": "Nach links ziehen",
+      "type": "Zahl tippen",
+      "delete": "Delete",
+      "enter": "Enter"
+    },
+    "action": {
+      "select": "auswählen",
+      "deselect": "Auswahl aufheben",
+      "box": "Auswahlrahmen",
+      "crossing": "berührte Objekte",
+      "addToSelection": "zur Auswahl hinzufügen",
+      "move": "verschieben",
+      "copy": "kopieren",
+      "reshape": "Form ändern",
+      "moveWhole": "Objekt verschieben",
+      "remove": "löschen",
+      "enterSize": "Größe eingeben"
+    },
+    "context": {
+      "empty": "Leere Fläche",
+      "object": "Objekt",
+      "selectedObject": "Ausgewähltes Objekt",
+      "grip": "Griffpunkt",
+      "dimension": "Maß"
+    }
+  },
   "units": {
     "mm": "mm",
     "cm": "cm",

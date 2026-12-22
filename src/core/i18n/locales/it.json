@@ -242,6 +242,37 @@
   "colors": {
     "custom": "Colore personalizzato…"
   },
+  "help": {
+    "title": "Mouse e tasti modificatori",
+    "gesture": {
+      "click": "Clic",
+      "drag": "Trascina",
+      "dragLeft": "Trascina a sinistra",
+      "type": "Digita numero",
+      "delete": "Delete",
+      "enter": "Enter"
+    },
+    "action": {
+      "select": "seleziona",
+      "deselect": "deseleziona",
+      "box": "riquadro di selezione",
+      "crossing": "oggetti toccati",
+      "addToSelection": "aggiungi alla selezione",
+      "move": "sposta",
+      "copy": "copia",
+      "reshape": "modifica forma",
+      "moveWhole": "sposta oggetto",
+      "remove": "elimina",
+      "enterSize": "imposta misura"
+    },
+    "context": {
+      "empty": "Area vuota",
+      "object": "Oggetto",
+      "selectedObject": "Oggetto selezionato",
+      "grip": "Punto di controllo",
+      "dimension": "Quota"
+    }
+  },
   "units": {
     "mm": "mm",
     "cm": "cm",

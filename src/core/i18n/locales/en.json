@@ -242,6 +242,37 @@
   "colors": {
     "custom": "Custom color…"
   },
+  "help": {
+    "title": "Mouse and modifier keys",
+    "gesture": {
+      "click": "Click",
+      "drag": "Drag",
+      "dragLeft": "Drag left",
+      "type": "Type a number",
+      "delete": "Delete",
+      "enter": "Enter"
+    },
+    "action": {
+      "select": "select",
+      "deselect": "clear selection",
+      "box": "selection box",
+      "crossing": "touched objects",
+      "addToSelection": "add to selection",
+      "move": "move",
+      "copy": "copy",
+      "reshape": "change shape",
+      "moveWhole": "move object",
+      "remove": "delete",
+      "enterSize": "enter size"
+    },
+    "context": {
+      "empty": "Empty area",
+      "object": "Object",
+      "selectedObject": "Selected object",
+      "grip": "Grip point",
+      "dimension": "Dimension"
+    }
+  },
   "units": {
     "mm": "mm",
     "cm": "cm",
