@@ -19,6 +19,7 @@
     openIntro: () => void;
     undo: () => void;
     redo: () => void;
+    selectLastAgentBatch: () => void;
     toggleLayers: () => void;
     toggleSnap: () => void;
     toggleLayerMenu: () => void;
@@ -196,6 +197,9 @@
           <ToolIcon name="redo" /><span>{tr('menu.redo')}</span><kbd>
             Ctrl+Y
           </kbd>
+        </button>
+        <button role="menuitem" onclick={actions.selectLastAgentBatch}>
+          <ToolIcon name="select" /><span>{tr('menu.selectLastAgentBatch')}</span>
         </button>
         <span class="file-menu-divider"></span>
         <button role="menuitem" onclick={actions.openApplicationSettings}>

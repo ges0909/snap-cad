@@ -85,6 +85,14 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 | Einheiten | Units     | `drawingSettings.units`     | mm, cm, m oder Zoll. Alle Zahlen und Eingaben gelten in dieser Einheit.                           |
 | Präzision | Precision | `drawingSettings.precision` | Anzahl der Nachkommastellen in Anzeige und Maßen.                                                 |
 
+## Agent
+
+| Deutsch                  | Englisch              | Schlüssel                   | Bedeutung                                                                 |
+| ------------------------ | --------------------- | --------------------------- | ------------------------------------------------------------------------- |
+| Agent                    | Agent                 | —                           | Coding-Agent oder LLM-Chat, der Zeichnungen live erzeugt.                 |
+| Vorschlag                | Proposal              | —                           | Temporäre Objekte vom Agenten, die der Benutzer akzeptieren oder ablehnt. |
+| Letzten Agenten-Stapel   | Last agent batch      | `menu.selectLastAgentBatch` | Menüaktion: wählt alle Objekte des letzten Agenten-Stapels aus.           |
+
 ## Entscheidungen
 
 Diese Begriffe wurden gegen die Handbücher in `docs/guides/` abgeglichen (DraftBoard deutsch `DBP41-DE_MAN.md`, englisch `DBP41-EN_MAN.md`, Graphite `Graphite_v13SE_UG.md`).

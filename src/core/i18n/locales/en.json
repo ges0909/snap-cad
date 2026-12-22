@@ -166,6 +166,7 @@
     "apply": "Apply",
     "undo": "Undo",
     "redo": "Redo",
+    "selectLastAgentBatch": "Select last agent batch",
     "group": "Group",
     "ungroup": "Ungroup",
     "deleteSelection": "Delete selection",

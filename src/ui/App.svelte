@@ -4137,6 +4137,7 @@
     openIntro: () => openIntro(),
     undo: () => undo(),
     redo: () => redo(),
+    selectLastAgentBatch: () => selectLastAgentBatch(),
     toggleLayers: () => {
       layersOpen = !layersOpen;
     },

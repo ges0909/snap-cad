@@ -166,6 +166,7 @@
     "apply": "Ausführen",
     "undo": "Rückgängig",
     "redo": "Wiederholen",
+    "selectLastAgentBatch": "Letzten Agenten-Stapel auswählen",
     "group": "Gruppieren",
     "ungroup": "Gruppierung aufheben",
     "deleteSelection": "Auswahl löschen",
