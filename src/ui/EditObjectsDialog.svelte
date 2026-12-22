@@ -10,6 +10,7 @@
 </script>
 
 <script lang="ts">
+  import Dialog from './Dialog.svelte';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import ColorSelect from './ColorSelect.svelte';
   import type { LayerData } from '../core/storage/DocumentSchema';
@@ -30,37 +31,13 @@
     values: EditValues;
   } = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-
   function tr(key: TranslationKey): string {
     void language;
     return t(key);
   }
-
-  $effect(() => {
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
-  });
 </script>
 
-<dialog
-  bind:this={dialog}
-  class="keyboard-dialog"
-  aria-labelledby="edit-objects-title"
-  {onclose}
->
-  <div class="keyboard-dialog-heading">
-    <h2 id="edit-objects-title">{tr('menu.editObjects')}</h2>
-    <button
-      class="keyboard-dialog-close"
-      aria-label={tr('shortcuts.close')}
-      title={tr('shortcuts.close')}
-      onclick={() => dialog?.close()}
-    >
-      ×
-    </button>
-  </div>
+<Dialog {open} {onclose} {language} title={tr('menu.editObjects')}>
   <div class="shortcut-grid">
     <span>{tr('layers.title')}</span>
     <select bind:value={values.layerId} aria-label={tr('layers.title')}>
@@ -92,10 +69,7 @@
         </option>{/each}
     </select>
   </div>
-  <div class="edit-objects-actions">
+  {#snippet actions()}
     <button onclick={onapply}>{tr('menu.apply')}</button>
-    <button onclick={() => dialog?.close()}>
-      {tr('shortcuts.close')}
-    </button>
-  </div>
-</dialog>
+  {/snippet}
+</Dialog>

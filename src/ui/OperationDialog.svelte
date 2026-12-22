@@ -18,6 +18,7 @@
 </script>
 
 <script lang="ts">
+  import Dialog from './Dialog.svelte';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import type { GeometryEntityData } from '../core/storage/DocumentSchema';
 
@@ -45,39 +46,15 @@
     values: OperationValues;
   } = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-
   // Reading the language prop keeps translations reactive to locale changes,
   // same pattern as App.svelte's tr().
   function tr(key: TranslationKey): string {
     void language;
     return t(key);
   }
-
-  $effect(() => {
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
-  });
 </script>
 
-<dialog
-  bind:this={dialog}
-  class="keyboard-dialog"
-  aria-labelledby="operation-dialog-title"
-  {onclose}
->
-  <div class="keyboard-dialog-heading">
-    <h2 id="operation-dialog-title">{tr(titleKey)}</h2>
-    <button
-      class="keyboard-dialog-close"
-      aria-label={tr('shortcuts.close')}
-      title={tr('shortcuts.close')}
-      onclick={() => dialog?.close()}
-    >
-      ×
-    </button>
-  </div>
+<Dialog {open} {onclose} {language} title={tr(titleKey)}>
   <div class="shortcut-grid">
     {#if operationKind === 'linear'}
       <span>{tr('operations.countX')}</span><input
@@ -176,10 +153,7 @@
   {#if operationError}<p class="operation-error">
       {tr('operations.invalid')}
     </p>{/if}
-  <div class="edit-objects-actions">
+  {#snippet actions()}
     <button onclick={onapply}>{tr('menu.apply')}</button>
-    <button onclick={() => dialog?.close()}>
-      {tr('shortcuts.close')}
-    </button>
-  </div>
-</dialog>
+  {/snippet}
+</Dialog>

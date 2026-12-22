@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dialog from './Dialog.svelte';
   import { LOCALES, t, type Locale, type TranslationKey } from '../core/i18n';
   import ColorSelect from './ColorSelect.svelte';
   import type { ResolvedTheme } from '../core/theme/ThemeDefinition';
@@ -45,52 +46,22 @@
     name: LANGUAGE_NAMES[code],
   }));
 
-  let dialog = $state<HTMLDialogElement>();
-
   // Reading the language prop keeps translations reactive to locale changes,
   // same pattern as App.svelte's tr().
   function tr(key: TranslationKey): string {
     void language;
     return t(key);
   }
-
-  $effect(() => {
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
-  });
-
-  function onBackdropClick(event: MouseEvent) {
-    if (event.target !== dialog || !dialog) return;
-    const rect = dialog.getBoundingClientRect();
-    const inside =
-      event.clientX >= rect.left &&
-      event.clientX <= rect.right &&
-      event.clientY >= rect.top &&
-      event.clientY <= rect.bottom;
-    if (!inside) dialog.close();
-  }
 </script>
 
-<dialog
-  bind:this={dialog}
-  class="settings-dialog"
-  aria-labelledby="settings-title"
+<Dialog
+  {open}
   onclose={onClose}
-  onclick={onBackdropClick}
+  {language}
+  title={tr('settings.applicationTitle')}
+  class="settings-dialog"
+  closeOnBackdrop
 >
-  <div class="keyboard-dialog-heading">
-    <h2 id="settings-title">{tr('settings.applicationTitle')}</h2>
-    <button
-      class="keyboard-dialog-close"
-      aria-label={tr('shortcuts.close')}
-      title={tr('shortcuts.close')}
-      onclick={() => dialog?.close()}
-    >
-      ×
-    </button>
-  </div>
-
   <section class="settings-section">
     <h3>{tr('settings.general')}</h3>
     <label class="settings-row">
@@ -183,4 +154,4 @@
       </select>
     </label>
   </section>
-</dialog>
+</Dialog>

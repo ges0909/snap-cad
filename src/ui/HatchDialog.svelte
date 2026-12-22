@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dialog from './Dialog.svelte';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import { HATCH_PATTERNS } from '../core/entities/hatch';
 
@@ -19,37 +20,13 @@
   let hatchSpacing = $state(2);
   let hatchAngleDeg = $state(45);
 
-  let dialog = $state<HTMLDialogElement>();
-
   function tr(key: TranslationKey): string {
     void language;
     return t(key);
   }
-
-  $effect(() => {
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
-  });
 </script>
 
-<dialog
-  bind:this={dialog}
-  class="keyboard-dialog"
-  aria-labelledby="hatch-dialog-title"
-  {onclose}
->
-  <div class="keyboard-dialog-heading">
-    <h2 id="hatch-dialog-title">{tr('hatch.title')}</h2>
-    <button
-      class="keyboard-dialog-close"
-      aria-label={tr('shortcuts.close')}
-      title={tr('shortcuts.close')}
-      onclick={() => dialog?.close()}
-    >
-      ×
-    </button>
-  </div>
+<Dialog {open} {onclose} {language} title={tr('hatch.title')}>
   <div class="shortcut-grid">
     <span>{tr('hatch.pattern')}</span>
     <select bind:value={hatchPatternId} aria-label={tr('hatch.pattern')}>
@@ -73,14 +50,11 @@
       aria-label={tr('hatch.angle')}
     />
   </div>
-  <div class="edit-objects-actions">
+  {#snippet actions()}
     <button
       onclick={() => onapply(hatchPatternId, hatchSpacing, hatchAngleDeg)}
     >
       {tr('menu.apply')}
     </button>
-    <button onclick={() => dialog?.close()}>
-      {tr('shortcuts.close')}
-    </button>
-  </div>
-</dialog>
+  {/snippet}
+</Dialog>

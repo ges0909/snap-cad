@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dialog from './Dialog.svelte';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import ColorSelect from './ColorSelect.svelte';
   import type { SnapType } from '../core/assistant/SnapTypes';
@@ -32,50 +33,20 @@
     onSettingsChange: (changes: Partial<DrawingSettings>) => void;
   } = $props();
 
-  let dialog = $state<HTMLDialogElement>();
-
   function tr(key: TranslationKey): string {
     void language;
     return t(key);
   }
-
-  $effect(() => {
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
-  });
-
-  function onBackdropClick(event: MouseEvent) {
-    if (event.target !== dialog || !dialog) return;
-    const rect = dialog.getBoundingClientRect();
-    const inside =
-      event.clientX >= rect.left &&
-      event.clientX <= rect.right &&
-      event.clientY >= rect.top &&
-      event.clientY <= rect.bottom;
-    if (!inside) dialog.close();
-  }
 </script>
 
-<dialog
-  bind:this={dialog}
-  class="settings-dialog drawing-settings-dialog"
-  aria-labelledby="drawing-settings-title"
+<Dialog
+  {open}
   onclose={onClose}
-  onclick={onBackdropClick}
+  {language}
+  title={tr('drawingSettings.title')}
+  class="settings-dialog drawing-settings-dialog"
+  closeOnBackdrop
 >
-  <div class="keyboard-dialog-heading">
-    <h2 id="drawing-settings-title">{tr('drawingSettings.title')}</h2>
-    <button
-      class="keyboard-dialog-close"
-      aria-label={tr('shortcuts.close')}
-      title={tr('shortcuts.close')}
-      onclick={() => dialog?.close()}
-    >
-      ×
-    </button>
-  </div>
-
   <section class="settings-section">
     <h3>{tr('settings.general')}</h3>
     <label class="settings-row">
@@ -261,4 +232,4 @@
       </select>
     </label>
   </section>
-</dialog>
+</Dialog>

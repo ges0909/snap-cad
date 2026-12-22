@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dialog from './Dialog.svelte';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import {
     HELP_CONTEXTS,
@@ -25,7 +26,6 @@
     language: Locale;
   } = $props();
 
-  let dialog = $state<HTMLDialogElement>();
   const tools = Object.keys(TOOL_SHORTCUTS) as ShortcutTool[];
 
   function tr(key: TranslationKey): string {
@@ -39,31 +39,15 @@
       tr(`help.gesture.${item.gesture}` as TranslationKey),
     ].join('+');
   }
-
-  $effect(() => {
-    if (!dialog) return;
-    if (open && !dialog.open) dialog.showModal();
-    else if (!open && dialog.open) dialog.close();
-  });
 </script>
 
-<dialog
-  bind:this={dialog}
-  class="keyboard-dialog shortcuts-dialog"
-  aria-labelledby="keyboard-shortcuts-title"
+<Dialog
+  {open}
   {onclose}
+  {language}
+  title={tr('shortcuts.title')}
+  class="keyboard-dialog shortcuts-dialog"
 >
-  <div class="keyboard-dialog-heading">
-    <h2 id="keyboard-shortcuts-title">{tr('shortcuts.title')}</h2>
-    <button
-      class="keyboard-dialog-close"
-      aria-label={tr('shortcuts.close')}
-      title={tr('shortcuts.close')}
-      onclick={() => dialog?.close()}
-    >
-      ×
-    </button>
-  </div>
   <!-- Whole sections flow into up to three columns; none is split across two. -->
   <div class="shortcut-columns">
     <section class="shortcut-section">
@@ -117,4 +101,4 @@
       </div>
     </section>
   </div>
-</dialog>
+</Dialog>
