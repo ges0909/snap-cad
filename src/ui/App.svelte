@@ -2200,8 +2200,19 @@
     fileMenuOpen = false;
   }
 
-  async function saveDrawing(saveAs = false) {
+  /** Runs a file menu action: any failure shows one message, the menu always closes. */
+  async function runFileAction(action: () => Promise<void>) {
     try {
+      await action();
+    } catch {
+      setStatusMessage(tr('statusMessage.fileError'));
+    } finally {
+      fileMenuOpen = false;
+    }
+  }
+
+  function saveDrawing(saveAs = false) {
+    return runFileAction(async () => {
       const content = serializeDocument(drawing);
       const result = await storage.saveFile(
         content,
@@ -2222,15 +2233,11 @@
           setStatusMessage(tr('statusMessage.downloadStarted'));
         }
       }
-    } catch {
-      setStatusMessage(tr('statusMessage.fileError'));
-    } finally {
-      fileMenuOpen = false;
-    }
+    });
   }
 
-  async function openDrawing() {
-    try {
+  function openDrawing() {
+    return runFileAction(async () => {
       const result = await storage.openFile([
         { name: tr('files.snapDrawing'), extensions: ['snap', 'json'] },
       ]);
@@ -2246,15 +2253,11 @@
       scene.fitToContent();
       syncViewportReadout();
       setStatusMessage(tr('statusMessage.opened'));
-    } catch {
-      setStatusMessage(tr('statusMessage.fileError'));
-    } finally {
-      fileMenuOpen = false;
-    }
+    });
   }
 
-  async function importDrawingDxf() {
-    try {
+  function importDrawingDxf() {
+    return runFileAction(async () => {
       const result = await storage.openFile([
         { name: tr('files.dxfDrawing'), extensions: ['dxf'] },
       ]);
@@ -2278,15 +2281,11 @@
       overlay.clear();
       if (dxfWarning) setStatusMessage(tr('statusMessage.dxfImportIncomplete'));
       else setStatusMessage(tr('statusMessage.imported'));
-    } catch {
-      setStatusMessage(tr('statusMessage.fileError'));
-    } finally {
-      fileMenuOpen = false;
-    }
+    });
   }
 
-  async function exportDrawingSvg() {
-    try {
+  function exportDrawingSvg() {
+    return runFileAction(async () => {
       const result = await storage.saveFile(
         exportSvg(drawing),
         tr('files.drawingSvg'),
@@ -2294,15 +2293,11 @@
       );
       if (result?.confirmed) setStatusMessage(tr('statusMessage.svgExported'));
       else if (result) setStatusMessage(tr('statusMessage.downloadStarted'));
-    } catch {
-      setStatusMessage(tr('statusMessage.fileError'));
-    } finally {
-      fileMenuOpen = false;
-    }
+    });
   }
 
-  async function exportDrawingDxf() {
-    try {
+  function exportDrawingDxf() {
+    return runFileAction(async () => {
       let dxfWarning = false;
       const result = await storage.saveFile(
         exportDxf(drawing, () => {
@@ -2315,11 +2310,7 @@
       else if (result?.confirmed)
         setStatusMessage(tr('statusMessage.exported'));
       else if (result) setStatusMessage(tr('statusMessage.downloadStarted'));
-    } catch {
-      setStatusMessage(tr('statusMessage.fileError'));
-    } finally {
-      fileMenuOpen = false;
-    }
+    });
   }
 
   function zoomBy(factor: number) {
