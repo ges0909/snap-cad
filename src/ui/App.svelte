@@ -2767,6 +2767,88 @@
       if (entity) finishEntity(entity);
     };
 
+    // Double-click ends the chain; a degenerate segment from the first click is removed.
+    const endChainOnDoubleClick = () => {
+      const points = toolMachine.getPoints();
+      const last = points.at(-1)!,
+        previous = points.at(-2);
+      if (
+        previous &&
+        Math.hypot(last.x - previous.x, last.y - previous.y) < 1e-8
+      )
+        removeLastChainSegment();
+      endChain();
+    };
+    /** Starts dragging the selected control points when the cursor is on one of them. */
+    const startPointsDrag = (cursor: { x: number; y: number }): boolean => {
+      const hit = selectedPointPositions().findIndex((position) => {
+        const screen = scene.camera.worldToScreen(position);
+        return (
+          Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <=
+          GRIP_HIT_RADIUS_PX
+        );
+      });
+      if (hit >= 0) {
+        const byEntity = new Map<
+          string,
+          {
+            entity: import('../core/storage/DocumentSchema').GeometryEntityData;
+            indices: number[];
+          }
+        >();
+        for (const selected of selectedPoints) {
+          const entity = drawing.entities.find(
+            (candidate) => candidate.id === selected.entityId,
+          );
+          if (!entity) continue;
+          const group = byEntity.get(selected.entityId) ?? {
+            entity,
+            indices: [],
+          };
+          group.indices.push(selected.index);
+          byEntity.set(selected.entityId, group);
+        }
+        pointsDrag = {
+          groups: [...byEntity.values()],
+          start: currentSnap?.point ?? scene.camera.screenToWorld(cursor),
+          originalContent: serializeDocument(drawing),
+        };
+        return true;
+      }
+      return false;
+    };
+    /** Starts dragging a grip of the single selected entity when the cursor is on it. */
+    const startGripDrag = (cursor: { x: number; y: number }): boolean => {
+      const grips = selectionGrips();
+      const gripIndex = gripIndexAt(cursor);
+      if (gripIndex >= 0) {
+        const entity = drawing.entities.find(
+          (candidate) => candidate.id === selectedEntityIds[0],
+        )!;
+        gripDrag = {
+          entityId: entity.id,
+          index: gripIndex,
+          point: { ...grips[gripIndex]! },
+          entity,
+          originalContent: serializeDocument(drawing),
+        };
+        return true;
+      }
+      return false;
+    };
+    /** A drag that starts on a circle or arc may become a tangent line. */
+    const startTangentGesture = (start: Vector2) => {
+      const source = drawing.entities.find(
+        (entity) => entity.id === currentSnap?.entityIds?.[0],
+      );
+      if (source?.type === 'circle' || source?.type === 'arc') {
+        tangentGestureStart = {
+          point: { ...start },
+          center: { ...source.center },
+          entityId: source.id,
+        };
+      }
+    };
     const pointerDown = (event: PointerEvent) => {
       contextMenu = null;
       if (event.button !== 0 && event.button !== 1) return;
@@ -2785,16 +2867,7 @@
           activeTool === 'polyline' &&
           toolMachine.isActive
         ) {
-          // Double-click ends the chain; a degenerate segment from the first click is removed.
-          const points = toolMachine.getPoints();
-          const last = points.at(-1)!,
-            previous = points.at(-2);
-          if (
-            previous &&
-            Math.hypot(last.x - previous.x, last.y - previous.y) < 1e-8
-          )
-            removeLastChainSegment();
-          endChain();
+          endChainOnDoubleClick();
           return;
         }
       }
@@ -2825,13 +2898,7 @@
       panGesture = event.button === 1;
       pointerHadDrawingOperation = operationActive;
       pointerStartedDrawingOperation = false;
-      const drawingTool = [
-        'line',
-        'polyline',
-        'rectangle',
-        'circle',
-        'arc',
-      ].includes(activeTool);
+      const drawingTool = isDrawingTool(activeTool);
       if (event.button === 0 && drawingTool && !operationActive) {
         constructionGuidesSuppressed = false;
         guideSuppressionPosition = null;
@@ -2879,40 +2946,7 @@
         selectedPoints.length > 0 &&
         !event.shiftKey
       ) {
-        const hit = selectedPointPositions().findIndex((position) => {
-          const screen = scene.camera.worldToScreen(position);
-          return (
-            Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <=
-            GRIP_HIT_RADIUS_PX
-          );
-        });
-        if (hit >= 0) {
-          const byEntity = new Map<
-            string,
-            {
-              entity: import('../core/storage/DocumentSchema').GeometryEntityData;
-              indices: number[];
-            }
-          >();
-          for (const selected of selectedPoints) {
-            const entity = drawing.entities.find(
-              (candidate) => candidate.id === selected.entityId,
-            );
-            if (!entity) continue;
-            const group = byEntity.get(selected.entityId) ?? {
-              entity,
-              indices: [],
-            };
-            group.indices.push(selected.index);
-            byEntity.set(selected.entityId, group);
-          }
-          pointsDrag = {
-            groups: [...byEntity.values()],
-            start: currentSnap?.point ?? scene.camera.screenToWorld(cursor),
-            originalContent: serializeDocument(drawing),
-          };
-          return;
-        }
+        if (startPointsDrag(cursor)) return;
       }
       if (
         event.button === 0 &&
@@ -2920,21 +2954,7 @@
         selectedEntityIds.length === 1 &&
         !event.shiftKey
       ) {
-        const grips = selectionGrips();
-        const gripIndex = gripIndexAt(cursor);
-        if (gripIndex >= 0) {
-          const entity = drawing.entities.find(
-            (candidate) => candidate.id === selectedEntityIds[0],
-          )!;
-          gripDrag = {
-            entityId: entity.id,
-            index: gripIndex,
-            point: { ...grips[gripIndex]! },
-            entity,
-            originalContent: serializeDocument(drawing),
-          };
-          return;
-        }
+        if (startGripDrag(cursor)) return;
       }
       selectDragMoving = false;
       // Shift on a grip moves the whole object by that grip point (plain drag resizes).
@@ -2966,34 +2986,17 @@
         !operationActive &&
         currentSnap?.type === 'on'
       ) {
-        const source = drawing.entities.find(
-          (entity) => entity.id === currentSnap?.entityIds?.[0],
-        );
-        if (source?.type === 'circle' || source?.type === 'arc') {
-          tangentGestureStart = {
-            point: { ...pointerStartWorld },
-            center: { ...source.center },
-            entityId: source.id,
-          };
-        }
+        startTangentGesture(pointerStartWorld);
       }
       if (
         event.button === 0 &&
-        ['line', 'polyline', 'rectangle', 'circle', 'arc'].includes(
-          activeTool,
-        ) &&
+        drawingTool &&
         !operationActive &&
         (event.ctrlKey || event.altKey) &&
         lastCreatedEntity
       ) {
         copyLastEntity(pointerStartWorld);
-      } else if (
-        event.button === 0 &&
-        ['line', 'polyline', 'rectangle', 'circle', 'arc'].includes(
-          activeTool,
-        ) &&
-        !operationActive
-      ) {
+      } else if (event.button === 0 && drawingTool && !operationActive) {
         chainEntityIds = [];
         placeDrawingPoint(pointerStartWorld);
         pointerStartedDrawingOperation = true;
