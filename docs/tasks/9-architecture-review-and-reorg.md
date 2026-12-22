@@ -83,3 +83,28 @@ Arbeite den freigegebenen Fahrplan exakt einen Schritt nach dem anderen ab:
 3. **Priorisierte Befunde** (`Must fix`, `Should fix`, `Nice to have` – insgesamt höchstens 20)
 4. **Vorgeschlagene Zielstruktur und Commit-Fahrplan**
 5. **Nicht geprüfte Bereiche und offene Annahmen**
+
+## Status
+
+Review (Phase 1–3) liegt lokal in `.agents/tasks/9-architecture-review-report.md`. Umsetzung des freigegebenen Fahrplans:
+
+| Schritt | Ergebnis                                                                                                                                                                                                                                                        |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0       | Erledigt: Typprüfung der E2E-Tests (`tests/tsconfig.json`), `format:check`, Importregeln in `src/architecture.test.ts`                                                                                                                                          |
+| 1       | Erledigt: E2E-Characterization in `tests/e2e/characterization.spec.ts` (bei jedem späteren Schritt ergänzt)                                                                                                                                                     |
+| 2       | In Schritt 5 und 6 aufgegangen (Unit-Test je verschobener Funktion)                                                                                                                                                                                             |
+| 3       | Erledigt: `core/tools/ToolTypes.ts`                                                                                                                                                                                                                             |
+| 4       | Erledigt: `browserLocale()` in `adapters/UserPreferences.ts`, `core/i18n` ohne `navigator`                                                                                                                                                                      |
+| 5       | Erledigt: `core/entities/integrity.ts`                                                                                                                                                                                                                          |
+| 6       | Erledigt: `closedBoundaryIds`, `pointsInArea`, `unionBounds`; dabei Fehler gefunden und behoben: `Ctrl+C`/`Ctrl+X` kopierten nichts (`structuredClone` auf `$state`-Proxy)                                                                                      |
+| 7       | Erledigt: `core/history/DocumentHistory.ts`                                                                                                                                                                                                                     |
+| 8       | Erledigt: gemeinsamer Pfad `applyDocument` für Undo/Redo, Neu, Öffnen                                                                                                                                                                                           |
+| 9       | Verkleinert: gemeinsame Fehlerbehandlung `runFileAction` statt `ui/fileActions.ts` (Kontextobjekt hätte nur durchgereicht)                                                                                                                                      |
+| 10      | Ausgelassen: `applyOperation` ruft `core/entities/duplicate.ts` bereits nur auf                                                                                                                                                                                 |
+| 11      | Verkleinert: Schraffur-Werte in `HatchDialog`, Operations-/Bearbeiten-Werte als je ein Objekt; Auswahlfilter bleibt in `App.svelte`                                                                                                                             |
+| 12–17   | Ersetzt: Strg-Befehle aus `COMMAND_SHORTCUTS` (`commandForKey`), benannte Schritte in `pointerUp`, `pointerDown`, `pointerMove`; Tangenten-Regel als `core/assistant/tangentGesture.ts`. Keine eigenen Dateien für die Handler (bräuchten großes Kontextobjekt) |
+| 18      | Erledigt: `core/entities/dimensions/` (resolve, hit, anchors, build)                                                                                                                                                                                            |
+| 19      | Bereits erfüllt: `SceneCanvas.render()` hat rund 65 Zeilen und ruft je Durchgang eine private Methode auf; die 330 Zeilen im Review waren eine Fehlmessung                                                                                                      |
+| 20      | Erledigt: Verzeichnisbaum und Importregeln in `AGENTS.md`, keine Inline-`import('…')`-Typen mehr in `App.svelte`                                                                                                                                                |
+
+Offen als eigene Aufgaben (Verhaltensänderungen, außerhalb des Umbaus): genauere Meldungen bei Dateifehlern, Hinweis bei nicht gespeicherten Einstellungen, automatische Sicherung bei Absturz.

@@ -33,21 +33,29 @@
 snapcad/
 ├── docs/guides/                # Product guides and reference manuals (English/German)
 ├── public/                     # PWA icons and static assets
+├── tests/e2e/                  # Playwright tests against the production build
 └── src/
+    ├── main.ts                 # Creates BrowserStorage and mounts App.svelte
+    ├── architecture.test.ts    # Enforces the import rules below
     ├── core/                   # 100% pure TypeScript (ZERO DOM, Canvas, Svelte, or host-specific imports)
-    │   ├── math/               # Vector2, intersections, projections
-    │   ├── entities/           # Entities, geometry bounds/translate/clone, dimensions/ (resolve, hit, anchors, build)
+    │   ├── math/               # Vector2, intersections, projections, formulas and units
+    │   ├── entities/           # Geometry, duplicate/offset, hatch, selection, integrity, z-order, parameters, dimensionAuto
+    │   │   └── dimensions/     # resolve, hit, anchors, build (public API in index.ts)
     │   ├── layers/             # LayerManager
     │   ├── spatial/            # rbush R-Tree wrapper
-    │   ├── assistant/          # SnapEngine, ConstructionLines, SnapTypes
-    │   ├── tools/              # DrawingToolMachine, trim
+    │   ├── assistant/          # SnapEngine, ConstructionLines, PermanentConstruction, tangentGesture, SnapTypes
+    │   ├── tools/              # ToolTypes (tool ids), DrawingToolMachine, trim
+    │   ├── history/            # DocumentHistory (undo/redo stacks)
+    │   ├── help/               # gestures (help line), shortcuts (dialog, toolForKey, commandForKey)
     │   ├── i18n/               # Typed t() helper + locales/{en,de}.json
     │   ├── theme/              # ThemeDefinition tokens, built-in light/dark/monokai themes & registry
-    │   └── storage/            # DocumentSchema, FileStorageProvider, serialization, dxf
-    ├── adapters/               # BrowserStorage.ts, UserPreferences.ts; future VsCodeStorage.ts
+    │   └── storage/            # DocumentSchema, FileStorageProvider, serialization, dxf, svg, importMerge
+    ├── adapters/               # BrowserStorage.ts, UserPreferences.ts (incl. browserLocale); future VsCodeStorage.ts
     ├── canvas/                 # SceneCanvas, OverlayCanvas, ViewportCamera
-    └── ui/                     # App.svelte, ToolIcon.svelte
+    └── ui/                     # App.svelte (state, pointer/keyboard handling), dialogs, bars, ToolIcon.svelte
 ```
+
+- **Import rules** (`src/architecture.test.ts`): `core` imports only `core` and `rbush` and uses no `window`/`navigator`/`localStorage`; `canvas` imports `core`; `adapters` import `core`; `ui` imports `core`, `canvas` and only `adapters/UserPreferences` (files go through `FileStorageProvider`); only `main.ts` creates concrete adapters.
 
 - **Web-First / PWA:** `BrowserStorage` uses the File System Access API when available and falls back to `<input type="file">` and Blob downloads. Keep browser APIs behind adapters; `core/` remains pure TypeScript.
 - **VS Code Readiness:** All file I/O goes through `FileStorageProvider`. A future `VsCodeStorage.ts` adapter will connect the shared UI to the VS Code Custom Editor API without adding host-specific APIs to `core/`.
