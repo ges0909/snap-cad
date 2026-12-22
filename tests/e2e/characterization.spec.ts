@@ -234,6 +234,29 @@ test.describe('operations on a selected rectangle', () => {
     });
   });
 
+  test('Edit Objects prefills from the selection and applies the style', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin);
+    await page.keyboard.press('Control+i');
+    const dialog = page.getByRole('dialog');
+    // Prefilled from the layer style of the selected rectangle.
+    await expect(dialog.getByLabel('Line Weight')).toHaveValue('1.2');
+    await dialog.getByLabel('Line Weight').fill('0.5');
+    await dialog.getByLabel('Line Style').selectOption('dashed');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    // Apply keeps this dialog open for further changes.
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities[0]).toMatchObject({
+      lineWidth: 0.5,
+      lineStyle: 'dashed',
+    });
+  });
+
   test('offset adds a parallel outline', async ({ page }) => {
     const origin = await openApp(page);
     const dialog = await operation(page, origin, 'Offset');
