@@ -93,6 +93,7 @@
     serializeDocument,
   } from '../core/storage/serialization';
   import { exportDxf, importDxf } from '../core/storage/dxf';
+  import { exportSvg } from '../core/storage/svg';
   import {
     getLocale,
     setLocale,
@@ -2352,6 +2353,22 @@
     }
   }
 
+  async function exportDrawingSvg() {
+    try {
+      const result = await storage.saveFile(
+        exportSvg(drawing),
+        tr('files.drawingSvg'),
+        [{ name: tr('files.svgDrawing'), extensions: ['svg'] }],
+      );
+      if (result?.confirmed) setStatusMessage(tr('statusMessage.svgExported'));
+      else if (result) setStatusMessage(tr('statusMessage.downloadStarted'));
+    } catch {
+      setStatusMessage(tr('statusMessage.fileError'));
+    } finally {
+      fileMenuOpen = false;
+    }
+  }
+
   async function exportDrawingDxf() {
     try {
       let dxfWarning = false;
@@ -4148,6 +4165,9 @@
     },
     exportDxf: () => {
       void exportDrawingDxf();
+    },
+    exportSvg: () => {
+      void exportDrawingSvg();
     },
     openKeyboardShortcuts: () => openKeyboardShortcuts(),
     openIntro: () => openIntro(),

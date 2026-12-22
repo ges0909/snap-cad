@@ -174,4 +174,19 @@ describe('BrowserStorage error paths', () => {
     await storage.saveFile('x', 'f0.snap', filters, paths[0]);
     expect(showSaveFilePicker).toHaveBeenCalledOnce();
   });
+
+  it('offers SVG files as image/svg+xml in the picker and the download', async () => {
+    const showSaveFilePicker = vi.fn().mockResolvedValue(handle('a.svg'));
+    vi.stubGlobal('window', { showSaveFilePicker } as unknown as Window);
+    await new BrowserStorage().saveFile('<svg/>', 'a.svg', [
+      { name: 'SVG image', extensions: ['svg'] },
+    ]);
+    expect(showSaveFilePicker).toHaveBeenCalledWith(
+      expect.objectContaining({
+        types: [
+          { description: 'SVG image', accept: { 'image/svg+xml': ['.svg'] } },
+        ],
+      }),
+    );
+  });
 });

@@ -12,6 +12,7 @@
     saveDrawing: (saveAs: boolean) => void;
     importDxf: () => void;
     exportDxf: () => void;
+    exportSvg: () => void;
     openKeyboardShortcuts: () => void;
     openIntro: () => void;
     undo: () => void;
@@ -175,6 +176,9 @@
         </button>
         <button role="menuitem" onclick={actions.exportDxf}>
           <ToolIcon name="exportFile" /><span>{tr('menu.exportDxf')}</span>
+        </button>
+        <button role="menuitem" onclick={actions.exportSvg}>
+          <ToolIcon name="exportFile" /><span>{tr('menu.exportSvg')}</span>
         </button>
       </div>{/if}
   </div>

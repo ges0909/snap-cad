@@ -8,7 +8,9 @@
     "untitledSnap": "untitled.snap",
     "snapDrawing": "SnapCAD Drawing",
     "dxfDrawing": "DXF drawing",
-    "drawingDxf": "drawing.dxf"
+    "drawingDxf": "drawing.dxf",
+    "svgDrawing": "SVG image",
+    "drawingSvg": "drawing.svg"
   },
   "canvas": {
     "dimension": "Dimension",
@@ -32,7 +34,8 @@
     "linesCross": "Lines cross — choose angle to line instead.",
     "selectClosedBoundaries": "Select closed boundary entities first.",
     "dxfExportIncomplete": "DXF export: some elements were skipped (not supported by DXF).",
-    "dxfImportIncomplete": "DXF import: some elements were skipped or could not be read."
+    "dxfImportIncomplete": "DXF import: some elements were skipped or could not be read.",
+    "svgExported": "SVG exported"
   },
   "dimensionMenu": {
     "radius": "Dimension radius",
@@ -172,7 +175,8 @@
     "fill": "Fill",
     "hatch": "Hatch…",
     "fit": "Zoom All",
-    "intro": "Getting started"
+    "intro": "Getting started",
+    "exportSvg": "Export SVG..."
   },
   "status": {
     "grid": "Grid",

@@ -178,9 +178,7 @@ export class BrowserStorage implements FileStorageProvider {
       }
     }
 
-    const mimeType = filters.some((filter) => filter.extensions.includes('dxf'))
-      ? 'application/dxf;charset=utf-8'
-      : 'application/json;charset=utf-8';
+    const mimeType = `${mimeTypeOf(filters[0])};charset=utf-8`;
     const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -205,13 +203,17 @@ export class BrowserStorage implements FileStorageProvider {
   }
 }
 
+function mimeTypeOf(filter: FileFilter | undefined): string {
+  if (filter?.extensions.includes('dxf')) return 'application/dxf';
+  if (filter?.extensions.includes('svg')) return 'image/svg+xml';
+  return 'application/json';
+}
+
 function pickerTypes(filters: FileFilter[]) {
   return filters.map((filter) => ({
     description: filter.name,
     accept: {
-      [filter.extensions.includes('dxf')
-        ? 'application/dxf'
-        : 'application/json']: filter.extensions.map(
+      [mimeTypeOf(filter)]: filter.extensions.map(
         (extension) => `.${extension}`,
       ),
     },

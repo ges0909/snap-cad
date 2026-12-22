@@ -96,6 +96,7 @@ snapcad/
 - **Dimensions:** DIN/ISO-style extension lines with gap and overshoot, `45°` ticks, centered measurement text respecting `precision` and canvas theme. New dimensions are placed on the dimensions layer when present, otherwise on the active layer. Dimensions can be selected by clicking (a click on the label wins over geometry under it), Shift/Ctrl-click, marquee or Select All (visible, unlocked layers only) and deleted via Delete key or context menu. Dimension rendering inherits layer color, line width and line style (dashed/center) unless overridden per dimension (`undefined` = BY_LAYER).
 - **Units:** Drawing units are `mm`, `cm`, `m` or `inch` (`DocumentSchema.UnitSystem`). Direct HUD input uses the document unit; unit suffixes convert via millimeters. Changing units scales entities, line widths, dimension offsets and tolerances, hatch spacing and grid spacing so real-world sizes stay constant, and resets transient tool/HUD state like `restoreDrawing`. DXF `$INSUNITS`: mm=4, cm=5, m=6, inch=1.
 - **Native Format (`.snap`):** Lossless pretty-printed JSON (`format: "snapcad"`, `version: 1`). `Ctrl+S` / `Cmd+S` saves; `Open` is menu-only.
+- **SVG export (`.svg`):** File menu, export only. Real size (1 drawing unit = its length in mm on paper), visible layers only, the theme default colour as black, dimension text 3.5 mm. Replaces the manual's EPS/AI and WMF exports for the web.
 - **Interchange (`.dxf`):** Explicit Import/Export only, ASCII **R2000 (`AC1015`)** covering `LINE`, `CIRCLE`, `ARC`, `LWPOLYLINE`, layers, and linear/aligned dimensions.
 
 ---
@@ -105,4 +106,4 @@ snapcad/
 - **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim` (incl. Relimit mode)/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview) plus `dimensionAuto`, a guided dimension tool whose context menu offers measurement goals per object type instead of requiring the drafter to pick a dimension type, `move`/`copy`/`rotate`/`mirror`/`scale` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, Linear/Polar Duplicate, Copy by Path, Offset, `DimensionGeometry`, dimension text override with tolerances, selection mask (type/layer/color), permanent construction lines, JSON + DXF storage (`BrowserStorage`), `en`/`de` i18n, undo/redo, grouping, and offline PWA asset caching.
 - **Open / Backlog:**
   - DXF export for radial/angular dimensions; rectangle point-stretch.
-  - Cross-app/system clipboard, optional SVG export.
+  - Cross-app/system clipboard.
