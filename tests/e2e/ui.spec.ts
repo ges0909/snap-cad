@@ -114,6 +114,42 @@ test.describe('shortcuts dialog', () => {
     await expect(dialog).toContainText('Trim: keep interval');
     await expect(dialog).toContainText('Ctrl+Click');
     await expect(dialog).toContainText('Polyline: end polyline');
-    await dialog.screenshot({ path: 'test-results/shortcuts-dialog.png' });
   });
+
+  for (const [language, help, menuItem] of [
+    ['en', 'Help', 'Keyboard shortcuts'],
+    ['de', 'Hilfe', 'Tastenkürzel'],
+  ] as const)
+    for (const size of [
+      { width: 1280, height: 720 },
+      { width: 1920, height: 1080 },
+    ]) {
+      test(`fits without a scroll bar at ${size.width}x${size.height} (${language})`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        await openApp(page);
+        await page.evaluate(
+          (value) =>
+            localStorage.setItem(
+              'snapcad.preferences',
+              JSON.stringify({ language: value }),
+            ),
+          language,
+        );
+        await page.reload();
+        await expect(page.locator('canvas.scene')).toBeVisible();
+        await page.getByRole('button', { name: help, exact: true }).click();
+        await page.getByRole('menuitem', { name: menuItem }).click();
+        const dialog = page.locator('dialog[open]');
+        await expect(dialog).toBeVisible();
+        const overflow = await dialog.evaluate(
+          (element) => element.scrollHeight - element.clientHeight,
+        );
+        expect(overflow).toBeLessThanOrEqual(0);
+        await dialog.screenshot({
+          path: `test-results/shortcuts-${language}-${size.width}.png`,
+        });
+      });
+    }
 });

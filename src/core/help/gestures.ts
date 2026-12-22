@@ -292,8 +292,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
 };
 
 /**
- * Tool gestures worth listing in the reference: those that need a modifier or a
- * special key. Plain clicks and typing are already shown live in the message line.
+ * Tool gestures worth listing in the reference: those that need a modifier, and
+ * double-click. Plain clicks and typing are already shown live in the message line.
  */
 export function toolReferenceItems(): {
   tool: TranslationKey;
@@ -303,10 +303,8 @@ export function toolReferenceItems(): {
   const result: { tool: TranslationKey; item: HelpItem }[] = [];
   for (const step of HELP_STEPS) {
     for (const item of STEP_ITEMS[step]) {
-      const special =
-        item.modifiers.length > 0 ||
-        item.gesture === 'dblClick' ||
-        item.gesture === 'tab';
+      // Tab (radius/diameter) is already listed under input fields.
+      const special = item.modifiers.length > 0 || item.gesture === 'dblClick';
       const key = `${STEP_TOOL[step]}|${item.modifiers.join('+')}|${item.gesture}|${item.action}`;
       if (!special || seen.has(key)) continue;
       seen.add(key);

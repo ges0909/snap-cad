@@ -64,42 +64,57 @@
       ×
     </button>
   </div>
-  <h3 class="shortcut-heading">{tr('shortcuts.sectionTools')}</h3>
-  <div class="shortcut-grid shortcut-grid-2col">
-    {#each tools as tool}
-      <span>{tr(toolShortcutLabel(tool))}</span><kbd>
-        {TOOL_SHORTCUTS[tool]}
-      </kbd>
-    {/each}
-  </div>
-  <h3 class="shortcut-heading">{tr('shortcuts.sectionCommands')}</h3>
-  <div class="shortcut-grid shortcut-grid-2col">
-    {#each COMMAND_SHORTCUTS as shortcut}
-      <span>{tr(shortcut.label)}</span><kbd>{shortcut.keys}</kbd>
-    {/each}
-  </div>
-  <h3 class="shortcut-heading">{tr('shortcuts.sectionInput')}</h3>
-  <div class="shortcut-grid shortcut-grid-2col">
-    {#each INPUT_SHORTCUTS as shortcut}
-      <span>{tr(shortcut.label)}</span><kbd>{shortcut.keys}</kbd>
-    {/each}
-  </div>
-  <h3 class="shortcut-heading">{tr('help.title')}</h3>
-  <div class="shortcut-grid shortcut-grid-2col">
-    {#each HELP_CONTEXTS as context}
-      {#each allHelpItems(context) as item}
-        <span>
-          {tr(`help.context.${context}` as TranslationKey)}: {tr(item.action)}
-        </span><kbd>{combo(item)}</kbd>
-      {/each}
-    {/each}
-  </div>
-  <h3 class="shortcut-heading">{tr('shortcuts.sectionToolGestures')}</h3>
-  <div class="shortcut-grid shortcut-grid-2col">
-    {#each toolReferenceItems() as entry}
-      <span>{tr(entry.tool)}: {tr(entry.item.action)}</span><kbd>
-        {combo(entry.item)}
-      </kbd>
-    {/each}
+  <!-- Whole sections flow into up to three columns; none is split across two. -->
+  <div class="shortcut-columns">
+    <section class="shortcut-section">
+      <h3>{tr('shortcuts.sectionTools')}</h3>
+      <div class="shortcut-grid">
+        {#each tools as tool}
+          <span>{tr(toolShortcutLabel(tool))}</span><kbd>
+            {TOOL_SHORTCUTS[tool]}
+          </kbd>
+        {/each}
+      </div>
+    </section>
+    <section class="shortcut-section">
+      <h3>{tr('shortcuts.sectionInput')}</h3>
+      <div class="shortcut-grid">
+        {#each INPUT_SHORTCUTS as shortcut}
+          <span>{tr(shortcut.label)}</span><kbd>{shortcut.keys}</kbd>
+        {/each}
+      </div>
+    </section>
+    <section class="shortcut-section">
+      <h3>{tr('shortcuts.sectionCommands')}</h3>
+      <div class="shortcut-grid">
+        {#each COMMAND_SHORTCUTS as shortcut}
+          <span>{tr(shortcut.label)}</span><kbd>{shortcut.keys}</kbd>
+        {/each}
+      </div>
+    </section>
+    <section class="shortcut-section">
+      <h3>{tr('help.title')}</h3>
+      <div class="shortcut-grid">
+        {#each HELP_CONTEXTS as context}
+          {#each allHelpItems(context) as item}
+            <span>
+              {tr(`help.context.${context}` as TranslationKey)}: {tr(
+                item.action,
+              )}
+            </span><kbd>{combo(item)}</kbd>
+          {/each}
+        {/each}
+      </div>
+    </section>
+    <section class="shortcut-section">
+      <h3>{tr('shortcuts.sectionToolGestures')}</h3>
+      <div class="shortcut-grid">
+        {#each toolReferenceItems() as entry}
+          <span>{tr(entry.tool)}: {tr(entry.item.action)}</span><kbd>
+            {combo(entry.item)}
+          </kbd>
+        {/each}
+      </div>
+    </section>
   </div>
 </dialog>
