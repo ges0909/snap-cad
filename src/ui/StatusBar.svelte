@@ -5,7 +5,7 @@
     Point2D,
     UnitSystem,
   } from '../core/storage/DocumentSchema';
-  import type { ActiveTool } from './AppTypes';
+  import type { ActiveTool } from '../core/tools/ToolTypes';
   import { commandKeys } from '../core/help/shortcuts';
   import ToolIcon from './ToolIcon.svelte';
 

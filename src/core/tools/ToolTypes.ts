@@ -1,0 +1,47 @@
+import type { DrawingTool } from './DrawingToolMachine';
+
+export type DimensionTool =
+  | 'dimensionAuto'
+  | 'dimensionLinear'
+  | 'dimensionAligned'
+  | 'dimensionRadial'
+  | 'dimensionAngular';
+export type ActiveTool =
+  | 'select'
+  | DrawingTool
+  | 'trim'
+  | DimensionTool
+  | 'move'
+  | 'copy'
+  | 'rotate'
+  | 'mirror'
+  | 'scale';
+
+export const DIMENSION_TOOLS = [
+  'dimensionAuto',
+  'dimensionLinear',
+  'dimensionAligned',
+  'dimensionRadial',
+  'dimensionAngular',
+] as const satisfies readonly DimensionTool[];
+
+const TRANSFORM_TOOLS: readonly ActiveTool[] = [
+  'move',
+  'copy',
+  'rotate',
+  'mirror',
+  'scale',
+];
+const DRAWING_TOOLS: readonly DrawingTool[] = [
+  'line',
+  'polyline',
+  'rectangle',
+  'circle',
+  'arc',
+];
+export const isTransformTool = (tool: ActiveTool): boolean =>
+  TRANSFORM_TOOLS.includes(tool);
+export const isDimensionTool = (tool: ActiveTool): tool is DimensionTool =>
+  DIMENSION_TOOLS.includes(tool as DimensionTool);
+export const isDrawingTool = (tool: ActiveTool): tool is DrawingTool =>
+  DRAWING_TOOLS.includes(tool as DrawingTool);

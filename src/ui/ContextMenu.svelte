@@ -1,7 +1,8 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import type { GeometryEntityData } from '../core/storage/DocumentSchema';
-  import type { ActiveTool, DimensionOption } from './AppTypes';
+  import type { ActiveTool } from '../core/tools/ToolTypes';
+  import type { DimensionOption } from '../core/entities/dimensionAuto';
   import { TOOL_SHORTCUTS } from '../core/help/shortcuts';
   import ToolIcon from './ToolIcon.svelte';
 

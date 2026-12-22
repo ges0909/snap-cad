@@ -123,10 +123,13 @@
   import ToolIcon from './ToolIcon.svelte';
   import {
     DIMENSION_TOOLS,
+    isDimensionTool,
+    isDrawingTool,
+    isTransformTool,
     type ActiveTool,
-    type DimensionOption,
     type DimensionTool,
-  } from './AppTypes';
+  } from '../core/tools/ToolTypes';
+  import type { DimensionOption } from '../core/entities/dimensionAuto';
   import Header from './Header.svelte';
   import LayerSidebar from './LayerSidebar.svelte';
   import StatusBar from './StatusBar.svelte';
@@ -159,27 +162,6 @@
   let selectedEntityIds = $state<string[]>([]);
   let zoomPercent = $state('100%');
   let cursorPosition = $state({ x: 0, y: 0 });
-  const transformTools: ActiveTool[] = [
-    'move',
-    'copy',
-    'rotate',
-    'mirror',
-    'scale',
-  ];
-  const isTransformTool = (tool: ActiveTool): boolean =>
-    transformTools.includes(tool);
-  const dimensionTools = DIMENSION_TOOLS;
-  const isDimensionTool = (tool: ActiveTool): tool is DimensionTool =>
-    dimensionTools.includes(tool as DimensionTool);
-  const drawingTools: DrawingTool[] = [
-    'line',
-    'polyline',
-    'rectangle',
-    'circle',
-    'arc',
-  ];
-  const isDrawingTool = (tool: ActiveTool): tool is DrawingTool =>
-    drawingTools.includes(tool as DrawingTool);
   let activeTool = $state<ActiveTool>('select');
   let operationActive = $state(false);
   let hoverContext = $state<HoverContext>('empty');
@@ -3879,8 +3861,8 @@
         const tool = toolForKey(event.key, event.shiftKey);
         if (tool === 'dimensionAuto') {
           event.preventDefault();
-          const index = dimensionTools.indexOf(activeTool as DimensionTool);
-          chooseTool(dimensionTools[(index + 1) % dimensionTools.length]!);
+          const index = DIMENSION_TOOLS.indexOf(activeTool as DimensionTool);
+          chooseTool(DIMENSION_TOOLS[(index + 1) % DIMENSION_TOOLS.length]!);
           return;
         }
         if (tool) {

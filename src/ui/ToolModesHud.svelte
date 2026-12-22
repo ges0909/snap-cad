@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
-  import { DIMENSION_TOOLS, type ActiveTool } from './AppTypes';
+  import { DIMENSION_TOOLS, type ActiveTool } from '../core/tools/ToolTypes';
 
   let {
     language,

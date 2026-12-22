@@ -4,7 +4,7 @@
     DIMENSION_TOOLS,
     type ActiveTool,
     type DimensionTool,
-  } from './AppTypes';
+  } from '../core/tools/ToolTypes';
   import { TOOL_SHORTCUTS, type ShortcutTool } from '../core/help/shortcuts';
   import ToolIcon from './ToolIcon.svelte';
 

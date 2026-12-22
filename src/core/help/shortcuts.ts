@@ -3,7 +3,7 @@ import type { TranslationKey } from '../i18n';
 // Keyboard shortcuts shown in the shortcuts dialog, the tool rail tooltips and the
 // context menu. The key handling itself lives in App.svelte; keep both in sync.
 
-/** Tool hotkeys by tool id (the ids of ActiveTool in the UI). */
+/** Tool hotkeys by tool id (the ids of ActiveTool in core/tools/ToolTypes.ts). */
 export const TOOL_SHORTCUTS = {
   select: 'V',
   line: 'L',
