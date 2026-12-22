@@ -140,12 +140,12 @@
   import type { DimensionOption } from '../core/entities/dimensionAuto';
   import { DocumentHistory } from '../core/history/DocumentHistory';
   import {
-    acceptProposal as acceptProposalSession,
+    acceptProposalSession,
     beginAgentSession,
     createIdleSession,
     endAgentSession,
     isLocked,
-    rejectProposal as rejectProposalSession,
+    rejectProposalSession,
     stopAgentSession,
     type AgentSession,
   } from '../core/commands/session';
@@ -573,7 +573,7 @@
     const ids = new Set(changedIds);
     const tag = <T extends { id: string }>(item: T): T =>
       ids.has(item.id)
-        ? { ...item, origin: 'agent', batchId: agentBatchId }
+        ? { ...item, provenance: 'agent', batchId: agentBatchId }
         : item;
     return {
       ...doc,

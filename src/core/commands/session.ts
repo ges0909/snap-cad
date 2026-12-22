@@ -58,7 +58,7 @@ export function stopAgentSession(session: AgentSession): AgentSession {
   };
 }
 
-export function acceptProposal(session: AgentSession): AgentSession {
+export function acceptProposalSession(session: AgentSession): AgentSession {
   return {
     ...session,
     state: 'idle',
@@ -66,7 +66,7 @@ export function acceptProposal(session: AgentSession): AgentSession {
   };
 }
 
-export function rejectProposal(session: AgentSession): AgentSession {
+export function rejectProposalSession(session: AgentSession): AgentSession {
   return {
     ...session,
     state: 'idle',

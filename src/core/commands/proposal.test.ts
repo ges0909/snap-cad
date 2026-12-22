@@ -24,7 +24,7 @@ function makeDocument(): SnapCadDocument {
 }
 
 describe('proposal commands', () => {
-  it('createProposal tags entities with origin and batchId', () => {
+  it('createProposal tags entities with provenance and batchId', () => {
     const doc = makeDocument();
     const lineResult = addLine(
       doc,
@@ -36,7 +36,7 @@ describe('proposal commands', () => {
 
     const proposal = createProposal([line], [], [], testId);
     expect(proposal.entities).toHaveLength(1);
-    expect(proposal.entities[0]!.origin).toBe('agent');
+    expect(proposal.entities[0]!.provenance).toBe('agent');
     expect(proposal.entities[0]!.batchId).toBe(proposal.proposalId);
   });
 
@@ -55,7 +55,7 @@ describe('proposal commands', () => {
 
     expect(result.document.entities).toHaveLength(1);
     expect(result.entityIds).toHaveLength(1);
-    expect(result.document.entities[0]!.origin).toBe('agent');
+    expect(result.document.entities[0]!.provenance).toBe('agent');
   });
 
   it('acceptProposal creates needed layers', () => {
@@ -99,7 +99,7 @@ describe('proposal commands', () => {
     doc = lineResult.document;
     const line = doc.entities[0]!;
 
-    const tagged = { ...line, origin: 'agent' as const, batchId: 'batch-1' };
+    const tagged = { ...line, provenance: 'agent' as const, batchId: 'batch-1' };
     doc.entities = [tagged];
 
     const found = findByBatchId(doc, 'batch-1');
@@ -126,7 +126,7 @@ describe('proposal commands', () => {
 
     doc.entities = doc.entities.map((e, i) => ({
       ...e,
-      origin: 'agent' as const,
+      provenance: 'agent' as const,
       batchId: i === 0 ? 'batch-1' : 'batch-2',
     }));
 

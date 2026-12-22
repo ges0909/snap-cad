@@ -63,7 +63,7 @@ State after the architecture reorganisation (`docs/tasks/9-architecture-review-a
 - Render: proposal in `SceneCanvas` with distinct style (for example translucent) on top of the real objects. The agent can snap to and reference proposal objects (`SnapEngine` gets them as extra candidates for agent commands only — note: `SnapEngine.snap()` currently accepts only document entities, so an `extraEntities` parameter or separate method is needed). The user's own snapping ignores them. Proposal objects cannot be selected or edited by the user.
 - Proposal objects keep their intended target layer as a property. Layers that the proposal needs are created only on accept.
 - **Accept:** converts the proposal into normal entities on their target layers as **one undo step**. **Reject:** discards it, no undo step.
-- Schema: optional field `origin` (for example `"agent"`) and optional `batchId` on entities and dimensions (new fields to add to `BaseEntityData` and dimension types in `DocumentSchema.ts`). Old `.snap` files stay valid (serialization preserves unknown fields). DXF ignores the fields. Menu action "Select last agent batch".
+- Schema: optional field `provenance` (for example `"agent"`; named `provenance` rather than `origin` because rectangles already use `origin` for their geometric corner) and optional `batchId` on entities and dimensions (new fields on `BaseEntityData` in `DocumentSchema.ts`, inherited by all entity and dimension types). Old `.snap` files stay valid (serialization preserves unknown fields). DXF ignores the fields. Menu action "Select last agent batch".
 - Undo/Redo stays blocked while a session runs and while a proposal is pending; the user must accept or reject first.
 
 ## Phase 4: Bridge (live)

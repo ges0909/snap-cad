@@ -33,15 +33,15 @@ export function createProposal(
   generateId: IdGenerator = defaultIdGenerator,
 ): Proposal {
   const proposalId = generateId();
-  // Tag all entities and dimensions with origin="agent" and the proposalId as batchId
+  // Tag all entities and dimensions with provenance="agent" and the proposalId as batchId
   const taggedEntities = entities.map((e) => ({
     ...e,
-    origin: 'agent' as const,
+    provenance: 'agent' as const,
     batchId: proposalId,
   }));
   const taggedDimensions = dimensions.map((d) => ({
     ...d,
-    origin: 'agent' as const,
+    provenance: 'agent' as const,
     batchId: proposalId,
   }));
   return {
@@ -154,13 +154,13 @@ export function findLastAgentBatch(
 ): { batchId: string; entities: GeometryEntityData[]; dimensions: DimensionEntityData[] } | null {
   const batches = new Map<string, { entities: GeometryEntityData[]; dimensions: DimensionEntityData[] }>();
   for (const e of document.entities) {
-    if (e.origin === 'agent' && e.batchId) {
+    if (e.provenance === 'agent' && e.batchId) {
       if (!batches.has(e.batchId)) batches.set(e.batchId, { entities: [], dimensions: [] });
       batches.get(e.batchId)!.entities.push(e);
     }
   }
   for (const d of document.dimensions) {
-    if (d.origin === 'agent' && d.batchId) {
+    if (d.provenance === 'agent' && d.batchId) {
       if (!batches.has(d.batchId)) batches.set(d.batchId, { entities: [], dimensions: [] });
       batches.get(d.batchId)!.dimensions.push(d);
     }

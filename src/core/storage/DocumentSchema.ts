@@ -40,7 +40,7 @@ export interface BaseEntityData {
   lineWidth?: number; // undefined = BY_LAYER
   lineStyle?: LineStyle; // undefined = BY_LAYER
   /** Provenance: e.g. "agent" for agent-created entities. */
-  origin?: string;
+  provenance?: string;
   /** Batch identifier for agent-created entities. */
   batchId?: string;
 }

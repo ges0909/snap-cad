@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
-  acceptProposal,
+  acceptProposalSession,
   beginAgentSession,
   createIdleSession,
   endAgentSession,
   isLocked,
   isTimedOut,
-  rejectProposal,
+  rejectProposalSession,
   setProposalPending,
   stopAgentSession,
   touchSession,
@@ -61,7 +61,7 @@ describe('session lock', () => {
     pending = endAgentSession(pending);
     expect(pending.state).toBe('proposal_pending');
 
-    const accepted = acceptProposal(pending);
+    const accepted = acceptProposalSession(pending);
     expect(accepted.state).toBe('idle');
     expect(accepted.hasProposal).toBe(false);
     expect(isLocked(accepted)).toBe(false);
@@ -72,7 +72,7 @@ describe('session lock', () => {
     pending = setProposalPending(pending, true);
     pending = endAgentSession(pending);
 
-    const rejected = rejectProposal(pending);
+    const rejected = rejectProposalSession(pending);
     expect(rejected.state).toBe('idle');
     expect(rejected.hasProposal).toBe(false);
   });
