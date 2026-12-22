@@ -155,6 +155,7 @@
     findLastAgentBatch,
     type Proposal,
   } from '../core/commands/proposal';
+  import * as commands from '../core/commands';
   import type { Vector2 } from '../core/math/Vector2';
   import {
     tangentGestureConstraint,
@@ -278,6 +279,12 @@
         scene.setProposal([], []);
         agentSession = rejectProposalSession(agentSession);
       }
+    });
+  });
+  // Set up the command handler for incoming commands from the MCP server
+  $effect(() => {
+    agentBridge.setCommandHandler(async (method, params) => {
+      return handleAgentCommand(method, params);
     });
   });
   let showOrigin = $state(initialPreferences.showOrigin ?? true);
@@ -529,6 +536,129 @@
     selectedDimensionIds = batch.dimensions.map((d) => d.id);
     scene.setSelectedIds(selectedEntityIds);
     syncSelectionFromScene();
+  }
+  // ---------------------------------------------------------------------------
+  // Agent command dispatcher (Phase 4)
+  // ---------------------------------------------------------------------------
+  async function handleAgentCommand(
+    method: string,
+    params: Record<string, unknown>,
+  ): Promise<unknown> {
+    // Session commands
+    if (method === 'agent.beginSession') {
+      startAgentSession();
+      return { ok: true, state: agentSession.state };
+    }
+    if (method === 'agent.endSession') {
+      endAgentSessionHandler();
+      return { ok: true, state: agentSession.state };
+    }
+    if (method === 'agent.stopSession') {
+      stopAgentSessionHandler();
+      return { ok: true, state: agentSession.state };
+    }
+    if (method === 'agent.acceptProposal') {
+      acceptAgentProposal();
+      return { ok: true, state: agentSession.state };
+    }
+    if (method === 'agent.rejectProposal') {
+      rejectAgentProposal();
+      return { ok: true, state: agentSession.state };
+    }
+    if (method === 'agent.getProposal') {
+      return agentProposal
+        ? { ok: true, proposal: agentProposal }
+        : { ok: true, proposal: null };
+    }
+
+    // Query commands (don't modify the document)
+    if (method === 'query.listEntities') {
+      const result = commands.listEntities(drawing, params as never);
+      return { ok: true, entities: result };
+    }
+    if (method === 'query.getEntity') {
+      const entity = commands.getEntity(drawing, params.entityId as string);
+      return entity ? { ok: true, entity } : { ok: false, error: { code: 'ENTITY_NOT_FOUND', message: 'Entity not found' } };
+    }
+    if (method === 'query.getBounds') {
+      const bounds = commands.getBounds(drawing, params as never);
+      return { ok: true, bounds };
+    }
+    if (method === 'query.getDocumentInfo') {
+      const info = commands.getDocumentInfo(drawing);
+      return { ok: true, ...info };
+    }
+    if (method === 'query.measure') {
+      const result = commands.measure(drawing, params as never);
+      return { ok: true, ...result };
+    }
+    if (method === 'query.validate') {
+      const result = commands.validate(drawing);
+      return { ok: true, ...result };
+    }
+
+    // Create commands
+    const createMap: Record<string, (doc: typeof drawing, p: never) => ReturnType<typeof commands.addLine>> = {
+      'entity.addLine': commands.addLine,
+      'entity.addPolyline': commands.addPolyline,
+      'entity.addRectangle': commands.addRectangle,
+      'entity.addCircle': commands.addCircle,
+      'entity.addArc': commands.addArc,
+      'layer.add': commands.addLayer,
+    };
+    if (method in createMap) {
+      const result = createMap[method](drawing, params as never);
+      if (result.ok) {
+        drawing = result.document;
+        scene.setDocument(drawing);
+        recordChangeWithContent(serializeDocument(drawing));
+      }
+      return result;
+    }
+
+    // Edit commands
+    const editMap: Record<string, (doc: typeof drawing, p: never) => ReturnType<typeof commands.move>> = {
+      'entity.move': commands.move,
+      'entity.copy': commands.copy,
+      'entity.rotate': commands.rotate,
+      'entity.mirror': commands.mirror,
+      'entity.scale': commands.scale,
+      'entity.offset': commands.offset,
+      'entity.delete': commands.remove,
+      'entity.setLayer': commands.setLayer,
+      'entity.linearDuplicate': commands.linearDuplicate,
+      'entity.polarDuplicate': commands.polarDuplicate,
+    };
+    if (method in editMap) {
+      const result = editMap[method](drawing, params as never);
+      if (result.ok) {
+        drawing = result.document;
+        scene.setDocument(drawing);
+        recordChangeWithContent(serializeDocument(drawing));
+      }
+      return result;
+    }
+
+    // Dimension commands
+    const dimMap: Record<string, (doc: typeof drawing, p: never) => ReturnType<typeof commands.addDimensionLinear>> = {
+      'dimension.addLinear': commands.addDimensionLinear,
+      'dimension.addAligned': commands.addDimensionAligned,
+      'dimension.addRadial': commands.addDimensionRadial,
+      'dimension.addAngular': commands.addDimensionAngular,
+      'dimension.setText': commands.setDimensionText,
+      'dimension.setTolerance': commands.setDimensionTolerance,
+    };
+    if (method in dimMap) {
+      const result = dimMap[method](drawing, params as never);
+      if (result.ok) {
+        drawing = result.document;
+        scene.setDocument(drawing);
+        recordChangeWithContent(serializeDocument(drawing));
+      }
+      return result;
+    }
+
+    return { ok: false, error: { code: 'INVALID_INPUT', message: `Unknown method: ${method}` } };
   }
   function combinedBounds(entities: GeometryEntityData[]) {
     return entities.map(entityBounds).reduce(unionBounds, null);

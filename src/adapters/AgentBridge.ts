@@ -3,7 +3,7 @@
  * Created by main.ts and passed to App.svelte.
  *
  * Connects to the MCP bridge server over WebSocket (localhost only).
- * Implements request/response with request-ID replay for reconnects.
+ * Handles incoming commands from the MCP server and sends responses back.
  */
 
 import type {
@@ -24,6 +24,12 @@ interface PendingRequest {
   params: Record<string, unknown>;
 }
 
+/** Handler for incoming commands from the MCP server. */
+export type CommandHandler = (
+  method: string,
+  params: Record<string, unknown>,
+) => Promise<unknown>;
+
 export class AgentBridge implements AgentPort {
   private ws: WebSocket | null = null;
   private connected = false;
@@ -34,9 +40,15 @@ export class AgentBridge implements AgentPort {
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private url = '';
   private token = '';
+  private commandHandler: CommandHandler | null = null;
 
   get connected(): boolean {
     return this.connected;
+  }
+
+  /** Set the handler for incoming commands from the MCP server. */
+  setCommandHandler(handler: CommandHandler): void {
+    this.commandHandler = handler;
   }
 
   async connect(url: string, token: string): Promise<void> {
@@ -71,7 +83,7 @@ export class AgentBridge implements AgentPort {
         }
       };
       const onMessage = (event: MessageEvent) => {
-        this.handleMessage(event.data);
+        void this.handleMessage(event.data);
       };
 
       this.ws.addEventListener('open', onOpen);
@@ -143,7 +155,7 @@ export class AgentBridge implements AgentPort {
     return () => this.connectionHandlers.delete(handler);
   }
 
-  private handleMessage(data: string): void {
+  private async handleMessage(data: string): Promise<void> {
     let message: ProtocolMessage;
     try {
       message = JSON.parse(data) as ProtocolMessage;
@@ -152,11 +164,13 @@ export class AgentBridge implements AgentPort {
     }
     if (message.version !== PROTOCOL_VERSION) return;
 
-    if ('method' in message) {
-      // This is an event from the server (shouldn't happen in this direction)
+    // Incoming command from the MCP server (has 'method' field)
+    if ('method' in message && message.method) {
+      await this.handleIncomingCommand(message);
       return;
     }
 
+    // Response to a request we sent
     const pending = this.pending.get(message.id);
     if (!pending) return;
     this.pending.delete(message.id);
@@ -167,6 +181,35 @@ export class AgentBridge implements AgentPort {
     } else {
       const result = message as ResultMessage;
       pending.resolve(result.result);
+    }
+  }
+
+  private async handleIncomingCommand(
+    message: RequestMessage,
+  ): Promise<void> {
+    if (!this.ws || !this.commandHandler) return;
+
+    try {
+      const result = await this.commandHandler(
+        message.method,
+        message.params ?? {},
+      );
+      const response = {
+        version: PROTOCOL_VERSION,
+        id: message.id,
+        result,
+      };
+      this.ws.send(JSON.stringify(response));
+    } catch (error) {
+      const response = {
+        version: PROTOCOL_VERSION,
+        id: message.id,
+        error: {
+          code: 'COMMAND_ERROR',
+          message: error instanceof Error ? error.message : String(error),
+        },
+      };
+      this.ws.send(JSON.stringify(response));
     }
   }
 
