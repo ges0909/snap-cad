@@ -10,6 +10,7 @@ export interface UserPreferences {
   themeId?: string;
   language?: Locale;
   fontSize?: FontSizeSetting;
+  layerSidebarWidth?: number;
   defaultLayerStyle?: LayerStyleData;
   gridEnabled?: boolean;
   snapEnabled?: boolean;
@@ -85,6 +86,7 @@ export function loadUserPreferences(): UserPreferences {
       themeId,
       language,
       fontSize,
+      layerSidebarWidth,
       defaultLayerStyle,
       gridEnabled,
       snapEnabled,
@@ -104,6 +106,12 @@ export function loadUserPreferences(): UserPreferences {
       fontSize === 'standard' ||
       fontSize === 'large'
         ? { fontSize }
+        : {}),
+      ...(typeof layerSidebarWidth === 'number' &&
+      Number.isFinite(layerSidebarWidth) &&
+      layerSidebarWidth >= 200 &&
+      layerSidebarWidth <= 600
+        ? { layerSidebarWidth }
         : {}),
       ...(parsedLayerStyle ? { defaultLayerStyle: parsedLayerStyle } : {}),
       ...(typeof gridEnabled === 'boolean' ? { gridEnabled } : {}),

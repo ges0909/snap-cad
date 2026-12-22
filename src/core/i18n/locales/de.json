@@ -167,6 +167,7 @@
     "color": "Farbe",
     "lineWidth": "Linienstärke",
     "lineStyle": "Linientyp",
+    "toggleSidebar": "Layer-Seitenleiste umschalten",
     "styles": {
       "solid": "Durchgezogen",
       "dashed": "Gestrichelt",

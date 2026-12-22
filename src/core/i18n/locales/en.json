@@ -167,6 +167,7 @@
     "color": "Color",
     "lineWidth": "Line Weight",
     "lineStyle": "Line Style",
+    "toggleSidebar": "Toggle layer sidebar",
     "styles": {
       "solid": "Solid",
       "dashed": "Dashed",

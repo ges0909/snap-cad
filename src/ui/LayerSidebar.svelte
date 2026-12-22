@@ -12,6 +12,8 @@
     finishRename: (layer: LayerData, commit: boolean) => void;
     draftChange: (value: string) => void;
     setActive: (id: string) => void;
+    toggleOpen: () => void;
+    resizeSidebar: (width: number) => void;
     move: (id: string, offset: number) => void;
     update: (id: string, changes: Partial<LayerData>) => void;
     delete: (id: string) => void;
@@ -89,8 +91,56 @@
       actions.move(dragId, index - dragFrom);
     endDrag();
   }
+
+  let handleDrag = $state<{
+    x: number;
+    width: number;
+    moved: boolean;
+  } | null>(null);
+  function onHandlePointerDown(event: PointerEvent) {
+    if (!open || !panelEl) return;
+    const rect = panelEl.getBoundingClientRect();
+    handleDrag = { x: event.clientX, width: rect.width, moved: false };
+    if (event.currentTarget instanceof HTMLButtonElement)
+      event.currentTarget.setPointerCapture(event.pointerId);
+  }
+  function onHandlePointerMove(event: PointerEvent) {
+    if (!handleDrag) return;
+    const delta = handleDrag.x - event.clientX;
+    if (Math.abs(delta) > 3) handleDrag.moved = true;
+    if (!handleDrag.moved) return;
+    const width = Math.min(480, Math.max(240, handleDrag.width + delta));
+    actions.resizeSidebar(width);
+  }
+  function onHandlePointerUp() {
+    if (!handleDrag) {
+      if (!open) actions.toggleOpen();
+      return;
+    }
+    const moved = handleDrag.moved;
+    handleDrag = null;
+    if (!moved) actions.toggleOpen();
+  }
+  function onHandleKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    event.stopPropagation();
+    actions.toggleOpen();
+  }
 </script>
 
+<button
+  type="button"
+  class="layer-sidebar-handle"
+  aria-label={tr('layers.toggleSidebar')}
+  aria-expanded={open}
+  title={tr('layers.toggleSidebar')}
+  onpointerdown={onHandlePointerDown}
+  onpointermove={onHandlePointerMove}
+  onpointerup={onHandlePointerUp}
+  onpointercancel={() => (handleDrag = null)}
+  onkeydown={onHandleKeydown}
+></button>
 {#if open}
   <aside
     bind:this={panelEl}

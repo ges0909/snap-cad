@@ -309,6 +309,9 @@
     ),
   );
   let layersOpen = $state(false);
+  let layerSidebarWidth = $state<number | undefined>(
+    initialPreferences.layerSidebarWidth,
+  );
   let editingLayerId = $state<string | null>(null);
   let layerNameDraft = $state('');
   let activeLayer = $derived(
@@ -2286,6 +2289,7 @@
       themeId,
       language: locale,
       fontSize,
+      layerSidebarWidth,
       defaultLayerStyle,
       gridEnabled,
       snapEnabled,
@@ -3970,6 +3974,12 @@
       layerNameDraft = value;
     },
     setActive: (id: string) => setActiveLayer(id),
+    toggleOpen: () => {
+      layersOpen = !layersOpen;
+    },
+    resizeSidebar: (width: number) => {
+      layerSidebarWidth = width;
+    },
     move: (id: string, offset: number) => moveLayer(id, offset),
     update: (id: string, changes: Partial<LayerData>) =>
       updateLayer(id, changes),
@@ -4111,6 +4121,9 @@
 <main
   class={`workspace ${layersOpen ? 'layers-open' : ''}`}
   data-font-size={fontSize}
+  style={layerSidebarWidth === undefined
+    ? undefined
+    : `--sl-layer-sidebar-width: ${layerSidebarWidth}px`}
 >
   <Header
     language={locale}

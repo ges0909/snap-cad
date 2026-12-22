@@ -92,6 +92,14 @@ describe('UserPreferences', () => {
     expect(loadUserPreferences()).toEqual({ snapFilter: { grid: false } });
   });
 
+  it('round-trips the layer sidebar width and drops invalid values', () => {
+    stubLocalStorage();
+    saveUserPreferences({ layerSidebarWidth: 360 });
+    expect(loadUserPreferences()).toEqual({ layerSidebarWidth: 360 });
+    store.set('snapcad.preferences', JSON.stringify({ layerSidebarWidth: -1 }));
+    expect(loadUserPreferences()).toEqual({});
+  });
+
   it('round-trips default layer styles and drops invalid values', () => {
     stubLocalStorage();
     const preferences: UserPreferences = {
