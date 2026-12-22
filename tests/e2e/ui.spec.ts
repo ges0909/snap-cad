@@ -128,8 +128,8 @@ test.describe('shortcuts dialog', () => {
         page,
       }) => {
         await page.setViewportSize(size);
-        await openApp(page);
-        await page.evaluate(
+        // Before the app starts: it saves its own preferences shortly after loading.
+        await page.addInitScript(
           (value) =>
             localStorage.setItem(
               'snapcad.preferences',
@@ -137,8 +137,7 @@ test.describe('shortcuts dialog', () => {
             ),
           language,
         );
-        await page.reload();
-        await expect(page.locator('canvas.scene')).toBeVisible();
+        await openApp(page);
         await page.getByRole('button', { name: help, exact: true }).click();
         await page.getByRole('menuitem', { name: menuItem }).click();
         const dialog = page.locator('dialog[open]');
