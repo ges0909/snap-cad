@@ -45,4 +45,4 @@ Before writing code, please inspect:
 
 ## Status
 
-Erledigt: Einheitliches Theme-System mit UI- und Canvas-Tokens, 9 Built-in-Themes (light, dark, monokai, dracula, nord, oneDark, githubLight, solarizedLight, oneLight), Custom-Theme-Import und Persistenz über `UserPreferences`.
+Erledigt: Einheitliches Theme-System mit UI- und Canvas-Tokens, 9 Built-in-Themes (light, dark, monokai, dracula, nord, oneDark, githubLight, solarizedLight, oneLight), Persistenz des aktiven Themes über `UserPreferences`. Import eigener Themes (JSON) ist nicht umgesetzt; der ungenutzte Parser wurde entfernt.

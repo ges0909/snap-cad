@@ -1,5 +1,5 @@
 // Strictly typed theme definition shared by UI (CSS variables) and canvas renderers.
-// Custom themes may omit any token; omitted tokens fall back to the dark preset.
+// Theme definitions may omit any token; omitted tokens fall back to the dark preset.
 
 export interface ThemeTokens {
   // UI chrome
@@ -399,38 +399,4 @@ export function resolveTheme(
     tokens[key as keyof ThemeTokens] = value;
   }
   return { id: definition.id, name: definition.name, tokens };
-}
-
-export function parseThemeJson(
-  json: string,
-  base?: ThemeTokens,
-): ResolvedTheme {
-  let data: unknown;
-  try {
-    data = JSON.parse(json);
-  } catch {
-    throw new Error('Invalid theme JSON');
-  }
-  if (!data || typeof data !== 'object' || Array.isArray(data))
-    throw new Error('Theme must be a JSON object');
-  const { id, name, tokens } = data as Record<string, unknown>;
-  return resolveTheme(
-    {
-      id: id as string,
-      name: name as string,
-      tokens: tokens as ThemeTokenInput,
-    },
-    base,
-  );
-}
-
-export function resolveThemeById(
-  id: string,
-  custom: readonly ThemeDefinition[] = [],
-): ResolvedTheme {
-  const builtIn = getBuiltInTheme(id);
-  if (builtIn) return builtIn;
-  const definition = custom.find((theme) => theme.id === id);
-  if (definition) return resolveTheme(definition);
-  return getBuiltInTheme(DEFAULT_THEME_ID)!;
 }
