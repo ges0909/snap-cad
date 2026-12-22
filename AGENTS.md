@@ -27,7 +27,7 @@
 - **Stack:** TypeScript (Strict Mode), Svelte 5 + Vite, `vite-plugin-pwa`, dual-layer HTML5 2D Canvas, `rbush`, `vitest`.
   - `SceneCanvas`: persistent geometry, layers, and dimensions.
   - `OverlayCanvas`: ephemeral Drafting Assistant guides, snap markers, localized tooltips, selection rectangles, and rubber-banding previews.
-  - Svelte UI (`App.svelte`): toolbar, layer panel, context menus, status bar, and floating **Context Input HUD**.
+  - Svelte UI (`App.svelte`): header bar (menus, view toggles, zoom, active layer), tool rail, layer panel, context menus, status bar (state only), and floating **Context Input HUD**.
 
 ```text
 snapcad/
@@ -96,7 +96,8 @@ snapcad/
 
 ### User Assistance
 
-- Pointer gestures live in one list (`src/core/help/gestures.ts`): context under the pointer, modifiers, gesture, text key. The message line (`HelpLine.svelte`, bottom left of the canvas: pointer context in the select tool, next step in every other tool via `HelpStep`), the "Mouse and modifier keys" section of the shortcuts dialog and the pointer shapes (`move`, `copy`, `resize`) all derive from it. `gestures.test.ts` keeps combinations unique, texts in every locale and hints under 90 characters. Add a gesture there before adding it to the UI. Keyboard shortcuts for the dialog, tool rail tooltips and context menu live in `src/core/help/shortcuts.ts`; tool hotkeys in `App.svelte` are resolved from it (`toolForKey`); command keys (`Ctrl+…`) are still handled by hand and must match it.
+- Pointer gestures live in one list (`src/core/help/gestures.ts`): context under the pointer, modifiers, gesture, text key. The message line (`HelpLine.svelte`, left in the status bar: pointer context in the select tool, next step in every other tool via `HelpStep`), the "Mouse and modifier keys" section of the shortcuts dialog and the pointer shapes (`move`, `copy`, `resize`) all derive from it. `gestures.test.ts` keeps combinations unique, texts in every locale and hints under 90 characters. Add a gesture there before adding it to the UI. Keyboard shortcuts for the dialog, tool rail tooltips and context menu live in `src/core/help/shortcuts.ts`; tool hotkeys in `App.svelte` are resolved from it (`toolForKey`); command keys (`Ctrl+…`) are still handled by hand and must match it.
+- **Header vs. status bar:** The status bar only shows state: message line, input fields (primary field accented, `Tab`/`Enter` as key caps), snap text (object snaps only, not `grid`), pointer position (`ΔX`/`ΔY` from the start point while an operation runs) and unit. Controls live in the header: grid, origin and snap toggles; zoom out/in, zoom readout (click or `Ctrl+0` = 100 %) and Zoom All; layer picker plus layer panel toggle. Clicking outside closes the layer panel and the header menus. Add new controls to the header, not the status bar. Concept: `docs/tasks/11-statusbar-konzept.md`.
 - Modifier rules: `Ctrl`/`Alt` means copy (exception: `Ctrl` alone toggles trim/relimit); `Shift`+click adds to the selection; `Shift`+drag on a grip moves the whole object. Every key-only action needs a visible second way (menu, context menu or button). Concept and audit: `docs/tasks/8-user-assistance.md`.
 
 ### Layers, Dimensions & Storage

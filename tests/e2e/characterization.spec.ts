@@ -302,6 +302,9 @@ test('layer actions are saved with the drawing', async ({ page }) => {
   await drawCircle(page, origin, 30);
   expect((await savedDrawing(page)).entities[0]!.layerId).toBe(layer.id);
 
+  // A click on the canvas closes the panel.
+  await expect(sidebar).toBeHidden();
+  await page.getByRole('button', { name: 'Toggle layer sidebar' }).click();
   await sidebar
     .getByRole('button', { name: `Visible: ${layer.name}`, exact: true })
     .click();
@@ -359,7 +362,7 @@ test('Ctrl shortcuts run their commands', async ({ page }) => {
   expect((await savedDrawing(page)).entities.length).toBeGreaterThan(before);
 
   // Ctrl+F zooms to the drawing, Ctrl+L toggles the layer sidebar.
-  const zoom = page.locator('.statusbar').getByText(/^\d+%$/);
+  const zoom = page.locator('.topbar').getByText(/^\d+%$/);
   await expect(zoom).toHaveText('100%');
   await page.keyboard.press('Control+f');
   await expect(zoom).not.toHaveText('100%');
@@ -658,4 +661,23 @@ test('deleting the construction layer removes its lines', async ({ page }) => {
   expect(drawing.layers.map((layer) => layer.name)).not.toContain(
     'Permanent construction lines',
   );
+});
+
+test('a status bar field turns red only after Enter rejects it', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  const width = page.locator('.statusbar').getByLabel('Width', { exact: true });
+
+  // Half-typed input stays neutral.
+  await page.keyboard.type('8*');
+  await expect(width).toHaveAttribute('aria-invalid', 'false');
+  await page.keyboard.press('Enter');
+  await expect(width).toHaveAttribute('aria-invalid', 'true');
+  // Typing on clears the mark; "8*5" applies.
+  await page.keyboard.type('5');
+  await expect(width).toHaveAttribute('aria-invalid', 'false');
+  await page.keyboard.press('Enter');
+  await expect(width).toHaveValue('40.00');
 });

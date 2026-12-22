@@ -63,6 +63,7 @@ export const COMMAND_SHORTCUTS: readonly Shortcut[] = [
   { label: 'layers.title', keys: 'Ctrl+L' },
   { label: 'layers.reorder', keys: 'Alt+↑/↓' },
   { label: 'menu.fit', keys: 'Ctrl+F' },
+  { label: 'canvas.zoomReset', keys: 'Ctrl+0' },
   { label: 'shortcuts.construction', keys: 'Ctrl+K' },
   { label: 'shortcuts.construction', keys: 'Ctrl+Shift+drag' },
 ];
@@ -76,7 +77,7 @@ export const INPUT_SHORTCUTS: readonly Shortcut[] = [
 ];
 
 /**
- * Command of a Ctrl/Cmd+letter shortcut. An exact Shift match wins (Ctrl+Shift+Z
+ * Command of a Ctrl/Cmd+letter or +digit shortcut. An exact Shift match wins (Ctrl+Shift+Z
  * = redo); otherwise Shift is ignored (Ctrl+Shift+S still saves).
  */
 export function commandForKey(
@@ -87,7 +88,7 @@ export function commandForKey(
   let fallback: TranslationKey | null = null;
   for (const { label, keys } of COMMAND_SHORTCUTS)
     for (const combo of keys.split(' / ')) {
-      const match = /^Ctrl\+(Shift\+)?([A-Z])$/.exec(combo);
+      const match = /^Ctrl\+(Shift\+)?([A-Z0-9])$/.exec(combo);
       if (!match || match[2] !== letter) continue;
       if (!!match[1] === shift) return label;
       fallback ??= label;

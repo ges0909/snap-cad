@@ -51,6 +51,7 @@ describe('shortcuts', () => {
       H: 'menu.hatch',
       L: 'layers.title',
       F: 'menu.fit',
+      '0': 'canvas.zoomReset',
       K: 'shortcuts.construction',
     };
     for (const [combo, command] of Object.entries(expected)) {

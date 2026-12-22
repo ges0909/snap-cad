@@ -26,7 +26,7 @@
   }
 </script>
 
-<div class="canvas-message help-line">
+<div class="help-line">
   {#each items as item, index (index)}
     {#if index > 0}<span class="help-separator" aria-hidden="true">·</span>{/if}
     <span class={['help-item', states[index]]}>

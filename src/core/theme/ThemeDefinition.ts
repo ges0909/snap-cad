@@ -22,7 +22,6 @@ export interface ThemeTokens {
   // Canvas
   canvasBackground: string;
   gridMinor: string;
-  gridMajor: string;
   crosshair: string;
   snap: string;
   snapIntersection: string;
@@ -70,7 +69,6 @@ const darkTokens: ThemeTokens = {
   shadow: 'rgba(0, 0, 0, .5)',
   canvasBackground: '#10141a',
   gridMinor: '#46586a',
-  gridMajor: '#5f7488',
   crosshair: '#7de3c0',
   snap: '#7de3c0',
   snapIntersection: '#ffd37a',
@@ -104,7 +102,6 @@ const lightTokens: ThemeTokens = {
   shadow: 'rgba(15, 23, 42, .18)',
   canvasBackground: '#f2f4f7',
   gridMinor: '#cbd3dd',
-  gridMajor: '#aeb9c6',
   crosshair: '#0e7a5f',
   snap: '#0e7a5f',
   snapIntersection: '#b45309',
@@ -138,7 +135,6 @@ const monokaiTokens: ThemeTokens = {
   shadow: 'rgba(0, 0, 0, .5)',
   canvasBackground: '#272822',
   gridMinor: '#3e3d32',
-  gridMajor: '#49483e',
   crosshair: '#66d9ef',
   snap: '#66d9ef',
   snapIntersection: '#fd971f',
@@ -172,7 +168,6 @@ const draculaTokens: ThemeTokens = {
   shadow: 'rgba(0, 0, 0, .5)',
   canvasBackground: '#282a36',
   gridMinor: '#343646',
-  gridMajor: '#44475a',
   crosshair: '#8be9fd',
   snap: '#8be9fd',
   snapIntersection: '#ffb86c',
@@ -206,7 +201,6 @@ const nordTokens: ThemeTokens = {
   shadow: 'rgba(0, 0, 0, .4)',
   canvasBackground: '#2e3440',
   gridMinor: '#3b4252',
-  gridMajor: '#434c5e',
   crosshair: '#88c0d0',
   snap: '#88c0d0',
   snapIntersection: '#ebcb8b',
@@ -240,7 +234,6 @@ const oneDarkTokens: ThemeTokens = {
   shadow: 'rgba(0, 0, 0, .5)',
   canvasBackground: '#282c34',
   gridMinor: '#3e4451',
-  gridMajor: '#4b5263',
   crosshair: '#56b6c2',
   snap: '#56b6c2',
   snapIntersection: '#e5c07b',
@@ -274,7 +267,6 @@ const githubLightTokens: ThemeTokens = {
   shadow: 'rgba(31, 35, 40, .15)',
   canvasBackground: '#ffffff',
   gridMinor: '#eaeef2',
-  gridMajor: '#d1d9e0',
   crosshair: '#0969da',
   snap: '#0969da',
   snapIntersection: '#9a6700',
@@ -308,7 +300,6 @@ const solarizedLightTokens: ThemeTokens = {
   shadow: 'rgba(101, 123, 131, .25)',
   canvasBackground: '#fdf6e3',
   gridMinor: '#eee8d5',
-  gridMajor: '#e3dcc9',
   crosshair: '#268bd2',
   snap: '#268bd2',
   snapIntersection: '#cb4b16',
@@ -342,7 +333,6 @@ const oneLightTokens: ThemeTokens = {
   shadow: 'rgba(56, 58, 66, .15)',
   canvasBackground: '#fafafa',
   gridMinor: '#e5e5e6',
-  gridMajor: '#d4d4d8',
   crosshair: '#0184bc',
   snap: '#0184bc',
   snapIntersection: '#986801',

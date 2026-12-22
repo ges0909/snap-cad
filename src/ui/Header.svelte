@@ -1,5 +1,7 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
+  import { commandKeys } from '../core/help/shortcuts';
+  import type { LayerData, UnitSystem } from '../core/storage/DocumentSchema';
   import ToolIcon from './ToolIcon.svelte';
 
   type HeaderActions = {
@@ -18,12 +20,31 @@
     undo: () => void;
     redo: () => void;
     toggleLayers: () => void;
+    toggleSnap: () => void;
+    toggleLayerMenu: () => void;
+    selectLayer: (id: string) => void;
+    zoomReset: () => void;
+    zoomIn: () => void;
+    zoomOut: () => void;
+    fit: () => void;
+    toggleGrid: () => void;
+    toggleOrigin: () => void;
   };
 
   let {
     language,
     fileMenuOpen,
     helpMenuOpen,
+    gridEnabled,
+    gridTooFine,
+    gridSpacing,
+    units,
+    showOrigin,
+    snapEnabled,
+    layerMenuOpen,
+    zoomPercent,
+    layers,
+    activeLayerId,
     layersOpen,
     currentName,
     isDirty,
@@ -34,6 +55,16 @@
     language: Locale;
     fileMenuOpen: boolean;
     helpMenuOpen: boolean;
+    gridEnabled: boolean;
+    gridTooFine: boolean;
+    gridSpacing: number;
+    units: UnitSystem;
+    showOrigin: boolean;
+    snapEnabled: boolean;
+    layerMenuOpen: boolean;
+    zoomPercent: string;
+    layers: readonly LayerData[];
+    activeLayerId: string;
     layersOpen: boolean;
     currentName: string | undefined;
     isDirty: boolean;
@@ -49,6 +80,14 @@
 
   let fileMenuEl = $state<HTMLDivElement>();
   let helpMenuEl = $state<HTMLDivElement>();
+  let layerMenuEl = $state<HTMLDivElement>();
+  // "Grid: 10 mm"; the spacing is one dot to the next.
+  let gridTitle = $derived(
+    `${tr('status.grid')}: ${Number(gridSpacing.toPrecision(6))} ${tr(`units.${units}`)}`,
+  );
+  let activeLayer = $derived(
+    layers.find((layer) => layer.id === activeLayerId),
+  );
 
   // Move focus to the first item when a menu opens.
   $effect(() => {
@@ -56,6 +95,14 @@
       fileMenuEl
         ?.querySelector<HTMLButtonElement>('button[role="menuitem"]')
         ?.focus();
+  });
+  $effect(() => {
+    if (layerMenuOpen)
+      (
+        layerMenuEl?.querySelector<HTMLButtonElement>(
+          'button[aria-checked="true"]',
+        ) ?? layerMenuEl?.querySelector<HTMLButtonElement>('button')
+      )?.focus();
   });
   $effect(() => {
     if (helpMenuOpen)
@@ -73,7 +120,7 @@
       ...(
         event.currentTarget as HTMLElement
       ).querySelectorAll<HTMLButtonElement>(
-        'button[role="menuitem"]:not(:disabled)',
+        'button[role^="menuitem"]:not(:disabled)',
       ),
     ];
     if (!items.length) return;
@@ -220,14 +267,129 @@
     <span class="drawing-name-text">{currentName ?? tr('app.untitled')}</span>
     <span class={{ 'saved-dot': true, unsaved: isDirty }}></span>
   </div>
-  <button
-    class={{ 'menu-trigger': true, 'layers-toggle': true, open: layersOpen }}
-    aria-label={tr('layers.title')}
-    title={`${tr('layers.title')} (Ctrl+L)`}
-    aria-expanded={layersOpen}
-    aria-controls={layersOpen ? 'layer-sidebar' : undefined}
-    onclick={actions.toggleLayers}
-  >
-    <ToolIcon name="layers" /><span>{tr('layers.title')}</span>
-  </button>
+  <div class="view-toggles">
+    <button
+      class={{
+        'menu-trigger': true,
+        'grid-too-fine': gridEnabled && gridTooFine,
+      }}
+      aria-label={tr('status.grid')}
+      title={gridEnabled && gridTooFine
+        ? `${gridTitle}: ${tr('status.gridTooFine')}`
+        : gridTitle}
+      aria-pressed={gridEnabled}
+      onclick={actions.toggleGrid}
+    >
+      <ToolIcon name="grid" />
+    </button>
+    <button
+      class="menu-trigger"
+      aria-label={tr('status.origin')}
+      title={tr('status.origin')}
+      aria-pressed={showOrigin}
+      onclick={actions.toggleOrigin}
+    >
+      <ToolIcon name="origin" />
+    </button>
+    <button
+      class="menu-trigger"
+      aria-label={tr('status.snap')}
+      title={tr('status.snap')}
+      aria-pressed={snapEnabled}
+      onclick={actions.toggleSnap}
+    >
+      <ToolIcon name="snap" />
+    </button>
+    <span class="control-divider"></span>
+    <button
+      class="menu-trigger zoom-step"
+      aria-label={tr('canvas.zoomOut')}
+      title={tr('canvas.zoomOut')}
+      onclick={actions.zoomOut}
+    >
+      <ToolIcon name="zoomOut" />
+    </button>
+    <button
+      class="menu-trigger zoom-readout"
+      aria-label={tr('canvas.zoomReset')}
+      title={`${tr('canvas.zoomReset')} (${commandKeys('canvas.zoomReset')})`}
+      onclick={actions.zoomReset}
+    >
+      {zoomPercent}
+    </button>
+    <button
+      class="menu-trigger zoom-step"
+      aria-label={tr('canvas.zoomIn')}
+      title={tr('canvas.zoomIn')}
+      onclick={actions.zoomIn}
+    >
+      <ToolIcon name="zoomIn" />
+    </button>
+    <button
+      class="menu-trigger zoom-fit"
+      aria-label={tr('menu.fit')}
+      title={`${tr('menu.fit')} (${commandKeys('menu.fit')})`}
+      onclick={actions.fit}
+    >
+      <ToolIcon name="fit" />
+    </button>
+    <span class="control-divider"></span>
+    <div class="layer-menu-wrap">
+      <button
+        class={{
+          'menu-trigger': true,
+          'layer-picker': true,
+          open: layerMenuOpen,
+        }}
+        aria-label={`${tr('layers.select')}: ${activeLayer?.name ?? ''}`}
+        title={`${tr('layers.select')}: ${activeLayer?.name ?? ''}`}
+        aria-haspopup="menu"
+        aria-expanded={layerMenuOpen}
+        onclick={actions.toggleLayerMenu}
+      >
+        <span
+          class="layer-swatch"
+          style={`background:${activeLayer?.color ?? 'transparent'}`}
+          aria-hidden="true"
+        ></span><span class="layer-picker-name">{activeLayer?.name}</span><span
+          class="menu-chevron"
+          aria-hidden="true"
+        >
+          ⌄
+        </span>
+      </button>
+      {#if layerMenuOpen}<div
+          bind:this={layerMenuEl}
+          class="layer-menu"
+          role="menu"
+          tabindex="-1"
+          onkeydown={onMenuKeydown}
+        >
+          {#each layers as layer (layer.id)}
+            <button
+              role="menuitemradio"
+              aria-checked={layer.id === activeLayerId}
+              disabled={layer.locked || !layer.visible}
+              onclick={() => actions.selectLayer(layer.id)}
+            >
+              <span
+                class="layer-swatch"
+                style={`background:${layer.color}`}
+                aria-hidden="true"
+              ></span><span>{layer.name}</span>
+            </button>
+          {/each}
+        </div>{/if}
+    </div>
+    <button
+      class={{ 'menu-trigger': true, 'layers-toggle': true, open: layersOpen }}
+      aria-label={tr('layers.title')}
+      title={`${tr('layers.title')} (Ctrl+L)`}
+      aria-expanded={layersOpen}
+      aria-controls={layersOpen ? 'layer-sidebar' : undefined}
+      onclick={actions.toggleLayers}
+    >
+      <ToolIcon name="layers" />
+    </button>
+  </div>
 </header>

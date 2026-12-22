@@ -119,8 +119,7 @@
     "associative": "assoziativ",
     "factor": "Faktor",
     "ccw": "CCW",
-    "cw": "CW",
-    "legend": "Tab ↔ · Enter ↵ · Esc"
+    "cw": "CW"
   },
   "layers": {
     "title": "Layer",
@@ -180,6 +179,7 @@
   },
   "status": {
     "grid": "Raster",
+    "gridTooFine": "bei diesem Zoom zu fein, vergrößern oder Rasterabstand ändern",
     "snap": "Fang",
     "origin": "Ursprung"
   },

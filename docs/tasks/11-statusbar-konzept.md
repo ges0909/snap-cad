@@ -1,6 +1,6 @@
 # Konzept: Statuszeile als Zeichenassistent
 
-Status: Entscheidungen getroffen (Abschnitt 6), Umsetzung beginnt mit Schritt 1.
+Status: Schritte 1 bis 5 umgesetzt, mit Abweichungen (Abschnitt 7). Offen: Durchsicht der Steuerung.
 
 ## 1. Ziel
 
@@ -17,8 +17,8 @@ Code: `src/ui/StatusBar.svelte`, Stile in `src/ui/App.css` (`.statusbar`), Zusta
 
 Die Statusleiste hat drei Bereiche:
 
-| Bereich | Inhalt                                                                                              |
-| ------- | --------------------------------------------------------------------------------------------------- |
+| Bereich | Inhalt                                                                                               |
+| ------- | ---------------------------------------------------------------------------------------------------- |
 | links   | `X`/`Y` des Zeigers (absolut), Einheit, flüchtige Meldung `statusMessage` (orange, 22 Aufrufstellen) |
 | Mitte   | Eingabefelder (`length`/`angle`, …) plus Hinweis `hud.legend`; nur sichtbar, wenn Felder existieren  |
 | rechts  | Layer-Auswahl, Fang, Raster, Ursprung, Zoom −, Zoom %, Zoom +, Einpassen (8 Bedienelemente)          |
@@ -84,14 +84,14 @@ Zweiten Punkt klicken · Ctrl+Klick: Kopie     Länge [ 42.50 ]  Winkel [ 30.0 ]
 
 ### 4.3 Zustände
 
-| Zustand                         | A Anleitung                           | B Felder                          | C Zeigerinfo       |
-| ------------------------------- | ------------------------------------- | --------------------------------- | ------------------ |
-| Leerlauf, Auswahlwerkzeug       | Zeigerkontext (`hintFor`)             | leer                              | X/Y, Fang          |
-| Werkzeug gewählt, kein Punkt    | Schritt 1 (`stepHint`)                | `x`, `y` (Startpunkt, schon heute) | X/Y, Fang          |
-| Operation läuft                 | Schritt 2+, Modifikatoren hervorgehoben | Primärfeld aktiv, Tab für Rest    | ΔX/ΔY, Fang        |
-| Objekt ausgewählt (ein Objekt)  | "Zahl tippen: Größe ändern · ↵"       | Felder des Objekts                | X/Y                |
-| Fehler (Eingabe/Operation)      | Meldung, rot, 3 s                     | betroffenes Feld rot              | unverändert        |
-| Dialog offen                    | Anleitung leer                        | leer                              | eingefroren        |
+| Zustand                        | A Anleitung                             | B Felder                           | C Zeigerinfo |
+| ------------------------------ | --------------------------------------- | ---------------------------------- | ------------ |
+| Leerlauf, Auswahlwerkzeug      | Zeigerkontext (`hintFor`)               | leer                               | X/Y, Fang    |
+| Werkzeug gewählt, kein Punkt   | Schritt 1 (`stepHint`)                  | `x`, `y` (Startpunkt, schon heute) | X/Y, Fang    |
+| Operation läuft                | Schritt 2+, Modifikatoren hervorgehoben | Primärfeld aktiv, Tab für Rest     | ΔX/ΔY, Fang  |
+| Objekt ausgewählt (ein Objekt) | "Zahl tippen: Größe ändern · ↵"         | Felder des Objekts                 | X/Y          |
+| Fehler (Eingabe/Operation)     | Meldung, rot, 3 s                       | betroffenes Feld rot               | unverändert  |
+| Dialog offen                   | Anleitung leer                          | leer                               | eingefroren  |
 
 ### 4.4 Schmale Fenster
 
@@ -120,3 +120,26 @@ Je Schritt gilt: `npm run check`, `npm test -- --run`, E2E-Test für die Leiste 
 2. Raster und Ursprung verlassen die Leiste und stehen im Menü "Ansicht".
 3. ΔX/ΔY sind nur Anzeige. Eingabe bleibt `Länge`/`Winkel`.
 4. Versatz nach Punktfang (`+3` im X-Feld) entfällt vorerst.
+
+## 7. Umsetzungsstand und Abweichungen
+
+Leitsatz geworden: **Die Statusleiste zeigt nur Zustand, bedient wird in der Kopfzeile.**
+
+Umgesetzt:
+
+- Meldungszeile links in der Statusleiste (`HelpLine` eingebettet), Meldungen (`statusMessage`) ersetzen sie kurz.
+- Primärfeld über die Akzentfarbe der Beschriftung (folgt dem Fokus), `Tab`/`Enter` als Tastenmarken, ungültige Eingabe rot (`aria-invalid`).
+- `ΔX`/`ΔY` statt `X`/`Y` während einer Operation (absolute Werte im Tooltip), Fangtext nur für Objektfänge.
+- Kopfzeile rechts in Gruppen mit Trennern: Raster, Ursprung, Fang | Zoom −, Anzeige (100 %, `Ctrl+0`), Zoom +, Zoom Alles | Layer-Auswahl, Layer-Panel.
+- Statusleiste ohne Layer, Zoom und Schalter. Kein Menü "Ansicht".
+- Layer-Panel und Kopfzeilenmenüs schließen bei Klick außerhalb.
+- Kopfzeile in schmalen Fenstern gestaffelt gekürzt (≤ 900, 760, 640 px). Statusleiste bleibt in niedrigen Fenstern sichtbar, die Werkzeugleiste scrollt.
+
+Abweichungen vom Entwurf in Abschnitt 4:
+
+- Raster und Ursprung stehen nicht in einem Menü, sondern als Symbolknöpfe in der Kopfzeile. Auch der Fang-Schalter ist dort, nur der Fangtext bleibt unten.
+- Die Layer-Anzeige in der Statusleiste entfällt, die Auswahl in der Kopfzeile zeigt den aktiven Layer.
+- Die Zoom-Anzeige bleibt ein Knopf (Klick = 100 %), jetzt in der Kopfzeile.
+- Die Beschreibung der Zeigerinfo (Abschnitt 4.2 C) gilt unverändert, Abschnitt 4.2 D (Layer, Zoom, Einpassen unten rechts) gilt nicht mehr.
+
+Noch nicht gebaut: Versatz nach Punktfang, ΔX/ΔY als Eingabefelder, eigene Prioritätsliste per Container-Query.

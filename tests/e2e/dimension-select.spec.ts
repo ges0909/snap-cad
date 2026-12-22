@@ -16,7 +16,7 @@ test('a click on a dimension label selects the dimension, not the object under i
   await page.mouse.click(rect.br.x, rect.br.y);
   // Snapping off, otherwise the placement would jump onto the top edge.
   const snap = page
-    .locator('.statusbar')
+    .locator('.topbar')
     .getByRole('button', { name: 'Snap', exact: true });
   await snap.click();
   await page.mouse.click(center.x + 60, rect.tl.y + 10);

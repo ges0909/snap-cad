@@ -119,8 +119,7 @@
     "associative": "associative",
     "factor": "Factor",
     "ccw": "CCW",
-    "cw": "CW",
-    "legend": "Tab ↔ · Enter ↵ · Esc"
+    "cw": "CW"
   },
   "layers": {
     "title": "Layers",
@@ -180,6 +179,7 @@
   },
   "status": {
     "grid": "Grid",
+    "gridTooFine": "too fine at this zoom, zoom in or change the grid spacing",
     "snap": "Snap",
     "origin": "Origin"
   },

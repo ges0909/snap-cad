@@ -17,7 +17,6 @@
   --sl-shadow: rgba(0, 0, 0, 0.5);
   --sl-canvas-bg: #10141a;
   --sl-grid-minor: #46586a;
-  --sl-grid-major: #5f7488;
   --sl-button-height: 36px;
   --sl-menu-item-height: 28px;
   --sl-menu-font-size: var(--sl-font-sm);
@@ -80,7 +79,9 @@ body {
   width: 100%;
   height: 100%;
   grid-template-columns: var(--sl-rail-width) minmax(0, 1fr) 0;
-  grid-template-rows: var(--sl-chrome-height) 1fr var(--sl-chrome-height);
+  grid-template-rows:
+    var(--sl-chrome-height) minmax(0, 1fr)
+    var(--sl-chrome-height);
   background: var(--sl-bg-primary);
   font-size: var(--sl-font-md);
 }
@@ -127,13 +128,12 @@ body {
   color: var(--sl-text-primary);
 }
 .drawing-name {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
+  flex: 1 1 0;
   align-items: center;
+  justify-content: center;
   gap: var(--sl-space-8);
-  max-width: 40%;
+  min-width: 0;
   color: var(--sl-text-muted);
   font-size: var(--sl-font-lg);
 }
@@ -156,7 +156,8 @@ body {
   position: relative;
   margin-left: var(--sl-space-15);
 }
-.help-menu-wrap {
+.help-menu-wrap,
+.layer-menu-wrap {
   position: relative;
 }
 .menu-trigger {
@@ -218,7 +219,8 @@ body {
   margin: var(--sl-space-4) var(--sl-space-5);
   background: var(--sl-border);
 }
-.help-menu {
+.help-menu,
+.layer-menu {
   position: absolute;
   z-index: 4;
   top: 43px;
@@ -227,7 +229,8 @@ body {
   min-width: 210px;
   padding: var(--sl-space-6);
 }
-.help-menu button {
+.help-menu button,
+.layer-menu button {
   display: flex;
   align-items: center;
   gap: var(--sl-space-9);
@@ -415,6 +418,8 @@ body {
 }
 .toolrail {
   z-index: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -447,18 +452,15 @@ body {
   background-color: var(--sl-canvas-bg);
 }
 .drawing-area.grid-visible {
-  background-image:
-    radial-gradient(var(--sl-grid-minor) 1.5px, transparent 1.5px),
-    radial-gradient(var(--sl-grid-major) 2px, transparent 2px);
-  background-size:
-    var(--grid-step) var(--grid-step),
-    calc(var(--grid-step) * 5) calc(var(--grid-step) * 5);
+  /* One dot per grid spacing, all alike. */
+  background-image: radial-gradient(
+    var(--sl-grid-minor) 1.5px,
+    transparent 1.5px
+  );
+  background-size: var(--grid-step) var(--grid-step);
   /* radial-gradient centers dots in the tile; shift half a tile so dots sit on snap points */
-  background-position:
-    calc(var(--grid-x) - var(--grid-step) / 2)
-      calc(var(--grid-y) - var(--grid-step) / 2),
-    calc(var(--grid-x) - var(--grid-step) * 2.5)
-      calc(var(--grid-y) - var(--grid-step) * 2.5);
+  background-position: calc(var(--grid-x) - var(--grid-step) / 2)
+    calc(var(--grid-y) - var(--grid-step) / 2);
 }
 .canvas-stack {
   position: absolute;
@@ -813,19 +815,12 @@ canvas {
   color: var(--sl-text-primary);
   font-weight: 600;
 }
-.canvas-message {
-  position: absolute;
-  z-index: 3;
-  left: 18px;
-  bottom: 14px;
-  max-width: calc(100% - 36px);
-  padding: var(--sl-space-5) var(--sl-space-9);
-  border: 1px solid var(--sl-border);
-  border-radius: 7px;
-  background: var(--sl-overlay-bg);
-  color: var(--sl-text-muted);
+.help-line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--sl-font-xs);
-  pointer-events: none;
 }
 .context-hud {
   position: absolute;
@@ -873,11 +868,28 @@ canvas {
   border-color: var(--sl-accent);
   box-shadow: 0 0 0 2px var(--sl-accent);
 }
-.hud-shortcut {
-  padding: 0 var(--sl-space-2) var(--sl-space-7);
-  color: var(--sl-text-muted);
-  font-size: 9px;
-  white-space: nowrap;
+.hud-field input[aria-invalid='true'] {
+  border-color: var(--sl-danger, #e5484d);
+  color: var(--sl-danger, #e5484d);
+}
+.status-inputs:not(:focus-within) .hud-field.primary > span,
+.status-inputs .hud-field:focus-within > span {
+  color: var(--sl-accent);
+}
+.status-inputs:not(:focus-within) .hud-keys {
+  visibility: hidden;
+}
+.hud-keys {
+  display: inline-flex;
+  gap: var(--sl-space-4);
+}
+.hud-keys kbd {
+  padding: 0 var(--sl-space-4);
+  border: 1px solid var(--sl-border-strong);
+  border-radius: 3px;
+  color: var(--sl-text-primary);
+  font: inherit;
+  font-size: var(--sl-font-xs);
 }
 .control-divider {
   width: 1px;
@@ -897,14 +909,17 @@ canvas {
   color: var(--sl-text-muted);
   font-size: var(--sl-font-sm);
 }
-.status-left,
+.status-prompt {
+  flex: 1 1 0;
+  min-width: 0;
+}
 .status-right {
   display: flex;
   align-items: center;
 }
 .status-inputs {
   display: flex;
-  flex: 1 1 auto;
+  flex: none;
   align-items: center;
   justify-content: center;
   gap: var(--sl-space-8);
@@ -918,25 +933,22 @@ canvas {
 .status-inputs .hud-field input {
   width: 72px;
 }
-.status-inputs .hud-shortcut {
-  padding: 0;
-}
-.status-left {
-  gap: var(--sl-space-15);
-}
 .status-right {
   gap: var(--sl-space-7);
+}
+.snap-label {
+  min-width: 9ch;
+  color: var(--sl-accent);
+  font-size: var(--sl-font-xs);
+  text-align: right;
+  white-space: nowrap;
 }
 .coordinate {
   font-variant-numeric: tabular-nums;
 }
 .units {
-  padding-left: var(--sl-space-12);
-  border-left: 1px solid var(--sl-border);
   color: var(--sl-text-primary);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+  font-size: var(--sl-font-sm);
 }
 .status-message {
   color: #f0ad4e;
@@ -944,17 +956,6 @@ canvas {
 }
 /* .workspace prefix: beats the zero-specificity :where() input defaults
    further down the stylesheet. */
-.status-layer-label {
-  flex: none;
-  color: var(--sl-text-muted);
-  font-size: var(--sl-font-xs);
-}
-/* Narrow windows: the select keeps its aria-label and title. */
-@media (max-width: 1100px) {
-  .status-layer-label {
-    display: none;
-  }
-}
 .color-select {
   position: relative;
   display: inline-flex;
@@ -1030,51 +1031,31 @@ canvas {
 .color-custom.active {
   background: var(--sl-surface-hover);
 }
-.status-layer-swatch {
+.layer-swatch {
   width: 11px;
   height: 11px;
   flex: none;
   border: 1px solid var(--sl-text-muted);
   border-radius: 50%;
 }
-.status-layer {
-  display: flex;
-  align-items: center;
-  gap: var(--sl-space-7);
-  height: var(--sl-button-height);
-  padding-left: var(--sl-space-8);
-  border: 1px solid var(--sl-border-strong);
-  border-radius: 6px;
-  background: var(--sl-surface);
+.layer-picker-name {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.status-layer:hover {
-  background: var(--sl-surface-hover);
+.layer-menu {
+  left: auto;
+  right: 0;
 }
-.workspace .status-layer-select {
-  min-width: 90px;
-  max-width: 160px;
-  height: 100%;
-  padding: var(--sl-space-4) var(--sl-space-8) var(--sl-space-4) 0;
-  border: 0;
-  background: transparent;
-  color: var(--sl-text-primary);
-  font-size: var(--sl-font-xs);
+.layer-menu button[aria-checked='true'] {
+  color: var(--sl-accent);
 }
-/* The popup list ignores the transparent select background; give options their own colors. */
-.workspace .status-layer-select option {
-  background: var(--sl-bg-elevated);
-  color: var(--sl-text-primary);
-}
-.status-toggle {
-  min-width: var(--sl-button-height);
-  min-height: var(--sl-button-height);
-  padding: 0;
-}
-.status-toggle svg {
-  width: 18px;
-  height: 18px;
+.view-toggles .control-divider {
+  margin: 0 var(--sl-space-3);
 }
 .zoom-readout {
+  min-width: 5ch;
   color: var(--sl-text-primary);
   font-variant-numeric: tabular-nums;
 }
@@ -1118,6 +1099,7 @@ canvas {
 .workspace .layer-panel,
 .workspace .file-menu,
 .workspace .help-menu,
+.workspace .layer-menu,
 .workspace .canvas-context-menu {
   border: 1px solid var(--sl-border-strong);
   border-radius: 10px;
@@ -1140,6 +1122,7 @@ canvas {
 }
 .workspace .file-menu button,
 .workspace .help-menu button,
+.workspace .layer-menu button,
 .workspace .canvas-context-menu button {
   border-color: transparent;
   border-radius: 4px;
@@ -1182,7 +1165,14 @@ html.kb-focus .workspace select:focus {
 .workspace button[aria-pressed='true'] svg {
   color: var(--sl-accent);
 }
-.layers-toggle {
+.workspace .view-toggles button.grid-too-fine,
+.workspace .view-toggles button.grid-too-fine svg {
+  color: var(--sl-text-muted);
+}
+.view-toggles {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-space-7);
   margin-left: auto;
 }
 .workspace .layer-panel.layer-sidebar {
@@ -1209,6 +1199,28 @@ html.kb-focus .workspace select:focus {
   background: var(--sl-bg-secondary);
   box-shadow: none;
 }
+@media (max-width: 900px) {
+  .layer-picker-name {
+    display: none;
+  }
+}
+/* Zoom steps stay reachable through the wheel, Ctrl+0 and Zoom All. */
+@media (max-width: 760px) {
+  .workspace .view-toggles button.zoom-step,
+  .brand strong,
+  .menu-trigger > span:not(.menu-chevron) {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .view-toggles {
+    gap: var(--sl-space-3);
+  }
+  .view-toggles .control-divider,
+  .workspace .view-toggles button.zoom-fit {
+    display: none;
+  }
+}
 @media (max-width: 680px) {
   .drawing-name {
     display: none;
@@ -1231,4 +1243,10 @@ html.kb-focus .workspace select:focus {
   .status-left {
     gap: var(--sl-space-8);
   }
+}
+.hud-shortcut {
+  padding: 0 var(--sl-space-2) var(--sl-space-7);
+  color: var(--sl-text-muted);
+  font-size: 9px;
+  white-space: nowrap;
 }

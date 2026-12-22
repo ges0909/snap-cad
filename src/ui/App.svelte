@@ -154,7 +154,6 @@
   import ToolRail from './ToolRail.svelte';
   import ContextMenu from './ContextMenu.svelte';
   import IntroCard from './IntroCard.svelte';
-  import HelpLine from './HelpLine.svelte';
   import HatchDialog from './HatchDialog.svelte';
   import ShortcutsDialog from './ShortcutsDialog.svelte';
   import EditObjectsDialog, {
@@ -184,6 +183,16 @@
   let selectedEntityIds = $state<string[]>([]);
   let zoomPercent = $state('100%');
   let cursorPosition = $state({ x: 0, y: 0 });
+  let snapType = $state<SnapType | null>(null);
+  // Offset of the cursor from the running operation's start point, if any.
+  let cursorDelta = $derived.by(() => {
+    void operationActive;
+    if (isDimensionTool(activeTool)) return null;
+    const base = transformBasePoint ?? toolMachine.activeAnchor;
+    return base
+      ? { x: cursorPosition.x - base.x, y: cursorPosition.y - base.y }
+      : null;
+  });
   let activeTool = $state<ActiveTool>('select');
   let operationActive = $state(false);
   let hoverContext = $state<HoverContext>('empty');
@@ -281,6 +290,7 @@
   }
   let fileMenuOpen = $state(false);
   let helpMenuOpen = $state(false);
+  let layerMenuOpen = $state(false);
   let keyboardOpen = $state(false);
   let editOpen = $state(false);
   let operationOpen = $state(false);
@@ -1954,6 +1964,13 @@
     hudValues = {};
   }
 
+  // Fields whose typed value Enter could not evaluate; typing again clears the mark.
+  let rejectedHudFields = $state<string[]>([]);
+  function rejectHudField(field: string) {
+    rejectedHudFields = [...rejectedHudFields, field];
+    setStatusMessage(tr('statusMessage.invalidInput'));
+  }
+
   // Enter in select: apply typed sizes to the selected entity (one undo step).
   function commitEntityParameters() {
     const entity = parameterEntity();
@@ -1964,7 +1981,7 @@
       if (draft === undefined || draft.trim() === '') continue;
       const value = evaluateExpression(draft, drawing.units);
       if (value === null || !Number.isFinite(value)) {
-        setStatusMessage(tr('statusMessage.invalidInput'));
+        rejectHudField(field);
         return;
       }
       values[field as EntityParameterField] = value;
@@ -2007,7 +2024,7 @@
       else if (!skipLiveValue) value = liveStatusValue(field);
       if (value === undefined) continue;
       if (value === null || !Number.isFinite(value)) {
-        setStatusMessage(tr('statusMessage.invalidInput'));
+        rejectHudField(field);
         return;
       }
       if (
@@ -2364,7 +2381,6 @@
         '--sl-shadow': tokens.shadow,
         '--sl-canvas-bg': tokens.canvasBackground,
         '--sl-grid-minor': tokens.gridMinor,
-        '--sl-grid-major': tokens.gridMajor,
       };
       for (const [name, value] of Object.entries(variables))
         root.style.setProperty(name, value);
@@ -2496,6 +2512,7 @@
     'menu.hatch': openHatchDialog,
     'layers.title': () => (layersOpen = !layersOpen),
     'menu.fit': fitDrawing,
+    'canvas.zoomReset': () => zoomBy(1 / scene.camera.scale),
     'shortcuts.construction': createConstructionAtCursor,
   };
 
@@ -2571,6 +2588,7 @@
       lastX = 0;
       lastY = 0;
       currentSnap = null;
+      snapType = null;
       hudFieldIndex = 0;
     };
     /** Ends the current press: clears the gesture state, keeps double-click and snap state. */
@@ -2682,6 +2700,7 @@
           )
         : null;
       cursorPosition = currentSnap?.point ?? world;
+      snapType = currentSnap?.type ?? null;
       toolMachine.updateCursor(currentSnap?.point ?? world);
       const preview = transformBasePoint
         ? transformPreview(cursorPosition)
@@ -3698,13 +3717,39 @@
         }
         return;
       }
+      const statusInput =
+        event.target instanceof HTMLInputElement &&
+        !!event.target.closest('.status-inputs');
+      // Esc in a status-bar field drops the typed value and leaves the field;
+      // the next Esc cancels the operation.
+      if (statusInput && event.key === 'Escape') {
+        event.preventDefault();
+        const field = statusFields[hudFieldIndex];
+        if (field !== undefined) {
+          delete hudValues[field];
+          rejectedHudFields = rejectedHudFields.filter(
+            (name) => name !== field,
+          );
+        }
+        (event.target as HTMLInputElement).blur();
+        hudFieldIndex = 0;
+        refreshAssistant();
+        return;
+      }
       // Not while typing in HUD/dialog inputs: Escape must not cancel the
       // running operation or clear the selection from a text field.
       if (!textEntry && event.key === 'Escape') {
         event.preventDefault();
-        if (fileMenuOpen || helpMenuOpen || layersOpen || contextMenu) {
+        if (
+          fileMenuOpen ||
+          helpMenuOpen ||
+          layerMenuOpen ||
+          layersOpen ||
+          contextMenu
+        ) {
           fileMenuOpen = false;
           helpMenuOpen = false;
+          layerMenuOpen = false;
           layersOpen = false;
           contextMenu = null;
           return;
@@ -3815,6 +3860,11 @@
       ) {
         event.preventDefault();
         commitHud(event.ctrlKey || event.altKey);
+        // Leave the field so the next digit starts fresh in the primary field.
+        if (statusInput && rejectedHudFields.length === 0) {
+          (event.target as HTMLInputElement).blur();
+          hudFieldIndex = 0;
+        }
       } else if (
         (operationActive ||
           isDrawingTool(activeTool) ||
@@ -3833,8 +3883,9 @@
         if (primary) {
           hudFieldIndex = 0;
           hudValues[statusFields[0]!] = event.key;
-          primary.value = event.key;
+          // Focus first (it selects the old value), then replace it.
           primary.focus();
+          primary.value = event.key;
         }
       }
     };
@@ -3873,6 +3924,14 @@
       const target = event.target instanceof Element ? event.target : null;
       if (!target?.closest('.file-menu-wrap')) fileMenuOpen = false;
       if (!target?.closest('.help-menu-wrap')) helpMenuOpen = false;
+      if (!target?.closest('.layer-menu-wrap')) layerMenuOpen = false;
+      // The panel's own toggles handle themselves; closing here would reopen it.
+      if (
+        !target?.closest(
+          '#layer-sidebar, .layer-sidebar-handle, .layers-toggle, .layer-menu-wrap',
+        )
+      )
+        layersOpen = false;
     };
     const warnUnsavedChanges = (event: BeforeUnloadEvent) => {
       if (isDirty) event.preventDefault();
@@ -3916,6 +3975,27 @@
     toggleHelp: () => {
       helpMenuOpen = !helpMenuOpen;
     },
+    toggleGrid: () => {
+      gridEnabled = !gridEnabled;
+    },
+    toggleLayerMenu: () => {
+      layerMenuOpen = !layerMenuOpen;
+    },
+    selectLayer: (id: string) => {
+      setActiveLayer(id);
+      layerMenuOpen = false;
+    },
+    zoomReset: () => zoomBy(1 / scene.camera.scale),
+    toggleOrigin: () => {
+      showOrigin = !showOrigin;
+    },
+    toggleSnap: () => {
+      snapEnabled = !snapEnabled;
+      if (!snapEnabled) overlay.clear();
+    },
+    zoomIn: () => zoomBy(1.2),
+    zoomOut: () => zoomBy(1 / 1.2),
+    fit: fitDrawing,
     newDrawing: () => newDrawing(),
     openDrawing: () => {
       void openDrawing();
@@ -3965,29 +4045,21 @@
   const statusActions = {
     fieldInput: (field: string, value: string) => {
       hudValues[field] = value;
+      rejectedHudFields = rejectedHudFields.filter((name) => name !== field);
       refreshAssistant();
     },
     fieldFocus: (index: number) => {
       hudFieldIndex = index;
     },
-    activeLayerChange: (id: string) => setActiveLayer(id),
-    toggleGrid: () => {
-      gridEnabled = !gridEnabled;
-    },
-    toggleSnap: () => {
-      snapEnabled = !snapEnabled;
-      if (!snapEnabled) overlay.clear();
-    },
-    toggleOrigin: () => {
-      showOrigin = !showOrigin;
-    },
-    zoomOut: () => zoomBy(1 / 1.2),
-    zoomIn: () => zoomBy(1.2),
-    zoomReset: () => zoomBy(1 / scene.camera.scale),
-    fit: fitDrawing,
   };
   let statusInputItems = $derived(
-    statusFields.map((field) => ({ field, value: statusFieldValue(field) })),
+    statusFields.map((field) => ({
+      field,
+      value: statusFieldValue(field),
+      // Only after a failed Enter, so half-typed input like "-" or "8*" stays neutral.
+      invalid:
+        hudValues[field] !== undefined && rejectedHudFields.includes(field),
+    })),
   );
 
   const contextMenuActions = {
@@ -4107,6 +4179,16 @@
     language={locale}
     {fileMenuOpen}
     {helpMenuOpen}
+    {gridEnabled}
+    gridTooFine={gridStepPx < 5}
+    {gridSpacing}
+    units={drawing.units}
+    {showOrigin}
+    {snapEnabled}
+    {layerMenuOpen}
+    {zoomPercent}
+    layers={drawing.layers}
+    activeLayerId={drawing.activeLayerId}
     {layersOpen}
     {currentName}
     {isDirty}
@@ -4137,21 +4219,6 @@
     </div>
     {#if !introSeen}
       <IntroCard language={locale} onClose={() => (introSeen = true)} />
-    {/if}
-    {#if activeTool === 'select'}
-      <HelpLine
-        items={hintItems}
-        held={{ shift: heldShift, ctrl: heldCtrl, alt: heldAlt }}
-        language={locale}
-      />
-    {:else if helpStep()}
-      <HelpLine
-        items={stepHint(helpStep()!, {
-          hasLastEntity: lastCreatedEntity !== null,
-        })}
-        held={{ shift: heldShift, ctrl: heldCtrl, alt: heldAlt }}
-        language={locale}
-      />
     {/if}
     {#if contextMenu}
       <ContextMenu
@@ -4204,17 +4271,20 @@
   />
   <StatusBar
     {cursorPosition}
+    {cursorDelta}
+    {snapType}
     precision={drawing.precision}
     units={drawing.units}
     {statusMessage}
+    helpItems={activeTool === 'select'
+      ? hintItems
+      : helpStep()
+        ? stepHint(helpStep()!, { hasLastEntity: lastCreatedEntity !== null })
+        : []}
+    held={{ shift: heldShift, ctrl: heldCtrl, alt: heldAlt }}
     items={statusInputItems}
     {activeTool}
-    layers={drawing.layers}
-    activeLayerId={drawing.activeLayerId}
-    {gridEnabled}
     {snapEnabled}
-    {showOrigin}
-    {zoomPercent}
     language={locale}
     actions={statusActions}
   />

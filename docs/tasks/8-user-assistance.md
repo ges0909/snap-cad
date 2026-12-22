@@ -101,7 +101,7 @@ Die Mehrfachbedeutung von `Shift` ist das Hauptrisiko für Laien. Mögliche Aufl
 
 ## 7. Offene Entscheidungen
 
-1. **Ort der Meldungszeile:** Heute unten links in der Zeichenfläche (`canvas-message`). Das Handbuch zeigt sie oben quer über der Zeichenfläche. Vorschlag: Statusleiste links neben den Koordinaten oder darüber, ein einziger fester Ort.
+1. **Ort der Meldungszeile:** Entschieden: linker Teil der Statusleiste (siehe `11-statusbar-konzept.md`). Frühere Frage: Heute unten links in der Zeichenfläche (`canvas-message`). Das Handbuch zeigt sie oben quer über der Zeichenfläche. Vorschlag: Statusleiste links neben den Koordinaten oder darüber, ein einziger fester Ort.
 2. **`Shift`-Regel** (Abschnitt 5): beibehalten und sichtbar machen, oder zusätzlichen Verschiebe-Griff einführen.
 3. **Tastennamen im Deutschen:** `Strg` statt `Ctrl` in den Texten? Heute steht überall `Ctrl`.
 4. **Einstiegshinweise** (Schritt 7): gewünscht oder nicht.

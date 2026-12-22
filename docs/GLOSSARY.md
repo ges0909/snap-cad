@@ -38,19 +38,21 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 
 ## Hilfe beim Zeichnen
 
-| Deutsch                | Englisch                     | Schlüssel                    | Bedeutung                                                                                                                           |
-| ---------------------- | ---------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Fang                   | Snap                         | `status.snap`                | Der Zeiger rastet an markanten Punkten ein (Endpunkt, Mitte, Schnittpunkt …). Schalter in der Statusleiste.                         |
-| Fangtypen              | Snap types                   | `drawingSettings.snapFilter` | Welche Arten von Punkten der Fang berücksichtigt.                                                                                   |
-| Ausrichtung            | align                        | `snap.align`                 | Fang auf einer gedachten Linie durch einen Punkt, den man kurz überfahren hat.                                                      |
-| Lot                    | perpendicular                | `snap.perpendicular`         | Fang am Fußpunkt der Senkrechten auf ein Objekt.                                                                                    |
-| Prozentpunkt           | percent point                | `snap.percent`               | Fang an einem Punkt bei einem einstellbaren Anteil der Länge (Standard 50 %).                                                       |
-| Raster                 | Grid                         | `status.grid`                | Punktmuster in festem Abstand; der Zeiger kann darauf einrasten, solange es sichtbar ist.                                           |
-| Rasterabstand          | Grid spacing                 | `assistant.gridSpacing`      | Abstand der Rasterpunkte in Zeichnungseinheiten.                                                                                    |
-| Ursprung               | Origin                       | `status.origin`              | Punkt (0, 0) der Zeichnung, markiert durch das rote und grüne Achsenkreuz.                                                          |
-| Hilfslinie             | —                            | —                            | Gestrichelte Linie, die beim Zeichnen kurz erscheint und das Ausrichten an anderen Punkten erlaubt. Sie gehört nicht zur Zeichnung. |
-| Permanente Hilfslinien | Permanent construction lines | `shortcuts.construction`     | Dauerhafte Linien (`Ctrl+K`) auf einem eigenen, gesperrten Layer, an denen man fangen kann.                                         |
-| Meldungszeile          | —                            | —                            | Zeile unten links in der Zeichenfläche. Sagt, was gerade möglich ist und was Zusatztasten bewirken.                                 |
+| Deutsch                | Englisch                     | Schlüssel                    | Bedeutung                                                                                                                                                    |
+| ---------------------- | ---------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Fang                   | Snap                         | `status.snap`                | Der Zeiger rastet an markanten Punkten ein (Endpunkt, Mitte, Schnittpunkt …). Schalter in der Kopfzeile. Die Statusleiste zeigt, welcher Fang gerade greift. |
+| Fangtypen              | Snap types                   | `drawingSettings.snapFilter` | Welche Arten von Punkten der Fang berücksichtigt.                                                                                                            |
+| Ausrichtung            | align                        | `snap.align`                 | Fang auf einer gedachten Linie durch einen Punkt, den man kurz überfahren hat.                                                                               |
+| Lot                    | perpendicular                | `snap.perpendicular`         | Fang am Fußpunkt der Senkrechten auf ein Objekt.                                                                                                             |
+| Prozentpunkt           | percent point                | `snap.percent`               | Fang an einem Punkt bei einem einstellbaren Anteil der Länge (Standard 50 %).                                                                                |
+| Raster                 | Grid                         | `status.grid`                | Punktmuster in festem Abstand; der Zeiger kann darauf einrasten, solange es sichtbar ist.                                                                    |
+| Rasterabstand          | Grid spacing                 | `assistant.gridSpacing`      | Abstand der Rasterpunkte in Zeichnungseinheiten.                                                                                                             |
+| Ursprung               | Origin                       | `status.origin`              | Punkt (0, 0) der Zeichnung, markiert durch das rote und grüne Achsenkreuz.                                                                                   |
+| Hilfslinie             | —                            | —                            | Gestrichelte Linie, die beim Zeichnen kurz erscheint und das Ausrichten an anderen Punkten erlaubt. Sie gehört nicht zur Zeichnung.                          |
+| Permanente Hilfslinien | Permanent construction lines | `shortcuts.construction`     | Dauerhafte Linien (`Ctrl+K`) auf einem eigenen, gesperrten Layer, an denen man fangen kann.                                                                  |
+| Meldungszeile          | —                            | —                            | Linker Teil der Statusleiste. Sagt, was gerade möglich ist und was Zusatztasten bewirken.                                                                    |
+| Statusleiste           | —                            | —                            | Leiste am unteren Rand. Zeigt nur Zustand: Meldungszeile, Eingabefelder, Fangtext, Zeigerposition (oder Abstand zum Startpunkt).                             |
+| Kopfzeile              | —                            | —                            | Leiste am oberen Rand mit Menüs und den Bedienelementen für Ansicht (Raster, Ursprung, Fang), Zoom und Layer.                                                |
 
 ## Bemaßung
 

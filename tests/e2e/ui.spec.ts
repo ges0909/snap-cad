@@ -1,21 +1,41 @@
 import { expect, test } from '@playwright/test';
 import { drawAndSelectRectangle, openApp } from './helpers';
 
-test.describe('status bar', () => {
+test.describe('toolbar and status bar', () => {
   test('toggles origin marker and resets the zoom', async ({ page }) => {
     await openApp(page);
-    const bar = page.locator('.statusbar');
-    const origin = bar.getByRole('button', { name: 'Origin', exact: true });
+    const origin = page.getByRole('button', { name: 'Origin', exact: true });
     await expect(origin).toHaveAttribute('aria-pressed', 'true');
     await origin.click();
     await expect(origin).toHaveAttribute('aria-pressed', 'false');
 
-    const reset = bar.getByRole('button', { name: 'Reset zoom to 100%' });
+    const reset = page.getByRole('button', { name: 'Reset zoom to 100%' });
     await expect(reset).toHaveText('100%');
-    await bar.getByRole('button', { name: 'Zoom in' }).click();
+    await page.locator('canvas.scene').hover();
+    await page.mouse.wheel(0, -300);
     await expect(reset).not.toHaveText('100%');
     await reset.click();
     await expect(reset).toHaveText('100%');
+  });
+
+  test('marks the grid button when the grid is too fine to draw', async ({
+    page,
+  }) => {
+    await openApp(page);
+    const grid = page.getByRole('button', { name: 'Grid', exact: true });
+    await expect(grid).toHaveAttribute('title', 'Grid: 10 mm');
+    await page.locator('canvas.scene').hover();
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 300);
+    await expect(page.locator('.drawing-area')).not.toHaveClass(/grid-visible/);
+    await expect(grid).toHaveAttribute('title', /too fine at this zoom/);
+    await expect(grid).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('keeps the status bar inside a short window', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openApp(page);
+    const bar = await page.locator('.statusbar').boundingBox();
+    expect(bar!.y + bar!.height).toBeLessThanOrEqual(600);
   });
 
   test('keeps every control inside the bar at 1024 px', async ({ page }) => {
@@ -122,6 +142,79 @@ test.describe('dimensions', () => {
     await page.keyboard.press('Delete');
     await page.mouse.move(center.x, rect.bl.y + 40);
     await expect(page.locator('.help-line')).toContainText('selection box');
+  });
+});
+
+test('dragging the layer panel handle resizes it and keeps it open', async ({
+  page,
+}) => {
+  await openApp(page);
+  const handle = page.getByRole('button', { name: 'Toggle layer sidebar' });
+  const panel = page.getByRole('complementary', { name: 'Layers' });
+  if (!(await panel.isVisible())) await handle.click();
+  const before = (await panel.boundingBox())!;
+  const grip = (await handle.boundingBox())!;
+  const x = grip.x + grip.width / 2;
+  const y = grip.y + grip.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 60, y, { steps: 5 });
+  await page.mouse.up();
+  await expect(panel).toBeVisible();
+  expect((await panel.boundingBox())!.width).toBeGreaterThan(before.width + 20);
+});
+
+test.describe('status bar input', () => {
+  test('Tab and typing replace the shown value', async ({ page }) => {
+    const center = await openApp(page);
+    await page.keyboard.press('l');
+    await page.mouse.click(center.x, center.y);
+    await page.mouse.move(center.x + 120, center.y - 30);
+    const bar = page.locator('.statusbar');
+    await page.keyboard.type('50');
+    await expect(bar.getByLabel('Length', { exact: true })).toHaveValue('50');
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('30');
+    await expect(bar.getByLabel('Angle', { exact: true })).toHaveValue('30');
+  });
+
+  test('Enter leaves the field, the next digit goes to the first field', async ({
+    page,
+  }) => {
+    const center = await openApp(page);
+    await page.keyboard.press('l');
+    await page.mouse.move(center.x, center.y);
+    await page.keyboard.type('5');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    const bar = page.locator('.statusbar');
+    const length = bar.getByLabel('Length', { exact: true });
+    await expect(length).toBeVisible();
+    await expect(page.locator('.status-inputs input:focus')).toHaveCount(0);
+    await page.keyboard.type('7');
+    await expect(length).toHaveValue('7');
+    await expect(length).toBeFocused();
+  });
+
+  test('Esc in a field drops the typed value, the next Esc cancels', async ({
+    page,
+  }) => {
+    const center = await openApp(page);
+    await page.keyboard.press('l');
+    await page.mouse.click(center.x, center.y);
+    await page.mouse.move(center.x + 100, center.y);
+    const length = page
+      .locator('.statusbar')
+      .getByLabel('Length', { exact: true });
+    await page.keyboard.type('7');
+    await page.keyboard.press('Escape');
+    await expect(length).not.toBeFocused();
+    await expect(length).not.toHaveValue('7');
+    await page.keyboard.press('Escape');
+    // The operation is cancelled, the line tool waits for a start point again.
+    await expect(
+      page.locator('.statusbar').getByLabel('X', { exact: true }),
+    ).toBeVisible();
   });
 });
 
