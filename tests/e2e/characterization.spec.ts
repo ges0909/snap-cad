@@ -378,3 +378,116 @@ test('Ctrl shortcuts run their commands', async ({ page }) => {
   await page.keyboard.press('Control+n');
   expect((await savedDrawing(page)).entities).toEqual([]);
 });
+
+test.describe('clicks that finish a tool step', () => {
+  async function drawLine(page: Page, from: Point, to: Point) {
+    await page.keyboard.press('l');
+    await page.mouse.click(from.x, from.y);
+    await page.mouse.click(to.x, to.y);
+    await page.keyboard.press('Escape');
+  }
+  async function dimensionTool(page: Page, presses: number) {
+    await page.keyboard.press('v');
+    for (let index = 0; index < presses; index++)
+      await page.keyboard.press('d');
+  }
+
+  test('trim removes the clicked part of a line', async ({ page }) => {
+    const origin = await openApp(page);
+    await drawLine(
+      page,
+      { x: origin.x - 200, y: origin.y },
+      { x: origin.x + 200, y: origin.y },
+    );
+    await drawLine(
+      page,
+      { x: origin.x, y: origin.y - 100 },
+      { x: origin.x, y: origin.y + 100 },
+    );
+    await page.keyboard.press('t');
+    await page.mouse.click(origin.x - 100, origin.y);
+
+    const drawing = await savedDrawing(page);
+    const horizontal = drawing.entities.filter(
+      (entity) => entity.type === 'line' && entity.start.y === entity.end.y,
+    );
+    expect(horizontal).toHaveLength(1);
+    const [line] = horizontal;
+    if (line?.type !== 'line') throw new Error('expected a line');
+    expect(Math.min(line.start.x, line.end.x)).toBeCloseTo(0);
+    expect(Math.max(line.start.x, line.end.x)).toBeCloseTo(200);
+  });
+
+  test('the radial tool dimensions a picked circle', async ({ page }) => {
+    const origin = await openApp(page);
+    await drawCircle(page, origin, 50);
+    await dimensionTool(page, 4);
+    await page.mouse.click(origin.x + 50, origin.y);
+    await page.mouse.click(origin.x + 100, origin.y - 60);
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.dimensions).toMatchObject([
+      { type: 'dimension_radial', targetEntityId: drawing.entities[0]!.id },
+    ]);
+  });
+
+  test('the angular tool dimensions two picked lines', async ({ page }) => {
+    const origin = await openApp(page);
+    await drawLine(page, origin, { x: origin.x + 150, y: origin.y });
+    await drawLine(page, origin, { x: origin.x, y: origin.y - 150 });
+    await dimensionTool(page, 5);
+    await page.mouse.click(origin.x + 100, origin.y);
+    await page.mouse.click(origin.x, origin.y - 100);
+    await page.mouse.click(origin.x + 50, origin.y - 50);
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.dimensions).toMatchObject([
+      {
+        type: 'dimension_angular',
+        line1EntityId: drawing.entities[0]!.id,
+        line2EntityId: drawing.entities[1]!.id,
+      },
+    ]);
+  });
+
+  test('the guided tool offers goals and places the chosen dimension', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawCircle(page, origin, 50);
+    await dimensionTool(page, 1);
+    await page.mouse.click(origin.x + 50, origin.y);
+    await page.getByRole('menuitem', { name: 'Dimension diameter' }).click();
+    await page.mouse.click(origin.x + 100, origin.y - 60);
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.dimensions).toMatchObject([
+      { type: 'dimension_radial', mode: 'diameter' },
+    ]);
+  });
+
+  test('a marquee selects geometry and dimensions inside it', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    const rect = await drawAndSelectRectangle(page, origin);
+    await page.keyboard.press('Escape');
+    await dimensionTool(page, 2);
+    await page.mouse.click(rect.bl.x, rect.bl.y);
+    await page.mouse.click(rect.br.x, rect.br.y);
+    await page.mouse.click(origin.x, rect.bl.y + 40);
+    await page.keyboard.press('v');
+
+    // Drag from top left to bottom right around everything, then delete.
+    await page.mouse.move(rect.tl.x - 30, rect.tl.y - 30);
+    await page.mouse.down();
+    await page.mouse.move(origin.x, origin.y, { steps: 4 });
+    await page.mouse.move(rect.br.x + 30, rect.br.y + 80, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.press('Delete');
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities).toEqual([]);
+    expect(drawing.dimensions).toEqual([]);
+  });
+});
