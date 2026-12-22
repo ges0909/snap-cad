@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { SnapType } from '../assistant/SnapTypes';
-import type { GeometryEntityData } from '../storage/DocumentSchema';
-import { makeDimensionAnchor, resolveAnchor } from './DimensionGeometry';
-import { translateEntity } from './geometry';
+import type { SnapType } from '../../assistant/SnapTypes';
+import type { GeometryEntityData } from '../../storage/DocumentSchema';
+import { makeDimensionAnchor, resolveAnchor } from '.';
+import { translateEntity } from '../geometry';
 
 // Characterization tests for associativity: an anchor made from a snapped point
 // resolves to that point, and follows the object when it moves.

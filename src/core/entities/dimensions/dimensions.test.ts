@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { SnapResult } from '../assistant/SnapTypes';
+import type { SnapResult } from '../../assistant/SnapTypes';
 import type {
   GeometryEntityData,
   SnapCadDocument,
-} from '../storage/DocumentSchema';
+} from '../../storage/DocumentSchema';
 import {
   alignedOffsetDistance,
   buildActiveDimension,
@@ -15,7 +15,7 @@ import {
   resolveAnchor,
   resolveDimension,
   selectableDimensionIds,
-} from './DimensionGeometry';
+} from '.';
 
 const document: SnapCadDocument = {
   format: 'snapcad',

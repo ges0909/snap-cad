@@ -36,7 +36,7 @@ snapcad/
 └── src/
     ├── core/                   # 100% pure TypeScript (ZERO DOM, Canvas, Svelte, or host-specific imports)
     │   ├── math/               # Vector2, intersections, projections
-    │   ├── entities/           # Entities, geometry bounds/translate/clone, DimensionGeometry
+    │   ├── entities/           # Entities, geometry bounds/translate/clone, dimensions/ (resolve, hit, anchors, build)
     │   ├── layers/             # LayerManager
     │   ├── spatial/            # rbush R-Tree wrapper
     │   ├── assistant/          # SnapEngine, ConstructionLines, SnapTypes
@@ -105,7 +105,7 @@ snapcad/
 
 ## 6. Current Status & Open Gaps
 
-- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim` (incl. Relimit mode)/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview) plus `dimensionAuto`, a guided dimension tool whose context menu offers measurement goals per object type instead of requiring the drafter to pick a dimension type, `move`/`copy`/`rotate`/`mirror`/`scale` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, Linear/Polar Duplicate, Copy by Path, Offset, `DimensionGeometry`, dimension text override with tolerances, selection mask (type/layer/color), permanent construction lines, JSON + DXF storage (`BrowserStorage`), `en`/`de` i18n, undo/redo, grouping, and offline PWA asset caching.
+- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim` (incl. Relimit mode)/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview) plus `dimensionAuto`, a guided dimension tool whose context menu offers measurement goals per object type instead of requiring the drafter to pick a dimension type, `move`/`copy`/`rotate`/`mirror`/`scale` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, Linear/Polar Duplicate, Copy by Path, Offset, dimension geometry (`entities/dimensions/`), dimension text override with tolerances, selection mask (type/layer/color), permanent construction lines, JSON + DXF storage (`BrowserStorage`), `en`/`de` i18n, undo/redo, grouping, and offline PWA asset caching.
 - **Open / Backlog:**
   - Rectangle point-stretch.
   - Cross-app/system clipboard.

@@ -11,7 +11,7 @@ import {
   polylineSegmentAt,
   rectangleSidePlan,
 } from './dimensionAuto';
-import { buildActiveDimension } from './DimensionGeometry';
+import { buildActiveDimension } from './dimensions';
 import type {
   ArcEntityData,
   LayerData,

@@ -1,4 +1,4 @@
-import type { DimensionTerminator } from '../core/entities/DimensionGeometry';
+import type { DimensionTerminator } from '../core/entities/dimensions';
 
 /** Single global definition of dimension end marks: a short tick, 45° to the dimension line. */
 const DIMENSION_TERMINATOR = {

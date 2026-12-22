@@ -1,0 +1,162 @@
+// Builds the dimension a dimension tool would place.
+import type {
+  DimensionAnchorRef,
+  DimensionEntityData,
+  GeometryEntityData,
+  LayerData,
+  Point2D,
+} from '../../storage/DocumentSchema';
+import { normalize, rotate, subtract, type Vector2 } from '../../math/Vector2';
+import { dimensionLayerId } from '../../layers/LayerManager';
+import { asVector, lineIntersection } from './resolve';
+
+export function linearOrientationForPlacement(
+  first: Point2D,
+  second: Point2D,
+  place: Point2D,
+): 'horizontal' | 'vertical' {
+  const minX = Math.min(first.x, second.x),
+    maxX = Math.max(first.x, second.x);
+  const minY = Math.min(first.y, second.y),
+    maxY = Math.max(first.y, second.y);
+  const inX = place.x >= minX && place.x <= maxX;
+  const inY = place.y >= minY && place.y <= maxY;
+  if (inX && !inY) return 'horizontal';
+  if (inY && !inX) return 'vertical';
+  if (maxX === minX && maxY !== minY) return 'vertical';
+  if (maxY === minY && maxX !== minX) return 'horizontal';
+  const midX = (minX + maxX) / 2,
+    midY = (minY + maxY) / 2;
+  return Math.abs(place.y - midY) >= Math.abs(place.x - midX)
+    ? 'horizontal'
+    : 'vertical';
+}
+export function alignedOffsetDistance(
+  first: Point2D,
+  second: Point2D,
+  place: Point2D,
+): number {
+  const direction = normalize(subtract(asVector(second), asVector(first)));
+  const perpendicular = rotate(direction, Math.PI / 2);
+  const delta = subtract(asVector(place), asVector(first));
+  return delta.x * perpendicular.x + delta.y * perpendicular.y;
+}
+/**
+ * Builds a dimension entity for the currently active dimension tool.
+ * Pure function: no DOM, no UI dependencies.
+ */
+export function buildActiveDimension(input: {
+  activeTool: string;
+  dimensionPoints: Vector2[];
+  dimensionAnchors: DimensionAnchorRef[];
+  dimensionRadialTargetId?: string | null;
+  dimensionRadialMode?: 'radius' | 'diameter';
+  dimensionAngularLines?: string[];
+  layers: readonly LayerData[];
+  activeLayerId: string;
+  entities: readonly GeometryEntityData[];
+  place: Vector2;
+  id?: string;
+  distanceOverride?: number;
+}): DimensionEntityData | null {
+  const {
+    activeTool,
+    dimensionPoints,
+    dimensionAnchors,
+    dimensionRadialTargetId,
+    dimensionRadialMode = 'radius',
+    dimensionAngularLines = [],
+    layers,
+    activeLayerId,
+    entities,
+    place,
+    id = 'dim-preview',
+    distanceOverride,
+  } = input;
+  const layerId = dimensionLayerId(layers, activeLayerId);
+  if (
+    activeTool === 'dimensionLinear' &&
+    dimensionPoints.length === 2 &&
+    dimensionAnchors.length === 2
+  ) {
+    const first = dimensionPoints[0]!,
+      second = dimensionPoints[1]!;
+    const orientation = linearOrientationForPlacement(first, second, place);
+    return {
+      id,
+      type: 'dimension_linear',
+      layerId,
+      orientation,
+      anchor1: dimensionAnchors[0]!,
+      anchor2: dimensionAnchors[1]!,
+      offsetDistance:
+        distanceOverride ??
+        (orientation === 'horizontal' ? place.y - first.y : place.x - first.x),
+    };
+  }
+  if (
+    activeTool === 'dimensionAligned' &&
+    dimensionPoints.length === 2 &&
+    dimensionAnchors.length === 2
+  ) {
+    return {
+      id,
+      type: 'dimension_aligned',
+      layerId,
+      anchor1: dimensionAnchors[0]!,
+      anchor2: dimensionAnchors[1]!,
+      offsetDistance:
+        distanceOverride ??
+        alignedOffsetDistance(dimensionPoints[0]!, dimensionPoints[1]!, place),
+    };
+  }
+  if (activeTool === 'dimensionRadial' && dimensionRadialTargetId) {
+    const entity = entities.find(
+      (candidate) => candidate.id === dimensionRadialTargetId,
+    );
+    if (!entity || (entity.type !== 'circle' && entity.type !== 'arc'))
+      return null;
+    const dx = place.x - entity.center.x,
+      dy = place.y - entity.center.y;
+    return {
+      id,
+      type: 'dimension_radial',
+      layerId,
+      mode: dimensionRadialMode,
+      targetEntityId: entity.id,
+      leaderAngle: Math.atan2(dy, dx),
+      leaderLength:
+        distanceOverride ?? Math.max(0, Math.hypot(dx, dy) - entity.radius),
+    };
+  }
+  if (activeTool === 'dimensionAngular' && dimensionAngularLines.length === 2) {
+    const first = entities.find(
+      (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
+        entity.id === dimensionAngularLines[0] && entity.type === 'line',
+    );
+    const second = entities.find(
+      (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
+        entity.id === dimensionAngularLines[1] && entity.type === 'line',
+    );
+    if (!first || !second) return null;
+    const center = lineIntersection(
+      first.start,
+      first.end,
+      second.start,
+      second.end,
+    );
+    if (!center) return null;
+    return {
+      id,
+      type: 'dimension_angular',
+      layerId,
+      line1EntityId: first.id,
+      line2EntityId: second.id,
+      arcRadius: Math.max(
+        1,
+        distanceOverride ?? Math.hypot(place.x - center.x, place.y - center.y),
+      ),
+    };
+  }
+  return null;
+}

@@ -1,7 +1,4 @@
-import {
-  dimensionBounds,
-  resolveDimension,
-} from '../entities/DimensionGeometry';
+import { dimensionBounds, resolveDimension } from '../entities/dimensions';
 import {
   entityBounds,
   rectangleCorners,

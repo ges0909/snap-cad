@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { exportDxf, importDxf } from './dxf';
-import { resolveDimension } from '../entities/DimensionGeometry';
+import { resolveDimension } from '../entities/dimensions';
 import type { AlignedDimensionData, SnapCadDocument } from './DocumentSchema';
 
 function dimensionDxf(groups: Array<[number, string]>): string {

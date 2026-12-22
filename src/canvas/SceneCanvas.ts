@@ -9,7 +9,7 @@ import { arcContainsAngle, rectangleCorners } from '../core/entities/geometry';
 import { SpatialIndex } from '../core/spatial/SpatialIndex';
 import { entityBounds, marqueeMatches } from '../core/entities/geometry';
 import { distance, projectPointToSegment } from '../core/math/Vector2';
-import { resolveDimension } from '../core/entities/DimensionGeometry';
+import { resolveDimension } from '../core/entities/dimensions';
 import {
   getHatchPattern,
   hatchLoops,

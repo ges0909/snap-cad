@@ -13,7 +13,7 @@ import {
   lineIntersection,
   resolveAnchor,
   resolveDimension,
-} from '../entities/DimensionGeometry';
+} from '../entities/dimensions';
 import { validateDocument, anglesCoincide } from './serialization';
 
 const INSUNITS_BY_UNIT: Record<UnitSystem, string> = {

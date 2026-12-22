@@ -7,7 +7,7 @@ import {
 } from '../core/assistant/SnapTypes';
 import type { GeometryEntityData } from '../core/storage/DocumentSchema';
 import { rectangleCorners } from '../core/entities/geometry';
-import type { DimensionGeometry } from '../core/entities/DimensionGeometry';
+import type { DimensionGeometry } from '../core/entities/dimensions';
 import { t } from '../core/i18n';
 import {
   getBuiltInTheme,

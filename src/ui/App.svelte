@@ -61,7 +61,7 @@
     resolveDimension,
     buildActiveDimension,
     makeDimensionAnchor,
-  } from '../core/entities/DimensionGeometry';
+  } from '../core/entities/dimensions';
   import {
     planForDimensionOption,
     planForSecondLine,
