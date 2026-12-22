@@ -72,6 +72,8 @@ export interface SnapOptions {
   baseAngles?: readonly number[];
   /** Extra diagonal guide angles through the anchor; defaults to [pi/4, -pi/4]. */
   additionalAnchorAngles?: readonly number[];
+  /** Extra entities to snap to (e.g. proposal objects for agent commands only). */
+  extraEntities?: readonly GeometryEntityData[];
   lockedConstraint?: {
     type: 'tangent' | 'perpendicular';
     origin: Vector2;
@@ -173,11 +175,19 @@ export class SnapEngine {
     }
     const worldRadius = SNAP_RADIUS_PX / zoom;
     const queryRadius = SNAP_RELEASE_RADIUS_PX / zoom;
-    if (this.indexedEntities !== entities) {
+    const extraEntities = options.extraEntities;
+    const allEntities =
+      extraEntities && extraEntities.length > 0
+        ? [...entities, ...extraEntities]
+        : entities;
+    if (
+      this.indexedEntities !== allEntities ||
+      (extraEntities && extraEntities.length > 0)
+    ) {
       this.spatialIndex.load(
-        entities.map((value) => ({ ...entityBounds(value), value })),
+        allEntities.map((value) => ({ ...entityBounds(value), value })),
       );
-      this.indexedEntities = entities;
+      this.indexedEntities = allEntities;
     }
     const found = this.spatialIndex.search({
       minX: cursor.x - queryRadius,
