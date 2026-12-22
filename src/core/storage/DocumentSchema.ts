@@ -94,6 +94,7 @@ export interface DimensionAnchorRef {
   cornerIndex?: number; // 0..3 for rectangle corners
   vertexIndex?: number; // polyline vertex index
   segmentIndex?: number; // segment whose midpoint is referenced
+  quadrantIndex?: number; // 0..3 = 0°, 90°, 180°, 270° on a circle or arc
   fallbackPoint: Point2D; // used if referenced entity is deleted
 }
 

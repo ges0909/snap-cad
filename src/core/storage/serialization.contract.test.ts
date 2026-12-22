@@ -136,6 +136,19 @@ const full: SnapCadDocument = {
       },
       offsetDistance: 2,
     },
+    {
+      id: 'quadrant',
+      type: 'dimension_aligned',
+      layerId: 'layer-0',
+      anchor1: {
+        entityId: 'circle',
+        anchorType: 'quadrant',
+        quadrantIndex: 1,
+        fallbackPoint: { x: 5, y: 7 },
+      },
+      anchor2: anchor('rect', 0, 0),
+      offsetDistance: 1,
+    },
   ],
   hatches: [
     {
@@ -265,6 +278,11 @@ describe('.snap contract', () => {
       'negative vertex index',
       (d) => (d.dimensions[3].anchor1.vertexIndex = -1),
       'Dimension segment contains invalid geometry',
+    ],
+    [
+      'quadrant index out of range',
+      (d) => (d.dimensions[4].anchor1.quadrantIndex = 4),
+      'Dimension quadrant contains invalid geometry',
     ],
     [
       'unknown anchor type',

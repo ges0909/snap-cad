@@ -206,7 +206,11 @@ export function validateDocument(
         Number(anchor.vertexIndex) >= 0)) &&
     (anchor.segmentIndex === undefined ||
       (Number.isInteger(anchor.segmentIndex) &&
-        Number(anchor.segmentIndex) >= 0));
+        Number(anchor.segmentIndex) >= 0)) &&
+    (anchor.quadrantIndex === undefined ||
+      (Number.isInteger(anchor.quadrantIndex) &&
+        Number(anchor.quadrantIndex) >= 0 &&
+        Number(anchor.quadrantIndex) <= 3));
   for (const value of document.dimensions as unknown[]) {
     if (
       !isRecord(value) ||

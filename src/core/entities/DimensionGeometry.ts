@@ -144,6 +144,13 @@ export function resolveAnchor(
       break;
     case 'quadrant':
       if (entity.type === 'circle' || entity.type === 'arc') {
+        if (reference.quadrantIndex !== undefined)
+          return pointAt(
+            entity.center,
+            entity.radius,
+            (reference.quadrantIndex * Math.PI) / 2,
+          );
+        // Files saved before quadrantIndex: direction from the current centre.
         const direction = angle({
           x: reference.fallbackPoint.x - entity.center.x,
           y: reference.fallbackPoint.y - entity.center.y,
@@ -727,8 +734,24 @@ export function makeDimensionAnchor(
     }
     return { entityId, anchorType: 'midpoint', fallbackPoint: { ...point } };
   }
-  if (snap.type === 'quadrant')
-    return { entityId, anchorType: 'quadrant', fallbackPoint: { ...point } };
+  if (snap.type === 'quadrant') {
+    // Store which quadrant, so the anchor stays at it when the circle moves.
+    const quadrantIndex =
+      entity.type === 'circle' || entity.type === 'arc'
+        ? ((Math.round(
+            angle(subtract(point, asVector(entity.center))) / (Math.PI / 2),
+          ) %
+            4) +
+            4) %
+          4
+        : undefined;
+    return {
+      entityId,
+      anchorType: 'quadrant',
+      ...(quadrantIndex !== undefined ? { quadrantIndex } : {}),
+      fallbackPoint: { ...point },
+    };
+  }
   if (snap.type === 'endpoint' || snap.type === 'vertex') {
     if (entity.type === 'line') {
       const anchorType =

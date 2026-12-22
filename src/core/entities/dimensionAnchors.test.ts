@@ -97,20 +97,30 @@ describe('dimension anchors', () => {
     },
   );
 
-  // Known bug: a quadrant anchor stores only the absolute snap point and takes its
-  // direction from the circle's *current* centre, so after a move it slides
-  // round the circle. Remove `.fails` once the anchor stores the quadrant itself.
-  it.fails('circle quadrant follows a move', () => {
-    const point = { x: 30, y: 3 };
+  it.each([
+    [0, { x: 33, y: 0 }],
+    [1, { x: 30, y: 3 }],
+    [2, { x: 27, y: 0 }],
+    [3, { x: 30, y: -3 }],
+  ])('circle quadrant %i follows a move', (index, point) => {
     const anchor = makeDimensionAnchor(
       point,
       { type: 'quadrant', point, entityIds: ['circle'], screenDistance: 0 },
       entities,
     );
-    expect(resolveAnchor(anchor, entities)).toEqual(point);
+    expect(anchor.quadrantIndex).toBe(index);
     const there = resolveAnchor(anchor, moved);
     expect(there.x).toBeCloseTo(point.x + delta.x, 9);
     expect(there.y).toBeCloseTo(point.y + delta.y, 9);
+  });
+
+  it('reads quadrant anchors from older files by their stored point', () => {
+    const legacy = {
+      entityId: 'circle',
+      anchorType: 'quadrant' as const,
+      fallbackPoint: { x: 30, y: 3 },
+    };
+    expect(resolveAnchor(legacy, entities)).toEqual({ x: 30, y: 3 });
   });
 
   it('keeps the plain point when nothing was snapped', () => {
