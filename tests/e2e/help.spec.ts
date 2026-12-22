@@ -1,0 +1,66 @@
+import { expect, test } from '@playwright/test';
+import { drawAndSelectRectangle, helpLine, openApp } from './helpers';
+
+test.describe('message line and pointer shape in the select tool', () => {
+  test('names what the pointer can do under the cursor', async ({ page }) => {
+    const origin = await openApp(page);
+    await page.keyboard.press('v');
+    await page.mouse.move(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText('selection box');
+    await expect(helpLine(page)).toContainText('touched objects');
+
+    const corners = await drawAndSelectRectangle(page, origin);
+
+    await page.mouse.move(corners.br.x, corners.br.y);
+    await expect(helpLine(page)).toContainText('change shape');
+    await expect(helpLine(page)).toContainText('move object');
+
+    await page.mouse.move(origin.x, corners.bl.y);
+    await expect(helpLine(page)).toContainText('copy');
+    await expect(helpLine(page)).not.toContainText('change shape');
+
+    await page.mouse.move(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText('selection box');
+  });
+
+  test('pointer shape follows the pressed keys', async ({ page }) => {
+    const origin = await openApp(page);
+    const corners = await drawAndSelectRectangle(page, origin);
+    const scene = page.locator('canvas.scene');
+
+    await page.mouse.move(corners.br.x, corners.br.y);
+    await expect(scene).toHaveClass(/cursor-resize/);
+
+    await page.keyboard.down('Shift');
+    await expect(scene).toHaveClass(/cursor-move/);
+    await expect(helpLine(page).locator('.help-item.active')).toContainText(
+      'move object',
+    );
+    await page.keyboard.up('Shift');
+    await expect(scene).toHaveClass(/cursor-resize/);
+
+    await page.mouse.move(origin.x, corners.bl.y);
+    await expect(scene).toHaveClass(/cursor-move/);
+    await page.keyboard.down('Control');
+    await expect(scene).toHaveClass(/cursor-copy/);
+    await page.keyboard.up('Control');
+    await expect(scene).toHaveClass(/cursor-move/);
+  });
+
+  test('shows the next step of a drawing tool', async ({ page }) => {
+    const origin = await openApp(page);
+    await page.keyboard.press('r');
+    await expect(helpLine(page)).toContainText('set first corner');
+    await page.mouse.click(origin.x - 100, origin.y + 50);
+    await expect(helpLine(page)).toContainText('set opposite corner');
+    await expect(helpLine(page)).toContainText('enter width / height');
+  });
+
+  test('marks the tool shortcuts in the tool rail tooltips', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await expect(page.getByTitle('Rectangle (R)')).toBeVisible();
+    await expect(page.getByTitle('Rotate (Shift+R)')).toBeVisible();
+  });
+});
