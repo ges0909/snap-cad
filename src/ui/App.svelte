@@ -258,7 +258,7 @@
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
   let agentSession = $state<AgentSession>(createIdleSession());
   let agentProposal = $state<Proposal | null>(null);
-  let agentConnected = $state(agentBridge.connected);
+  let agentConnected = $state(false);
   // Subscribe to connection changes
   $effect(() => {
     return agentBridge.onConnectionChange((connected) => {
