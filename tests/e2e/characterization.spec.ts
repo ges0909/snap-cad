@@ -576,3 +576,34 @@ test.describe('gestures that start on pointer down', () => {
     expect(distance).toBeCloseTo(50, 0);
   });
 });
+
+test('dialogs are named by their title and close via button or backdrop', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+
+  await page.keyboard.press('Control+h');
+  const hatch = page.getByRole('dialog', { name: 'Crosshatch' });
+  await expect(hatch).toBeVisible();
+  // The footer close button and the × in the title row both close it.
+  await hatch
+    .getByRole('button', { name: 'Close', exact: true })
+    .last()
+    .click();
+  await expect(hatch).toBeHidden();
+  await page.keyboard.press('Control+h');
+  await hatch
+    .getByRole('button', { name: 'Close', exact: true })
+    .first()
+    .click();
+  await expect(hatch).toBeHidden();
+
+  // Options closes on a click outside the dialog box.
+  await page.getByRole('button', { name: 'File', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Options...' }).click();
+  const options = page.getByRole('dialog', { name: 'Options' });
+  await expect(options).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(options).toBeHidden();
+});
