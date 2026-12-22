@@ -14,7 +14,7 @@
 
 - `npm run check` — `tsc --noEmit` for `src/**/*.ts`, then `svelte-check` for the `.svelte` files.
 - `npm test -- --run` — run `vitest` unit tests once.
-- `npm run test:e2e` — Playwright browser tests in `tests/e2e/` (starts the dev server; first run needs `npx playwright install chromium`).
+- `npm run test:e2e` — Playwright browser tests in `tests/e2e/` (builds the app and serves it with `vite preview` on port 4173; first run needs `npx playwright install chromium`).
 - `npm run build` — Vite production build into `dist/`.
 - `npm run dev` — local web dev server.
 

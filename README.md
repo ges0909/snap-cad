@@ -62,7 +62,7 @@ npm run test:e2e
 
 On Linux with a distribution package manager, use `npx playwright install --with-deps chromium` to install the required system libraries as well. See the [Playwright installation guide](https://playwright.dev/docs/intro#installing-browsers) for other systems.
 
-Playwright starts the Vite dev server automatically. Tests live in `tests/e2e/`; failure traces are written to `test-results/`.
+Playwright builds the app and serves it with `vite preview` on port 4173 automatically. Tests live in `tests/e2e/`; failure traces are written to `test-results/`.
 
 If your Linux uses Homebrew and Chromium cannot find `nspr`/`nss`, install them and prefix the test command with the Homebrew library path:
 
