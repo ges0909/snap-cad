@@ -281,9 +281,6 @@
   let editLineStyle = $state<LineStyle>('solid');
   let operationOpen = $state(false);
   let hatchOpen = $state(false);
-  let hatchPatternId = $state('lines-45');
-  let hatchSpacing = $state(2);
-  let hatchAngleDeg = $state(45);
   type OperationKind = 'linear' | 'polar' | 'offset' | 'path';
   let operationKind = $state<OperationKind>('linear');
   let operationError = $state(false);
@@ -1715,8 +1712,12 @@
     }
     hatchOpen = true;
   }
-  function applyHatchDialog() {
-    createHatch('pattern', hatchPatternId, hatchSpacing, hatchAngleDeg);
+  function applyHatchDialog(
+    patternId: string,
+    spacing: number,
+    angleDeg: number,
+  ) {
+    createHatch('pattern', patternId, spacing, angleDeg);
     hatchOpen = false;
   }
   function openOperationDialog(kind: OperationKind) {
@@ -4382,9 +4383,6 @@
     open={hatchOpen}
     onclose={() => (hatchOpen = false)}
     language={locale}
-    bind:hatchPatternId
-    bind:hatchSpacing
-    bind:hatchAngleDeg
     onapply={applyHatchDialog}
   />
   <ShortcutsDialog

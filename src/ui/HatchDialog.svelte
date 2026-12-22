@@ -6,19 +6,18 @@
     open,
     onclose,
     language,
-    hatchPatternId = $bindable(),
-    hatchSpacing = $bindable(),
-    hatchAngleDeg = $bindable(),
     onapply,
   }: {
     open: boolean;
     onclose: () => void;
     language: Locale;
-    hatchPatternId: string;
-    hatchSpacing: number;
-    hatchAngleDeg: number;
-    onapply: () => void;
+    onapply: (patternId: string, spacing: number, angleDeg: number) => void;
   } = $props();
+
+  // Kept while the dialog stays mounted, so the last choice is offered again.
+  let hatchPatternId = $state('lines-45');
+  let hatchSpacing = $state(2);
+  let hatchAngleDeg = $state(45);
 
   let dialog = $state<HTMLDialogElement>();
 
@@ -75,7 +74,11 @@
     />
   </div>
   <div class="edit-objects-actions">
-    <button onclick={onapply}>{tr('menu.apply')}</button>
+    <button
+      onclick={() => onapply(hatchPatternId, hatchSpacing, hatchAngleDeg)}
+    >
+      {tr('menu.apply')}
+    </button>
     <button onclick={() => dialog?.close()}>
       {tr('shortcuts.close')}
     </button>
