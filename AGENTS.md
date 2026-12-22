@@ -12,7 +12,9 @@
 
 ## 2. Commands
 
-- `npm run check` — `tsc --noEmit` for `src/**/*.ts`, then `svelte-check` for the `.svelte` files.
+- `npm run check` — `tsc --noEmit` for `src/**/*.ts`, `tsc -p tests` for the E2E tests and config files (Node types only there), then `svelte-check` for the `.svelte` files.
+- `npm run format:check` — Prettier check without writing.
+- Import rules (`core` pure, `canvas`/`adapters` on `core`, no host globals in `core`) are enforced by `src/architecture.test.ts`.
 - `npm test -- --run` — run `vitest` unit tests once.
 - `npm run test:e2e` — Playwright browser tests in `tests/e2e/` (builds the app and serves it with `vite preview` on port 4173; first run needs `npx playwright install chromium`).
 - `npm run build` — Vite production build into `dist/`.

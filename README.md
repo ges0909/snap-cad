@@ -43,10 +43,11 @@ npm install
 npm run dev
 ```
 
-The type check (`tsc` and `svelte-check`), unit tests, coverage measurement, and production build are:
+The type check (`tsc` and `svelte-check`, including the E2E tests), format check, unit tests (including the import rules in `src/architecture.test.ts`), coverage measurement, and production build are:
 
 ```bash
 npm run check
+npm run format:check
 npm test -- --run
 npm run test:coverage
 npm run build

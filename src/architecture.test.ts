@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+
+// Import rules from AGENTS.md: core is pure, canvas and adapters build on core,
+// only main.ts creates concrete adapters.
+const sources = import.meta.glob<string>('./**/*.{ts,svelte}', {
+  query: '?raw',
+  import: 'default',
+  eager: true,
+});
+
+type Area = 'core' | 'canvas' | 'adapters' | 'ui' | 'main';
+const allowedAreas: Record<Area, Area[]> = {
+  core: ['core'],
+  canvas: ['core', 'canvas'],
+  adapters: ['core', 'adapters'],
+  ui: ['core', 'canvas', 'ui', 'adapters'],
+  main: ['core', 'canvas', 'adapters', 'ui'],
+};
+const allowedPackages: Record<Area, RegExp> = {
+  core: /^(rbush|vitest)$/,
+  canvas: /^vitest$/,
+  adapters: /^vitest$/,
+  ui: /^(svelte(\/.*)?|vitest|virtual:pwa-register(\/.*)?)$/,
+  main: /^(svelte|virtual:pwa-register(\/.*)?)$/,
+};
+// The UI reads preferences directly; files reach the UI only through FileStorageProvider.
+const uiAdapterImports = new Set(['adapters/UserPreferences']);
+// Known violation, removed by step 4 of the architecture plan.
+const hostGlobalExceptions = new Set(['core/i18n/index.ts']);
+
+function areaOf(path: string): Area | null {
+  if (path === 'main.ts') return 'main';
+  const top = path.split('/')[0];
+  return top === 'core' ||
+    top === 'canvas' ||
+    top === 'adapters' ||
+    top === 'ui'
+    ? top
+    : null;
+}
+
+function resolve(from: string, specifier: string): string {
+  const parts = from.split('/').slice(0, -1);
+  for (const part of specifier.split('/')) {
+    if (part === '..') parts.pop();
+    else if (part !== '.') parts.push(part);
+  }
+  return parts.join('/').replace(/\.(ts|svelte|json)$/, '');
+}
+
+function importsOf(source: string): string[] {
+  const pattern =
+    /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm;
+  return [...source.matchAll(pattern)].map((match) => match[1]!);
+}
+
+const files = Object.entries(sources).map(([path, source]) => ({
+  path: path.replace(/^\.\//, ''),
+  source,
+}));
+
+describe('architecture import rules', () => {
+  it('finds the source tree', () => {
+    expect(files.some((file) => file.path === 'ui/App.svelte')).toBe(true);
+    expect(files.some((file) => file.path.startsWith('core/'))).toBe(true);
+  });
+
+  it('keeps every import inside the allowed areas', () => {
+    const violations: string[] = [];
+    for (const { path, source } of files) {
+      const area = areaOf(path);
+      if (!area) continue;
+      for (const specifier of importsOf(source)) {
+        // Tests may read docs as fixtures (e.g. the glossary).
+        if (path.endsWith('.test.ts') && specifier.endsWith('?raw')) continue;
+        if (!specifier.startsWith('.')) {
+          if (!allowedPackages[area].test(specifier))
+            violations.push(`${path} -> ${specifier}`);
+          continue;
+        }
+        const target = resolve(path, specifier);
+        const targetArea = areaOf(target);
+        if (!targetArea || !allowedAreas[area].includes(targetArea))
+          violations.push(`${path} -> ${specifier}`);
+        else if (
+          area === 'ui' &&
+          targetArea === 'adapters' &&
+          !uiAdapterImports.has(target)
+        )
+          violations.push(`${path} -> ${specifier}`);
+      }
+    }
+    expect(violations).toEqual([]);
+  });
+
+  it('keeps host globals out of core', () => {
+    const offenders = files
+      .filter(
+        ({ path }) =>
+          path.startsWith('core/') &&
+          !path.endsWith('.test.ts') &&
+          !hostGlobalExceptions.has(path),
+      )
+      .filter(({ source }) =>
+        /\b(window|navigator|localStorage|sessionStorage)\b/.test(
+          source.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''),
+        ),
+      )
+      .map(({ path }) => path);
+    expect(offenders).toEqual([]);
+  });
+});
