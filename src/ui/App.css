@@ -16,8 +16,8 @@
   --sl-overlay-bg: rgba(17, 23, 28, 0.96);
   --sl-shadow: rgba(0, 0, 0, 0.5);
   --sl-canvas-bg: #10141a;
-  --sl-grid-minor: #28313c;
-  --sl-grid-major: #35404d;
+  --sl-grid-minor: #46586a;
+  --sl-grid-major: #5f7488;
   --sl-button-height: 36px;
   --sl-menu-item-height: 28px;
   --sl-menu-font-size: var(--sl-font-sm);
@@ -415,8 +415,8 @@ body {
 }
 .drawing-area.grid-visible {
   background-image:
-    radial-gradient(var(--sl-grid-minor) 1px, transparent 1px),
-    radial-gradient(var(--sl-grid-major) 1.5px, transparent 1.5px);
+    radial-gradient(var(--sl-grid-minor) 1.5px, transparent 1.5px),
+    radial-gradient(var(--sl-grid-major) 2px, transparent 2px);
   background-size:
     var(--grid-step) var(--grid-step),
     calc(var(--grid-step) * 5) calc(var(--grid-step) * 5);
