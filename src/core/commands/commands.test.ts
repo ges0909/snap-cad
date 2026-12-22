@@ -1,0 +1,831 @@
+import { describe, expect, it } from 'vitest';
+import type { SnapCadDocument } from '../storage/DocumentSchema';
+import { createEmptyDocument } from '../layers/LayerManager';
+import {
+  addArc,
+  addCircle,
+  addLayer,
+  addLine,
+  addPolyline,
+  addRectangle,
+} from './create';
+import {
+  copy,
+  linearDuplicate,
+  mirror,
+  move,
+  offset,
+  polarDuplicate,
+  remove,
+  rotate,
+  scale,
+  setLayer,
+} from './edit';
+import {
+  addDimensionAligned,
+  addDimensionAngular,
+  addDimensionLinear,
+  addDimensionRadial,
+  setDimensionText,
+  setDimensionTolerance,
+} from './dimensions';
+import {
+  getBounds,
+  getDocumentInfo,
+  listEntities,
+  measure,
+  snapPoints,
+} from './query';
+import { validate } from './validate';
+
+// A deterministic ID generator for tests
+let idCounter = 0;
+function testId(): string {
+  return `test-${++idCounter}`;
+}
+
+function makeDocument(): SnapCadDocument {
+  idCounter = 0;
+  return createEmptyDocument({
+    geometry: 'Layer 1',
+    dimensions: 'Dimensions',
+  });
+}
+
+describe('create commands', () => {
+  it('addLine creates a line entity', () => {
+    const doc = makeDocument();
+    const result = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 10 } },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.entities).toHaveLength(1);
+      expect(result.document.entities[0]!.type).toBe('line');
+      expect(result.changedIds).toHaveLength(1);
+    }
+  });
+
+  it('addLine rejects non-finite coordinates', () => {
+    const doc = makeDocument();
+    const result = addLine(
+      doc,
+      { start: { x: NaN, y: 0 }, end: { x: 10, y: 10 } },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('NON_FINITE_NUMBER');
+    }
+  });
+
+  it('addLine rejects on locked layer', () => {
+    let doc = makeDocument();
+    doc.layers[0]!.locked = true;
+    const result = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 10 } },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('LAYER_LOCKED');
+    }
+  });
+
+  it('addCircle creates a circle entity', () => {
+    const doc = makeDocument();
+    const result = addCircle(
+      doc,
+      { center: { x: 5, y: 5 }, radius: 3 },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.entities[0]!.type).toBe('circle');
+    }
+  });
+
+  it('addCircle rejects non-positive radius', () => {
+    const doc = makeDocument();
+    const result = addCircle(
+      doc,
+      { center: { x: 0, y: 0 }, radius: 0 },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addRectangle creates a rectangle entity', () => {
+    const doc = makeDocument();
+    const result = addRectangle(
+      doc,
+      { origin: { x: 0, y: 0 }, width: 10, height: 5 },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.entities[0]!.type).toBe('rectangle');
+    }
+  });
+
+  it('addPolyline creates a polyline entity', () => {
+    const doc = makeDocument();
+    const result = addPolyline(
+      doc,
+      {
+        vertices: [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 10 },
+        ],
+        closed: false,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.entities[0]!.type).toBe('polyline');
+    }
+  });
+
+  it('addPolyline rejects fewer than 2 vertices', () => {
+    const doc = makeDocument();
+    const result = addPolyline(
+      doc,
+      { vertices: [{ x: 0, y: 0 }], closed: false },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addArc creates an arc entity', () => {
+    const doc = makeDocument();
+    const result = addArc(
+      doc,
+      {
+        center: { x: 0, y: 0 },
+        radius: 5,
+        startAngle: 0,
+        endAngle: Math.PI / 2,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.entities[0]!.type).toBe('arc');
+    }
+  });
+
+  it('addLayer creates a new layer', () => {
+    const doc = makeDocument();
+    const result = addLayer(doc, { name: 'New Layer' }, testId);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.layers).toHaveLength(3);
+      expect(result.document.activeLayerId).toBe(result.changedIds[0]);
+    }
+  });
+
+  it('addLayer rejects empty name', () => {
+    const doc = makeDocument();
+    const result = addLayer(doc, { name: '  ' }, testId);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+});
+
+describe('edit commands', () => {
+  function docWithLine(): SnapCadDocument {
+    const doc = makeDocument();
+    const result = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
+      testId,
+    );
+    if (!result.ok) throw new Error('Failed to create test line');
+    return result.document;
+  }
+
+  it('move translates entities', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = move(doc, {
+      entityIds: [lineId],
+      delta: { x: 5, y: 3 },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const line = result.document.entities[0]!;
+      expect(line.type).toBe('line');
+      if (line.type === 'line') {
+        expect(line.start.x).toBe(5);
+        expect(line.start.y).toBe(3);
+        expect(line.end.x).toBe(15);
+        expect(line.end.y).toBe(3);
+      }
+    }
+  });
+
+  it('move rejects non-existent entity', () => {
+    const doc = docWithLine();
+    const result = move(doc, {
+      entityIds: ['non-existent'],
+      delta: { x: 5, y: 3 },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('ENTITY_NOT_FOUND');
+    }
+  });
+
+  it('copy duplicates entities with new IDs', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = copy(
+      doc,
+      { entityIds: [lineId], delta: { x: 5, y: 0 } },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.entities).toHaveLength(2);
+      expect(result.changedIds).toHaveLength(1);
+      expect(result.changedIds[0]).not.toBe(lineId);
+    }
+  });
+
+  it('rotate rotates entities around base point', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = rotate(doc, {
+      entityIds: [lineId],
+      basePoint: { x: 0, y: 0 },
+      angleRadians: Math.PI / 2,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const line = result.document.entities[0]!;
+      if (line.type === 'line') {
+        // (10, 0) rotated 90° around (0, 0) → (0, 10)
+        expect(line.end.x).toBeCloseTo(0, 5);
+        expect(line.end.y).toBeCloseTo(10, 5);
+      }
+    }
+  });
+
+  it('scale scales entities around anchor', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = scale(doc, {
+      entityIds: [lineId],
+      anchorPoint: { x: 0, y: 0 },
+      factor: 2,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const line = result.document.entities[0]!;
+      if (line.type === 'line') {
+        expect(line.end.x).toBe(20);
+        expect(line.end.y).toBe(0);
+      }
+    }
+  });
+
+  it('scale rejects non-positive factor', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = scale(doc, {
+      entityIds: [lineId],
+      anchorPoint: { x: 0, y: 0 },
+      factor: 0,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('mirror mirrors entities across axis', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    // Mirror across y-axis (x=0 line)
+    const result = mirror(doc, {
+      entityIds: [lineId],
+      axisPoint1: { x: 0, y: 0 },
+      axisPoint2: { x: 0, y: 10 },
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const line = result.document.entities[0]!;
+      if (line.type === 'line') {
+        expect(line.start.x).toBe(0);
+        expect(line.end.x).toBe(-10);
+      }
+    }
+  });
+
+  it('offset creates offset copies', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = offset(
+      doc,
+      { entityIds: [lineId], distance: 2 },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.entities).toHaveLength(2);
+    }
+  });
+
+  it('remove deletes entities', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = remove(doc, { entityIds: [lineId] });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.entities).toHaveLength(0);
+    }
+  });
+
+  it('remove rejects on locked layer', () => {
+    let doc = docWithLine();
+    doc.layers[0]!.locked = true;
+    const lineId = doc.entities[0]!.id;
+    const result = remove(doc, { entityIds: [lineId] });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('LAYER_LOCKED');
+    }
+  });
+
+  it('setLayer moves entities to another layer', () => {
+    let doc = docWithLine();
+    // Add a second layer (doc already has geometry + dimensions layers)
+    const layerResult = addLayer(doc, { name: 'Layer 2' }, testId);
+    if (!layerResult.ok) throw new Error('Failed to add layer');
+    doc = layerResult.document;
+    const lineId = doc.entities[0]!.id;
+    // Find the newly added layer (last one)
+    const targetLayerId = doc.layers[doc.layers.length - 1]!.id;
+
+    const result = setLayer(doc, {
+      entityIds: [lineId],
+      layerId: targetLayerId,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.entities[0]!.layerId).toBe(targetLayerId);
+    }
+  });
+
+  it('linearDuplicate creates grid copies', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = linearDuplicate(
+      doc,
+      {
+        entityIds: [lineId],
+        countX: 2,
+        countY: 2,
+        stepX: 10,
+        stepY: 10,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      // 2x2 grid = 4 positions, minus (0,0) = 3 copies
+      expect(result.document.entities).toHaveLength(4);
+    }
+  });
+
+  it('polarDuplicate creates circular copies', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = polarDuplicate(
+      doc,
+      {
+        entityIds: [lineId],
+        center: { x: 0, y: 0 },
+        count: 4,
+        totalAngleRadians: Math.PI * 2,
+        rotateObjects: true,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      // count=4 means 3 copies + original = 4 total
+      expect(result.document.entities).toHaveLength(4);
+    }
+  });
+});
+
+describe('dimension commands', () => {
+  function docWithLine(): SnapCadDocument {
+    const doc = makeDocument();
+    const result = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
+      testId,
+    );
+    if (!result.ok) throw new Error('Failed to create test line');
+    return result.document;
+  }
+
+  it('addDimensionLinear creates a linear dimension', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = addDimensionLinear(
+      doc,
+      {
+        anchor1: {
+          entityId: lineId,
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: lineId,
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.dimensions).toHaveLength(1);
+      expect(result.document.dimensions[0]!.type).toBe('dimension_linear');
+    }
+  });
+
+  it('addDimensionLinear rejects missing anchor entity', () => {
+    const doc = docWithLine();
+    const result = addDimensionLinear(
+      doc,
+      {
+        anchor1: {
+          entityId: 'non-existent',
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: 'non-existent',
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('ENTITY_NOT_FOUND');
+    }
+  });
+
+  it('addDimensionRadial creates a radial dimension', () => {
+    let doc = makeDocument();
+    const circleResult = addCircle(
+      doc,
+      { center: { x: 0, y: 0 }, radius: 5 },
+      testId,
+    );
+    if (!circleResult.ok) throw new Error('Failed to create circle');
+    doc = circleResult.document;
+    const circleId = doc.entities[0]!.id;
+
+    const result = addDimensionRadial(
+      doc,
+      {
+        targetEntityId: circleId,
+        mode: 'radius',
+        leaderAngle: 0,
+        leaderLength: 10,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.dimensions[0]!.type).toBe('dimension_radial');
+    }
+  });
+
+  it('addDimensionRadial rejects non-circle/arc target', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = addDimensionRadial(
+      doc,
+      {
+        targetEntityId: lineId,
+        mode: 'radius',
+        leaderAngle: 0,
+        leaderLength: 10,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_REFERENCE');
+    }
+  });
+
+  it('addDimensionAngular creates an angular dimension', () => {
+    let doc = makeDocument();
+    const line1Result = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
+      testId,
+    );
+    if (!line1Result.ok) throw new Error('Failed to create line 1');
+    doc = line1Result.document;
+    const line2Result = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 0, y: 10 } },
+      testId,
+    );
+    if (!line2Result.ok) throw new Error('Failed to create line 2');
+    doc = line2Result.document;
+    const line1Id = doc.entities[0]!.id;
+    const line2Id = doc.entities[1]!.id;
+
+    const result = addDimensionAngular(
+      doc,
+      {
+        line1EntityId: line1Id,
+        line2EntityId: line2Id,
+        arcRadius: 5,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.dimensions[0]!.type).toBe('dimension_angular');
+    }
+  });
+
+  it('setDimensionText updates text override', () => {
+    let doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const dimResult = addDimensionLinear(
+      doc,
+      {
+        anchor1: {
+          entityId: lineId,
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: lineId,
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    if (!dimResult.ok) throw new Error('Failed to create dimension');
+    doc = dimResult.document;
+    const dimId = doc.dimensions[0]!.id;
+
+    const result = setDimensionText(doc, {
+      dimensionId: dimId,
+      textOverride: 'CUSTOM',
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const dim = result.document.dimensions[0]!;
+      expect('textOverride' in dim && dim.textOverride).toBe('CUSTOM');
+    }
+  });
+
+  it('setDimensionTolerance updates tolerances', () => {
+    let doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const dimResult = addDimensionLinear(
+      doc,
+      {
+        anchor1: {
+          entityId: lineId,
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: lineId,
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    if (!dimResult.ok) throw new Error('Failed to create dimension');
+    doc = dimResult.document;
+    const dimId = doc.dimensions[0]!.id;
+
+    const result = setDimensionTolerance(doc, {
+      dimensionId: dimId,
+      toleranceUpper: 0.1,
+      toleranceLower: -0.1,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const dim = result.document.dimensions[0]!;
+      expect('toleranceUpper' in dim && dim.toleranceUpper).toBe(0.1);
+      expect('toleranceLower' in dim && dim.toleranceLower).toBe(-0.1);
+    }
+  });
+});
+
+describe('query commands', () => {
+  function docWithEntities(): SnapCadDocument {
+    let doc = makeDocument();
+    const lineResult = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
+      testId,
+    );
+    if (!lineResult.ok) throw new Error('Failed');
+    doc = lineResult.document;
+    const circleResult = addCircle(
+      doc,
+      { center: { x: 50, y: 50 }, radius: 5 },
+      testId,
+    );
+    if (!circleResult.ok) throw new Error('Failed');
+    return circleResult.document;
+  }
+
+  it('listEntities filters by type', () => {
+    const doc = docWithEntities();
+    const lines = listEntities(doc, { type: 'line' });
+    expect(lines).toHaveLength(1);
+    const circles = listEntities(doc, { type: 'circle' });
+    expect(circles).toHaveLength(1);
+  });
+
+  it('listEntities filters by layer', () => {
+    const doc = docWithEntities();
+    const layerId = doc.layers[0]!.id;
+    const entities = listEntities(doc, { layerId });
+    expect(entities).toHaveLength(2);
+  });
+
+  it('getBounds returns bounding box', () => {
+    const doc = docWithEntities();
+    const bounds = getBounds(doc);
+    expect(bounds).not.toBeNull();
+    if (bounds) {
+      expect(bounds.minX).toBe(0);
+      expect(bounds.minY).toBe(0);
+      expect(bounds.maxX).toBe(55);
+      expect(bounds.maxY).toBe(55);
+    }
+  });
+
+  it('measure computes distance and angle', () => {
+    const doc = makeDocument();
+    const result = measure(doc, {
+      point1: { x: 0, y: 0 },
+      point2: { x: 3, y: 4 },
+    });
+    expect(result.distance).toBe(5);
+    expect(result.angleRadians).toBeCloseTo(Math.atan2(4, 3), 5);
+  });
+
+  it('snapPoints finds nearby snap points', () => {
+    const doc = docWithEntities();
+    const points = snapPoints(doc, {
+      near: { x: 0, y: 0 },
+      radius: 5,
+    });
+    expect(points.length).toBeGreaterThan(0);
+    // Should find the line start point at (0,0)
+    const found = points.some((p) => p.point.x === 0 && p.point.y === 0);
+    expect(found).toBe(true);
+  });
+
+  it('getDocumentInfo returns document summary', () => {
+    const doc = docWithEntities();
+    const info = getDocumentInfo(doc);
+    expect(info.entityCount).toBe(2);
+    expect(info.layerCount).toBe(2);
+    expect(info.units).toBe('mm');
+  });
+});
+
+describe('validate command', () => {
+  it('validate returns valid for clean document', () => {
+    let doc = makeDocument();
+    const lineResult = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
+      testId,
+    );
+    if (!lineResult.ok) throw new Error('Failed');
+    doc = lineResult.document;
+
+    const result = validate(doc);
+    expect(result.valid).toBe(true);
+    expect(result.issues).toHaveLength(0);
+  });
+
+  it('validate reports open polyline contour', () => {
+    let doc = makeDocument();
+    const polyResult = addPolyline(
+      doc,
+      {
+        vertices: [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 10 },
+        ],
+        closed: false,
+      },
+      testId,
+    );
+    if (!polyResult.ok) throw new Error('Failed');
+    doc = polyResult.document;
+
+    const result = validate(doc);
+    const openContour = result.issues.find((i) => i.type === 'open_contour');
+    expect(openContour).toBeDefined();
+  });
+
+  it('validate reports entity on locked layer', () => {
+    let doc = makeDocument();
+    const lineResult = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
+      testId,
+    );
+    if (!lineResult.ok) throw new Error('Failed');
+    doc = lineResult.document;
+    doc.layers[0]!.locked = true;
+
+    const result = validate(doc);
+    const lockedIssue = result.issues.find(
+      (i) => i.type === 'entity_on_locked_layer',
+    );
+    expect(lockedIssue).toBeDefined();
+  });
+
+  it('validate reports dangling dimension reference', () => {
+    let doc = makeDocument();
+    const lineResult = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
+      testId,
+    );
+    if (!lineResult.ok) throw new Error('Failed');
+    doc = lineResult.document;
+    const lineId = doc.entities[0]!.id;
+
+    const dimResult = addDimensionLinear(
+      doc,
+      {
+        anchor1: {
+          entityId: lineId,
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: lineId,
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    if (!dimResult.ok) throw new Error('Failed');
+    doc = dimResult.document;
+
+    // Delete the line, leaving the dimension dangling
+    doc.entities = [];
+
+    const result = validate(doc);
+    const danglingIssue = result.issues.find(
+      (i) => i.type === 'dangling_dimension_reference',
+    );
+    expect(danglingIssue).toBeDefined();
+  });
+});

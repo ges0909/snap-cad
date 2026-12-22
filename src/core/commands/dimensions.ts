@@ -1,0 +1,324 @@
+import type {
+  DimensionAnchorRef,
+  DimensionEntityData,
+  GeometryEntityData,
+  SnapCadDocument,
+} from '../storage/DocumentSchema';
+import { dimensionLayerId } from '../layers/LayerManager';
+import type {
+  AddDimensionAlignedParams,
+  AddDimensionAngularParams,
+  AddDimensionLinearParams,
+  AddDimensionRadialParams,
+  CommandFailure,
+  CommandOutcome,
+  IdGenerator,
+  SetDimensionTextParams,
+  SetDimensionToleranceParams,
+} from './types';
+import { defaultIdGenerator } from './types';
+
+function fail(
+  document: SnapCadDocument,
+  code: CommandFailure['error']['code'],
+  message: string,
+  entityId?: string,
+): CommandFailure {
+  return { ok: false, error: { code, message, entityId }, document };
+}
+
+function resolveAnchorRef(
+  document: SnapCadDocument,
+  anchor: {
+    entityId: string;
+    anchorType: DimensionAnchorRef['anchorType'];
+    cornerIndex?: number;
+    vertexIndex?: number;
+    segmentIndex?: number;
+    quadrantIndex?: number;
+    fallbackPoint: { x: number; y: number };
+  },
+): { ok: true; ref: DimensionAnchorRef } | { ok: false; error: CommandFailure } {
+  const entity = document.entities.find((e) => e.id === anchor.entityId);
+  if (!entity) {
+    return {
+      ok: false,
+      error: fail(
+        document,
+        'ENTITY_NOT_FOUND',
+        `Anchor entity not found: ${anchor.entityId}`,
+        anchor.entityId,
+      ),
+    };
+  }
+  const ref: DimensionAnchorRef = {
+    entityId: anchor.entityId,
+    anchorType: anchor.anchorType,
+    fallbackPoint: { ...anchor.fallbackPoint },
+    ...(anchor.cornerIndex !== undefined
+      ? { cornerIndex: anchor.cornerIndex }
+      : {}),
+    ...(anchor.vertexIndex !== undefined
+      ? { vertexIndex: anchor.vertexIndex }
+      : {}),
+    ...(anchor.segmentIndex !== undefined
+      ? { segmentIndex: anchor.segmentIndex }
+      : {}),
+    ...(anchor.quadrantIndex !== undefined
+      ? { quadrantIndex: anchor.quadrantIndex }
+      : {}),
+  };
+  return { ok: true, ref };
+}
+
+function resolveDimensionLayer(
+  document: SnapCadDocument,
+  layerId: string | undefined,
+): { ok: true; layerId: string } | { ok: false; error: CommandFailure } {
+  const target = layerId ?? dimensionLayerId(document.layers, document.activeLayerId);
+  const layer = document.layers.find((l) => l.id === target);
+  if (!layer) {
+    return {
+      ok: false,
+      error: fail(document, 'LAYER_NOT_FOUND', `Layer not found: ${target}`, target),
+    };
+  }
+  if (layer.locked) {
+    return {
+      ok: false,
+      error: fail(document, 'LAYER_LOCKED', `Layer is locked: ${target}`, target),
+    };
+  }
+  return { ok: true, layerId: target };
+}
+
+function checkFinite(...values: number[]): boolean {
+  return values.every((v) => Number.isFinite(v));
+}
+
+export function addDimensionLinear(
+  document: SnapCadDocument,
+  params: AddDimensionLinearParams,
+  generateId: IdGenerator = defaultIdGenerator,
+): CommandOutcome<{ dimension: DimensionEntityData }> {
+  if (!checkFinite(params.offsetDistance)) {
+    return fail(document, 'NON_FINITE_NUMBER', 'Offset distance must be finite');
+  }
+  const a1 = resolveAnchorRef(document, params.anchor1);
+  if (!a1.ok) return a1.error;
+  const a2 = resolveAnchorRef(document, params.anchor2);
+  if (!a2.ok) return a2.error;
+  const layerResult = resolveDimensionLayer(document, params.layerId);
+  if (!layerResult.ok) return layerResult.error;
+
+  const dimension: DimensionEntityData = {
+    id: generateId(),
+    type: 'dimension_linear',
+    layerId: layerResult.layerId,
+    orientation: params.orientation,
+    anchor1: a1.ref,
+    anchor2: a2.ref,
+    offsetDistance: params.offsetDistance,
+  };
+  return {
+    ok: true,
+    document: { ...document, dimensions: [...document.dimensions, dimension] },
+    changedIds: [dimension.id],
+    data: { dimension },
+  };
+}
+
+export function addDimensionAligned(
+  document: SnapCadDocument,
+  params: AddDimensionAlignedParams,
+  generateId: IdGenerator = defaultIdGenerator,
+): CommandOutcome<{ dimension: DimensionEntityData }> {
+  if (!checkFinite(params.offsetDistance)) {
+    return fail(document, 'NON_FINITE_NUMBER', 'Offset distance must be finite');
+  }
+  const a1 = resolveAnchorRef(document, params.anchor1);
+  if (!a1.ok) return a1.error;
+  const a2 = resolveAnchorRef(document, params.anchor2);
+  if (!a2.ok) return a2.error;
+  const layerResult = resolveDimensionLayer(document, params.layerId);
+  if (!layerResult.ok) return layerResult.error;
+
+  const dimension: DimensionEntityData = {
+    id: generateId(),
+    type: 'dimension_aligned',
+    layerId: layerResult.layerId,
+    anchor1: a1.ref,
+    anchor2: a2.ref,
+    offsetDistance: params.offsetDistance,
+  };
+  return {
+    ok: true,
+    document: { ...document, dimensions: [...document.dimensions, dimension] },
+    changedIds: [dimension.id],
+    data: { dimension },
+  };
+}
+
+export function addDimensionRadial(
+  document: SnapCadDocument,
+  params: AddDimensionRadialParams,
+  generateId: IdGenerator = defaultIdGenerator,
+): CommandOutcome<{ dimension: DimensionEntityData }> {
+  const target = document.entities.find((e) => e.id === params.targetEntityId);
+  if (!target) {
+    return fail(
+      document,
+      'ENTITY_NOT_FOUND',
+      `Target entity not found: ${params.targetEntityId}`,
+      params.targetEntityId,
+    );
+  }
+  if (target.type !== 'circle' && target.type !== 'arc') {
+    return fail(
+      document,
+      'INVALID_REFERENCE',
+      'Radial dimension target must be a circle or arc',
+      params.targetEntityId,
+    );
+  }
+  if (!checkFinite(params.leaderAngle, params.leaderLength)) {
+    return fail(document, 'NON_FINITE_NUMBER', 'Leader values must be finite');
+  }
+  const layerResult = resolveDimensionLayer(document, params.layerId);
+  if (!layerResult.ok) return layerResult.error;
+
+  const dimension: DimensionEntityData = {
+    id: generateId(),
+    type: 'dimension_radial',
+    layerId: layerResult.layerId,
+    mode: params.mode,
+    targetEntityId: params.targetEntityId,
+    leaderAngle: params.leaderAngle,
+    leaderLength: params.leaderLength,
+  };
+  return {
+    ok: true,
+    document: { ...document, dimensions: [...document.dimensions, dimension] },
+    changedIds: [dimension.id],
+    data: { dimension },
+  };
+}
+
+export function addDimensionAngular(
+  document: SnapCadDocument,
+  params: AddDimensionAngularParams,
+  generateId: IdGenerator = defaultIdGenerator,
+): CommandOutcome<{ dimension: DimensionEntityData }> {
+  const line1 = document.entities.find((e) => e.id === params.line1EntityId);
+  if (!line1 || line1.type !== 'line') {
+    return fail(
+      document,
+      'ENTITY_NOT_FOUND',
+      `Line 1 not found or not a line: ${params.line1EntityId}`,
+      params.line1EntityId,
+    );
+  }
+  const line2 = document.entities.find((e) => e.id === params.line2EntityId);
+  if (!line2 || line2.type !== 'line') {
+    return fail(
+      document,
+      'ENTITY_NOT_FOUND',
+      `Line 2 not found or not a line: ${params.line2EntityId}`,
+      params.line2EntityId,
+    );
+  }
+  if (!checkFinite(params.arcRadius)) {
+    return fail(document, 'NON_FINITE_NUMBER', 'Arc radius must be finite');
+  }
+  if (params.arcRadius <= 0) {
+    return fail(document, 'INVALID_INPUT', 'Arc radius must be positive');
+  }
+  const layerResult = resolveDimensionLayer(document, params.layerId);
+  if (!layerResult.ok) return layerResult.error;
+
+  const dimension: DimensionEntityData = {
+    id: generateId(),
+    type: 'dimension_angular',
+    layerId: layerResult.layerId,
+    line1EntityId: params.line1EntityId,
+    line2EntityId: params.line2EntityId,
+    arcRadius: params.arcRadius,
+  };
+  return {
+    ok: true,
+    document: { ...document, dimensions: [...document.dimensions, dimension] },
+    changedIds: [dimension.id],
+    data: { dimension },
+  };
+}
+
+export function setDimensionText(
+  document: SnapCadDocument,
+  params: SetDimensionTextParams,
+): CommandOutcome {
+  const index = document.dimensions.findIndex((d) => d.id === params.dimensionId);
+  if (index < 0) {
+    return fail(
+      document,
+      'DIMENSION_NOT_FOUND',
+      `Dimension not found: ${params.dimensionId}`,
+      params.dimensionId,
+    );
+  }
+  const dim = document.dimensions[index];
+  const layer = document.layers.find((l) => l.id === dim.layerId);
+  if (layer?.locked) {
+    return fail(document, 'LAYER_LOCKED', `Layer is locked: ${dim.layerId}`, params.dimensionId);
+  }
+
+  const updated: DimensionEntityData = {
+    ...dim,
+    textOverride: params.textOverride,
+  };
+  const dimensions = [...document.dimensions];
+  dimensions[index] = updated;
+  return {
+    ok: true,
+    document: { ...document, dimensions },
+    changedIds: [params.dimensionId],
+  };
+}
+
+export function setDimensionTolerance(
+  document: SnapCadDocument,
+  params: SetDimensionToleranceParams,
+): CommandOutcome {
+  const index = document.dimensions.findIndex((d) => d.id === params.dimensionId);
+  if (index < 0) {
+    return fail(
+      document,
+      'DIMENSION_NOT_FOUND',
+      `Dimension not found: ${params.dimensionId}`,
+      params.dimensionId,
+    );
+  }
+  const dim = document.dimensions[index];
+  const layer = document.layers.find((l) => l.id === dim.layerId);
+  if (layer?.locked) {
+    return fail(document, 'LAYER_LOCKED', `Layer is locked: ${dim.layerId}`, params.dimensionId);
+  }
+  if (
+    (params.toleranceUpper !== undefined && !Number.isFinite(params.toleranceUpper)) ||
+    (params.toleranceLower !== undefined && !Number.isFinite(params.toleranceLower))
+  ) {
+    return fail(document, 'NON_FINITE_NUMBER', 'Tolerance values must be finite');
+  }
+
+  const updated: DimensionEntityData = {
+    ...dim,
+    toleranceUpper: params.toleranceUpper,
+    toleranceLower: params.toleranceLower,
+  };
+  const dimensions = [...document.dimensions];
+  dimensions[index] = updated;
+  return {
+    ok: true,
+    document: { ...document, dimensions },
+    changedIds: [params.dimensionId],
+  };
+}
