@@ -1086,14 +1086,26 @@
     }
   }
 
-  // Overlay preview for an active transform; move/copy/select-drag keep the translate preview.
+  // Finite value typed into a status-line field, or undefined while empty or invalid.
+  function typedValue(field: string): number | undefined {
+    const draft = hudValues[field];
+    if (draft === undefined || draft.trim() === '') return undefined;
+    const value = evaluateExpression(draft, drawing.units);
+    return value !== null && Number.isFinite(value) ? value : undefined;
+  }
+
+  // Overlay preview for an active transform; typed values win over the cursor, as on commit.
   function transformPreview(target: import('../core/math/Vector2').Vector2) {
     if (!transformBasePoint) return null;
     const base = transformBasePoint;
     const ids = new Set(selectedEntityIds);
     const selected = drawing.entities.filter((entity) => ids.has(entity.id));
     if (activeTool === 'rotate') {
-      const radians = Math.atan2(target.y - base.y, target.x - base.x);
+      const degrees = typedValue('angle');
+      const radians =
+        degrees !== undefined
+          ? (degrees * Math.PI) / 180
+          : Math.atan2(target.y - base.y, target.x - base.x);
       return selected.map((entity) => rotateEntity(entity, base, radians));
     }
     if (activeTool === 'mirror') {
@@ -1101,10 +1113,19 @@
         return selected;
       return selected.map((entity) => mirrorEntity(entity, base, target));
     }
-    if (activeTool === 'scale') return null; // scale commits via HUD factor only
-    return selected.map((entity) =>
-      translateEntity(entity, { x: target.x - base.x, y: target.y - base.y }),
-    );
+    if (activeTool === 'scale') {
+      // Scale has no pointer reference; the preview follows the typed factor.
+      const factor = typedValue('factor');
+      if (factor === undefined || factor <= 0) return null;
+      return selected.flatMap(
+        (entity) => scaleEntity(entity, base, factor) ?? [],
+      );
+    }
+    const delta = {
+      x: typedValue('x') ?? target.x - base.x,
+      y: typedValue('y') ?? target.y - base.y,
+    };
+    return selected.map((entity) => translateEntity(entity, delta));
   }
 
   // The single selected entity whose size can be typed in the status line.
@@ -1210,6 +1231,48 @@
     return null;
   }
 
+  // Objects that cut or can be trimmed: visible, unlocked, not hidden-styled.
+  function trimCandidates() {
+    return drawing.entities.filter((entity) => {
+      const layer = drawing.layers.find(
+        (candidate) => candidate.id === entity.layerId,
+      );
+      return (
+        !!layer?.visible &&
+        !layer.locked &&
+        (entity.lineStyle ?? layer.lineStyle) !== 'hidden'
+      );
+    });
+  }
+
+  // What a click would remove: in trim mode the picked interval, in relimit mode
+  // everything else. That is exactly the result of the opposite mode.
+  function trimRemovalPreview(
+    screen: { x: number; y: number },
+    world: { x: number; y: number },
+  ) {
+    const hit = scene.hitAt(screen);
+    if (
+      !hit ||
+      (hit.type !== 'line' &&
+        hit.type !== 'polyline' &&
+        hit.type !== 'rectangle')
+    )
+      return null;
+    const relimit = trimRelimit !== (heldCtrl || heldAlt);
+    return trimEntityAtPoint(
+      hit,
+      trimCandidates(),
+      world,
+      8 / scene.camera.scale,
+      () => 'trim-preview',
+      relimit ? 'trim' : 'relimit',
+    );
+  }
+
+  // Redraws the overlay at the last pointer position (typed values, held keys).
+  let refreshAssistant = () => {};
+
   // Index of the grip of the single selected entity under the screen point, or -1.
   function gripIndexAt(screenPoint: { x: number; y: number }): number {
     return selectionGrips().findIndex((grip) => {
@@ -1265,9 +1328,12 @@
   );
   $effect(() => {
     const sync = (event: KeyboardEvent) => {
+      const changed = heldCtrl !== event.ctrlKey || heldAlt !== event.altKey;
       heldShift = event.shiftKey;
       heldCtrl = event.ctrlKey;
       heldAlt = event.altKey;
+      // Ctrl/Alt swaps trim and relimit, so the removal preview changes.
+      if (changed && activeTool === 'trim') refreshAssistant();
     };
     const reset = () => {
       heldShift = false;
@@ -2565,7 +2631,15 @@
       constructionGestureStart = null;
     };
 
-    const updateAssistant = (event: PointerEvent, scheduleWake = true) => {
+    refreshAssistant = () => {
+      if (lastPointerEvent) updateAssistant(lastPointerEvent, false, true);
+    };
+    // keepHeldKeys: a redraw for a key press must not take Shift/Ctrl/Alt from the old pointer event.
+    const updateAssistant = (
+      event: PointerEvent,
+      scheduleWake = true,
+      keepHeldKeys = false,
+    ) => {
       const baseAngles = parsedBaseAngles();
       const additionalAngles = parsedAdditionalAngles();
       lastPointerEvent = event;
@@ -2579,9 +2653,11 @@
         y: event.clientY - bounds.top,
       };
       const world = scene.camera.screenToWorld(cursor);
-      heldShift = event.shiftKey;
-      heldCtrl = event.ctrlKey;
-      heldAlt = event.altKey;
+      if (!keepHeldKeys) {
+        heldShift = event.shiftKey;
+        heldCtrl = event.ctrlKey;
+        heldAlt = event.altKey;
+      }
       if (activeTool === 'select' && activePointer === null)
         hoverContext = hoverContextAt(cursor, world);
       const copyActive = activeTool === 'copy' || event.ctrlKey || event.altKey;
@@ -2651,7 +2727,9 @@
         ? transformPreview(cursorPosition)
         : operationActive
           ? toolMachine.preview(drawing.activeLayerId)
-          : null;
+          : activeTool === 'trim' && activePointer === null
+            ? trimRemovalPreview(cursor, world)
+            : null;
       const activeDimension = isDimensionTool(activeTool)
         ? buildActiveDimension(dimensionBuildInput(cursorPosition))
         : null;
@@ -3288,16 +3366,7 @@
         } else if (!moved && activeTool === 'trim') {
           const hit = scene.selectAt(screen);
           selectedEntityIds = scene.getSelectedIds();
-          const trimEntities = drawing.entities.filter((entity) => {
-            const layer = drawing.layers.find(
-              (candidate) => candidate.id === entity.layerId,
-            );
-            return (
-              !!layer?.visible &&
-              !layer.locked &&
-              (entity.lineStyle ?? layer.lineStyle) !== 'hidden'
-            );
-          });
+          const trimEntities = trimCandidates();
           const relimit = trimRelimit !== (event.ctrlKey || event.altKey);
           if (
             hit &&
@@ -4099,6 +4168,7 @@
   const statusActions = {
     fieldInput: (field: string, value: string) => {
       hudValues[field] = value;
+      refreshAssistant();
     },
     fieldFocus: (index: number) => {
       hudFieldIndex = index;
