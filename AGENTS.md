@@ -107,3 +107,10 @@ snapcad/
 - **Open / Backlog:**
   - Rectangle point-stretch.
   - Cross-app/system clipboard.
+  - Fillet, Chamfer, Split/Divide; Extend only via Corner Trim.
+  - Hatch: lines/arcs as boundaries, full DIN/ISO pattern library, Tracer, DXF `HATCH`.
+  - SVG export: light layer colours are hard to read on paper (black-and-white option undecided).
+  - Visible move grip as an alternative to `Shift`+drag (undecided).
+  - Auto-save / crash recovery for unsaved drawings (only a `beforeunload` warning today).
+  - Command shortcuts in `App.svelte` are wired by hand instead of from `COMMAND_SHORTCUTS`.
+  - E2E runs in Chromium only; `App.svelte` has almost no unit coverage (see `.agents/tasks/9-architecture-review-report.md`).

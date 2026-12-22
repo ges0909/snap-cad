@@ -79,4 +79,6 @@ Every transformation tool must work interactively with **Drafting Assistant snap
 
 Audit durchgeführt. **Erledigt:** Move/Copy, Rotate/Mirror/Scale mit HUD, Trim + Corner Trim, Linear/Polar Duplicate, Offset, Copy by Path, Group/Ungroup, **Z-Order (Nach vorn/Nach hinten mit Icons)** und **Crossing-Marquee**.
 
-**Offen:** Extend, Split/Divide, Fillet, Chamfer (komplexe Geometrie), numerische Property-Bearbeitung (Länge/Radius etc.) und zugehörige Icons. Property-Editing existiert derzeit nur für Layer/Farbe/Stärke/Stil (Ctrl+I).
+**Erledigt seitdem:** numerische Bearbeitung der Auswahl (Länge/Winkel, Radius, Breite/Höhe) über die Eingabefelder der Statusleiste (`core/entities/parameters.ts`); Layer/Farbe/Stärke/Stil weiter über Ctrl+I.
+
+**Offen:** Split/Divide, Fillet, Chamfer (komplexe Geometrie) und zugehörige Icons. Extend gibt es nur über Corner Trim (zwei Linien bis zum Schnittpunkt), nicht als eigenes Werkzeug.
