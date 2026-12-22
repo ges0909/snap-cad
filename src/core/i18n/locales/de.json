@@ -178,6 +178,14 @@
     "intro": "Erste Schritte",
     "exportSvg": "SVG exportieren..."
   },
+  "agent": {
+    "bannerWorking": "Agent arbeitet…",
+    "bannerProposalPending": "Vorschlag wartet auf Prüfung",
+    "bannerDisconnected": "Agent getrennt",
+    "stop": "Stopp",
+    "accept": "Akzeptieren",
+    "reject": "Ablehnen"
+  },
   "status": {
     "grid": "Raster",
     "gridTooFine": "bei diesem Zoom zu fein, vergrößern oder Rasterabstand ändern",

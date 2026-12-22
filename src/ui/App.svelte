@@ -4459,20 +4459,20 @@
 >
   {#if !agentConnected && (agentSession.state !== 'idle' || agentProposal)}
     <div class="agent-banner agent-banner-disconnected" role="status">
-      <span>Agent disconnected</span>
+      <span>{tr('agent.bannerDisconnected')}</span>
     </div>
   {:else if isLocked(agentSession)}
     <div class="agent-banner" role="status">
       <span>
         {agentSession.state === 'agent_running'
-          ? 'Agent is working…'
-          : 'Proposal pending review'}
+          ? tr('agent.bannerWorking')
+          : tr('agent.bannerProposalPending')}
       </span>
       {#if agentSession.state === 'agent_running'}
-        <button onclick={stopAgentSessionHandler}>Stop</button>
+        <button onclick={stopAgentSessionHandler}>{tr('agent.stop')}</button>
       {:else}
-        <button onclick={acceptAgentProposal}>Accept</button>
-        <button onclick={rejectAgentProposal}>Reject</button>
+        <button onclick={acceptAgentProposal}>{tr('agent.accept')}</button>
+        <button onclick={rejectAgentProposal}>{tr('agent.reject')}</button>
       {/if}
     </div>
   {/if}
