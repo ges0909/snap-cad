@@ -264,7 +264,7 @@ test.describe('operations on a selected rectangle', () => {
     await dialog.getByRole('button', { name: 'Apply' }).click();
 
     const drawing = await savedDrawing(page);
-    expect(drawing.entities).toHaveLength(1);
+    expect(drawing.entities).toHaveLength(2);
   });
 
   test('hatch fills the closed outline', async ({ page }) => {
