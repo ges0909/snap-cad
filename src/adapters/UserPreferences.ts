@@ -4,6 +4,13 @@ import type { LayerStyleData } from '../core/storage/DocumentSchema';
 
 // Application preferences and defaults for new drawings live in localStorage.
 // Current drawing settings are stored separately in .snap files.
+/** The browser language when SnapCAD has a dictionary for it, otherwise English. */
+export function browserLocale(): Locale {
+  if (typeof navigator === 'undefined') return 'en';
+  const base = navigator.language.toLowerCase().split('-')[0];
+  return LOCALES.find((locale) => locale === base) ?? 'en';
+}
+
 export type FontSizeSetting = 'compact' | 'standard' | 'large';
 
 export interface UserPreferences {

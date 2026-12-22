@@ -15,13 +15,8 @@ export type TranslationKey = NestedKeyOf<Dictionary>;
 
 const dictionaries: Record<Locale, Dictionary> = { en, de };
 
-let currentLocale: Locale = detectInitialLocale();
-
-function detectInitialLocale(): Locale {
-  if (typeof navigator === 'undefined') return 'en';
-  const base = navigator.language.toLowerCase().split('-')[0];
-  return LOCALES.find((locale) => locale === base) ?? 'en';
-}
+// The host sets the start locale (preference or browser language) via setLocale.
+let currentLocale: Locale = 'en';
 
 export function setLocale(locale: Locale): void {
   if (dictionaries[locale]) {

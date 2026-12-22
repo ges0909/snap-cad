@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  browserLocale,
   loadUserPreferences,
   saveUserPreferences,
   type UserPreferences,
@@ -125,5 +126,18 @@ describe('UserPreferences', () => {
       }),
     );
     expect(loadUserPreferences()).toEqual({});
+  });
+});
+
+describe('browserLocale', () => {
+  it('uses the browser language when a dictionary exists, otherwise English', () => {
+    for (const [language, expected] of [
+      ['de-DE', 'de'],
+      ['en-US', 'en'],
+      ['fr', 'en'],
+    ] as const) {
+      vi.stubGlobal('navigator', { language });
+      expect(browserLocale()).toBe(expected);
+    }
   });
 });

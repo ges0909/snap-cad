@@ -25,8 +25,6 @@ const allowedPackages: Record<Area, RegExp> = {
 };
 // The UI reads preferences directly; files reach the UI only through FileStorageProvider.
 const uiAdapterImports = new Set(['adapters/UserPreferences']);
-// Known violation, removed by step 4 of the architecture plan.
-const hostGlobalExceptions = new Set(['core/i18n/index.ts']);
 
 function areaOf(path: string): Area | null {
   if (path === 'main.ts') return 'main';
@@ -96,10 +94,7 @@ describe('architecture import rules', () => {
   it('keeps host globals out of core', () => {
     const offenders = files
       .filter(
-        ({ path }) =>
-          path.startsWith('core/') &&
-          !path.endsWith('.test.ts') &&
-          !hostGlobalExceptions.has(path),
+        ({ path }) => path.startsWith('core/') && !path.endsWith('.test.ts'),
       )
       .filter(({ source }) =>
         /\b(window|navigator|localStorage|sessionStorage)\b/.test(

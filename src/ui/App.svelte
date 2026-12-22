@@ -115,6 +115,7 @@
     type ResolvedTheme,
   } from '../core/theme/ThemeDefinition';
   import {
+    browserLocale,
     loadUserPreferences,
     saveUserPreferences,
   } from '../adapters/UserPreferences';
@@ -149,7 +150,7 @@
   let { storage }: { storage: FileStorageProvider } = $props();
   const initialPreferences = loadUserPreferences();
   const initialDrawingSettings = normalizeDrawingSettings(initialPreferences);
-  if (initialPreferences.language) setLocale(initialPreferences.language);
+  setLocale(initialPreferences.language ?? browserLocale());
   let locale = $state(getLocale());
   function tr(key: TranslationKey): string {
     void locale;
