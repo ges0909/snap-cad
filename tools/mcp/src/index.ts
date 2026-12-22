@@ -2,29 +2,43 @@
 /**
  * SnapCAD Agent Bridge MCP Server
  *
- * Exposes SnapCAD commands as MCP tools and relays them to the PWA
- * over a WebSocket connection on localhost.
+ * Exposes SnapCAD commands as MCP tools via stdio, and relays them
+ * to the running PWA over a WebSocket connection on localhost.
  *
- * Usage: node dist/index.js
- * Prints a pairing URL like: http://localhost:5173/?agent=ws://localhost:PORT&token=...
+ * Usage: snapcad-agent
+ *
+ * The server:
+ * 1. Starts a WebSocket server on localhost:8765
+ * 2. Generates a token and prints a pairing URL to stderr
+ * 3. Exposes SnapCAD commands as MCP tools via stdio
+ * 4. Relays tool calls to the PWA and returns results
  */
 
 import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+} from '@modelcontextprotocol/sdk/types.js';
+import { TOOLS } from './tools.js';
 
 const PROTOCOL_VERSION = 1;
-const PORT = 8765;
+const WS_PORT = 8765;
+const HTTP_PORT = 8766;
 const HOST = '127.0.0.1';
 
 // Generate a token for this server run
 const token = randomBytes(32).toString('hex');
 
-// Track connected PWA clients
-const clients = new Map<string, WebSocket>();
+// ---------------------------------------------------------------------------
+// WebSocket connection to PWA
+// ---------------------------------------------------------------------------
+
 let pwaSocket: WebSocket | null = null;
 
-// Pending requests waiting for PWA response
 interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
@@ -33,28 +47,10 @@ interface PendingRequest {
 const pending = new Map<string, PendingRequest>();
 let requestId = 0;
 
-// ---------------------------------------------------------------------------
-// HTTP server for pairing
-// ---------------------------------------------------------------------------
-
-const httpServer = createServer((req, res) => {
-  res.writeHead(200, { 'Content-Type': 'text/plain' });
-  res.end(
-    `SnapCAD Agent Bridge\n\n` +
-      `Pairing URL:\n` +
-      `  http://localhost:5173/?agent=ws://${HOST}:${PORT}&token=${token}\n\n` +
-      `Or connect the PWA to: ws://${HOST}:${PORT}?token=${token}\n`,
-  );
-});
-
-// ---------------------------------------------------------------------------
-// WebSocket server
-// ---------------------------------------------------------------------------
-
-const wss = new WebSocketServer({ host: HOST, port: PORT });
+const wss = new WebSocketServer({ host: HOST, port: WS_PORT });
 
 wss.on('connection', (ws: WebSocket, req) => {
-  const url = new URL(req.url ?? '/', `ws://${HOST}:${PORT}`);
+  const url = new URL(req.url ?? '/', `ws://${HOST}:${WS_PORT}`);
   const providedToken = url.searchParams.get('token');
 
   if (providedToken !== token) {
@@ -62,20 +58,16 @@ wss.on('connection', (ws: WebSocket, req) => {
     return;
   }
 
-  const clientId = randomBytes(8).toString('hex');
-  clients.set(clientId, ws);
   pwaSocket = ws;
-  console.log(`PWA connected: ${clientId}`);
+  console.error(`[bridge] PWA connected`);
 
   ws.on('message', (data: Buffer) => {
-    handleMessage(ws, data.toString());
+    handlePwaMessage(data.toString());
   });
 
   ws.on('close', () => {
-    clients.delete(clientId);
-    if (pwaSocket === ws) pwaSocket = null;
-    console.log(`PWA disconnected: ${clientId}`);
-    // Reject all pending requests
+    pwaSocket = null;
+    console.error(`[bridge] PWA disconnected`);
     for (const [id, req] of pending) {
       req.reject(new Error('PWA disconnected'));
       pending.delete(id);
@@ -83,20 +75,14 @@ wss.on('connection', (ws: WebSocket, req) => {
   });
 
   ws.on('error', (err) => {
-    console.error(`WebSocket error: ${err.message}`);
+    console.error(`[bridge] WebSocket error: ${err.message}`);
   });
 });
 
-// ---------------------------------------------------------------------------
-// Message handling
-// ---------------------------------------------------------------------------
-
-function handleMessage(ws: WebSocket, data: string): void {
+function handlePwaMessage(data: string): void {
   let message: {
     version: number;
     id?: string;
-    method?: string;
-    params?: Record<string, unknown>;
     result?: unknown;
     error?: { code: string; message: string };
     type?: string;
@@ -107,10 +93,8 @@ function handleMessage(ws: WebSocket, data: string): void {
   } catch {
     return;
   }
-
   if (message.version !== PROTOCOL_VERSION) return;
 
-  // Response from PWA to a request we sent
   if (message.id && (message.result !== undefined || message.error)) {
     const req = pending.get(message.id);
     if (!req) return;
@@ -123,17 +107,10 @@ function handleMessage(ws: WebSocket, data: string): void {
     return;
   }
 
-  // Event from PWA
   if (message.type === 'event' && message.event) {
-    console.log(`Event from PWA:`, JSON.stringify(message.event));
-    // Forward to MCP clients if needed
-    return;
+    console.error(`[bridge] Event:`, JSON.stringify(message.event));
   }
 }
-
-// ---------------------------------------------------------------------------
-// Send a command to the PWA
-// ---------------------------------------------------------------------------
 
 function sendToPwa(
   method: string,
@@ -141,19 +118,14 @@ function sendToPwa(
 ): Promise<unknown> {
   return new Promise((resolve, reject) => {
     if (!pwaSocket || pwaSocket.readyState !== WebSocket.OPEN) {
-      reject(new Error('PWA not connected'));
+      reject(new Error('PWA not connected. Open the pairing URL in your browser.'));
       return;
     }
     const id = `req-${++requestId}`;
-    const message = {
-      version: PROTOCOL_VERSION,
-      id,
-      method,
-      params,
-    };
     pending.set(id, { resolve, reject, method });
-    pwaSocket.send(JSON.stringify(message));
-    // Timeout after 30 seconds
+    pwaSocket.send(
+      JSON.stringify({ version: PROTOCOL_VERSION, id, method, params }),
+    );
     setTimeout(() => {
       if (pending.has(id)) {
         pending.delete(id);
@@ -164,23 +136,95 @@ function sendToPwa(
 }
 
 // ---------------------------------------------------------------------------
-// Start servers
+// HTTP server for pairing info
 // ---------------------------------------------------------------------------
 
-httpServer.listen(PORT + 1, HOST, () => {
-  console.log(`SnapCAD Agent Bridge`);
-  console.log(`WebSocket: ws://${HOST}:${PORT}`);
-  console.log(`HTTP:      http://${HOST}:${PORT + 1}`);
-  console.log(`\nPairing URL:`);
-  console.log(
-    `  http://localhost:5173/?agent=ws://${HOST}:${PORT}&token=${token}`,
+const httpServer = createServer((_req, res) => {
+  res.writeHead(200, { 'Content-Type': 'text/plain' });
+  res.end(
+    `SnapCAD Agent Bridge\n\nPairing URL:\n  http://localhost:5173/?agent=ws://${HOST}:${WS_PORT}&token=${token}\n`,
   );
-  console.log(`\nToken: ${token}`);
 });
 
-// Graceful shutdown
+// ---------------------------------------------------------------------------
+// MCP Server
+// ---------------------------------------------------------------------------
+
+const server = new Server(
+  { name: 'snapcad-agent-bridge', version: '0.1.0' },
+  { capabilities: { tools: {} } },
+);
+
+server.setRequestHandler(ListToolsRequestSchema, async () => ({
+  tools: TOOLS.map((tool) => ({
+    name: tool.name,
+    description: tool.description,
+    inputSchema: tool.inputSchema,
+  })),
+}));
+
+server.setRequestHandler(CallToolRequestSchema, async (request) => {
+  const { name, arguments: args } = request.params;
+  const tool = TOOLS.find((t) => t.name === name);
+  if (!tool) {
+    return {
+      content: [{ type: 'text', text: `Unknown tool: ${name}` }],
+      isError: true,
+    };
+  }
+
+  try {
+    const result = await sendToPwa(tool.method, args ?? {});
+    return {
+      content: [
+        {
+          type: 'text',
+          text: JSON.stringify(result, null, 2),
+        },
+      ],
+    };
+  } catch (error) {
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `Error: ${error instanceof Error ? error.message : String(error)}`,
+        },
+      ],
+      isError: true,
+    };
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Start everything
+// ---------------------------------------------------------------------------
+
+async function main() {
+  httpServer.listen(HTTP_PORT, HOST);
+
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+
+  console.error(`SnapCAD Agent Bridge MCP Server`);
+  console.error(`WebSocket: ws://${HOST}:${WS_PORT}`);
+  console.error(`HTTP:      http://${HOST}:${HTTP_PORT}`);
+  console.error(``);
+  console.error(`Pairing URL (open in SnapCAD PWA):`);
+  console.error(
+    `  http://localhost:5173/?agent=ws://${HOST}:${WS_PORT}&token=${token}`,
+  );
+  console.error(``);
+  console.error(`Token: ${token}`);
+  console.error(`Tools: ${TOOLS.length} commands available`);
+}
+
+main().catch((err) => {
+  console.error('Fatal error:', err);
+  process.exit(1);
+});
+
 process.on('SIGINT', () => {
-  console.log('\nShutting down...');
   wss.close();
   httpServer.close();
   process.exit(0);

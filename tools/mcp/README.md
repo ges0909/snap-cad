@@ -1,7 +1,7 @@
 # SnapCAD Agent Bridge (MCP Server)
 
-MCP server that exposes SnapCAD commands as tools and relays them to the
-running PWA over a WebSocket connection on localhost.
+MCP server that exposes SnapCAD commands as MCP tools via stdio and
+relays them to the running PWA over a WebSocket connection on localhost.
 
 ## Setup
 
@@ -15,16 +15,63 @@ npm run build
 
 ```bash
 npm start
+# or after build:
+node dist/index.js
 ```
 
-The server prints a pairing URL:
+The server prints a pairing URL to stderr:
 
 ```
 http://localhost:5173/?agent=ws://localhost:8765&token=<token>
 ```
 
-Open this URL in the SnapCAD PWA. The PWA will connect to the bridge
-and remove the params from the address bar.
+Open this URL in the SnapCAD PWA. The PWA connects to the bridge
+and removes the params from the address bar.
+
+Then configure your MCP client to run:
+
+```json
+{
+  "mcpServers": {
+    "snapcad": {
+      "command": "node",
+      "args": ["/path/to/snap-cad/tools/mcp/dist/index.js"]
+    }
+  }
+}
+```
+
+## Available Tools
+
+### Session
+- `agent_begin_session` — Begin agent session (locks document)
+- `agent_end_session` — End session (lock stays if proposal exists)
+- `agent_stop_session` — Stop session immediately
+- `agent_accept_proposal` — Accept proposal (merge into document)
+- `agent_reject_proposal` — Reject proposal (discard)
+- `agent_get_proposal` — Get current proposal
+
+### Create
+- `add_line`, `add_polyline`, `add_rectangle`, `add_circle`, `add_arc`
+- `add_layer`
+
+### Edit
+- `move_entities`, `copy_entities`, `rotate_entities`, `mirror_entities`
+- `scale_entities`, `offset_entities`, `delete_entities`, `set_entity_layer`
+- `linear_duplicate`, `polar_duplicate`
+
+### Dimensions
+- `add_dimension_linear`, `add_dimension_aligned`
+- `add_dimension_radial`, `add_dimension_angular`
+- `set_dimension_text`, `set_dimension_tolerance`
+
+### Queries
+- `list_entities`, `get_entity`, `get_bounds`, `get_anchors`
+- `measure_distance`, `get_intersections`, `get_snap_points`
+- `get_document_info`
+
+### Validation
+- `validate_document`
 
 ## Architecture
 
@@ -35,22 +82,22 @@ MCP Client  <--stdio/MCP-->  This server  <--WebSocket-->  SnapCAD PWA
 The server:
 1. Starts a WebSocket server on `localhost:8765`
 2. Generates a token for this run
-3. Prints a pairing URL
-4. Relays commands from MCP tools to the PWA
-5. Relays results back to the MCP client
+3. Prints a pairing URL to stderr
+4. Exposes 40+ commands as MCP tools via stdio
+5. Relays tool calls to the PWA and returns results
 
 ## Protocol
 
-Messages are JSON with version 1:
+WebSocket messages (version 1):
 
 ```json
+// Request (server → PWA)
 { "version": 1, "id": "req-1", "method": "entity.addLine", "params": {...} }
+
+// Response (PWA → server)
 { "version": 1, "id": "req-1", "result": {...} }
 { "version": 1, "id": "req-1", "error": { "code": "...", "message": "..." } }
-```
 
-Events from the PWA:
-
-```json
+// Event (PWA → server)
 { "version": 1, "type": "event", "event": { "type": "selectionChanged", ... } }
 ```
