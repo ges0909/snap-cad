@@ -607,3 +607,33 @@ test('dialogs are named by their title and close via button or backdrop', async 
   await page.mouse.click(5, 5);
   await expect(options).toBeHidden();
 });
+
+test('a dimension stays where its moved and then deleted line was', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await page.keyboard.press('l');
+  await page.mouse.click(origin.x - 100, origin.y);
+  await page.mouse.click(origin.x + 100, origin.y);
+  await page.keyboard.press('Escape');
+  // Linear dimension of the line, placed below it.
+  await page.keyboard.press('v');
+  await page.keyboard.press('d');
+  await page.keyboard.press('d');
+  await page.mouse.click(origin.x - 100, origin.y);
+  await page.mouse.click(origin.x + 100, origin.y);
+  await page.mouse.click(origin.x, origin.y + 40);
+  await page.keyboard.press('v');
+  // Select the line and nudge it 100 units up, then delete it.
+  await page.mouse.click(origin.x - 50, origin.y);
+  for (let step = 0; step < 50; step++)
+    await page.keyboard.press('Control+ArrowUp');
+  await page.keyboard.press('Delete');
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.entities).toEqual([]);
+  expect(drawing.dimensions[0]).toMatchObject({
+    anchor1: { entityId: '', fallbackPoint: { x: -100, y: 100 } },
+    anchor2: { entityId: '', fallbackPoint: { x: 100, y: 100 } },
+  });
+});

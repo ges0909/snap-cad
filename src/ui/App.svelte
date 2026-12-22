@@ -826,11 +826,12 @@
     )
       return;
     recordChange();
+    const entitiesBefore = drawing.entities;
     drawing.entities = drawing.entities.filter(
       (entity) => entity.layerId !== CONSTRUCTION_LAYER_ID,
     );
     pruneOrphanedHatches();
-    pruneOrphanedDimensions();
+    pruneOrphanedDimensions(entitiesBefore);
     selectedEntityIds = selectedEntityIds.filter((id) => {
       const entity = drawing.entities.find((candidate) => candidate.id === id);
       return !!entity && entity.layerId !== CONSTRUCTION_LAYER_ID;
@@ -1506,19 +1507,22 @@
     if (!drawing.hatches) return;
     drawing.hatches = hatchesWithBoundaries(drawing.hatches, drawing.entities);
   }
-  function pruneOrphanedDimensions() {
+  /** `entitiesBefore`: the entities before the change, to keep dimensions where their deleted geometry was. */
+  function pruneOrphanedDimensions(entitiesBefore: GeometryEntityData[]) {
     drawing.dimensions = dimensionsWithTargets(
       drawing.dimensions,
       drawing.entities,
+      entitiesBefore,
     );
   }
   function deleteSelected() {
     if (!selectedEntityIds.length && !selectedDimensionIds.length) return;
     const ids = new Set(selectedEntityIds);
     recordChange();
+    const entitiesBefore = drawing.entities;
     drawing.entities = drawing.entities.filter((entity) => !ids.has(entity.id));
     pruneOrphanedHatches();
-    pruneOrphanedDimensions();
+    pruneOrphanedDimensions(entitiesBefore);
     if (selectedDimensionIds.length) {
       const dimensionIds = new Set(selectedDimensionIds);
       drawing.dimensions = drawing.dimensions.filter(
@@ -2118,6 +2122,7 @@
     if (!toolMachine.removeLastSegment()) return;
     syncToolPointCount();
     recordChange();
+    const entitiesBefore = drawing.entities;
     if (activeTool === 'polyline') {
       const id = chainEntityIds[0];
       if (toolMachine.pointCount >= 2 && id) {
@@ -2147,7 +2152,7 @@
       }
     }
     pruneOrphanedHatches();
-    pruneOrphanedDimensions();
+    pruneOrphanedDimensions(entitiesBefore);
     operationActive = toolMachine.isActive;
     hudValues = {};
   }
@@ -2156,12 +2161,13 @@
   function deleteChain() {
     if (chainEntityIds.length > 0) {
       recordChange();
+      const entitiesBefore = drawing.entities;
       const ids = new Set(chainEntityIds);
       drawing.entities = drawing.entities.filter(
         (entity) => !ids.has(entity.id),
       );
       pruneOrphanedHatches();
-      pruneOrphanedDimensions();
+      pruneOrphanedDimensions(entitiesBefore);
       scene.setDocument(drawing);
     }
     endChain();
@@ -3251,12 +3257,13 @@
         );
         if (trimmed) {
           recordChange();
+          const entitiesBefore = drawing.entities;
           drawing.entities = [
             ...drawing.entities.filter((entity) => entity.id !== hit.id),
             ...trimmed,
           ];
           pruneOrphanedHatches();
-          pruneOrphanedDimensions();
+          pruneOrphanedDimensions(entitiesBefore);
           scene.clearSelection();
           selectedEntityIds = [];
           scene.setDocument(drawing);
@@ -3269,12 +3276,13 @@
           );
           if (corners) {
             recordChange();
+            const entitiesBefore = drawing.entities;
             const byId = new Map(corners.map((line) => [line.id, line]));
             drawing.entities = drawing.entities.map(
               (entity) => byId.get(entity.id) ?? entity,
             );
             pruneOrphanedHatches();
-            pruneOrphanedDimensions();
+            pruneOrphanedDimensions(entitiesBefore);
             scene.setDocument(drawing);
             assistant.clearWakePoints();
           }

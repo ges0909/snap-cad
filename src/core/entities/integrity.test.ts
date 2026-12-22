@@ -100,3 +100,34 @@ describe('dimensionsWithTargets', () => {
     ).toEqual(['linear', 'aligned', 'radial-kept', 'angular-kept']);
   });
 });
+
+describe('dimensionsWithTargets for deleted geometry', () => {
+  it('freezes anchors of deleted entities at their last position', () => {
+    // The line was moved after the dimension was created: the stored fallback is stale.
+    const moved: GeometryEntityData = {
+      id: 'l1',
+      type: 'line',
+      layerId: 'layer',
+      start: { x: 100, y: 0 },
+      end: { x: 110, y: 0 },
+    };
+    const dimension: DimensionEntityData = {
+      id: 'linear',
+      type: 'dimension_linear',
+      layerId: 'layer',
+      orientation: 'horizontal',
+      anchor1: { ...anchor('l1'), anchorType: 'endpoint_start' },
+      anchor2: { ...anchor('l1'), anchorType: 'endpoint_end' },
+      offsetDistance: 1,
+    };
+    const [kept] = dimensionsWithTargets([dimension], [], [moved]);
+    expect(kept).toMatchObject({
+      anchor1: { entityId: '', fallbackPoint: { x: 100, y: 0 } },
+      anchor2: { entityId: '', fallbackPoint: { x: 110, y: 0 } },
+    });
+    // Untouched dimensions stay the same object.
+    expect(dimensionsWithTargets([dimension], [moved], [moved])[0]).toBe(
+      dimension,
+    );
+  });
+});
