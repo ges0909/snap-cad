@@ -134,6 +134,10 @@
   import { DocumentHistory } from '../core/history/DocumentHistory';
   import type { Vector2 } from '../core/math/Vector2';
   import {
+    tangentGestureConstraint,
+    type GestureConstraint,
+  } from '../core/assistant/tangentGesture';
+  import {
     dimensionsWithTargets,
     hatchesWithBoundaries,
   } from '../core/entities/integrity';
@@ -2568,14 +2572,7 @@
       center: { x: number; y: number };
       entityId: string;
     } | null = null;
-    let lockedConstraint:
-      | {
-          type: 'tangent' | 'perpendicular';
-          origin: { x: number; y: number };
-          direction: { x: number; y: number };
-          entityId: string;
-        }
-      | undefined;
+    let lockedConstraint: GestureConstraint | undefined;
     let constructionGestureStart: {
       point: { x: number; y: number };
       screen: { x: number; y: number };
@@ -3017,6 +3014,86 @@
         updateAssistant(event);
       }
     };
+    /** Previews the construction line a Ctrl+Shift drag from `start` would add. */
+    const previewConstructionGesture = (
+      event: PointerEvent,
+      start: Vector2,
+    ) => {
+      const bounds = sceneElement.getBoundingClientRect();
+      const currentScreen = {
+        x: event.clientX - bounds.left,
+        y: event.clientY - bounds.top,
+      };
+      const currentWorld = scene.camera.screenToWorld(currentScreen);
+      const angle = strokeConstructionAngle(
+        start,
+        currentWorld,
+        3,
+        scene.camera.scale,
+      );
+      if (angle !== null) {
+        const extent = viewportDiagonalExtent();
+        const preview = constructionLineEntity(
+          start,
+          angle,
+          extent,
+          CONSTRUCTION_LAYER_ID,
+          'preview',
+        );
+        overlay.drawAssistant(
+          scene.camera,
+          [],
+          [],
+          null,
+          currentScreen,
+          preview,
+          undefined,
+          null,
+          [],
+          -1,
+          [],
+        );
+      }
+    };
+    /** Applies a grip drag to the cursor position. */
+    const dragGrip = (drag: NonNullable<typeof gripDrag>) => {
+      const entity = drawing.entities.find(
+        (candidate) => candidate.id === drag.entityId,
+      );
+      const updated = entity
+        ? applyGrip(entity, drag.index, cursorPosition)
+        : null;
+      if (updated) {
+        drawing.entities = drawing.entities.map((candidate) =>
+          candidate.id === updated.id ? updated : candidate,
+        );
+        scene.setDocument(drawing);
+      }
+    };
+    /** Moves the dragged control points by the cursor offset. */
+    const dragSelectedPoints = (pointDrag: NonNullable<typeof pointsDrag>) => {
+      const delta = {
+        x: cursorPosition.x - pointDrag.start.x,
+        y: cursorPosition.y - pointDrag.start.y,
+      };
+      let changed = false;
+      const next = drawing.entities.map((entity) => {
+        const group = pointDrag.groups.find(
+          (candidate) => candidate.entity.id === entity.id,
+        );
+        if (!group) return entity;
+        const updated = moveEntityPoints(group.entity, group.indices, delta);
+        if (updated) {
+          changed = true;
+          return updated;
+        }
+        return entity;
+      });
+      if (changed) {
+        drawing.entities = next;
+        scene.setDocument(drawing);
+      }
+    };
     const pointerMove = (event: PointerEvent) => {
       const positioningPoint =
         operationActive || pointerStartedDrawingOperation;
@@ -3042,44 +3119,12 @@
             x: event.clientX - bounds.left,
             y: event.clientY - bounds.top,
           });
-          const drag = {
-            x: world.x - tangentGestureStart.point.x,
-            y: world.y - tangentGestureStart.point.y,
-          };
-          const dragLength = Math.hypot(drag.x, drag.y);
-          const radial = {
-            x: tangentGestureStart.point.x - tangentGestureStart.center.x,
-            y: tangentGestureStart.point.y - tangentGestureStart.center.y,
-          };
-          const radialLength = Math.hypot(radial.x, radial.y);
-          if (dragLength > 2 / scene.camera.scale && radialLength > 0) {
-            const dragUnit = { x: drag.x / dragLength, y: drag.y / dragLength };
-            const radialUnit = {
-              x: radial.x / radialLength,
-              y: radial.y / radialLength,
-            };
-            const radialAlignment = Math.abs(
-              dragUnit.x * radialUnit.x + dragUnit.y * radialUnit.y,
-            );
-            const tangentAlignment = Math.abs(
-              dragUnit.x * -radialUnit.y + dragUnit.y * radialUnit.x,
-            );
-            const threshold = Math.cos(Math.PI / 8);
-            if (tangentAlignment >= threshold)
-              lockedConstraint = {
-                type: 'tangent',
-                origin: tangentGestureStart.point,
-                direction: { x: -radialUnit.y, y: radialUnit.x },
-                entityId: tangentGestureStart.entityId,
-              };
-            else if (radialAlignment >= threshold)
-              lockedConstraint = {
-                type: 'perpendicular',
-                origin: tangentGestureStart.point,
-                direction: radialUnit,
-                entityId: tangentGestureStart.entityId,
-              };
-          }
+          lockedConstraint =
+            tangentGestureConstraint(
+              tangentGestureStart,
+              world,
+              2 / scene.camera.scale,
+            ) ?? undefined;
         }
         if (panGesture && moved) {
           scene.panBy(dx, dy);
@@ -3101,81 +3146,11 @@
         lastY = event.clientY;
       }
       if (!panGesture || !moved) updateAssistant(event);
-      if (constructionGestureStart && activePointer === event.pointerId) {
-        const bounds = sceneElement.getBoundingClientRect();
-        const currentScreen = {
-          x: event.clientX - bounds.left,
-          y: event.clientY - bounds.top,
-        };
-        const currentWorld = scene.camera.screenToWorld(currentScreen);
-        const angle = strokeConstructionAngle(
-          constructionGestureStart.point,
-          currentWorld,
-          3,
-          scene.camera.scale,
-        );
-        if (angle !== null) {
-          const extent = viewportDiagonalExtent();
-          const preview = constructionLineEntity(
-            constructionGestureStart.point,
-            angle,
-            extent,
-            CONSTRUCTION_LAYER_ID,
-            'preview',
-          );
-          overlay.drawAssistant(
-            scene.camera,
-            [],
-            [],
-            null,
-            currentScreen,
-            preview,
-            undefined,
-            null,
-            [],
-            -1,
-            [],
-          );
-        }
-      }
-      const drag = gripDrag;
-      if (drag && activePointer === event.pointerId) {
-        const entity = drawing.entities.find(
-          (candidate) => candidate.id === drag.entityId,
-        );
-        const updated = entity
-          ? applyGrip(entity, drag.index, cursorPosition)
-          : null;
-        if (updated) {
-          drawing.entities = drawing.entities.map((candidate) =>
-            candidate.id === updated.id ? updated : candidate,
-          );
-          scene.setDocument(drawing);
-        }
-      }
-      const pointDrag = pointsDrag;
-      if (pointDrag && activePointer === event.pointerId) {
-        const delta = {
-          x: cursorPosition.x - pointDrag.start.x,
-          y: cursorPosition.y - pointDrag.start.y,
-        };
-        let changed = false;
-        const next = drawing.entities.map((entity) => {
-          const group = pointDrag.groups.find(
-            (candidate) => candidate.entity.id === entity.id,
-          );
-          if (!group) return entity;
-          const updated = moveEntityPoints(group.entity, group.indices, delta);
-          if (updated) {
-            changed = true;
-            return updated;
-          }
-          return entity;
-        });
-        if (changed) {
-          drawing.entities = next;
-          scene.setDocument(drawing);
-        }
+      if (activePointer === event.pointerId) {
+        if (constructionGestureStart)
+          previewConstructionGesture(event, constructionGestureStart.point);
+        if (gripDrag) dragGrip(gripDrag);
+        if (pointsDrag) dragSelectedPoints(pointsDrag);
       }
       if (
         activePointer === event.pointerId &&
