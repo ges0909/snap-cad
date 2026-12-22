@@ -230,6 +230,67 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
 
 export const HELP_STEPS = Object.keys(STEP_ITEMS) as HelpStep[];
 
+/** Tool name of each step, for grouping in the shortcuts dialog. */
+export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
+  lineStart: 'tools.line',
+  lineNext: 'tools.line',
+  polylineNext: 'tools.polyline',
+  rectStart: 'tools.rectangle',
+  rectEnd: 'tools.rectangle',
+  circleCenter: 'tools.circle',
+  circleRadius: 'tools.circle',
+  arcCenter: 'tools.arc',
+  arcStart: 'tools.arc',
+  arcEnd: 'tools.arc',
+  trim: 'tools.trim',
+  relimit: 'tools.relimit',
+  moveBase: 'tools.move',
+  moveTarget: 'tools.move',
+  copyBase: 'tools.copy',
+  copyTarget: 'tools.copy',
+  rotateBase: 'tools.rotate',
+  rotateAngle: 'tools.rotate',
+  mirrorFirst: 'tools.mirror',
+  mirrorSecond: 'tools.mirror',
+  scaleBase: 'tools.scale',
+  scaleFactor: 'tools.scale',
+  dimAutoFirst: 'tools.dimensionAuto',
+  dimAutoSecond: 'tools.dimensionAuto',
+  dimFirst: 'tools.dimensionLinear',
+  dimSecond: 'tools.dimensionLinear',
+  dimPlace: 'tools.dimensionLinear',
+  dimRadial: 'tools.dimensionRadial',
+  dimRadialPlace: 'tools.dimensionRadial',
+  dimAngularFirst: 'tools.dimensionAngular',
+  dimAngularSecond: 'tools.dimensionAngular',
+  dimAngularPlace: 'tools.dimensionAngular',
+};
+
+/**
+ * Tool gestures worth listing in the reference: those that need a modifier or a
+ * special key. Plain clicks and typing are already shown live in the message line.
+ */
+export function toolReferenceItems(): {
+  tool: TranslationKey;
+  item: HelpItem;
+}[] {
+  const seen = new Set<string>();
+  const result: { tool: TranslationKey; item: HelpItem }[] = [];
+  for (const step of HELP_STEPS) {
+    for (const item of STEP_ITEMS[step]) {
+      const special =
+        item.modifiers.length > 0 ||
+        item.gesture === 'dblClick' ||
+        item.gesture === 'tab';
+      const key = `${STEP_TOOL[step]}|${item.modifiers.join('+')}|${item.gesture}|${item.action}`;
+      if (!special || seen.has(key)) continue;
+      seen.add(key);
+      result.push({ tool: STEP_TOOL[step], item });
+    }
+  }
+  return result;
+}
+
 /** Items for the message line while a tool waits for its next step. */
 export function stepHint(step: HelpStep): readonly HelpItem[] {
   return STEP_ITEMS[step];

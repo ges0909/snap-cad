@@ -1,0 +1,68 @@
+import type { TranslationKey } from '../i18n';
+
+// Keyboard shortcuts shown in the shortcuts dialog, the tool rail tooltips and the
+// context menu. The key handling itself lives in App.svelte; keep both in sync.
+
+/** Tool hotkeys by tool id (the ids of ActiveTool in the UI). */
+export const TOOL_SHORTCUTS = {
+  select: 'V',
+  line: 'L',
+  polyline: 'P',
+  rectangle: 'R',
+  circle: 'C',
+  arc: 'A',
+  trim: 'T',
+  move: 'M',
+  copy: 'O',
+  dimensionAuto: 'D',
+  rotate: 'Shift+R',
+  mirror: 'Shift+M',
+  scale: 'Shift+S',
+} as const satisfies Record<string, string>;
+
+export type ShortcutTool = keyof typeof TOOL_SHORTCUTS;
+
+/** Dialog label of a tool hotkey; D cycles through all dimension tools. */
+export function toolShortcutLabel(tool: ShortcutTool): TranslationKey {
+  return tool === 'dimensionAuto'
+    ? 'shortcuts.dimensionCycle'
+    : (`tools.${tool}` as TranslationKey);
+}
+
+export interface Shortcut {
+  label: TranslationKey;
+  keys: string;
+}
+
+export const COMMAND_SHORTCUTS: readonly Shortcut[] = [
+  { label: 'menu.new', keys: 'Ctrl+N' },
+  { label: 'menu.open', keys: 'Ctrl+O' },
+  { label: 'menu.save', keys: 'Ctrl+S' },
+  { label: 'menu.undo', keys: 'Ctrl+Z' },
+  { label: 'menu.redo', keys: 'Ctrl+Shift+Z / Ctrl+Y' },
+  { label: 'shortcuts.selectAll', keys: 'Ctrl+A' },
+  { label: 'shortcuts.cut', keys: 'Ctrl+X' },
+  { label: 'shortcuts.copy', keys: 'Ctrl+C' },
+  { label: 'shortcuts.paste', keys: 'Ctrl+V' },
+  { label: 'menu.group', keys: 'Ctrl+G' },
+  { label: 'menu.ungroup', keys: 'Ctrl+Shift+G' },
+  { label: 'menu.deleteSelection', keys: 'Delete / Backspace' },
+  { label: 'menu.editObjects', keys: 'Ctrl+I' },
+  { label: 'menu.fill', keys: 'Ctrl+B' },
+  { label: 'menu.hatch', keys: 'Ctrl+H' },
+  { label: 'shortcuts.nudge', keys: '↑ ↓ ← →' },
+  { label: 'shortcuts.nudgeFast', keys: 'Ctrl+↑/↓/←/→' },
+  { label: 'layers.title', keys: 'Ctrl+L' },
+  { label: 'layers.reorder', keys: 'Alt+↑/↓' },
+  { label: 'menu.fit', keys: 'Ctrl+F' },
+  { label: 'shortcuts.construction', keys: 'Ctrl+K' },
+  { label: 'shortcuts.construction', keys: 'Ctrl+Shift+drag' },
+];
+
+export const INPUT_SHORTCUTS: readonly Shortcut[] = [
+  { label: 'shortcuts.commitHud', keys: 'Enter' },
+  { label: 'shortcuts.nextHudField', keys: 'Tab' },
+  { label: 'shortcuts.cancel', keys: 'Esc' },
+  { label: 'shortcuts.radialMode', keys: 'Tab' },
+  { label: 'shortcuts.snapOverride', keys: 'C E G I M N O P Q T V Z %' },
+];

@@ -133,3 +133,22 @@ test.describe('dimensions', () => {
     await expect(page.locator('.help-line')).toContainText('selection box');
   });
 });
+
+test.describe('shortcuts dialog', () => {
+  test('lists tools, commands and tool variants from the shared lists', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: 'Help', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Keyboard shortcuts' }).click();
+    const dialog = page.locator('dialog[open]');
+    await expect(dialog.getByRole('heading', { name: 'Tools' })).toBeVisible();
+    await expect(
+      dialog.getByRole('heading', { name: 'Tool variants' }),
+    ).toBeVisible();
+    await expect(dialog).toContainText('Trim: keep interval');
+    await expect(dialog).toContainText('Ctrl+Click');
+    await expect(dialog).toContainText('Polyline: end polyline');
+    await dialog.screenshot({ path: 'test-results/shortcuts-dialog.png' });
+  });
+});

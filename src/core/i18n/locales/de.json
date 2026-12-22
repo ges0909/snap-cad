@@ -307,8 +307,6 @@
     "paste": "Einfügen",
     "nudge": "Objekt verschieben",
     "nudgeFast": "Mit 2 Einheiten verschieben",
-    "copyModifier": "Beim Verschieben kopieren",
-    "addSelectModifier": "Auswahl ergänzen oder entfernen",
     "snapOverride": "Fangmodus vorübergehend wählen",
     "radialMode": "Radius / Durchmesser wechseln",
     "commitHud": "Eingabe übernehmen",
@@ -323,6 +321,10 @@
     "maskLayers": "Auswählbare Ebenen",
     "maskColors": "Auswählbare Farben",
     "clearMask": "Maske zurücksetzen",
-    "dimensionCycle": "Bemaßungswerkzeuge (D wechselt)"
+    "dimensionCycle": "Bemaßungswerkzeuge (D wechselt)",
+    "sectionTools": "Werkzeuge",
+    "sectionCommands": "Befehle",
+    "sectionInput": "Eingabefelder",
+    "sectionToolGestures": "Varianten der Werkzeuge"
   }
 }

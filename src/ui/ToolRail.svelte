@@ -5,6 +5,7 @@
     type ActiveTool,
     type DimensionTool,
   } from './AppTypes';
+  import { TOOL_SHORTCUTS, type ShortcutTool } from '../core/help/shortcuts';
   import ToolIcon from './ToolIcon.svelte';
 
   let {
@@ -21,24 +22,10 @@
 
   const isDimensionTool = (tool: ActiveTool) =>
     DIMENSION_TOOLS.includes(tool as DimensionTool);
-  // Same shortcuts as the keyboard handler in App.svelte.
-  const SHORTCUTS: Partial<Record<ActiveTool, string>> = {
-    select: 'V',
-    move: 'M',
-    copy: 'O',
-    rotate: 'Shift+R',
-    mirror: 'Shift+M',
-    scale: 'Shift+S',
-    line: 'L',
-    polyline: 'P',
-    rectangle: 'R',
-    circle: 'C',
-    arc: 'A',
-    dimensionAuto: 'D',
-    trim: 'T',
-  };
   function label(tool: ActiveTool): string {
-    return `${tr(`tools.${tool}` as TranslationKey)} (${SHORTCUTS[tool]})`;
+    const key = TOOL_SHORTCUTS[tool as ShortcutTool];
+    const name = tr(`tools.${tool}` as TranslationKey);
+    return key ? `${name} (${key})` : name;
   }
 
   function tr(key: TranslationKey): string {

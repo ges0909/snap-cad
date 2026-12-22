@@ -307,8 +307,6 @@
     "paste": "Incolla",
     "nudge": "Sposta di poco",
     "nudgeFast": "Sposta di 2 unità",
-    "copyModifier": "Copia durante lo spostamento",
-    "addSelectModifier": "Aggiungi o rimuovi dalla selezione",
     "snapOverride": "Forza modalità snap",
     "radialMode": "Passa tra raggio / diametro",
     "commitHud": "Conferma input",
@@ -323,6 +321,10 @@
     "maskLayers": "Livelli selezionabili",
     "maskColors": "Colori selezionabili",
     "clearMask": "Rimuovi maschera",
-    "dimensionCycle": "Strumenti di quota (D per alternare)"
+    "dimensionCycle": "Strumenti di quota (D per alternare)",
+    "sectionTools": "Strumenti",
+    "sectionCommands": "Comandi",
+    "sectionInput": "Campi di input",
+    "sectionToolGestures": "Varianti degli strumenti"
   }
 }

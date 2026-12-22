@@ -307,8 +307,6 @@
     "paste": "Paste",
     "nudge": "Nudge",
     "nudgeFast": "Nudge by 2 units",
-    "copyModifier": "Copy while moving",
-    "addSelectModifier": "Add or remove selection",
     "snapOverride": "Snap mode override",
     "radialMode": "Switch radius / diameter",
     "commitHud": "Commit input",
@@ -323,6 +321,10 @@
     "maskLayers": "Selectable layers",
     "maskColors": "Selectable colors",
     "clearMask": "Clear mask",
-    "dimensionCycle": "Dimension tools (D cycles)"
+    "dimensionCycle": "Dimension tools (D cycles)",
+    "sectionTools": "Tools",
+    "sectionCommands": "Commands",
+    "sectionInput": "Input fields",
+    "sectionToolGestures": "Tool variants"
   }
 }

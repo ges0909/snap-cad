@@ -2,6 +2,7 @@
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import type { GeometryEntityData } from '../core/storage/DocumentSchema';
   import type { ActiveTool, DimensionOption } from './AppTypes';
+  import { TOOL_SHORTCUTS } from '../core/help/shortcuts';
   import ToolIcon from './ToolIcon.svelte';
 
   type ContextMenuActions = {
@@ -217,14 +218,18 @@
         disabled={!canTransform}
         onclick={() => actions.chooseTool('move')}
       >
-        <ToolIcon name="move" /><span>{tr('tools.move')}</span><kbd>M</kbd>
+        <ToolIcon name="move" /><span>{tr('tools.move')}</span><kbd>
+          {TOOL_SHORTCUTS.move}
+        </kbd>
       </button>
       <button
         role="menuitem"
         disabled={!canTransform}
         onclick={() => actions.chooseTool('copy')}
       >
-        <ToolIcon name="copy" /><span>{tr('tools.copy')}</span><kbd>O</kbd>
+        <ToolIcon name="copy" /><span>{tr('tools.copy')}</span><kbd>
+          {TOOL_SHORTCUTS.copy}
+        </kbd>
       </button>
       <button
         role="menuitem"
@@ -232,7 +237,7 @@
         onclick={() => actions.chooseTool('rotate')}
       >
         <ToolIcon name="rotate" /><span>{tr('tools.rotate')}</span><kbd>
-          Shift+R
+          {TOOL_SHORTCUTS.rotate}
         </kbd>
       </button>
       <button
@@ -241,7 +246,7 @@
         onclick={() => actions.chooseTool('mirror')}
       >
         <ToolIcon name="mirror" /><span>{tr('tools.mirror')}</span><kbd>
-          Shift+M
+          {TOOL_SHORTCUTS.mirror}
         </kbd>
       </button>
       <button
@@ -250,7 +255,7 @@
         onclick={() => actions.chooseTool('scale')}
       >
         <ToolIcon name="scale" /><span>{tr('tools.scale')}</span><kbd>
-          Shift+S
+          {TOOL_SHORTCUTS.scale}
         </kbd>
       </button>
       <span class="context-menu-divider"></span>
