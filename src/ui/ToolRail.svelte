@@ -13,11 +13,13 @@
     canTransformSelection,
     language,
     onSelect,
+    disabled = false,
   }: {
     activeTool: ActiveTool;
     canTransformSelection: boolean;
     language: Locale;
     onSelect: (tool: ActiveTool) => void;
+    disabled?: boolean;
   } = $props();
 
   const isDimensionTool = (tool: ActiveTool) =>
@@ -34,11 +36,16 @@
   }
 </script>
 
-<aside class="toolrail" aria-label={tr('canvas.drawingTools')}>
+<aside
+  class="toolrail"
+  class:disabled
+  aria-label={tr('canvas.drawingTools')}
+>
   <button
     class={activeTool === 'select' ? 'tool active' : 'tool'}
     title={label('select')}
     aria-pressed={activeTool === 'select'}
+    {disabled}
     onclick={() => onSelect('select')}
   >
     <ToolIcon name="select" />
@@ -49,7 +56,7 @@
     title={label('move')}
     aria-label={tr('tools.move')}
     aria-pressed={activeTool === 'move'}
-    disabled={!canTransformSelection}
+    disabled={disabled || !canTransformSelection}
     onclick={() => onSelect('move')}
   >
     <ToolIcon name="move" />
@@ -59,7 +66,7 @@
     title={label('copy')}
     aria-label={tr('tools.copy')}
     aria-pressed={activeTool === 'copy'}
-    disabled={!canTransformSelection}
+    disabled={disabled || !canTransformSelection}
     onclick={() => onSelect('copy')}
   >
     <ToolIcon name="copy" />
@@ -69,7 +76,7 @@
     title={label('rotate')}
     aria-label={tr('tools.rotate')}
     aria-pressed={activeTool === 'rotate'}
-    disabled={!canTransformSelection}
+    disabled={disabled || !canTransformSelection}
     onclick={() => onSelect('rotate')}
   >
     <ToolIcon name="rotate" />
@@ -79,7 +86,7 @@
     title={label('mirror')}
     aria-label={tr('tools.mirror')}
     aria-pressed={activeTool === 'mirror'}
-    disabled={!canTransformSelection}
+    disabled={disabled || !canTransformSelection}
     onclick={() => onSelect('mirror')}
   >
     <ToolIcon name="mirror" />
@@ -89,7 +96,7 @@
     title={label('scale')}
     aria-label={tr('tools.scale')}
     aria-pressed={activeTool === 'scale'}
-    disabled={!canTransformSelection}
+    disabled={disabled || !canTransformSelection}
     onclick={() => onSelect('scale')}
   >
     <ToolIcon name="scale" />
@@ -99,6 +106,7 @@
     class={activeTool === 'line' ? 'tool active' : 'tool'}
     title={label('line')}
     aria-pressed={activeTool === 'line'}
+    {disabled}
     onclick={() => onSelect('line')}
   >
     <ToolIcon name="line" />
@@ -107,6 +115,7 @@
     class={activeTool === 'polyline' ? 'tool active' : 'tool'}
     title={label('polyline')}
     aria-pressed={activeTool === 'polyline'}
+    {disabled}
     onclick={() => onSelect('polyline')}
   >
     <ToolIcon name="polyline" />
@@ -115,6 +124,7 @@
     class={activeTool === 'rectangle' ? 'tool active' : 'tool'}
     title={label('rectangle')}
     aria-pressed={activeTool === 'rectangle'}
+    {disabled}
     onclick={() => onSelect('rectangle')}
   >
     <ToolIcon name="rectangle" />
@@ -123,6 +133,7 @@
     class={activeTool === 'circle' ? 'tool active' : 'tool'}
     title={label('circle')}
     aria-pressed={activeTool === 'circle'}
+    {disabled}
     onclick={() => onSelect('circle')}
   >
     <ToolIcon name="circle" />
@@ -131,6 +142,7 @@
     class={activeTool === 'arc' ? 'tool active' : 'tool'}
     title={label('arc')}
     aria-pressed={activeTool === 'arc'}
+    {disabled}
     onclick={() => onSelect('arc')}
   >
     <ToolIcon name="arc" />
@@ -140,6 +152,7 @@
     class={isDimensionTool(activeTool) ? 'tool active' : 'tool'}
     title={label('dimensionAuto')}
     aria-pressed={isDimensionTool(activeTool)}
+    {disabled}
     onclick={() =>
       onSelect(isDimensionTool(activeTool) ? activeTool : 'dimensionAuto')}
   >
@@ -149,8 +162,16 @@
     class={activeTool === 'trim' ? 'tool active' : 'tool'}
     title={label('trim')}
     aria-pressed={activeTool === 'trim'}
+    {disabled}
     onclick={() => onSelect('trim')}
   >
     <ToolIcon name="trim" />
   </button>
 </aside>
+
+<style>
+  .toolrail.disabled {
+    opacity: 0.5;
+    pointer-events: none;
+  }
+</style>

@@ -139,6 +139,16 @@
   } from '../core/tools/ToolTypes';
   import type { DimensionOption } from '../core/entities/dimensionAuto';
   import { DocumentHistory } from '../core/history/DocumentHistory';
+  import {
+    acceptProposal,
+    beginAgentSession,
+    createIdleSession,
+    endAgentSession,
+    isLocked,
+    rejectProposal,
+    stopAgentSession,
+    type AgentSession,
+  } from '../core/commands/session';
   import type { Vector2 } from '../core/math/Vector2';
   import {
     tangentGestureConstraint,
@@ -238,6 +248,7 @@
   let hudValues = $state<Record<string, string>>({});
   let hudFieldIndex = $state(0);
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
+  let agentSession = $state<AgentSession>(createIdleSession());
   let showOrigin = $state(initialPreferences.showOrigin ?? true);
   // First-start card; Help > Getting started shows it again.
   let introSeen = $state(initialPreferences.introSeen ?? false);
@@ -424,7 +435,35 @@
     syncHistoryButtons();
   }
   function recordChange() {
+    if (isLocked(agentSession)) return;
     recordChangeWithContent(serializeDocument(drawing));
+  }
+  // ---------------------------------------------------------------------------
+  // Agent session lock (Phase 2)
+  // ---------------------------------------------------------------------------
+  function startAgentSession() {
+    if (isLocked(agentSession)) return;
+    // Record once so the whole agent session is one undo step.
+    recordChangeWithContent(serializeDocument(drawing));
+    agentSession = beginAgentSession(agentSession, Date.now());
+  }
+  function stopAgentSessionHandler() {
+    agentSession = stopAgentSession(agentSession);
+  }
+  function endAgentSessionHandler() {
+    agentSession = endAgentSession(agentSession);
+  }
+  function acceptAgentProposal() {
+    agentSession = acceptProposal(agentSession);
+  }
+  function rejectAgentProposal() {
+    agentSession = rejectProposal(agentSession);
+  }
+  function setProposalPendingState(hasProposal: boolean) {
+    agentSession = { ...agentSession, hasProposal };
+    if (hasProposal && agentSession.state === 'agent_running') {
+      agentSession = { ...agentSession, state: 'proposal_pending' };
+    }
   }
   function combinedBounds(entities: GeometryEntityData[]) {
     return entities.map(entityBounds).reduce(unionBounds, null);
@@ -536,12 +575,14 @@
     isDirty = serializeDocument(drawing) !== savedContent;
   }
   function undo() {
+    if (isLocked(agentSession)) return;
     const previous = documentHistory.undo(serializeDocument(drawing));
     if (!previous) return;
     restoreDrawing(previous);
     syncHistoryButtons();
   }
   function redo() {
+    if (isLocked(agentSession)) return;
     const next = documentHistory.redo(serializeDocument(drawing));
     if (!next) return;
     restoreDrawing(next);
@@ -708,6 +749,7 @@
     scene.setDocument(drawing);
   }
   function chooseTool(tool: ActiveTool) {
+    if (isLocked(agentSession) && tool !== 'select') return;
     if (isTransformTool(tool) && !canTransformSelection()) return;
     activeTool = tool;
     gripDrag = null;
@@ -4175,6 +4217,21 @@
     ? undefined
     : `--sl-layer-sidebar-width: ${layerSidebarWidth}px`}
 >
+  {#if isLocked(agentSession)}
+    <div class="agent-banner" role="status">
+      <span>
+        {agentSession.state === 'agent_running'
+          ? 'Agent is working…'
+          : 'Proposal pending review'}
+      </span>
+      {#if agentSession.state === 'agent_running'}
+        <button onclick={stopAgentSessionHandler}>Stop</button>
+      {:else}
+        <button onclick={acceptAgentProposal}>Accept</button>
+        <button onclick={rejectAgentProposal}>Reject</button>
+      {/if}
+    </div>
+  {/if}
   <Header
     language={locale}
     {fileMenuOpen}
@@ -4202,6 +4259,7 @@
     canTransformSelection={canTransformSelection()}
     language={locale}
     onSelect={chooseTool}
+    disabled={isLocked(agentSession)}
   />
 
   <section

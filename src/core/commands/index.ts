@@ -7,3 +7,4 @@ export * from './edit';
 export * from './dimensions';
 export * from './query';
 export * from './validate';
+export * from './session';
