@@ -91,7 +91,7 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 | ------------------------ | --------------------- | --------------------------- | ------------------------------------------------------------------------- |
 | Agent                    | Agent                 | —                           | Coding-Agent oder LLM-Chat, der Zeichnungen live erzeugt.                 |
 | Vorschlag                | Proposal              | —                           | Temporäre Objekte vom Agenten, die der Benutzer akzeptieren oder ablehnt. |
-| Letzten Agenten-Stapel   | Last agent batch      | `menu.selectLastAgentBatch` | Menüaktion: wählt alle Objekte des letzten Agenten-Stapels aus.           |
+| Letzten Agenten-Stapel auswählen | Select last agent batch | `menu.selectLastAgentBatch` | Menüaktion: wählt alle Objekte des letzten Agenten-Stapels aus.           |
 | Agent arbeitet           | Agent is working      | `agent.bannerWorking`       | Banner während einer laufenden Agenten-Session.                            |
 | Vorschlag wartet auf Prüfung | Proposal pending review | `agent.bannerProposalPending` | Banner, wenn ein Vorschlag zur Annahme oder Ablehnung aussteht.      |
 | Agent getrennt           | Agent disconnected    | `agent.bannerDisconnected`  | Banner, wenn die Verbindung zum Agenten unterbrochen ist.                  |
