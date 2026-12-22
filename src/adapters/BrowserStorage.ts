@@ -13,12 +13,12 @@ interface BrowserFileHandle {
     abort(): Promise<void>;
   }>;
   getFile(): Promise<File>;
-  queryPermission?(
-    descriptor: { mode: 'read' | 'readwrite' },
-  ): Promise<PermissionState>;
-  requestPermission?(
-    descriptor: { mode: 'read' | 'readwrite' },
-  ): Promise<PermissionState>;
+  queryPermission?(descriptor: {
+    mode: 'read' | 'readwrite';
+  }): Promise<PermissionState>;
+  requestPermission?(descriptor: {
+    mode: 'read' | 'readwrite';
+  }): Promise<PermissionState>;
 }
 
 type FilePickerWindow = Window & {

@@ -320,10 +320,7 @@ export class DrawingToolMachine {
     const arcStart = points[1]!;
     const radius = distance(start, arcStart);
     if (radius <= 0) return null;
-    const startAngle = Math.atan2(
-      arcStart.y - start.y,
-      arcStart.x - start.x,
-    );
+    const startAngle = Math.atan2(arcStart.y - start.y, arcStart.x - start.x);
     const endAngle = Math.atan2(end.y - start.y, end.x - start.x);
     // A zero-sweep arc renders nothing and is rejected by document validation.
     if (anglesCoincide(startAngle, endAngle)) return null;
