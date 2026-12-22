@@ -58,6 +58,7 @@ snapcad/
 - Keep changes minimal and scoped to the request. Reuse existing helpers and follow repository conventions; avoid new abstractions or dependencies unless justified.
 - Follow `/ponytail` when available (without cutting correctness, accessibility, data safety, or required checks).
 - For commit-message writing, follow `.agents/skills/conventional-commit-messages/SKILL.md`.
+- Terminology lives in `docs/GLOSSARY.md`: one term per concept, defined there before it appears in the UI. `glossary.test.ts` checks that glossary rows with a key match `de.json` and `en.json`.
 - Keep all `src/core/i18n/locales/*.json` keys in sync with `en.json` (a test enforces it for every file there). Add a language only with a reviewed translation: dictionary file, `LOCALES` entry and native name in `SettingsDialog.svelte`. All visible UI and `OverlayCanvas` snap labels must go through `t(...)`—never hardcode strings.
 - On Undo/Redo (`restoreDrawing`), keep transient tool/transform/HUD/guide state reset in sync with the restored document.
 - Add focused tests for changed non-trivial core logic and run `npm run check`, `npm test -- --run`, and `npm run build` as appropriate.
