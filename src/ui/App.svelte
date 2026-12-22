@@ -490,20 +490,23 @@
       defaultLayerStyle,
     });
   }
-  function replaceDrawing(next: SnapCadDocument, resetHistory = false) {
-    const fallbackSettings = applicationDrawingSettings();
+  /** Shows another document and resets all transient tool, HUD and pointer state. */
+  function applyDocument(next: SnapCadDocument) {
     const settings = normalizeDrawingSettings(
-      next.drawingSettings ?? fallbackSettings,
+      next.drawingSettings ?? applicationDrawingSettings(),
     );
     drawing = { ...next, drawingSettings: settings };
     applyDrawingSettings(settings);
-    resetTransientInteractionState();
-    resetPointerInteraction?.();
-    scene.clearSelection();
     scene.setDocument(drawing);
     syncViewportReadout();
+    scene.clearSelection();
+    resetTransientInteractionState();
+    resetPointerInteraction?.();
     overlay.clear();
     assistant.reset();
+  }
+  function replaceDrawing(next: SnapCadDocument, resetHistory = false) {
+    applyDocument(next);
     if (resetHistory) {
       documentHistory.clear();
       savedContent = serializeDocument(drawing);
@@ -512,20 +515,7 @@
     syncHistoryButtons();
   }
   function restoreDrawing(content: string) {
-    const fallbackSettings = applicationDrawingSettings();
-    const restored = parseDocument(content);
-    const settings = normalizeDrawingSettings(
-      restored.drawingSettings ?? fallbackSettings,
-    );
-    drawing = { ...restored, drawingSettings: settings };
-    applyDrawingSettings(settings);
-    scene.setDocument(drawing);
-    syncViewportReadout();
-    scene.clearSelection();
-    resetTransientInteractionState();
-    resetPointerInteraction?.();
-    overlay.clear();
-    assistant.reset();
+    applyDocument(parseDocument(content));
     isDirty = serializeDocument(drawing) !== savedContent;
   }
   function undo() {
