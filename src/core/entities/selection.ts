@@ -1,7 +1,54 @@
 import type {
   DimensionEntityData,
   GeometryEntityData,
+  LayerData,
+  Point2D,
 } from '../storage/DocumentSchema';
+import { entityPoints } from './geometry';
+
+export interface SelectedPoint {
+  entityId: string;
+  index: number;
+}
+
+/**
+ * Control points inside the world rectangle a-b on visible, unlocked layers,
+ * appended to `existing` without duplicates.
+ */
+export function pointsInArea(
+  entities: readonly GeometryEntityData[],
+  layers: readonly LayerData[],
+  a: Point2D,
+  b: Point2D,
+  existing: readonly SelectedPoint[] = [],
+  predicate: ((entity: GeometryEntityData) => boolean) | null = null,
+): SelectedPoint[] {
+  const minX = Math.min(a.x, b.x),
+    maxX = Math.max(a.x, b.x);
+  const minY = Math.min(a.y, b.y),
+    maxY = Math.max(a.y, b.y);
+  const found = [...existing];
+  for (const entity of entities) {
+    const layer = layers.find((candidate) => candidate.id === entity.layerId);
+    if (!layer?.visible || layer.locked || (predicate && !predicate(entity)))
+      continue;
+    for (const { index, point } of entityPoints(entity)) {
+      if (
+        point.x >= minX &&
+        point.x <= maxX &&
+        point.y >= minY &&
+        point.y <= maxY &&
+        !found.some(
+          (selected) =>
+            selected.entityId === entity.id && selected.index === index,
+        )
+      ) {
+        found.push({ entityId: entity.id, index });
+      }
+    }
+  }
+  return found;
+}
 
 export function computeSelectedGroup(
   entities: GeometryEntityData[],

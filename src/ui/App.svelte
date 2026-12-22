@@ -15,7 +15,7 @@
     getHatchPattern,
     HATCH_PATTERNS,
   } from '../core/entities/hatch';
-  import { selectedLayerId } from '../core/entities/selection';
+  import { pointsInArea, selectedLayerId } from '../core/entities/selection';
   import { mergeImportedDocument } from '../core/storage/importMerge';
   import type { HatchEntityData } from '../core/storage/DocumentSchema';
   import type {
@@ -1366,36 +1366,14 @@
     end: { x: number; y: number },
     additive: boolean,
   ) {
-    const a = scene.camera.screenToWorld(start),
-      b = scene.camera.screenToWorld(end);
-    const minX = Math.min(a.x, b.x),
-      maxX = Math.max(a.x, b.x);
-    const minY = Math.min(a.y, b.y),
-      maxY = Math.max(a.y, b.y);
-    const found = additive ? [...selectedPoints] : [];
-    const predicate = selectionMaskPredicate();
-    for (const entity of drawing.entities) {
-      const layer = drawing.layers.find(
-        (candidate) => candidate.id === entity.layerId,
-      );
-      if (!layer?.visible || layer.locked || (predicate && !predicate(entity)))
-        continue;
-      for (const { index, point } of entityPoints(entity)) {
-        if (
-          point.x >= minX &&
-          point.x <= maxX &&
-          point.y >= minY &&
-          point.y <= maxY &&
-          !found.some(
-            (selected) =>
-              selected.entityId === entity.id && selected.index === index,
-          )
-        ) {
-          found.push({ entityId: entity.id, index });
-        }
-      }
-    }
-    return found;
+    return pointsInArea(
+      drawing.entities,
+      drawing.layers,
+      scene.camera.screenToWorld(start),
+      scene.camera.screenToWorld(end),
+      additive ? selectedPoints : [],
+      selectionMaskPredicate(),
+    );
   }
 
   function drawingHelpStep(): HelpStep {

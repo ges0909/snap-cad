@@ -3,7 +3,11 @@ import type {
   DimensionEntityData,
   GeometryEntityData,
 } from '../storage/DocumentSchema';
-import { computeSelectedGroup, selectedLayerId } from './selection';
+import {
+  computeSelectedGroup,
+  pointsInArea,
+  selectedLayerId,
+} from './selection';
 
 function line(id: string, groupId?: string): GeometryEntityData {
   return {
@@ -80,5 +84,62 @@ describe('selectedLayerId', () => {
   it('includes selected dimensions', () => {
     const dimensions = [radialDimension('d', 'layer-2')];
     expect(selectedLayerId([], dimensions, [], ['d'])).toBe('layer-2');
+  });
+});
+
+describe('pointsInArea', () => {
+  const layer = (id: string, visible = true, locked = false) => ({
+    id,
+    name: id,
+    color: '#000000',
+    lineWidth: 1,
+    lineStyle: 'solid' as const,
+    visible,
+    locked,
+  });
+  const segment = (id: string, layerId: string): GeometryEntityData => ({
+    id,
+    type: 'line',
+    layerId,
+    start: { x: 0, y: 0 },
+    end: { x: 10, y: 0 },
+  });
+
+  it('collects points inside the area on visible, unlocked layers only', () => {
+    const entities = [
+      segment('a', 'open'),
+      segment('hidden', 'hidden'),
+      segment('locked', 'locked'),
+    ];
+    const layers = [
+      layer('open'),
+      layer('hidden', false),
+      layer('locked', true, true),
+    ];
+    // The area is given corner to corner in any order and includes its edges.
+    expect(
+      pointsInArea(entities, layers, { x: 10, y: 1 }, { x: -1, y: -1 }),
+    ).toEqual([
+      { entityId: 'a', index: 0 },
+      { entityId: 'a', index: 1 },
+    ]);
+    expect(
+      pointsInArea(entities, layers, { x: 5, y: 1 }, { x: 11, y: -1 }),
+    ).toEqual([{ entityId: 'a', index: 1 }]);
+  });
+
+  it('adds to existing points without duplicates and honours the mask', () => {
+    const entities = [segment('a', 'open'), segment('b', 'open')];
+    const layers = [layer('open')];
+    expect(
+      pointsInArea(
+        entities,
+        layers,
+        { x: -1, y: -1 },
+        { x: 1, y: 1 },
+        [{ entityId: 'a', index: 0 }],
+        (entity) => entity.id === 'a',
+      ),
+    ).toEqual([{ entityId: 'a', index: 0 }]);
   });
 });
