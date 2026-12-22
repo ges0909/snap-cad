@@ -167,6 +167,7 @@
     "undo": "Undo",
     "redo": "Redo",
     "selectLastAgentBatch": "Select last agent batch",
+    "connectAgent": "Connect Agent...",
     "group": "Group",
     "ungroup": "Ungroup",
     "deleteSelection": "Delete selection",
@@ -184,7 +185,11 @@
     "bannerDisconnected": "Agent disconnected",
     "stop": "Stop",
     "accept": "Accept",
-    "reject": "Reject"
+    "reject": "Reject",
+    "connectTitle": "Agent Connection",
+    "connectUrl": "WebSocket URL",
+    "connectToken": "Token",
+    "connect": "Connect"
   },
   "status": {
     "grid": "Grid",

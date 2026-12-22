@@ -167,6 +167,7 @@
     "undo": "Rückgängig",
     "redo": "Wiederholen",
     "selectLastAgentBatch": "Letzten Agenten-Stapel auswählen",
+    "connectAgent": "Agent verbinden...",
     "group": "Gruppieren",
     "ungroup": "Gruppierung aufheben",
     "deleteSelection": "Auswahl löschen",
@@ -184,7 +185,11 @@
     "bannerDisconnected": "Agent getrennt",
     "stop": "Stopp",
     "accept": "Akzeptieren",
-    "reject": "Ablehnen"
+    "reject": "Ablehnen",
+    "connectTitle": "Agent-Verbindung",
+    "connectUrl": "WebSocket-URL",
+    "connectToken": "Token",
+    "connect": "Verbinden"
   },
   "status": {
     "grid": "Raster",

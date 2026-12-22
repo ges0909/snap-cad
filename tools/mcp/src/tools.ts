@@ -541,4 +541,28 @@ export const TOOLS: ToolDefinition[] = [
     inputSchema: { type: 'object', properties: {} },
     method: 'query.validate',
   },
+
+  // -------------------------------------------------------------------------
+  // Export / Render (Phase 5)
+  // -------------------------------------------------------------------------
+  {
+    name: 'export_svg',
+    description: 'Export the drawing (or pending proposal) as an SVG string. Returns SVG markup as text.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        includeProposal: {
+          type: 'boolean',
+          description: 'If true and a proposal is pending, export the working document including proposal objects',
+        },
+      },
+    },
+    method: 'export.svg',
+  },
+  {
+    name: 'render_png',
+    description: 'Render the current canvas view as a PNG image (returned as MCP image content). Requires the running PWA.',
+    inputSchema: { type: 'object', properties: {} },
+    method: 'render.png',
+  },
 ];

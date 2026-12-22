@@ -173,6 +173,7 @@
   import IntroCard from './IntroCard.svelte';
   import HatchDialog from './HatchDialog.svelte';
   import ShortcutsDialog from './ShortcutsDialog.svelte';
+  import AgentConnectDialog from './AgentConnectDialog.svelte';
   import EditObjectsDialog, {
     type EditValues,
   } from './EditObjectsDialog.svelte';
@@ -354,6 +355,7 @@
   let editOpen = $state(false);
   let operationOpen = $state(false);
   let hatchOpen = $state(false);
+  let agentConnectOpen = $state(false);
   type OperationKind = 'linear' | 'polar' | 'offset' | 'path';
   let operationKind = $state<OperationKind>('linear');
   let operationError = $state(false);
@@ -665,6 +667,17 @@
     }
     if (method === 'query.validate') {
       return { ok: true, ...commands.validate(doc), revision: documentRevision };
+    }
+
+    // Export / render (Phase 5)
+    if (method === 'export.svg') {
+      const svgDoc = params.includeProposal ? doc : drawing;
+      return { ok: true, svg: exportSvg(svgDoc), revision: documentRevision };
+    }
+    if (method === 'render.png') {
+      const dataUrl = sceneElement.toDataURL('image/png');
+      const imageData = dataUrl.replace(/^data:image\/png;base64,/, '');
+      return { ok: true, imageData, revision: documentRevision };
     }
 
     // Create commands — tag new entities with agent provenance.
@@ -3917,6 +3930,7 @@
         [hatchOpen, () => (hatchOpen = false)],
         [operationOpen, () => (operationOpen = false), applyOperation],
         [selectionMaskOpen, () => (selectionMaskOpen = false)],
+        [agentConnectOpen, () => (agentConnectOpen = false)],
       ];
       for (const [isOpen, close, onEnter] of dialogGates) {
         if (!isOpen) continue;
@@ -4366,6 +4380,10 @@
     undo: () => undo(),
     redo: () => redo(),
     selectLastAgentBatch: () => selectLastAgentBatch(),
+    openAgentConnect: () => {
+      agentConnectOpen = true;
+      fileMenuOpen = false;
+    },
     toggleLayers: () => {
       layersOpen = !layersOpen;
     },
@@ -4668,6 +4686,15 @@
     open={keyboardOpen}
     onclose={() => (keyboardOpen = false)}
     language={locale}
+  />
+  <AgentConnectDialog
+    open={agentConnectOpen}
+    onclose={() => (agentConnectOpen = false)}
+    language={locale}
+    onconnect={(url, token) => {
+      agentConnectOpen = false;
+      agentBridge.connect(url, token);
+    }}
   />
   <EditObjectsDialog
     open={editOpen}

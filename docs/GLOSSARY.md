@@ -98,6 +98,11 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 | Stopp                    | Stop                  | `agent.stop`                | Beendet die Agenten-Session sofort; der Vorschlag bleibt zur Prüfung.      |
 | Akzeptieren              | Accept                | `agent.accept`              | Übernimmt den Vorschlag in die Zeichnung als einen Undo-Schritt.           |
 | Ablehnen                 | Reject                | `agent.reject`              | Verwirft den Vorschlag ohne Undo-Schritt.                                  |
+| Agent verbinden          | Connect Agent         | `menu.connectAgent`         | Menüaktion: öffnet den Dialog zur manuellen Verbindung zum Agenten-Bridge. |
+| Agent-Verbindung         | Agent Connection      | `agent.connectTitle`        | Titel des Verbindungsdialogs.                                              |
+| WebSocket-URL            | WebSocket URL         | `agent.connectUrl`          | Feld für die Bridge-WebSocket-Adresse im Verbindungsdialog.                |
+| Token                    | Token                 | `agent.connectToken`        | Feld für das Pairing-Token im Verbindungsdialog.                           |
+| Verbinden                | Connect               | `agent.connect`             | Button im Verbindungsdialog.                                               |
 
 ## Entscheidungen
 

@@ -50,6 +50,26 @@ let requestId = 0;
 const wss = new WebSocketServer({ host: HOST, port: WS_PORT });
 
 wss.on('connection', (ws: WebSocket, req) => {
+  // Origin check: only allow connections from localhost origins
+  // (defense in depth alongside the token check).
+  const origin = req.headers.origin;
+  if (origin) {
+    try {
+      const originUrl = new URL(origin);
+      const isLocalhost =
+        originUrl.hostname === 'localhost' ||
+        originUrl.hostname === '127.0.0.1' ||
+        originUrl.hostname === '[::1]';
+      if (!isLocalhost) {
+        ws.close(4002, 'Origin not allowed');
+        return;
+      }
+    } catch {
+      ws.close(4002, 'Invalid origin');
+      return;
+    }
+  }
+
   const url = new URL(req.url ?? '/', `ws://${HOST}:${WS_PORT}`);
   const providedToken = url.searchParams.get('token');
 
@@ -174,7 +194,25 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 
   try {
-    const result = await sendToPwa(tool.method, args ?? {});
+    const result = await sendToPwa(tool.method, args ?? {}) as {
+      ok?: boolean;
+      imageData?: string;
+      [key: string]: unknown;
+    };
+
+    // render.png returns a base64 PNG from the PWA canvas -> MCP image content
+    if (tool.method === 'render.png' && result.imageData) {
+      return {
+        content: [
+          {
+            type: 'image',
+            data: result.imageData,
+            mimeType: 'image/png',
+          },
+        ],
+      };
+    }
+
     return {
       content: [
         {

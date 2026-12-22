@@ -20,6 +20,7 @@
     undo: () => void;
     redo: () => void;
     selectLastAgentBatch: () => void;
+    openAgentConnect: () => void;
     toggleLayers: () => void;
     toggleSnap: () => void;
     toggleLayerMenu: () => void;
@@ -200,6 +201,9 @@
         </button>
         <button role="menuitem" onclick={actions.selectLastAgentBatch}>
           <ToolIcon name="select" /><span>{tr('menu.selectLastAgentBatch')}</span>
+        </button>
+        <button role="menuitem" onclick={actions.openAgentConnect}>
+          <ToolIcon name="settings" /><span>{tr('menu.connectAgent')}</span>
         </button>
         <span class="file-menu-divider"></span>
         <button role="menuitem" onclick={actions.openApplicationSettings}>
