@@ -1,8 +1,7 @@
 import en from './locales/en.json';
 import de from './locales/de.json';
-import it from './locales/it.json';
 
-export const LOCALES = ['en', 'de', 'it'] as const;
+export const LOCALES = ['en', 'de'] as const;
 export type Locale = (typeof LOCALES)[number];
 type Dictionary = typeof en;
 
@@ -14,7 +13,7 @@ type NestedKeyOf<T> = {
 
 export type TranslationKey = NestedKeyOf<Dictionary>;
 
-const dictionaries: Record<Locale, Dictionary> = { en, de, it };
+const dictionaries: Record<Locale, Dictionary> = { en, de };
 
 let currentLocale: Locale = detectInitialLocale();
 

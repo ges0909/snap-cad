@@ -15,7 +15,7 @@
 - **Open & Portable File Formats:**
   - **Native Format (`.snap`):** Human-readable, Git-friendly JSON format preserving full layer states, custom settings, and dimension associativity.
   - **CAD Interchange (`.dxf`):** Import and export ASCII DXF for lines, circles, arcs, polylines, and linear/aligned dimensions. Radial and angular dimensions are not imported or exported.
-- **Multi-Language Support (i18n):** Full localization in **English (`en`)**, **German (`de`)** and **Italian (`it`)**, including all UI controls and live cursor snap tooltips.
+- **Multi-Language Support (i18n):** Full localization in **English (`en`)** and **German (`de`)**, including all UI controls and live cursor snap tooltips.
 - **Portable Web App:** Runs in modern browsers and can be installed as a standalone PWA; storage uses the File System Access API where available and browser-based file pickers/downloads elsewhere.
 - **VS Code Extension Ready:** Modular storage and UI architecture prepared for a future VS Code Custom Editor extension.
 
@@ -97,7 +97,7 @@ snapcad/
 │   │   ├── spatial/            # R-Tree spatial index wrapper for fast hit-testing
 │   │   ├── assistant/          # Snap engine, construction & permanent construction lines
 │   │   ├── tools/              # Drawing tool state machine & trim
-│   │   ├── i18n/               # Strictly typed translation system & locales (en.json, de.json, it.json)
+│   │   ├── i18n/               # Strictly typed translation system & locales (en.json, de.json)
 │   │   ├── theme/              # Theme tokens & built-in light/dark/monokai themes
 │   │   └── storage/            # FileStorageProvider interface, DocumentSchema, JSON & DXF serializers
 │   ├── adapters/               # BrowserStorage.ts, UserPreferences.ts; future VsCodeStorage.ts adapter

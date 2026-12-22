@@ -34,55 +34,20 @@ test.describe('status bar', () => {
   });
 });
 
-test.describe('language menu', () => {
-  test('switches to Italian and sets the document language', async ({
+test.describe('language', () => {
+  test('switches to German and sets the document language', async ({
     page,
   }) => {
     await openApp(page);
     await page.getByRole('button', { name: 'File', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Options...' }).click();
-    const trigger = page.getByRole('button', { name: 'Language: English' });
-    await trigger.click();
-    await expect(page.getByRole('listbox', { name: 'Language' })).toBeVisible();
-    await page.keyboard.press('End');
-    await page.keyboard.press('Enter');
-    await expect(
-      page.getByRole('button', { name: 'Lingua: Italiano' }),
-    ).toBeVisible();
-    await expect(page.locator('html')).toHaveAttribute('lang', 'it');
-
-    // Escape closes only the list, not the dialog.
-    await page.getByRole('button', { name: 'Lingua: Italiano' }).click();
-    await page.keyboard.press('Escape');
-    await expect(page.getByRole('listbox')).toHaveCount(0);
-    await expect(page.locator('dialog[open]')).toBeVisible();
-  });
-
-  test('Italian arc direction buttons fit in their panel', async ({ page }) => {
-    await openApp(page);
-    await page.evaluate(() =>
-      localStorage.setItem(
-        'snapcad.preferences',
-        JSON.stringify({ language: 'it' }),
-      ),
+    await page
+      .getByRole('combobox', { name: 'Language' })
+      .selectOption('Deutsch');
+    await expect(page.getByRole('combobox', { name: 'Sprache' })).toHaveValue(
+      'de',
     );
-    await page.reload();
-    await expect(page.locator('canvas.scene')).toBeVisible();
-    await page.keyboard.press('a');
-    const ccw = page.getByRole('button', { name: 'Antiorario' });
-    const cw = page.getByRole('button', { name: 'Orario', exact: true });
-    await expect(ccw).toBeVisible();
-    const a = (await ccw.boundingBox())!;
-    const b = (await cw.boundingBox())!;
-    // Same row, no overlap, and the text is not clipped.
-    expect(Math.abs(a.y - b.y)).toBeLessThan(2);
-    expect(a.x + a.width).toBeLessThanOrEqual(b.x + 1);
-    for (const button of [ccw, cw]) {
-      const clipped = await button.evaluate(
-        (element) => element.scrollWidth > element.clientWidth + 1,
-      );
-      expect(clipped).toBe(false);
-    }
+    await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   });
 });
 

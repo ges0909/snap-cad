@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { TranslationKey } from '../i18n';
-import de from '../i18n/locales/de.json';
-import en from '../i18n/locales/en.json';
-import it_ from '../i18n/locales/it.json';
 import {
   HELP_CONTEXTS,
   HELP_STEPS,
@@ -14,7 +11,17 @@ import {
   type HelpItem,
 } from './gestures';
 
-const LOCALES = { en, de, it: it_ } as const;
+// Every dictionary in locales/, so a new language is checked without editing tests.
+const dictionaries = import.meta.glob<{ default: unknown }>(
+  '../i18n/locales/*.json',
+  { eager: true },
+);
+const LOCALES = Object.fromEntries(
+  Object.entries(dictionaries).map(([path, module]) => [
+    path.replace(/^.*\/(.*)\.json$/, '$1'),
+    module.default,
+  ]),
+);
 const MAX_HINT_LENGTH = 90;
 
 function translator(dictionary: unknown) {

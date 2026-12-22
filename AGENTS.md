@@ -39,7 +39,7 @@ snapcad/
     │   ├── spatial/            # rbush R-Tree wrapper
     │   ├── assistant/          # SnapEngine, ConstructionLines, SnapTypes
     │   ├── tools/              # DrawingToolMachine, trim
-    │   ├── i18n/               # Typed t() helper + locales/{en,de,it}.json
+    │   ├── i18n/               # Typed t() helper + locales/{en,de}.json
     │   ├── theme/              # ThemeDefinition tokens, built-in light/dark/monokai themes & registry
     │   └── storage/            # DocumentSchema, FileStorageProvider, serialization, dxf
     ├── adapters/               # BrowserStorage.ts, UserPreferences.ts; future VsCodeStorage.ts
@@ -58,7 +58,7 @@ snapcad/
 - Keep changes minimal and scoped to the request. Reuse existing helpers and follow repository conventions; avoid new abstractions or dependencies unless justified.
 - Follow `/ponytail` when available (without cutting correctness, accessibility, data safety, or required checks).
 - For commit-message writing, follow `.agents/skills/conventional-commit-messages/SKILL.md`.
-- Keep `src/core/i18n/locales/en.json`, `de.json` and `it.json` keys in sync (a test enforces it). All visible UI and `OverlayCanvas` snap labels must go through `t(...)`—never hardcode strings.
+- Keep all `src/core/i18n/locales/*.json` keys in sync with `en.json` (a test enforces it for every file there). Add a language only with a reviewed translation: dictionary file, `LOCALES` entry and native name in `SettingsDialog.svelte`. All visible UI and `OverlayCanvas` snap labels must go through `t(...)`—never hardcode strings.
 - On Undo/Redo (`restoreDrawing`), keep transient tool/transform/HUD/guide state reset in sync with the restored document.
 - Add focused tests for changed non-trivial core logic and run `npm run check`, `npm test -- --run`, and `npm run build` as appropriate.
 
@@ -85,7 +85,7 @@ snapcad/
 
 ### User Assistance
 
-- Pointer gestures live in one list (`src/core/help/gestures.ts`): context under the pointer, modifiers, gesture, text key. The message line (`HelpLine.svelte`, bottom left of the canvas: pointer context in the select tool, next step in every other tool via `HelpStep`), the "Mouse and modifier keys" section of the shortcuts dialog and the pointer shapes (`move`, `copy`, `resize`) all derive from it. `gestures.test.ts` keeps combinations unique, texts in `en`/`de`/`it` and hints under 90 characters. Add a gesture there before adding it to the UI. Keyboard shortcuts for the dialog, tool rail tooltips and context menu live in `src/core/help/shortcuts.ts`; tool hotkeys in `App.svelte` are resolved from it (`toolForKey`); command keys (`Ctrl+…`) are still handled by hand and must match it.
+- Pointer gestures live in one list (`src/core/help/gestures.ts`): context under the pointer, modifiers, gesture, text key. The message line (`HelpLine.svelte`, bottom left of the canvas: pointer context in the select tool, next step in every other tool via `HelpStep`), the "Mouse and modifier keys" section of the shortcuts dialog and the pointer shapes (`move`, `copy`, `resize`) all derive from it. `gestures.test.ts` keeps combinations unique, texts in every locale and hints under 90 characters. Add a gesture there before adding it to the UI. Keyboard shortcuts for the dialog, tool rail tooltips and context menu live in `src/core/help/shortcuts.ts`; tool hotkeys in `App.svelte` are resolved from it (`toolForKey`); command keys (`Ctrl+…`) are still handled by hand and must match it.
 - Modifier rules: `Ctrl`/`Alt` means copy (exception: `Ctrl` alone toggles trim/relimit); `Shift`+click adds to the selection; `Shift`+drag on a grip moves the whole object. Every key-only action needs a visible second way (menu, context menu or button). Concept and audit: `docs/tasks/8-user-assistance.md`.
 
 ### Layers, Dimensions & Storage
@@ -101,7 +101,7 @@ snapcad/
 
 ## 6. Current Status & Open Gaps
 
-- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim` (incl. Relimit mode)/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview) plus `dimensionAuto`, a guided dimension tool whose context menu offers measurement goals per object type instead of requiring the drafter to pick a dimension type, `move`/`copy`/`rotate`/`mirror`/`scale` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, Linear/Polar Duplicate, Copy by Path, Offset, `DimensionGeometry`, dimension text override with tolerances, selection mask (type/layer/color), permanent construction lines, JSON + DXF storage (`BrowserStorage`), `en`/`de`/`it` i18n, undo/redo, grouping, and offline PWA asset caching.
+- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim` (incl. Relimit mode)/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview) plus `dimensionAuto`, a guided dimension tool whose context menu offers measurement goals per object type instead of requiring the drafter to pick a dimension type, `move`/`copy`/`rotate`/`mirror`/`scale` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, Linear/Polar Duplicate, Copy by Path, Offset, `DimensionGeometry`, dimension text override with tolerances, selection mask (type/layer/color), permanent construction lines, JSON + DXF storage (`BrowserStorage`), `en`/`de` i18n, undo/redo, grouping, and offline PWA asset caching.
 - **Open / Backlog:**
   - DXF export for radial/angular dimensions; rectangle point-stretch.
   - Configurable nudge distance, cross-app/system clipboard, optional SVG export.

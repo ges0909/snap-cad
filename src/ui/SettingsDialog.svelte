@@ -1,7 +1,6 @@
 <script lang="ts">
   import { LOCALES, t, type Locale, type TranslationKey } from '../core/i18n';
   import ColorSelect from './ColorSelect.svelte';
-  import LanguageSelect from './LanguageSelect.svelte';
   import type { ResolvedTheme } from '../core/theme/ThemeDefinition';
   import type { FontSizeSetting } from '../adapters/UserPreferences';
   import type {
@@ -40,7 +39,6 @@
   const LANGUAGE_NAMES: Record<Locale, string> = {
     en: 'English',
     de: 'Deutsch',
-    it: 'Italiano',
   };
   const LANGUAGES = LOCALES.map((code) => ({
     code,
@@ -95,15 +93,19 @@
 
   <section class="settings-section">
     <h3>{tr('settings.general')}</h3>
-    <div class="settings-row">
-      <span>{tr('settings.language')}</span>
-      <LanguageSelect
+    <label class="settings-row">
+      {tr('settings.language')}
+      <select
         value={language}
-        options={LANGUAGES}
-        label={tr('settings.language')}
-        onChange={onLanguageChange}
-      />
-    </div>
+        aria-label={tr('settings.language')}
+        onchange={(event) =>
+          onLanguageChange(event.currentTarget.value as Locale)}
+      >
+        {#each LANGUAGES as option (option.code)}
+          <option value={option.code}>{option.name}</option>
+        {/each}
+      </select>
+    </label>
     <label class="settings-row">
       {tr('settings.fontSize')}
       <select

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import de from './locales/de.json';
 import en from './locales/en.json';
-import it_ from './locales/it.json';
+
+// Every dictionary in locales/, so a new language is checked without editing tests.
+const dictionaries = import.meta.glob<{ default: unknown }>(
+  './locales/*.json',
+  {
+    eager: true,
+  },
+);
 
 function keys(value: unknown, prefix = ''): string[] {
   return Object.entries(value as Record<string, unknown>).flatMap(([key, v]) =>
@@ -14,7 +20,8 @@ function keys(value: unknown, prefix = ''): string[] {
 describe('locales', () => {
   it('define exactly the keys of the English dictionary', () => {
     const reference = keys(en).sort();
-    expect(keys(de).sort()).toEqual(reference);
-    expect(keys(it_).sort()).toEqual(reference);
+    expect(Object.keys(dictionaries).length).toBeGreaterThan(1);
+    for (const [path, module] of Object.entries(dictionaries))
+      expect(keys(module.default).sort(), path).toEqual(reference);
   });
 });
