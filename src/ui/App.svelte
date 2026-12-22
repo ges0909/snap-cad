@@ -2181,10 +2181,6 @@
     );
     currentPath = undefined;
     currentName = undefined;
-    scene.clearSelection();
-    overlay.clear();
-    selectedEntityIds = [];
-    assistant.reset();
     clearStatusMessage();
     fileMenuOpen = false;
   }
@@ -2236,9 +2232,6 @@
       currentPath = result.path;
       currentName = result.name;
       replaceDrawing(opened, true);
-      scene.clearSelection();
-      overlay.clear();
-      assistant.reset();
       scene.fitToContent();
       syncViewportReadout();
       setStatusMessage(tr('statusMessage.opened'));
