@@ -71,25 +71,41 @@ test.describe('editing a selected rectangle', () => {
     await expect(helpLine(page)).not.toContainText('change shape');
   });
 
-  test('Alt+Shift+drag on a corner copies instead of moving', async ({
+  for (const copyKey of ['Alt', 'Control'] as const) {
+    test(`${copyKey}+Shift+drag on a corner copies instead of moving`, async ({
+      page,
+    }) => {
+      const origin = await openApp(page);
+      const corners = await drawAndSelectRectangle(page, origin);
+      const target = { x: corners.tr.x + 80, y: corners.tr.y + 60 };
+
+      await page.keyboard.down('Shift');
+      await page.keyboard.down(copyKey);
+      await drag(page, corners.tr, target);
+      await page.keyboard.up(copyKey);
+      await page.keyboard.up('Shift');
+
+      // The copy is selected at the new place ...
+      await page.mouse.move(target.x, target.y);
+      await expect(helpLine(page)).toContainText('change shape');
+      // ... and the original stays where it was as an unselected object.
+      await page.mouse.move(corners.tr.x, corners.tr.y - 20);
+      await page.mouse.move(origin.x, corners.tl.y);
+      await expect(helpLine(page)).toContainText('add to selection');
+    });
+  }
+  test('Ctrl+Shift+drag on an empty area still draws a construction line', async ({
     page,
   }) => {
     const origin = await openApp(page);
-    const corners = await drawAndSelectRectangle(page, origin);
-    const target = { x: corners.tr.x + 80, y: corners.tr.y + 60 };
-
+    await page.keyboard.down('Control');
     await page.keyboard.down('Shift');
-    await page.keyboard.down('Alt');
-    await drag(page, corners.tr, target);
-    await page.keyboard.up('Alt');
+    await drag(page, origin, { x: origin.x + 120, y: origin.y + 5 });
     await page.keyboard.up('Shift');
-
-    // The copy is selected at the new place ...
-    await page.mouse.move(target.x, target.y);
-    await expect(helpLine(page)).toContainText('change shape');
-    // ... and the original stays where it was as an unselected object.
-    await page.mouse.move(corners.tr.x, corners.tr.y - 20);
-    await page.mouse.move(origin.x, corners.tl.y);
-    await expect(helpLine(page)).toContainText('add to selection');
+    await page.keyboard.up('Control');
+    await page.getByRole('button', { name: 'Layers', exact: true }).click();
+    await expect(
+      page.locator('.layer-row', { hasText: 'Construction' }),
+    ).toBeVisible();
   });
 });

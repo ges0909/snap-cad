@@ -2766,7 +2766,15 @@
         x: event.clientX - bounds.left,
         y: event.clientY - bounds.top,
       };
-      if (event.button === 0 && event.ctrlKey && event.shiftKey) {
+      // On a grip of the selection, Ctrl+Shift+drag copies the object (Ctrl = copy everywhere).
+      const onSelectionGrip =
+        activeTool === 'select' && gripIndexAt(cursor) >= 0;
+      if (
+        event.button === 0 &&
+        event.ctrlKey &&
+        event.shiftKey &&
+        !onSelectionGrip
+      ) {
         constructionGestureStart = {
           point: {
             ...(currentSnap?.point ?? scene.camera.screenToWorld(cursor)),

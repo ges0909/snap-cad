@@ -149,4 +149,4 @@ Alle Werkzeugschritte stehen jetzt in der gemeinsamen Liste (`HelpStep`): Linie,
 
 ### Befund aus den E2E-Tests
 
-Die Playwright-Tests (`tests/e2e/`) haben einen Konflikt gefunden: `Ctrl`+`Shift`+Ziehen ist die Geste für eine Konstruktionslinie und hat Vorrang. Am Griffpunkt kopiert deshalb nur `Alt`+`Shift`+Ziehen, nicht `Ctrl`+`Shift`+Ziehen. Das widerspricht der Regel „`Ctrl`/`Alt` = Kopieren“ und ist offen.
+Die Playwright-Tests (`tests/e2e/`) haben einen Konflikt gefunden: `Ctrl`+`Shift`+Ziehen ist die Geste für eine Konstruktionslinie und hat Vorrang. Am Griffpunkt kopiert deshalb nur `Alt`+`Shift`+Ziehen, nicht `Ctrl`+`Shift`+Ziehen. Gelöst: Auf einem Griffpunkt der Auswahl hat Kopieren Vorrang, `Ctrl`+`Shift`+Ziehen kopiert dort wie `Alt`+`Shift`. Überall sonst bleibt `Ctrl`+`Shift`+Ziehen die Konstruktionsgeste.
