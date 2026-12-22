@@ -49,6 +49,32 @@ test.describe('language', () => {
     );
     await expect(page.locator('html')).toHaveAttribute('lang', 'de');
   });
+
+  test.describe('in a German browser', () => {
+    test.use({ locale: 'de-DE' });
+
+    test('starts in German without a saved language', async ({ page }) => {
+      await openApp(page);
+      await expect(
+        page.getByRole('button', { name: 'Datei', exact: true }),
+      ).toBeVisible();
+    });
+
+    test('a saved language wins over the browser language', async ({
+      page,
+    }) => {
+      await page.addInitScript(() =>
+        localStorage.setItem(
+          'snapcad.preferences',
+          JSON.stringify({ language: 'en' }),
+        ),
+      );
+      await openApp(page);
+      await expect(
+        page.getByRole('button', { name: 'File', exact: true }),
+      ).toBeVisible();
+    });
+  });
 });
 
 test.describe('colour picker', () => {
