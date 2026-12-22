@@ -36,6 +36,8 @@ export class AgentBridge implements AgentPort {
   private url = '';
   private token = '';
   private commandHandler: CommandHandler | null = null;
+  /** Cache of processed command results for request-ID idempotency (last 100). */
+  private processedCommands = new Map<string, unknown>();
 
   get connected(): boolean {
     return this.isConnected;
@@ -184,11 +186,26 @@ export class AgentBridge implements AgentPort {
   ): Promise<void> {
     if (!this.ws || !this.commandHandler) return;
 
+    // Request-ID idempotency: a repeated ID returns the cached result
+    // instead of executing the command again (reconnect replay).
+    const cached = this.processedCommands.get(message.id);
+    if (cached !== undefined) {
+      this.ws.send(
+        JSON.stringify({
+          version: PROTOCOL_VERSION,
+          id: message.id,
+          result: cached,
+        }),
+      );
+      return;
+    }
+
     try {
       const result = await this.commandHandler(
         message.method,
         message.params ?? {},
       );
+      this.rememberCommand(message.id, result);
       const response = {
         version: PROTOCOL_VERSION,
         id: message.id,
@@ -205,6 +222,15 @@ export class AgentBridge implements AgentPort {
         },
       };
       this.ws.send(JSON.stringify(response));
+    }
+  }
+
+  /** Remember a processed command result for request-ID replay (capped at 100). */
+  private rememberCommand(id: string, result: unknown): void {
+    this.processedCommands.set(id, result);
+    if (this.processedCommands.size > 100) {
+      const oldest = this.processedCommands.keys().next().value;
+      if (oldest !== undefined) this.processedCommands.delete(oldest);
     }
   }
 

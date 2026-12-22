@@ -145,8 +145,10 @@
     createIdleSession,
     endAgentSession,
     isLocked,
+    isTimedOut,
     rejectProposalSession,
     stopAgentSession,
+    touchSession,
     type AgentSession,
   } from '../core/commands/session';
   import {
@@ -260,6 +262,7 @@
   let agentBaseContent = $state('');
   let agentBatchId = $state('');
   let agentConnected = $state(false);
+  let documentRevision = $state(0);
   // Subscribe to connection changes
   $effect(() => {
     return agentBridge.onConnectionChange((connected) => {
@@ -285,6 +288,14 @@
     agentBridge.setCommandHandler(async (method, params) => {
       return handleAgentCommand(method, params);
     });
+  });
+  // End the session on silence timeout; the lock stays while a proposal exists.
+  $effect(() => {
+    if (agentSession.state !== 'agent_running') return;
+    const timer = setInterval(() => {
+      if (isTimedOut(agentSession, Date.now())) endAgentSessionHandler();
+    }, 1000);
+    return () => clearInterval(timer);
   });
   let showOrigin = $state(initialPreferences.showOrigin ?? true);
   // First-start card; Help > Getting started shows it again.
@@ -468,6 +479,7 @@
   }
   function recordChangeWithContent(content: string) {
     documentHistory.record(content);
+    documentRevision += 1;
     isDirty = true;
     syncHistoryButtons();
   }
@@ -589,7 +601,7 @@
   function trimCommandResult(result: commands.CommandOutcome<unknown>): unknown {
     if (!result.ok) return result;
     const { document: _document, ...rest } = result;
-    return rest;
+    return { ...rest, revision: documentRevision };
   }
   async function handleAgentCommand(
     method: string,
@@ -598,31 +610,35 @@
     // Session commands
     if (method === 'agent.beginSession') {
       startAgentSession();
-      return { ok: true, state: agentSession.state };
+      return { ok: true, state: agentSession.state, revision: documentRevision };
     }
     if (method === 'agent.endSession') {
       endAgentSessionHandler();
-      return { ok: true, state: agentSession.state };
+      return { ok: true, state: agentSession.state, revision: documentRevision };
     }
     if (method === 'agent.stopSession') {
       stopAgentSessionHandler();
-      return { ok: true, state: agentSession.state };
+      return { ok: true, state: agentSession.state, revision: documentRevision };
     }
     if (method === 'agent.acceptProposal') {
       acceptAgentProposal();
-      return { ok: true, state: agentSession.state };
+      return { ok: true, state: agentSession.state, revision: documentRevision };
     }
     if (method === 'agent.rejectProposal') {
       rejectAgentProposal();
-      return { ok: true, state: agentSession.state };
+      return { ok: true, state: agentSession.state, revision: documentRevision };
     }
     if (method === 'agent.getProposal') {
       return agentProposal
-        ? { ok: true, proposal: agentProposal }
-        : { ok: true, proposal: null };
+        ? { ok: true, proposal: agentProposal, revision: documentRevision }
+        : { ok: true, proposal: null, revision: documentRevision };
     }
 
     const isQuery = method.startsWith('query.');
+    // Reset the silence timeout on every agent command.
+    if (agentSession.state === 'agent_running') {
+      agentSession = touchSession(agentSession, Date.now());
+    }
     // Lock from the first agent command: modifying commands auto-begin a session.
     if (!isQuery && !isLocked(agentSession)) startAgentSession();
     // During a session, all commands (including queries) see the working document.
@@ -630,25 +646,25 @@
 
     // Query commands (don't modify the document)
     if (method === 'query.listEntities') {
-      return { ok: true, entities: commands.listEntities(doc, params as never) };
+      return { ok: true, entities: commands.listEntities(doc, params as never), revision: documentRevision };
     }
     if (method === 'query.getEntity') {
       const entity = commands.getEntity(doc, params.entityId as string);
       return entity
-        ? { ok: true, entity }
+        ? { ok: true, entity, revision: documentRevision }
         : { ok: false, error: { code: 'ENTITY_NOT_FOUND', message: 'Entity not found' } };
     }
     if (method === 'query.getBounds') {
-      return { ok: true, bounds: commands.getBounds(doc, params as never) };
+      return { ok: true, bounds: commands.getBounds(doc, params as never), revision: documentRevision };
     }
     if (method === 'query.getDocumentInfo') {
-      return { ok: true, ...commands.getDocumentInfo(doc) };
+      return { ok: true, ...commands.getDocumentInfo(doc), revision: documentRevision };
     }
     if (method === 'query.measure') {
-      return { ok: true, ...commands.measure(doc, params as never) };
+      return { ok: true, ...commands.measure(doc, params as never), revision: documentRevision };
     }
     if (method === 'query.validate') {
-      return { ok: true, ...commands.validate(doc) };
+      return { ok: true, ...commands.validate(doc), revision: documentRevision };
     }
 
     // Create commands — tag new entities with agent provenance.
@@ -795,6 +811,7 @@
   }
   /** Shows another document and resets all transient tool, HUD and pointer state. */
   function applyDocument(next: SnapCadDocument) {
+    documentRevision += 1;
     const settings = normalizeDrawingSettings(
       next.drawingSettings ?? applicationDrawingSettings(),
     );
