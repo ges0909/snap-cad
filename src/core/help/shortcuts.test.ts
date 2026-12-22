@@ -5,6 +5,7 @@ import {
   COMMAND_SHORTCUTS,
   INPUT_SHORTCUTS,
   TOOL_SHORTCUTS,
+  commandKeys,
   toolForKey,
 } from './shortcuts';
 
@@ -27,6 +28,11 @@ describe('shortcuts', () => {
     expect(toolForKey('d', false)).toBe('dimensionAuto');
     expect(toolForKey('x', false)).toBeNull();
     expect(toolForKey('l', true)).toBeNull();
+  });
+
+  it('give tooltips the keys of a command', () => {
+    expect(commandKeys('menu.fit')).toBe('Ctrl+F');
+    expect(commandKeys('menu.apply')).toBeUndefined();
   });
 
   it('do not assign one command key combination twice', () => {

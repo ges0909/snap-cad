@@ -6,6 +6,7 @@
     UnitSystem,
   } from '../core/storage/DocumentSchema';
   import type { ActiveTool } from './AppTypes';
+  import { commandKeys } from '../core/help/shortcuts';
   import ToolIcon from './ToolIcon.svelte';
 
   type StatusBarActions = {
@@ -171,7 +172,7 @@
     </button><button
       class="status-toggle"
       aria-label={tr('menu.fit')}
-      title={tr('menu.fit')}
+      title={`${tr('menu.fit')} (${commandKeys('menu.fit')})`}
       onclick={actions.fit}
     >
       <ToolIcon name="fit" />

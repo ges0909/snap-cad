@@ -73,3 +73,8 @@ export const INPUT_SHORTCUTS: readonly Shortcut[] = [
   { label: 'shortcuts.radialMode', keys: 'Tab' },
   { label: 'shortcuts.snapOverride', keys: 'C E G I M N O P Q T V Z %' },
 ];
+
+/** Keys of a command shown in the shortcuts dialog, for tooltips. */
+export function commandKeys(label: TranslationKey): string | undefined {
+  return COMMAND_SHORTCUTS.find((shortcut) => shortcut.label === label)?.keys;
+}
