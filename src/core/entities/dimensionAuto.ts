@@ -127,10 +127,14 @@ export function planLineLength(line: LineEntityData): DistanceDimensionPlan {
   };
 }
 
-/** Side of a rectangle as an aligned dimension between its corners. */
+/**
+ * Side of a rectangle as an aligned dimension between its corners. Of the two
+ * parallel edges the one nearer to `click` is measured (default: bottom/right).
+ */
 export function rectangleSidePlan(
   rectangle: RectangleEntityData,
   side: 'width' | 'height',
+  click: Vector2 | null = null,
 ): DistanceDimensionPlan {
   const corners = rectangleCorners(
     rectangle.origin,
@@ -138,7 +142,17 @@ export function rectangleSidePlan(
     rectangle.height,
     rectangle.rotation,
   );
-  const [startIndex, endIndex] = side === 'width' ? [0, 1] : [1, 2];
+  // Corners: 0 bottom-left, 1 bottom-right, 2 top-right, 3 top-left.
+  const [near, far] =
+    side === 'width'
+      ? [[0, 1] as const, [3, 2] as const]
+      : [[1, 2] as const, [0, 3] as const];
+  const middle = (edge: readonly [number, number]) =>
+    midpoint(corners[edge[0]]!, corners[edge[1]]!);
+  const [startIndex, endIndex] =
+    click && distance(click, middle(far)) < distance(click, middle(near))
+      ? far
+      : near;
   const start = corners[startIndex]!;
   const end = corners[endIndex]!;
   return {
@@ -282,7 +296,10 @@ export function planForDimensionOption(
     (option === 'width' || option === 'height') &&
     entity.type === 'rectangle'
   )
-    return { stage: 'place', ...rectangleSidePlan(entity, option) };
+    return {
+      stage: 'place',
+      ...rectangleSidePlan(entity, option, point),
+    };
   if ((option === 'distance' || option === 'angle') && entity.type === 'line')
     return { stage: 'secondLine', intent: option, lineId: entity.id };
   return null;

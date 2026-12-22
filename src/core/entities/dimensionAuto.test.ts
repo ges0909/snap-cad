@@ -283,6 +283,25 @@ describe('rectangleSidePlan', () => {
     expect(plan.anchors[1]).toMatchObject({ cornerIndex: 2 });
   });
 
+  it('measures the edge nearer to the click', () => {
+    const top = rectangleSidePlan(rectangle, 'width', { x: 5, y: 3.5 });
+    expect(top.points).toEqual([
+      { x: 0, y: 4 },
+      { x: 10, y: 4 },
+    ]);
+    expect(top.anchors[0]).toMatchObject({ cornerIndex: 3 });
+    expect(top.anchors[1]).toMatchObject({ cornerIndex: 2 });
+    const bottom = rectangleSidePlan(rectangle, 'width', { x: 5, y: 0.5 });
+    expect(bottom.anchors[0]).toMatchObject({ cornerIndex: 0 });
+    const left = rectangleSidePlan(rectangle, 'height', { x: 1, y: 2 });
+    expect(left.points).toEqual([
+      { x: 0, y: 0 },
+      { x: 0, y: 4 },
+    ]);
+    const right = rectangleSidePlan(rectangle, 'height', { x: 9, y: 2 });
+    expect(right.anchors[0]).toMatchObject({ cornerIndex: 1 });
+  });
+
   it('keeps side lengths under rotation', () => {
     const plan = rectangleSidePlan(
       { ...rectangle, rotation: Math.PI / 2 },
