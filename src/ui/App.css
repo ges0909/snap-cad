@@ -884,6 +884,51 @@ canvas {
   color: var(--sl-text-muted);
   font-size: var(--sl-font-xs);
 }
+.language-menu {
+  position: relative;
+}
+.language-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sl-space-8);
+  padding: var(--sl-space-4) var(--sl-space-8);
+}
+.language-trigger svg,
+.language-option svg {
+  display: block;
+  flex: none;
+  border-radius: 2px;
+}
+.language-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  right: 0;
+  min-width: 100%;
+  margin: 0;
+  padding: var(--sl-space-4);
+  list-style: none;
+  border: 1px solid var(--sl-border-strong);
+  border-radius: 8px;
+  background: var(--sl-bg-elevated);
+  box-shadow: 0 8px 26px var(--sl-shadow);
+  outline: none;
+}
+.language-option {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-space-8);
+  padding: var(--sl-space-5) var(--sl-space-8);
+  border-radius: 4px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.language-option.active {
+  background: var(--sl-surface-hover);
+}
+.language-option[aria-selected='true'] {
+  color: var(--sl-accent);
+}
 .status-layer-swatch {
   width: 11px;
   height: 11px;

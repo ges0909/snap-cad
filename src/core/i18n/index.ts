@@ -1,7 +1,9 @@
 import en from './locales/en.json';
 import de from './locales/de.json';
+import it from './locales/it.json';
 
-export type Locale = 'en' | 'de';
+export const LOCALES = ['en', 'de', 'it'] as const;
+export type Locale = (typeof LOCALES)[number];
 type Dictionary = typeof en;
 
 type NestedKeyOf<T> = {
@@ -12,18 +14,14 @@ type NestedKeyOf<T> = {
 
 export type TranslationKey = NestedKeyOf<Dictionary>;
 
-const dictionaries: Record<Locale, Dictionary> = { en, de };
+const dictionaries: Record<Locale, Dictionary> = { en, de, it };
 
 let currentLocale: Locale = detectInitialLocale();
 
 function detectInitialLocale(): Locale {
-  if (
-    typeof navigator !== 'undefined' &&
-    navigator.language.toLowerCase().startsWith('de')
-  ) {
-    return 'de';
-  }
-  return 'en';
+  if (typeof navigator === 'undefined') return 'en';
+  const base = navigator.language.toLowerCase().split('-')[0];
+  return LOCALES.find((locale) => locale === base) ?? 'en';
 }
 
 export function setLocale(locale: Locale): void {

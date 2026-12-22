@@ -1,4 +1,4 @@
-import type { Locale } from '../core/i18n';
+import { LOCALES, type Locale } from '../core/i18n';
 import type { SnapFilter, SnapType } from '../core/assistant/SnapTypes';
 import type { LayerStyleData } from '../core/storage/DocumentSchema';
 
@@ -101,7 +101,9 @@ export function loadUserPreferences(): UserPreferences {
     const parsedLayerStyle = parseLayerStyle(defaultLayerStyle);
     return {
       ...(typeof themeId === 'string' ? { themeId } : {}),
-      ...(language === 'en' || language === 'de' ? { language } : {}),
+      ...(LOCALES.includes(language as Locale)
+        ? { language: language as Locale }
+        : {}),
       ...(fontSize === 'compact' ||
       fontSize === 'standard' ||
       fontSize === 'large'

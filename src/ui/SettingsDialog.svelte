@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { t, type Locale, type TranslationKey } from '../core/i18n';
+  import { LOCALES, t, type Locale, type TranslationKey } from '../core/i18n';
+  import LanguageSelect from './LanguageSelect.svelte';
   import type { ResolvedTheme } from '../core/theme/ThemeDefinition';
   import type { FontSizeSetting } from '../adapters/UserPreferences';
   import type {
@@ -32,6 +33,18 @@
     onFontSizeChange: (value: FontSizeSetting) => void;
     onDefaultLayerStyleChange: (value: LayerStyleData) => void;
   } = $props();
+
+  // Language names stay in their own language so they are readable from any locale.
+  // The record type makes a new locale fail to compile until it has a name.
+  const LANGUAGE_NAMES: Record<Locale, string> = {
+    en: 'English',
+    de: 'Deutsch',
+    it: 'Italiano',
+  };
+  const LANGUAGES = LOCALES.map((code) => ({
+    code,
+    name: LANGUAGE_NAMES[code],
+  }));
 
   let dialog = $state<HTMLDialogElement>();
 
@@ -81,18 +94,15 @@
 
   <section class="settings-section">
     <h3>{tr('settings.general')}</h3>
-    <label class="settings-row">
-      {tr('settings.language')}
-      <select
+    <div class="settings-row">
+      <span>{tr('settings.language')}</span>
+      <LanguageSelect
         value={language}
-        aria-label={tr('settings.language')}
-        onchange={(event) =>
-          onLanguageChange(event.currentTarget.value as Locale)}
-      >
-        <option value="en">EN</option>
-        <option value="de">DE</option>
-      </select>
-    </label>
+        options={LANGUAGES}
+        label={tr('settings.language')}
+        onChange={onLanguageChange}
+      />
+    </div>
     <label class="settings-row">
       {tr('settings.fontSize')}
       <select

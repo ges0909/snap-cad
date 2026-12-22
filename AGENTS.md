@@ -38,7 +38,7 @@ snapcad/
     │   ├── spatial/            # rbush R-Tree wrapper
     │   ├── assistant/          # SnapEngine, ConstructionLines, SnapTypes
     │   ├── tools/              # DrawingToolMachine, trim
-    │   ├── i18n/               # Typed t() helper + locales/{en,de}.json
+    │   ├── i18n/               # Typed t() helper + locales/{en,de,it}.json
     │   ├── theme/              # ThemeDefinition tokens, built-in light/dark/monokai themes & registry
     │   └── storage/            # DocumentSchema, FileStorageProvider, serialization, dxf
     ├── adapters/               # BrowserStorage.ts, UserPreferences.ts; future VsCodeStorage.ts
@@ -57,7 +57,7 @@ snapcad/
 - Keep changes minimal and scoped to the request. Reuse existing helpers and follow repository conventions; avoid new abstractions or dependencies unless justified.
 - Follow `/ponytail` when available (without cutting correctness, accessibility, data safety, or required checks).
 - For commit-message writing, follow `.agents/skills/conventional-commit-messages/SKILL.md`.
-- Keep `src/core/i18n/locales/en.json` and `de.json` keys in sync. All visible UI and `OverlayCanvas` snap labels must go through `t(...)`—never hardcode strings.
+- Keep `src/core/i18n/locales/en.json`, `de.json` and `it.json` keys in sync (a test enforces it). All visible UI and `OverlayCanvas` snap labels must go through `t(...)`—never hardcode strings.
 - On Undo/Redo (`restoreDrawing`), keep transient tool/transform/HUD/guide state reset in sync with the restored document.
 - Add focused tests for changed non-trivial core logic and run `npm run check`, `npm test -- --run`, and `npm run build` as appropriate.
 
@@ -95,7 +95,7 @@ snapcad/
 
 ## 6. Current Status & Open Gaps
 
-- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim` (incl. Relimit mode)/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview) plus `dimensionAuto`, a guided dimension tool whose context menu offers measurement goals per object type instead of requiring the drafter to pick a dimension type, `move`/`copy`/`rotate`/`mirror`/`scale` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, Linear/Polar Duplicate, Copy by Path, Offset, `DimensionGeometry`, dimension text override with tolerances, selection mask (type/layer/color), permanent construction lines, JSON + DXF storage (`BrowserStorage`), `en`/`de` i18n, undo/redo, grouping, and offline PWA asset caching.
+- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim` (incl. Relimit mode)/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview) plus `dimensionAuto`, a guided dimension tool whose context menu offers measurement goals per object type instead of requiring the drafter to pick a dimension type, `move`/`copy`/`rotate`/`mirror`/`scale` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, Linear/Polar Duplicate, Copy by Path, Offset, `DimensionGeometry`, dimension text override with tolerances, selection mask (type/layer/color), permanent construction lines, JSON + DXF storage (`BrowserStorage`), `en`/`de`/`it` i18n, undo/redo, grouping, and offline PWA asset caching.
 - **Open / Backlog:**
   - DXF export for radial/angular dimensions; rectangle point-stretch.
   - Configurable nudge distance, cross-app/system clipboard, optional SVG export.

@@ -2280,6 +2280,10 @@
   $effect(() => {
     applyTheme(activeTheme);
   });
+  // Screen readers pick the voice from the document language.
+  $effect(() => {
+    globalThis.document.documentElement.lang = locale;
+  });
   $effect(() => {
     // Read first: `scene?.f(x)` skips evaluating x while scene is unset, so the effect would track nothing.
     const show = showOrigin;
