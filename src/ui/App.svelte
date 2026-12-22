@@ -284,6 +284,20 @@
       }
     });
   });
+  // Emit events to the agent when selection or document revision changes.
+  $effect(() => {
+    agentBridge.emitEvent({
+      type: 'selectionChanged',
+      entityIds: [...selectedEntityIds],
+      dimensionIds: [...selectedDimensionIds],
+    });
+  });
+  $effect(() => {
+    agentBridge.emitEvent({
+      type: 'documentChanged',
+      revision: documentRevision,
+    });
+  });
   // Set up the command handler for incoming commands from the MCP server
   onMount(() => {
     agentBridge.setCommandHandler(async (method, params) => {
@@ -504,14 +518,17 @@
   function stopAgentSessionHandler() {
     // Stop ends the session at once; the proposal remains for review.
     agentSession = stopAgentSession(agentSession);
+    agentBridge.emitEvent({ type: 'sessionStopped' });
   }
   function endAgentSessionHandler() {
     agentSession = endAgentSession(agentSession);
     if (agentSession.state === 'idle') clearAgentProposal();
   }
   function acceptAgentProposal() {
+    const batchId = agentBatchId;
     if (!agentWorkingDocument) {
       agentSession = acceptProposalSession(agentSession);
+      agentBridge.emitEvent({ type: 'proposalAccepted', batchId });
       return;
     }
     // Accept: working document becomes the drawing, one undo step.
@@ -521,10 +538,13 @@
     clearAgentProposal();
     agentSession = acceptProposalSession(agentSession);
     syncHistoryButtons();
+    agentBridge.emitEvent({ type: 'proposalAccepted', batchId });
   }
   function rejectAgentProposal() {
+    const batchId = agentBatchId;
     clearAgentProposal();
     agentSession = rejectProposalSession(agentSession);
+    agentBridge.emitEvent({ type: 'proposalRejected', batchId });
   }
   function clearAgentProposal() {
     agentWorkingDocument = null;
@@ -667,6 +687,15 @@
     }
     if (method === 'query.validate') {
       return { ok: true, ...commands.validate(doc), revision: documentRevision };
+    }
+    if (method === 'query.getAnchors') {
+      return { ok: true, anchors: commands.getAnchors(doc, params.entityId as string), revision: documentRevision };
+    }
+    if (method === 'query.intersections') {
+      return { ok: true, intersections: commands.intersections(doc, params as never), revision: documentRevision };
+    }
+    if (method === 'query.snapPoints') {
+      return { ok: true, snapPoints: commands.snapPoints(doc, params as never), revision: documentRevision };
     }
 
     // Export / render (Phase 5)
