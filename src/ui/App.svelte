@@ -132,6 +132,7 @@
   } from '../core/tools/ToolTypes';
   import type { DimensionOption } from '../core/entities/dimensionAuto';
   import { DocumentHistory } from '../core/history/DocumentHistory';
+  import type { Vector2 } from '../core/math/Vector2';
   import {
     dimensionsWithTargets,
     hatchesWithBoundaries,
@@ -3188,6 +3189,289 @@
         });
       }
     };
+    // Steps that a click (pointer up without a pan) finishes, per tool.
+    type ScreenPoint = { x: number; y: number };
+    const addActiveDimension = (world: Vector2) => {
+      const dimension = buildActiveDimension(
+        dimensionBuildInput(world, createId()),
+      );
+      if (dimension) {
+        recordChange();
+        drawing.dimensions = [...drawing.dimensions, dimension];
+        scene.setDocument(drawing);
+      }
+    };
+    const finishSelectClick = (
+      event: PointerEvent,
+      screen: ScreenPoint,
+      world: Vector2,
+    ) => {
+      const additive = event.shiftKey || event.ctrlKey || event.metaKey;
+      const labelDimension = moved
+        ? null
+        : dimensionTextAt(scene.camera.screenToWorld(screen));
+      const hit =
+        moved && pointerStartScreen
+          ? (scene.selectInRectangle(pointerStartScreen, screen, additive),
+            null)
+          : labelDimension
+            ? null
+            : scene.selectAt(screen, additive);
+      const dimensionId =
+        labelDimension ??
+        (!moved && !hit
+          ? dimensionHitAt(
+              drawing.dimensions,
+              drawing,
+              world,
+              8 / scene.camera.scale,
+            )
+          : null);
+      if (moved && pointerStartScreen) {
+        const first = scene.camera.screenToWorld(pointerStartScreen);
+        const inArea = dimensionsInArea(
+          drawing.dimensions,
+          drawing,
+          {
+            minX: Math.min(first.x, world.x),
+            minY: Math.min(first.y, world.y),
+            maxX: Math.max(first.x, world.x),
+            maxY: Math.max(first.y, world.y),
+          },
+          screen.x < pointerStartScreen.x,
+        );
+        selectedDimensionIds = additive
+          ? [...new Set([...selectedDimensionIds, ...inArea])]
+          : inArea;
+        selectedEntityIds = scene.getSelectedIds();
+        selectedPoints = pointsInRectangle(
+          pointerStartScreen,
+          screen,
+          additive,
+        );
+      } else if (dimensionId) {
+        if (additive) {
+          selectedDimensionIds = selectedDimensionIds.includes(dimensionId)
+            ? selectedDimensionIds.filter((id) => id !== dimensionId)
+            : [...selectedDimensionIds, dimensionId];
+        } else {
+          scene.clearSelection();
+          selectedEntityIds = [];
+          selectedPoints = [];
+          selectedDimensionIds = [dimensionId];
+        }
+      } else {
+        if (!additive) selectedDimensionIds = [];
+        selectedEntityIds = scene.getSelectedIds();
+        selectedPoints = [];
+      }
+      const single =
+        selectedDimensionIds.length === 1
+          ? drawing.dimensions.find(
+              (candidate) => candidate.id === selectedDimensionIds[0],
+            )
+          : undefined;
+      if (single) {
+        dimensionTextDraft = single.textOverride ?? '#';
+        dimTolUpperDraft = single.toleranceUpper?.toString() ?? '';
+        dimTolLowerDraft = single.toleranceLower?.toString() ?? '';
+      }
+    };
+    const trimAt = (
+      event: PointerEvent,
+      screen: ScreenPoint,
+      world: Vector2,
+    ) => {
+      const hit = scene.selectAt(screen);
+      selectedEntityIds = scene.getSelectedIds();
+      const trimEntities = trimCandidates();
+      const relimit = trimRelimit !== (event.ctrlKey || event.altKey);
+      if (
+        hit &&
+        (hit.type === 'line' ||
+          hit.type === 'polyline' ||
+          hit.type === 'rectangle')
+      ) {
+        const trimmed = trimEntityAtPoint(
+          hit,
+          trimEntities,
+          world,
+          8 / scene.camera.scale,
+          createId,
+          relimit ? 'relimit' : 'trim',
+        );
+        if (trimmed) {
+          recordChange();
+          drawing.entities = [
+            ...drawing.entities.filter((entity) => entity.id !== hit.id),
+            ...trimmed,
+          ];
+          pruneOrphanedHatches();
+          pruneOrphanedDimensions();
+          scene.clearSelection();
+          selectedEntityIds = [];
+          scene.setDocument(drawing);
+          assistant.clearWakePoints();
+        } else if (!relimit && hit.type === 'line') {
+          const corners = cornerTrimAtPoint(
+            trimEntities,
+            world,
+            8 / scene.camera.scale,
+          );
+          if (corners) {
+            recordChange();
+            const byId = new Map(corners.map((line) => [line.id, line]));
+            drawing.entities = drawing.entities.map(
+              (entity) => byId.get(entity.id) ?? entity,
+            );
+            pruneOrphanedHatches();
+            pruneOrphanedDimensions();
+            scene.setDocument(drawing);
+            assistant.clearWakePoints();
+          }
+        }
+      }
+    };
+    const linearDimensionClick = (event: PointerEvent, world: Vector2) => {
+      if (dimensionPoints.length === 2) {
+        addActiveDimension(world);
+        dimensionPoints = [];
+        dimensionAnchors = [];
+      } else {
+        dimensionPoints = [...dimensionPoints, world];
+        dimensionAnchors = [
+          ...dimensionAnchors,
+          makeDimensionAnchor(world, currentSnap, drawing.entities),
+        ];
+      }
+      constructionGuidesSuppressed = true;
+      guideSuppressionPosition = { x: event.clientX, y: event.clientY };
+    };
+    const radialDimensionClick = (screen: ScreenPoint, world: Vector2) => {
+      if (dimensionRadialTargetId) {
+        addActiveDimension(world);
+        dimensionRadialTargetId = null;
+      } else {
+        const hit = scene.hitAt(screen);
+        if (hit && (hit.type === 'circle' || hit.type === 'arc'))
+          dimensionRadialTargetId = hit.id;
+      }
+    };
+    const angularDimensionClick = (screen: ScreenPoint, world: Vector2) => {
+      if (dimensionAngularLines.length === 2) {
+        addActiveDimension(world);
+        dimensionAngularLines = [];
+      } else {
+        const hit = scene.hitAt(screen);
+        if (hit?.type === 'line' && !dimensionAngularLines.includes(hit.id)) {
+          if (dimensionAngularLines.length === 1) {
+            const first = drawing.entities.find(
+              (
+                entity,
+              ): entity is Extract<
+                import('../core/storage/DocumentSchema').GeometryEntityData,
+                { type: 'line' }
+              > =>
+                entity.id === dimensionAngularLines[0] &&
+                entity.type === 'line',
+            );
+            if (
+              first &&
+              lineIntersection(first.start, first.end, hit.start, hit.end)
+            )
+              dimensionAngularLines = [...dimensionAngularLines, hit.id];
+          } else {
+            dimensionAngularLines = [hit.id];
+          }
+        }
+      }
+    };
+    const guidedDimensionClick = (
+      event: PointerEvent,
+      screen: ScreenPoint,
+      world: Vector2,
+    ) => {
+      if (dimensionAutoStage === 'place') {
+        addActiveDimension(world);
+        dimensionPoints = [];
+        dimensionAnchors = [];
+        dimensionRadialTargetId = null;
+        dimensionAngularLines = [];
+        dimensionAutoTool = null;
+        dimensionAutoStage = 'select';
+        dimensionAutoFirstLineId = null;
+        dimensionAutoIntent = null;
+      } else if (dimensionAutoStage === 'secondLine') {
+        const hit = scene.hitAt(screen);
+        const entity = hit
+          ? drawing.entities.find((candidate) => candidate.id === hit.id)
+          : undefined;
+        const first = drawing.entities.find(
+          (
+            candidate,
+          ): candidate is Extract<
+            import('../core/storage/DocumentSchema').GeometryEntityData,
+            { type: 'line' }
+          > =>
+            candidate.id === dimensionAutoFirstLineId &&
+            candidate.type === 'line',
+        );
+        if (
+          first &&
+          entity?.type === 'line' &&
+          entity.id !== dimensionAutoFirstLineId
+        ) {
+          const result = planForSecondLine(
+            first,
+            entity,
+            dimensionAutoIntent ?? 'distance',
+          );
+          if (result.stage === 'error') {
+            setStatusMessage(
+              tr(
+                result.reason === 'parallel'
+                  ? 'statusMessage.parallelLines'
+                  : 'statusMessage.linesCross',
+              ),
+            );
+            dimensionAutoStage = 'select';
+          } else if (result.tool === 'dimensionAngular') {
+            dimensionAngularLines = [...result.lineIds];
+            dimensionAutoTool = 'dimensionAngular';
+            dimensionAutoStage = 'place';
+          } else {
+            dimensionPoints = [...result.points];
+            dimensionAnchors = [...result.anchors];
+            dimensionAutoTool = result.tool;
+            dimensionAutoStage = 'place';
+          }
+          dimensionAutoFirstLineId = null;
+          dimensionAutoIntent = null;
+        }
+      } else {
+        const hit = scene.hitAt(screen);
+        const entity = hit
+          ? drawing.entities.find((candidate) => candidate.id === hit.id)
+          : undefined;
+        if (entity) {
+          const menuBounds =
+            sceneElement.parentElement!.getBoundingClientRect();
+          contextMenu = {
+            x: Math.max(
+              4,
+              Math.min(event.clientX - menuBounds.left, menuBounds.width - 220),
+            ),
+            y: Math.max(
+              4,
+              Math.min(event.clientY - menuBounds.top, menuBounds.height - 170),
+            ),
+            target: 'dimension',
+            dimensionEntityId: entity.id,
+            dimensionPoint: { x: world.x, y: world.y },
+          };
+        }
+      }
+    };
     const pointerUp = (event: PointerEvent) => {
       if (activePointer !== event.pointerId) return;
       if (!panGesture) {
@@ -3273,299 +3557,21 @@
             guideSuppressionPosition = { x: event.clientX, y: event.clientY };
           }
         } else if (activeTool === 'select') {
-          const additive = event.shiftKey || event.ctrlKey || event.metaKey;
-          const labelDimension = moved
-            ? null
-            : dimensionTextAt(scene.camera.screenToWorld(screen));
-          const hit =
-            moved && pointerStartScreen
-              ? (scene.selectInRectangle(pointerStartScreen, screen, additive),
-                null)
-              : labelDimension
-                ? null
-                : scene.selectAt(screen, additive);
-          const dimensionId =
-            labelDimension ??
-            (!moved && !hit
-              ? dimensionHitAt(
-                  drawing.dimensions,
-                  drawing,
-                  world,
-                  8 / scene.camera.scale,
-                )
-              : null);
-          if (moved && pointerStartScreen) {
-            const first = scene.camera.screenToWorld(pointerStartScreen);
-            const inArea = dimensionsInArea(
-              drawing.dimensions,
-              drawing,
-              {
-                minX: Math.min(first.x, world.x),
-                minY: Math.min(first.y, world.y),
-                maxX: Math.max(first.x, world.x),
-                maxY: Math.max(first.y, world.y),
-              },
-              screen.x < pointerStartScreen.x,
-            );
-            selectedDimensionIds = additive
-              ? [...new Set([...selectedDimensionIds, ...inArea])]
-              : inArea;
-            selectedEntityIds = scene.getSelectedIds();
-            selectedPoints = pointsInRectangle(
-              pointerStartScreen,
-              screen,
-              additive,
-            );
-          } else if (dimensionId) {
-            if (additive) {
-              selectedDimensionIds = selectedDimensionIds.includes(dimensionId)
-                ? selectedDimensionIds.filter((id) => id !== dimensionId)
-                : [...selectedDimensionIds, dimensionId];
-            } else {
-              scene.clearSelection();
-              selectedEntityIds = [];
-              selectedPoints = [];
-              selectedDimensionIds = [dimensionId];
-            }
-          } else {
-            if (!additive) selectedDimensionIds = [];
-            selectedEntityIds = scene.getSelectedIds();
-            selectedPoints = [];
-          }
-          const single =
-            selectedDimensionIds.length === 1
-              ? drawing.dimensions.find(
-                  (candidate) => candidate.id === selectedDimensionIds[0],
-                )
-              : undefined;
-          if (single) {
-            dimensionTextDraft = single.textOverride ?? '#';
-            dimTolUpperDraft = single.toleranceUpper?.toString() ?? '';
-            dimTolLowerDraft = single.toleranceLower?.toString() ?? '';
-          }
+          finishSelectClick(event, screen, world);
         } else if (!moved && activeTool === 'trim') {
-          const hit = scene.selectAt(screen);
-          selectedEntityIds = scene.getSelectedIds();
-          const trimEntities = trimCandidates();
-          const relimit = trimRelimit !== (event.ctrlKey || event.altKey);
-          if (
-            hit &&
-            (hit.type === 'line' ||
-              hit.type === 'polyline' ||
-              hit.type === 'rectangle')
-          ) {
-            const trimmed = trimEntityAtPoint(
-              hit,
-              trimEntities,
-              world,
-              8 / scene.camera.scale,
-              createId,
-              relimit ? 'relimit' : 'trim',
-            );
-            if (trimmed) {
-              recordChange();
-              drawing.entities = [
-                ...drawing.entities.filter((entity) => entity.id !== hit.id),
-                ...trimmed,
-              ];
-              pruneOrphanedHatches();
-              pruneOrphanedDimensions();
-              scene.clearSelection();
-              selectedEntityIds = [];
-              scene.setDocument(drawing);
-              assistant.clearWakePoints();
-            } else if (!relimit && hit.type === 'line') {
-              const corners = cornerTrimAtPoint(
-                trimEntities,
-                world,
-                8 / scene.camera.scale,
-              );
-              if (corners) {
-                recordChange();
-                const byId = new Map(corners.map((line) => [line.id, line]));
-                drawing.entities = drawing.entities.map(
-                  (entity) => byId.get(entity.id) ?? entity,
-                );
-                pruneOrphanedHatches();
-                pruneOrphanedDimensions();
-                scene.setDocument(drawing);
-                assistant.clearWakePoints();
-              }
-            }
-          }
+          trimAt(event, screen, world);
         } else if (
           !moved &&
           (activeTool === 'dimensionLinear' ||
             activeTool === 'dimensionAligned')
         ) {
-          if (dimensionPoints.length === 2) {
-            const dimension = buildActiveDimension(
-              dimensionBuildInput(world, createId()),
-            );
-            if (dimension) {
-              recordChange();
-              drawing.dimensions = [...drawing.dimensions, dimension];
-              scene.setDocument(drawing);
-            }
-            dimensionPoints = [];
-            dimensionAnchors = [];
-          } else {
-            dimensionPoints = [...dimensionPoints, world];
-            dimensionAnchors = [
-              ...dimensionAnchors,
-              makeDimensionAnchor(world, currentSnap, drawing.entities),
-            ];
-          }
-          constructionGuidesSuppressed = true;
-          guideSuppressionPosition = { x: event.clientX, y: event.clientY };
+          linearDimensionClick(event, world);
         } else if (!moved && activeTool === 'dimensionRadial') {
-          if (dimensionRadialTargetId) {
-            const dimension = buildActiveDimension(
-              dimensionBuildInput(world, createId()),
-            );
-            if (dimension) {
-              recordChange();
-              drawing.dimensions = [...drawing.dimensions, dimension];
-              scene.setDocument(drawing);
-            }
-            dimensionRadialTargetId = null;
-          } else {
-            const hit = scene.hitAt(screen);
-            if (hit && (hit.type === 'circle' || hit.type === 'arc'))
-              dimensionRadialTargetId = hit.id;
-          }
+          radialDimensionClick(screen, world);
         } else if (!moved && activeTool === 'dimensionAngular') {
-          if (dimensionAngularLines.length === 2) {
-            const dimension = buildActiveDimension(
-              dimensionBuildInput(world, createId()),
-            );
-            if (dimension) {
-              recordChange();
-              drawing.dimensions = [...drawing.dimensions, dimension];
-              scene.setDocument(drawing);
-            }
-            dimensionAngularLines = [];
-          } else {
-            const hit = scene.hitAt(screen);
-            if (
-              hit?.type === 'line' &&
-              !dimensionAngularLines.includes(hit.id)
-            ) {
-              if (dimensionAngularLines.length === 1) {
-                const first = drawing.entities.find(
-                  (
-                    entity,
-                  ): entity is Extract<
-                    import('../core/storage/DocumentSchema').GeometryEntityData,
-                    { type: 'line' }
-                  > =>
-                    entity.id === dimensionAngularLines[0] &&
-                    entity.type === 'line',
-                );
-                if (
-                  first &&
-                  lineIntersection(first.start, first.end, hit.start, hit.end)
-                )
-                  dimensionAngularLines = [...dimensionAngularLines, hit.id];
-              } else {
-                dimensionAngularLines = [hit.id];
-              }
-            }
-          }
+          angularDimensionClick(screen, world);
         } else if (!moved && activeTool === 'dimensionAuto') {
-          if (dimensionAutoStage === 'place') {
-            const dimension = buildActiveDimension(
-              dimensionBuildInput(world, createId()),
-            );
-            if (dimension) {
-              recordChange();
-              drawing.dimensions = [...drawing.dimensions, dimension];
-              scene.setDocument(drawing);
-            }
-            dimensionPoints = [];
-            dimensionAnchors = [];
-            dimensionRadialTargetId = null;
-            dimensionAngularLines = [];
-            dimensionAutoTool = null;
-            dimensionAutoStage = 'select';
-            dimensionAutoFirstLineId = null;
-            dimensionAutoIntent = null;
-          } else if (dimensionAutoStage === 'secondLine') {
-            const hit = scene.hitAt(screen);
-            const entity = hit
-              ? drawing.entities.find((candidate) => candidate.id === hit.id)
-              : undefined;
-            const first = drawing.entities.find(
-              (
-                candidate,
-              ): candidate is Extract<
-                import('../core/storage/DocumentSchema').GeometryEntityData,
-                { type: 'line' }
-              > =>
-                candidate.id === dimensionAutoFirstLineId &&
-                candidate.type === 'line',
-            );
-            if (
-              first &&
-              entity?.type === 'line' &&
-              entity.id !== dimensionAutoFirstLineId
-            ) {
-              const result = planForSecondLine(
-                first,
-                entity,
-                dimensionAutoIntent ?? 'distance',
-              );
-              if (result.stage === 'error') {
-                setStatusMessage(
-                  tr(
-                    result.reason === 'parallel'
-                      ? 'statusMessage.parallelLines'
-                      : 'statusMessage.linesCross',
-                  ),
-                );
-                dimensionAutoStage = 'select';
-              } else if (result.tool === 'dimensionAngular') {
-                dimensionAngularLines = [...result.lineIds];
-                dimensionAutoTool = 'dimensionAngular';
-                dimensionAutoStage = 'place';
-              } else {
-                dimensionPoints = [...result.points];
-                dimensionAnchors = [...result.anchors];
-                dimensionAutoTool = result.tool;
-                dimensionAutoStage = 'place';
-              }
-              dimensionAutoFirstLineId = null;
-              dimensionAutoIntent = null;
-            }
-          } else {
-            const hit = scene.hitAt(screen);
-            const entity = hit
-              ? drawing.entities.find((candidate) => candidate.id === hit.id)
-              : undefined;
-            if (entity) {
-              const menuBounds =
-                sceneElement.parentElement!.getBoundingClientRect();
-              contextMenu = {
-                x: Math.max(
-                  4,
-                  Math.min(
-                    event.clientX - menuBounds.left,
-                    menuBounds.width - 220,
-                  ),
-                ),
-                y: Math.max(
-                  4,
-                  Math.min(
-                    event.clientY - menuBounds.top,
-                    menuBounds.height - 170,
-                  ),
-                ),
-                target: 'dimension',
-                dimensionEntityId: entity.id,
-                dimensionPoint: { x: world.x, y: world.y },
-              };
-            }
-          }
+          guidedDimensionClick(event, screen, world);
         }
         snapOverride = null;
         snapOverrideKey = null;
