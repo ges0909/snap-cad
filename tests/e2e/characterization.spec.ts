@@ -172,6 +172,17 @@ test.describe('operations on a selected rectangle', () => {
     expect(types(await savedDrawing(page))).toEqual(['rectangle']);
   });
 
+  test('polar duplicate proposes the selection centre', async ({ page }) => {
+    const origin = await openApp(page);
+    const dialog = await operation(
+      page,
+      { x: origin.x + 100, y: origin.y - 30 },
+      'Polar Duplicate',
+    );
+    await expect(dialog.getByLabel('Center X')).toHaveValue('100');
+    await expect(dialog.getByLabel('Center Y')).toHaveValue('30');
+  });
+
   test('offset adds a parallel outline', async ({ page }) => {
     const origin = await openApp(page);
     const dialog = await operation(page, origin, 'Offset');

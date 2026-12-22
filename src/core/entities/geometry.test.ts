@@ -5,6 +5,7 @@ import {
   entityBounds,
   entityGrips,
   entityPoints,
+  unionBounds,
   entityReferencePoint,
   marqueeMatches,
   mirrorEntity,
@@ -715,5 +716,17 @@ describe('marqueeMatches', () => {
     expect(
       marqueeMatches({ minX: 20, minY: 20, maxX: 30, maxY: 30 }, area, true),
     ).toBe(false);
+  });
+});
+
+describe('unionBounds', () => {
+  it('grows a box and ignores missing boxes', () => {
+    const a = { minX: 0, minY: 0, maxX: 2, maxY: 1 };
+    const b = { minX: -1, minY: 0.5, maxX: 1, maxY: 3 };
+    expect(unionBounds(a, b)).toEqual({ minX: -1, minY: 0, maxX: 2, maxY: 3 });
+    expect(unionBounds(null, a)).toEqual(a);
+    expect(unionBounds(null, a)).not.toBe(a);
+    expect(unionBounds(a, null)).toBe(a);
+    expect(unionBounds(null, null)).toBeNull();
   });
 });

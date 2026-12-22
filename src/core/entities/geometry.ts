@@ -95,6 +95,21 @@ export function entityBounds(entity: GeometryEntityData): Bounds {
   );
 }
 
+/** The smallest box around both boxes; null boxes are ignored. */
+export function unionBounds(
+  bounds: Bounds | null,
+  next: Bounds | null,
+): Bounds | null {
+  if (!next) return bounds;
+  if (!bounds) return { ...next };
+  return {
+    minX: Math.min(bounds.minX, next.minX),
+    minY: Math.min(bounds.minY, next.minY),
+    maxX: Math.max(bounds.maxX, next.maxX),
+    maxY: Math.max(bounds.maxY, next.maxY),
+  };
+}
+
 function boundsOf(points: readonly Point2D[]): Bounds {
   if (points.length === 0) return { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   return points.reduce(

@@ -36,6 +36,7 @@
     entityBounds,
     entityGrips,
     entityPoints,
+    unionBounds,
     entityReferencePoint,
     mirrorEntity,
     moveEntityPoints,
@@ -411,15 +412,7 @@
   function combinedBounds(
     entities: import('../core/storage/DocumentSchema').GeometryEntityData[],
   ) {
-    return entities.map(entityBounds).reduce(
-      (acc, b) => ({
-        minX: Math.min(acc.minX, b.minX),
-        minY: Math.min(acc.minY, b.minY),
-        maxX: Math.max(acc.maxX, b.maxX),
-        maxY: Math.max(acc.maxY, b.maxY),
-      }),
-      { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity },
-    );
+    return entities.map(entityBounds).reduce(unionBounds, null);
   }
   function resetTransientInteractionState() {
     transformBasePoint = null;
@@ -1445,6 +1438,7 @@
   function pasteClipboard() {
     if (!clipboardEntities.length) return;
     const bounds = combinedBounds(clipboardEntities);
+    if (!bounds) return;
     const { width, height } = scene.camera.viewportSize;
     const target = scene.camera.screenToWorld({ x: width / 2, y: height / 2 });
     const delta = {
@@ -1747,8 +1741,8 @@
     if (kind === 'polar') {
       const ids = new Set(selectedEntityIds);
       const selected = drawing.entities.filter((entity) => ids.has(entity.id));
-      if (selected.length) {
-        const bounds = combinedBounds(selected);
+      const bounds = combinedBounds(selected);
+      if (bounds) {
         opCenterX = Number(
           ((bounds.minX + bounds.maxX) / 2).toFixed(drawing.precision),
         );

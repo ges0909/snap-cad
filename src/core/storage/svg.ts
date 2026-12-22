@@ -5,6 +5,7 @@ import {
 import {
   entityBounds,
   rectangleCorners,
+  unionBounds,
   type Bounds,
 } from '../entities/geometry';
 import { getHatchPattern, hatchLoops, hatchSegments } from '../entities/hatch';
@@ -89,17 +90,6 @@ function entityShape(entity: GeometryEntityData, attributes: string): string {
   return `<${closed ? 'polygon' : 'polyline'} points="${points.map((p) => xy(p).replace(' ', ',')).join(' ')}" ${attributes}/>`;
 }
 
-function grow(bounds: Bounds | null, next: Bounds | null): Bounds | null {
-  if (!next) return bounds;
-  if (!bounds) return { ...next };
-  return {
-    minX: Math.min(bounds.minX, next.minX),
-    minY: Math.min(bounds.minY, next.minY),
-    maxX: Math.max(bounds.maxX, next.maxX),
-    maxY: Math.max(bounds.maxY, next.maxY),
-  };
-}
-
 /** Serializes the visible drawing as a standalone SVG document at real size. */
 export function exportSvg(document: SnapCadDocument): string {
   const mmPerUnit = MM_PER_UNIT[document.units] ?? 1;
@@ -154,7 +144,7 @@ export function exportSvg(document: SnapCadDocument): string {
   for (const entity of document.entities) {
     const layer = shown(entity);
     if (!layer) continue;
-    bounds = grow(bounds, entityBounds(entity));
+    bounds = unionBounds(bounds, entityBounds(entity));
     body.push(
       entityShape(
         entity,
@@ -172,7 +162,7 @@ export function exportSvg(document: SnapCadDocument): string {
     if (!layer) continue;
     const geometry = resolveDimension(dimension, document);
     if (geometry.segments.length === 0 && !geometry.arc) continue;
-    bounds = grow(bounds, dimensionBounds(geometry));
+    bounds = unionBounds(bounds, dimensionBounds(geometry));
     const color = colorOf(dimension, layer);
     const parts = geometry.segments.map(
       ([start, end]) => `M ${xy(start)} L ${xy(end)}`,
@@ -205,7 +195,7 @@ export function exportSvg(document: SnapCadDocument): string {
       `<text x="${round(text.x)}" y="${round(-text.y - textHeight * 0.3)}" font-size="${round(textHeight)}" font-family="sans-serif" text-anchor="middle" fill="${escape(paperColor(color))}">${escape(geometry.text)}</text>`,
     );
     // The label sits above its anchor; make room for it in the page.
-    bounds = grow(bounds, {
+    bounds = unionBounds(bounds, {
       minX: text.x - textHeight * geometry.text.length * 0.3,
       maxX: text.x + textHeight * geometry.text.length * 0.3,
       minY: text.y,
