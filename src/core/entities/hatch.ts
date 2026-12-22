@@ -44,6 +44,17 @@ export function getHatchPattern(id: string): HatchPattern | undefined {
   return HATCH_PATTERNS.find((pattern) => pattern.id === id);
 }
 
+/** The ids (in the given order) of existing entities that can bound a hatch. */
+export function closedBoundaryIds(
+  ids: readonly string[],
+  entities: readonly GeometryEntityData[],
+): string[] {
+  return ids.filter((id) => {
+    const entity = entities.find((candidate) => candidate.id === id);
+    return !!entity && boundaryLoop(entity) !== null;
+  });
+}
+
 /** Flattens a closed boundary entity into a polygon loop; circles are approximated. */
 export function boundaryLoop(entity: GeometryEntityData): Point2D[] | null {
   if (

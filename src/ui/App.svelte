@@ -11,7 +11,7 @@
   } from '../core/layers/LayerManager';
   import { bringToFront, sendToBack } from '../core/entities/zorder';
   import {
-    boundaryLoop,
+    closedBoundaryIds,
     getHatchPattern,
     HATCH_PATTERNS,
   } from '../core/entities/hatch';
@@ -1721,11 +1721,8 @@
     return keys[kind];
   }
 
-  function closedBoundaryIds(): string[] {
-    return selectedEntityIds.filter((id) => {
-      const entity = drawing.entities.find((candidate) => candidate.id === id);
-      return !!entity && boundaryLoop(entity) !== null;
-    });
+  function selectedBoundaryIds(): string[] {
+    return closedBoundaryIds(selectedEntityIds, drawing.entities);
   }
   function createHatch(
     kind: 'pattern' | 'solid',
@@ -1733,7 +1730,7 @@
     spacing = 2,
     angleDeg = 45,
   ) {
-    const boundaries = closedBoundaryIds();
+    const boundaries = selectedBoundaryIds();
     if (boundaries.length === 0) {
       setStatusMessage(tr('statusMessage.selectClosedBoundaries'));
       return;
@@ -1754,7 +1751,7 @@
     scene.setDocument(drawing);
   }
   function openHatchDialog() {
-    if (closedBoundaryIds().length === 0) {
+    if (selectedBoundaryIds().length === 0) {
       setStatusMessage(tr('statusMessage.selectClosedBoundaries'));
       return;
     }
@@ -4299,7 +4296,7 @@
         undefined,
     ),
   );
-  let contextHasBoundaries = $derived(closedBoundaryIds().length > 0);
+  let contextHasBoundaries = $derived(selectedBoundaryIds().length > 0);
   let maskColorOptions = $derived([
     ...new Set(drawing.entities.map((entity) => effectiveEntityColor(entity))),
   ]);

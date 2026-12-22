@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   boundaryLoop,
+  closedBoundaryIds,
   hatchLoops,
   hatchSegments,
   HATCH_PATTERNS,
@@ -144,5 +145,16 @@ describe('hatchLoops and patterns', () => {
       expect(pattern.id).toBeTruthy();
       expect(pattern.spacing).toBeGreaterThan(0);
     }
+  });
+});
+
+describe('closedBoundaryIds', () => {
+  it('keeps the ids of existing closed boundaries in selection order', () => {
+    const open = { ...square('open', 0, 1), closed: false };
+    const entities = [square('b', 0, 10), open, square('a', 20, 30)];
+    expect(closedBoundaryIds(['a', 'open', 'gone', 'b'], entities)).toEqual([
+      'a',
+      'b',
+    ]);
   });
 });
