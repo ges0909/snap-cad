@@ -4,6 +4,9 @@
 # "Co-Authored-By" trailer to git commit messages created in this project.
 include_commit_signature = false
 
+# MCP tool calls run without approval prompts; shell asks in [tools.bash].
+default_approval_policy = "auto-approve"
+
 # Build artifacts and selected guide files stay out of the agent's file
 # tools (read/write/edit). Shell access is restricted separately in
 # [tools.bash] below.
@@ -42,6 +45,7 @@ denylist = [
 # bypass path matching; sensitive_file_patterns replaces the default,
 # so the .env protection is listed explicitly.
 [tools.bash]
+permission = "ask"
 denylist = [
   "dist/**",
   "node_modules/**",
