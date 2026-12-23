@@ -3082,26 +3082,10 @@
       const copyActive = activeTool === 'copy' || event.ctrlKey || event.altKey;
       const assistantActive =
         snapEnabled &&
-        ([
-          'line',
-          'polyline',
-          'midPointLine',
-          'constructionLine',
-          'smartWall',
-          'parallelLine',
-          'rectangle',
-          'circle',
-          'arc',
-          'ellipse',
-          'dimensionLinear',
-          'dimensionAligned',
-          'dimensionAuto',
-          'move',
-          'copy',
-          'rotate',
-          'mirror',
-          'scale',
-        ].includes(activeTool) ||
+        (isDrawingTool(activeTool) ||
+          activeTool === 'parallelLine' ||
+          isDimensionTool(activeTool) ||
+          isTransformTool(activeTool) ||
           selectDragMoving ||
           gripDrag !== null ||
           pointsDrag !== null);
