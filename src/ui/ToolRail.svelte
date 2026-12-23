@@ -179,9 +179,9 @@
       label: 'toolGroups.polygon',
       entries: [
         toolEntry('rectangle', 'rectangle'),
+        toolEntry('parallelogram', 'parallelogram'),
         toolEntry('polygonInscribed', 'polygonInscribed'),
         toolEntry('polygonCircumscribed', 'polygonCircumscribed'),
-        toolEntry('parallelogram', 'parallelogram'),
       ],
     },
     {
