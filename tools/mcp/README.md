@@ -30,6 +30,13 @@ Open this URL in the SnapCAD PWA. The PWA connects to the bridge
 and removes the params from the address bar. For an already open PWA,
 use the File menu → "Connect Agent..." and enter URL + token manually.
 
+The token rotates on every server start. While the server is running,
+fetch a fresh pairing URL at any time:
+
+```bash
+curl -s http://localhost:8766/
+```
+
 Then configure your MCP client to run:
 
 ```json

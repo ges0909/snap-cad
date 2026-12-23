@@ -4,6 +4,62 @@
 # "Co-Authored-By" trailer to git commit messages created in this project.
 include_commit_signature = false
 
+# Build artifacts and selected guide files stay out of the agent's file
+# tools (read/write/edit). Shell access is restricted separately in
+# [tools.bash] below.
+[tools.read_file]
+denylist = [
+  "dist/**",
+  "node_modules/**",
+  "coverage/**",
+  "test-results/**",
+  "playwright-report/**",
+  "docs/guides/DBP*",
+]
+
+[tools.write_file]
+denylist = [
+  "dist/**",
+  "node_modules/**",
+  "coverage/**",
+  "test-results/**",
+  "playwright-report/**",
+  "docs/guides/DBP*",
+]
+
+[tools.edit]
+denylist = [
+  "dist/**",
+  "node_modules/**",
+  "coverage/**",
+  "test-results/**",
+  "playwright-report/**",
+  "docs/guides/DBP*",
+]
+
+# Shell tool: best-effort denylist plus approval prompts for shell reads
+# of sensitive paths. Obfuscated commands (variables, sh -c, ...) can
+# bypass path matching; sensitive_file_patterns replaces the default,
+# so the .env protection is listed explicitly.
+[tools.bash]
+denylist = [
+  "dist/**",
+  "node_modules/**",
+  "coverage/**",
+  "test-results/**",
+  "playwright-report/**",
+  "docs/guides/DBP*",
+]
+sensitive_file_patterns = [
+  ".env",
+  ".env.*",
+  "dist/**",
+  "node_modules/**",
+  "coverage/**",
+  "test-results/**",
+  "playwright-report/**",
+  "docs/guides/DBP*",
+]
 
 [[mcp_servers]]
 name = "snapcad"

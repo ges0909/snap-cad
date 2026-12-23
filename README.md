@@ -18,7 +18,6 @@
   - **CAD Interchange (`.dxf`):** Import and export ASCII DXF for lines, circles, arcs, polylines, and linear, aligned, radial and angular dimensions. Imported radial and angular dimensions attach to the matching circle, arc or lines.
 - **Multi-Language Support (i18n):** Full localization in **English (`en`)** and **German (`de`)**, including all UI controls and live cursor snap tooltips.
 - **Portable Web App:** Runs in modern browsers and can be installed as a standalone PWA; storage uses the File System Access API where available and browser-based file pickers/downloads elsewhere.
-- **VS Code Extension Ready:** Modular storage and UI architecture prepared for a future VS Code Custom Editor extension.
 
 ---
 
@@ -102,7 +101,7 @@ snapcad/
 │   │   ├── i18n/               # Strictly typed translation system & locales (en.json, de.json)
 │   │   ├── theme/              # Theme tokens & built-in light/dark/monokai themes
 │   │   └── storage/            # FileStorageProvider interface, DocumentSchema, JSON & DXF serializers
-│   ├── adapters/               # BrowserStorage.ts, UserPreferences.ts; future VsCodeStorage.ts adapter
+│   ├── adapters/               # BrowserStorage.ts, UserPreferences.ts
 │   ├── canvas/                 # Dual-Layer HTML5 Canvas renderer & viewport camera
 │   └── ui/                     # Svelte 5 UI: App, tool rail, layer sidebar, dialogs & HUDs
 ├── playwright.config.ts        # Playwright E2E configuration
@@ -130,13 +129,26 @@ proposal/accept workflow.
   "Select last agent batch".
 - **Headless Visual Feedback (implemented):** `export_svg` and `render_png`
   MCP tools for SVG output and PNG screenshots of the canvas.
-- **VS Code Custom Editor (`VsCodeStorage.ts`) (planned):** A
-  `CustomTextEditorProvider` for `.snap` files that watches
-  `onDidChangeTextDocument` events, rendering agent edits live on the
-  canvas while keeping full interactive UI editing available.
 - **Schema Validation & Auto-Repair (partially implemented):** The
   `validate_document` command reports open contours, duplicates and
   dangling references; automatic repair is planned.
 - **Dedicated Agent Skill (planned):** A `.agents/skills/snapcad-drafting/`
   guide instructing coding agents on layer conventions, associative
   dimensioning rules, and coordinate best practices.
+
+### Quickstart
+
+1. Build the MCP server: `cd tools/mcp && npm install && npm run build`
+2. Start the PWA: `npm run dev` (or `npm run build && npm run preview`)
+3. Restart Vibe so it launches the `snapcad` MCP server (configured in
+   `.vibe/config.toml`)
+4. Fetch a fresh pairing URL — the token rotates on every server start:
+   `curl -s http://localhost:8766/`
+5. Open the URL in the PWA, or use File → "Connect Agent..." with URL +
+   token
+6. Ask the agent to draw, e.g. "Draw a rectangle at the origin, 60 × 40 mm",
+   then accept or reject the proposal in the banner
+
+If `curl` in step 4 returns nothing, the MCP server has not started yet:
+Vibe launches it with the session or on the first agent tool call. Trigger
+a first call (e.g. "What is in the drawing?") and retry the `curl`.

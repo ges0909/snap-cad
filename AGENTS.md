@@ -5,8 +5,8 @@
 **SnapCAD** is a fast, direct 2D CAD drafting tool whose interaction model follows the product guides in `docs/guides/`, available in English and German.
 
 - **Model Space:** Coordinates and dimensions always represent real drawing units at 1:1. Zoom and pan affect only the viewport; model space is unbounded.
-- **Target Platforms:** Primary: portable **Web / PWA**. Secondary (future): **VS Code Extension** (Custom Webview Editor) sharing core, canvas, and UI code.
-- **Product Guides:** The guides in `docs/guides/` describe the same product in different languages and editions. Consult them together for interaction, terminology, and drafting workflow; do not treat one title or language as the sole authority.
+- **Target Platform:** Portable **Web / PWA**.
+- **Product Guides:** The guides in `docs/guides/` describe the same product in different languages and editions. Consult them together for interaction, terminology, and drafting workflow; do not treat one title or language as the sole authority. The DraftBoard manuals (`DBP*`) are denylisted for agent file tools (`.vibe/config.toml`) — do not attempt to read them; the Graphite guide (`Graphite_v13SE_UG.md`) remains available.
 
 ---
 
@@ -50,7 +50,7 @@ snapcad/
     │   ├── i18n/               # Typed t() helper + locales/{en,de}.json
     │   ├── theme/              # ThemeDefinition tokens, built-in light/dark/monokai themes & registry
     │   └── storage/            # DocumentSchema, FileStorageProvider, serialization, dxf, svg, importMerge
-    ├── adapters/               # BrowserStorage.ts, UserPreferences.ts (incl. browserLocale); future VsCodeStorage.ts
+    ├── adapters/               # BrowserStorage.ts, UserPreferences.ts (incl. browserLocale)
     ├── canvas/                 # SceneCanvas, OverlayCanvas, ViewportCamera
     └── ui/                     # App.svelte (state, pointer/keyboard handling), dialogs, bars, ToolIcon.svelte
 ```
@@ -58,8 +58,8 @@ snapcad/
 - **Import rules** (`src/architecture.test.ts`): `core` imports only `core` and `rbush` and uses no `window`/`navigator`/`localStorage`; `canvas` imports `core`; `adapters` import `core`; `ui` imports `core`, `canvas` and only `adapters/UserPreferences` (files go through `FileStorageProvider`); only `main.ts` creates concrete adapters.
 
 - **Web-First / PWA:** `BrowserStorage` uses the File System Access API when available and falls back to `<input type="file">` and Blob downloads. Keep browser APIs behind adapters; `core/` remains pure TypeScript.
-- **VS Code Readiness:** All file I/O goes through `FileStorageProvider`. A future `VsCodeStorage.ts` adapter will connect the shared UI to the VS Code Custom Editor API without adding host-specific APIs to `core/`.
-- **Embeddable Assets:** Keep Vite `base: './'` so built asset and service-worker URLs remain relative for static hosting and future VS Code webviews.
+- **File Storage:** All file I/O goes through `FileStorageProvider`; keep browser APIs behind adapters so `core/` remains pure.
+- **Embeddable Assets:** Keep Vite `base: './'` so built asset and service-worker URLs remain relative for static hosting.
 
 ---
 
@@ -72,6 +72,7 @@ snapcad/
 - Keep all `src/core/i18n/locales/*.json` keys in sync with `en.json` (a test enforces it for every file there). Add a language only with a reviewed translation: dictionary file, `LOCALES` entry and native name in `SettingsDialog.svelte`. All visible UI and `OverlayCanvas` snap labels must go through `t(...)`—never hardcode strings.
 - On Undo/Redo (`restoreDrawing`), keep transient tool/transform/HUD/guide state reset in sync with the restored document.
 - Add focused tests for changed non-trivial core logic and run `npm run check`, `npm test -- --run`, and `npm run build` as appropriate.
+- Vibe file-tool denylists (`.vibe/config.toml`) exclude build artifacts and `docs/guides/DBP*`; do not retry denied reads. Shell access is separately restricted via `[tools.bash]` (denylist plus approval prompts for sensitive paths).
 
 ---
 
@@ -79,7 +80,7 @@ snapcad/
 
 ### Drafting Assistant
 
-- Follow the product guides in `docs/guides/` for predictive snapping, wake points, construction guides, and precision input.
+- Follow the product guides in `docs/guides/` for predictive snapping, wake points, construction guides, and precision input (the DBP* manuals are denylisted — see Product Guides above).
 - Default screen-space capture radius: `12px`; release radius: `14px`. Keep snap filtering and localized point labels working.
 - Wake points infer construction guides horizontal/vertical plus parallel/perpendicular to the hovered edge. Origin snap (`0,0`) is available via the `z` keyboard override.
 - **Editing Quick Index** (Graphite v13SE, Chapter 10, _Editing Objects_): `10-6` Move Tool (`Shift` = Select, `Ctrl`/`Option` = Copy, Status Line `X`/`Y`); `10-8`–`10-15` Duplicate & Offset; `10-16`–`10-17` Selection-tool drag-move & Nudge; `10-18`–`10-19` Copy with Selection/Geometry/Transformation tools; `10-19`–`10-20` Sizing with Move Tool; `10-21`–`10-23` Cut/Copy/Paste.
