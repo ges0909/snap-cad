@@ -19,14 +19,16 @@ npm start
 node dist/index.js
 ```
 
-The server prints a pairing URL to stderr:
+The server prints a pairing URL to stderr (port 5173 for `npm run dev`,
+4173 for `npm run preview`):
 
 ```
 http://localhost:5173/?agent=ws://localhost:8765&token=<token>
 ```
 
 Open this URL in the SnapCAD PWA. The PWA connects to the bridge
-and removes the params from the address bar.
+and removes the params from the address bar. For an already open PWA,
+use the File menu → "Connect Agent..." and enter URL + token manually.
 
 Then configure your MCP client to run:
 
@@ -40,6 +42,22 @@ Then configure your MCP client to run:
   }
 }
 ```
+
+### Mistral Vibe
+
+For [Vibe](https://github.com/mistralai/mistral-vibe), add the server to the
+project-local `.vibe/config.toml` (loaded only for trusted folders):
+
+```toml
+[[mcp_servers]]
+name = "snapcad"
+transport = "stdio"
+command = "node"
+args = ["/absolute/path/to/snap-cad/tools/mcp/dist/index.js"]
+```
+
+Use the absolute path to your `node` binary if `node` is not on Vibe's
+`PATH` (e.g. an nvm installation).
 
 ## Available Tools
 
@@ -67,7 +85,14 @@ Then configure your MCP client to run:
 
 - `add_dimension_linear`, `add_dimension_aligned`
 - `add_dimension_radial`, `add_dimension_angular`
+- `add_dimension_auto` — picks the dimension type from the entity
+  (line → aligned, circle/arc → radial, two lines → angular)
 - `set_dimension_text`, `set_dimension_tolerance`
+
+### Export / Render
+
+- `export_svg` — export the drawing (or pending proposal) as SVG text
+- `render_png` — render the canvas as PNG (MCP image content)
 
 ### Queries
 
