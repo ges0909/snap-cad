@@ -11,6 +11,10 @@ import {
   subtract,
 } from '../math/Vector2';
 import { anglesCoincide } from '../storage/serialization';
+import {
+  ellipseFromCenterSideCorner,
+  ellipseFromThreeCorners,
+} from '../entities/ellipse';
 
 export type DrawingTool =
   | 'line'
@@ -24,7 +28,8 @@ export type DrawingTool =
   | 'smartWall';
 export type ArcMode = 'center' | 'threePoint' | 'tangent';
 export type CircleMode = 'center' | 'opposite' | 'threePoint' | 'tangent';
-export type EllipseMode = 'center2Point' | 'oppositeCorner';
+export type EllipseMode =
+  'center2Point' | 'oppositeCorner' | 'center3Point' | 'corner3Point';
 export interface ExactInput {
   length?: number;
   distance?: number;
@@ -193,7 +198,10 @@ export class DrawingToolMachine {
     }
     const required =
       this.activeTool === 'arc' ||
-      (this.activeTool === 'circle' && this.circleModeValue === 'threePoint')
+      (this.activeTool === 'circle' && this.circleModeValue === 'threePoint') ||
+      (this.activeTool === 'ellipse' &&
+        (this.ellipseModeValue === 'center3Point' ||
+          this.ellipseModeValue === 'corner3Point'))
         ? 3
         : 2;
     if (this.points.length < required) return null;
@@ -679,15 +687,52 @@ export class DrawingToolMachine {
           radiusY,
         };
       }
-      // oppositeCorner: start and end are opposite corners.
-      const center = {
-        x: (start.x + end.x) / 2,
-        y: (start.y + end.y) / 2,
+      if (this.ellipseModeValue === 'oppositeCorner') {
+        // start and end are opposite corners.
+        const center = {
+          x: (start.x + end.x) / 2,
+          y: (start.y + end.y) / 2,
+        };
+        const radiusX = Math.abs(end.x - start.x) / 2;
+        const radiusY = Math.abs(end.y - start.y) / 2;
+        if (radiusX <= 0 || radiusY <= 0) return null;
+        return { id, layerId, type: 'ellipse', center, radiusX, radiusY };
+      }
+      if (points.length < 3) return null;
+      if (this.ellipseModeValue === 'center3Point') {
+        // points[0] = center, points[1] = side midpoint, points[2] = corner
+        const result = ellipseFromCenterSideCorner(
+          toPoint(points[0]!),
+          toPoint(points[1]!),
+          toPoint(points[2]!),
+        );
+        if (!result) return null;
+        return {
+          id,
+          layerId,
+          type: 'ellipse',
+          center: result.center,
+          radiusX: result.radiusX,
+          radiusY: result.radiusY,
+          rotation: result.rotation,
+        };
+      }
+      // corner3Point: three corners clicked in order around the parallelogram
+      const result = ellipseFromThreeCorners(
+        toPoint(points[0]!),
+        toPoint(points[1]!),
+        toPoint(points[2]!),
+      );
+      if (!result) return null;
+      return {
+        id,
+        layerId,
+        type: 'ellipse',
+        center: result.center,
+        radiusX: result.radiusX,
+        radiusY: result.radiusY,
+        rotation: result.rotation,
       };
-      const radiusX = Math.abs(end.x - start.x) / 2;
-      const radiusY = Math.abs(end.y - start.y) / 2;
-      if (radiusX <= 0 || radiusY <= 0) return null;
-      return { id, layerId, type: 'ellipse', center, radiusX, radiusY };
     }
     if (points.length < 3 || tool !== 'arc') return null;
     if (this.mode === 'threePoint')

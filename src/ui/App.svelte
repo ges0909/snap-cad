@@ -1731,7 +1731,20 @@
     if (activeTool === 'ellipse') {
       if (ellipseMode === 'center2Point')
         return first ? 'ellipseCenterFirst' : 'ellipseCenterSecond';
-      return first ? 'ellipseCornerFirst' : 'ellipseCornerSecond';
+      if (ellipseMode === 'oppositeCorner')
+        return first ? 'ellipseCornerFirst' : 'ellipseCornerSecond';
+      if (ellipseMode === 'center3Point')
+        return first
+          ? 'ellipseCenter3First'
+          : toolPointCount === 1
+            ? 'ellipseCenter3Second'
+            : 'ellipseCenter3Third';
+      // corner3Point
+      return first
+        ? 'ellipseCorner3First'
+        : toolPointCount === 1
+          ? 'ellipseCorner3Second'
+          : 'ellipseCorner3Third';
     }
     if (activeTool !== 'arc') return 'arcCenter';
     if (arcMode === 'threePoint')

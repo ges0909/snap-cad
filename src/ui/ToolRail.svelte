@@ -27,6 +27,8 @@
     | 'ellipse'
     | 'ellipseCenter2Point'
     | 'ellipseOppositeCorner'
+    | 'ellipseCenter3Point'
+    | 'ellipseCorner3Point'
     | 'arc'
     | 'arc3Point'
     | 'arcTangent'
@@ -156,6 +158,16 @@
           'oppositeCorner',
           'ellipseOppositeCorner',
           'tools.ellipseOppositeCorner',
+        ),
+        ellipseModeEntry(
+          'center3Point',
+          'ellipseCenter3Point',
+          'tools.ellipseCenter3Point',
+        ),
+        ellipseModeEntry(
+          'corner3Point',
+          'ellipseCorner3Point',
+          'tools.ellipseCorner3Point',
         ),
       ],
     },

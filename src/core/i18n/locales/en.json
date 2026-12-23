@@ -98,7 +98,9 @@
     "circleTangent": "Tangent Circle",
     "ellipse": "Ellipse",
     "ellipseCenter2Point": "2-Point Center Ellipse",
-    "ellipseOppositeCorner": "Opposite-Corner Ellipse"
+    "ellipseOppositeCorner": "Opposite-Corner Ellipse",
+    "ellipseCenter3Point": "3-Point Center Ellipse",
+    "ellipseCorner3Point": "3-Corner Ellipse"
   },
   "toolGroups": {
     "polygon": "Polygon tools",
@@ -325,7 +327,9 @@
       "pickTangentObject": "pick tangent object",
       "pickEllipseCenter": "pick ellipse center",
       "pickEllipseCorner": "pick ellipse corner",
-      "pickOppositeCorner": "pick opposite corner"
+      "pickOppositeCorner": "pick opposite corner",
+      "pickSideMidpoint": "pick side midpoint",
+      "pickThirdCorner": "pick third corner"
     },
     "context": {
       "empty": "Empty area",

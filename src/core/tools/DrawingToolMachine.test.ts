@@ -664,4 +664,36 @@ describe('Graphite arc modes', () => {
     expect(machine.ellipseMode).toBe('center2Point');
     expect(machine.pointCount).toBe(0);
   });
+
+  it('creates a 3-point center ellipse (center + side midpoint + corner)', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('ellipse');
+    machine.setEllipseMode('center3Point');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'ellipse-1'); // center
+    machine.click({ x: 5, y: 0 }, 'layer-0', 'ellipse-1'); // side midpoint
+    const result = machine.click({ x: 5, y: 3 }, 'layer-0', 'ellipse-1'); // corner
+    expect(result).toMatchObject({
+      type: 'ellipse',
+      center: { x: 0, y: 0 },
+      radiusX: 5,
+      radiusY: 3,
+    });
+    expect(machine.isActive).toBe(false);
+  });
+
+  it('creates a 3-corner ellipse', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('ellipse');
+    machine.setEllipseMode('corner3Point');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'ellipse-1');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'ellipse-1');
+    const result = machine.click({ x: 10, y: 6 }, 'layer-0', 'ellipse-1');
+    expect(result).toMatchObject({
+      type: 'ellipse',
+      center: { x: 5, y: 3 },
+      radiusX: 5,
+      radiusY: 3,
+    });
+    expect(machine.isActive).toBe(false);
+  });
 });
