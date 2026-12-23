@@ -171,7 +171,7 @@
         class="menu-chevron"
         aria-hidden="true"
       >
-        <ToolIcon name="chevronRight" />
+        <ToolIcon name="triangleDown" />
       </span>
     </button>
     {#if fileMenuOpen}<div
@@ -240,7 +240,7 @@
         class="menu-chevron"
         aria-hidden="true"
       >
-        <ToolIcon name="chevronRight" />
+        <ToolIcon name="triangleDown" />
       </span>
     </button>
     {#if helpMenuOpen}<div
@@ -360,7 +360,7 @@
           class="menu-chevron"
           aria-hidden="true"
         >
-          <ToolIcon name="chevronRight" />
+          <ToolIcon name="triangleDown" />
         </span>
       </button>
       {#if layerMenuOpen}<div

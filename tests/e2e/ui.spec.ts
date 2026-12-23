@@ -55,6 +55,31 @@ test.describe('toolbar and status bar', () => {
 });
 
 test.describe('header menus', () => {
+  test('uses filled header triangles and rotates them when open', async ({
+    page,
+  }) => {
+    await openApp(page);
+    for (const selector of [
+      '.file-menu-wrap',
+      '.help-menu-wrap',
+      '.layer-menu-wrap',
+    ]) {
+      const arrow = page.locator(`${selector} .menu-chevron path`);
+      await expect(arrow).toHaveAttribute('d', 'M5 8 19 8 12 18Z');
+      await expect(arrow).toHaveAttribute('fill', 'currentColor');
+    }
+
+    const file = page.getByRole('button', { name: 'File', exact: true });
+    await file.click();
+    await expect(file.locator('.menu-chevron')).toHaveCSS(
+      'transform',
+      'matrix(-1, 0, 0, -1, 0, 0)',
+    );
+
+    await page.getByRole('menuitem', { name: 'Options...' }).click();
+    await expect(file.locator('.menu-chevron')).toHaveCSS('transform', 'none');
+  });
+
   test('keeps one menu open and exposes menu semantics', async ({ page }) => {
     await openApp(page);
     const file = page.getByRole('button', { name: 'File', exact: true });
@@ -202,6 +227,24 @@ test('closes rail subpalette when a hotkey changes tool', async ({ page }) => {
   await expect(
     page.locator('[data-group="circle"] .group-tool'),
   ).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('keeps rail triangle static with subpalette state', async ({ page }) => {
+  await openApp(page);
+  const arcGroup = page.locator('[data-group="arc"]');
+  const arcButton = arcGroup.locator('.group-tool');
+  const arrow = arcGroup.locator('.subpalette-arrow');
+  const path = arcGroup.locator('.subpalette-arrow path');
+  const before = await path.boundingBox();
+  if (!before) throw new Error('rail arrow not visible');
+
+  await arcButton.click();
+  await expect(arrow).toHaveCSS('transform', 'none');
+  expect(await path.boundingBox()).toEqual(before);
+
+  await page.locator('[data-tool="arc-threePoint"]').click();
+  await expect(arrow).toHaveCSS('transform', 'none');
+  expect(await path.boundingBox()).toEqual(before);
 });
 
 test('allows Tab to leave canvas when arc mode has no HUD fields', async ({

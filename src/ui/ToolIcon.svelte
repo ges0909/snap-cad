@@ -54,6 +54,7 @@
     | 'chevronUp'
     | 'chevronDown'
     | 'chevronRight'
+    | 'triangleDown'
     | 'connect';
   let { name }: { name: IconName } = $props();
 </script>
@@ -322,6 +323,8 @@
     <path d="m6 9 6 6 6-6" />
   {:else if name === 'chevronRight'}
     <path d="M8 5 18 12 8 19Z" fill="currentColor" stroke="none" />
+  {:else if name === 'triangleDown'}
+    <path d="M5 8 19 8 12 18Z" fill="currentColor" stroke="none" />
   {:else if name === 'connect'}
     <path
       d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"

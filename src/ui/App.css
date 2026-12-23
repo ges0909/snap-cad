@@ -182,6 +182,10 @@ body {
   justify-content: center;
   width: 12px;
   height: 12px;
+  transition: transform 120ms ease;
+}
+.menu-trigger.open .menu-chevron {
+  transform: rotate(180deg);
 }
 .menu-chevron svg {
   width: 12px;
