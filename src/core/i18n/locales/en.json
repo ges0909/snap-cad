@@ -100,7 +100,9 @@
     "ellipseCenter2Point": "2-Point Center Ellipse",
     "ellipseOppositeCorner": "Opposite-Corner Ellipse",
     "ellipseCenter3Point": "3-Point Center Ellipse",
-    "ellipseCorner3Point": "3-Corner Ellipse"
+    "ellipseCorner3Point": "3-Corner Ellipse",
+    "polygonInscribed": "Inscribed Polygon",
+    "polygonCircumscribed": "Circumscribed Polygon"
   },
   "toolGroups": {
     "polygon": "Polygon tools",
@@ -140,7 +142,8 @@
     "associative": "associative",
     "factor": "Factor",
     "ccw": "Counterclockwise",
-    "cw": "Clockwise"
+    "cw": "Clockwise",
+    "sides": "Sides"
   },
   "layers": {
     "title": "Layers",
@@ -329,7 +332,9 @@
       "pickEllipseCorner": "pick ellipse corner",
       "pickOppositeCorner": "pick opposite corner",
       "pickSideMidpoint": "pick side midpoint",
-      "pickThirdCorner": "pick third corner"
+      "pickThirdCorner": "pick third corner",
+      "pickPolygonCenter": "pick polygon center",
+      "pickCirclePoint": "pick point on circle"
     },
     "context": {
       "empty": "Empty area",

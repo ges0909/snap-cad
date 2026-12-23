@@ -17,6 +17,8 @@
     | 'ellipseOppositeCorner'
     | 'ellipseCenter3Point'
     | 'ellipseCorner3Point'
+    | 'polygonInscribed'
+    | 'polygonCircumscribed'
     | 'arc'
     | 'arc3Point'
     | 'arcTangent'
@@ -164,6 +166,20 @@
     <circle cx="3" cy="6" r="1.5" fill="currentColor" stroke="none" />
     <circle cx="21" cy="6" r="1.5" fill="currentColor" stroke="none" />
     <circle cx="21" cy="18" r="1.5" fill="currentColor" stroke="none" />
+  {:else if name === 'polygonInscribed'}
+    <polygon
+      points="12,3 20,8 20,16 12,21 4,16 4,8"
+      fill="none"
+      stroke="currentColor"
+    />
+    <circle cx="12" cy="12" r="1" fill="currentColor" stroke="none" />
+  {:else if name === 'polygonCircumscribed'}
+    <polygon
+      points="12,2 21,7 21,17 12,22 3,17 3,7"
+      fill="none"
+      stroke="currentColor"
+    />
+    <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" />
   {:else if name === 'arc'}
     <path d="M5 18a9 9 0 0 1 13-13" /><path d="M5 15v3h3" />
   {:else if name === 'arc3Point'}

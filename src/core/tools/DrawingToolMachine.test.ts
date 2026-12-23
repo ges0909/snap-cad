@@ -696,4 +696,77 @@ describe('Graphite arc modes', () => {
     });
     expect(machine.isActive).toBe(false);
   });
+
+  it('creates an inscribed hexagon (default 6 sides)', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('polygonInscribed');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'poly-1');
+    const result = machine.click({ x: 10, y: 0 }, 'layer-0', 'poly-1');
+    expect(result).toMatchObject({
+      type: 'polyline',
+      closed: true,
+    });
+    if (result?.type === 'polyline') {
+      expect(result.vertices.length).toBe(6);
+      // First vertex at (10, 0) — on the circle at angle 0
+      expect(result.vertices[0]!.x).toBeCloseTo(10);
+      expect(result.vertices[0]!.y).toBeCloseTo(0);
+      // All vertices at distance 10 from center
+      for (const v of result.vertices) {
+        expect(Math.hypot(v.x, v.y)).toBeCloseTo(10);
+      }
+    }
+  });
+
+  it('creates a circumscribed hexagon', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('polygonCircumscribed');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'poly-1');
+    const result = machine.click({ x: 10, y: 0 }, 'layer-0', 'poly-1');
+    expect(result).toMatchObject({
+      type: 'polyline',
+      closed: true,
+    });
+    if (result?.type === 'polyline') {
+      expect(result.vertices.length).toBe(6);
+      // Circumradius = apothem / cos(π/6) = 10 / (√3/2) ≈ 11.547
+      const expectedCircumRadius = 10 / Math.cos(Math.PI / 6);
+      for (const v of result.vertices) {
+        expect(Math.hypot(v.x, v.y)).toBeCloseTo(expectedCircumRadius);
+      }
+    }
+  });
+
+  it('creates a polygon with custom number of sides', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('polygonInscribed');
+    machine.setSidesCount(4);
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'poly-1');
+    const result = machine.click({ x: 10, y: 0 }, 'layer-0', 'poly-1');
+    if (result?.type === 'polyline') {
+      expect(result.vertices.length).toBe(4);
+    }
+  });
+
+  it('commits exact diameter and sides for polygon', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('polygonInscribed');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'poly-1');
+    const result = machine.commitExact(
+      { diameter: 20, sides: 8 },
+      'layer-0',
+      'poly-1',
+    );
+    expect(result).toMatchObject({
+      type: 'polyline',
+      closed: true,
+    });
+    if (result?.type === 'polyline') {
+      expect(result.vertices.length).toBe(8);
+      // All vertices at distance 10 from center
+      for (const v of result.vertices) {
+        expect(Math.hypot(v.x, v.y)).toBeCloseTo(10);
+      }
+    }
+  });
 });

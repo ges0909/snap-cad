@@ -63,6 +63,10 @@ export type HelpStep =
   | 'ellipseCorner3First'
   | 'ellipseCorner3Second'
   | 'ellipseCorner3Third'
+  | 'polygonInscribedFirst'
+  | 'polygonInscribedSecond'
+  | 'polygonCircumscribedFirst'
+  | 'polygonCircumscribedSecond'
   | 'arcCenter'
   | 'arcStart'
   | 'arcEnd'
@@ -251,6 +255,22 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   ],
   ellipseCorner3Second: [click('help.action.secondPoint')],
   ellipseCorner3Third: [click('help.action.pickThirdCorner')],
+  polygonInscribedFirst: [
+    click('help.action.pickPolygonCenter'),
+    type('help.action.enterXY'),
+  ],
+  polygonInscribedSecond: [
+    click('help.action.pickCirclePoint'),
+    type('help.action.enterDiameter'),
+  ],
+  polygonCircumscribedFirst: [
+    click('help.action.pickPolygonCenter'),
+    type('help.action.enterXY'),
+  ],
+  polygonCircumscribedSecond: [
+    click('help.action.pickSideMidpoint'),
+    type('help.action.enterDiameter'),
+  ],
   arcCenter: [
     click('help.action.centerPoint'),
     type('help.action.enterXY'),
@@ -375,6 +395,10 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   ellipseCorner3First: 'tools.ellipseCorner3Point',
   ellipseCorner3Second: 'tools.ellipseCorner3Point',
   ellipseCorner3Third: 'tools.ellipseCorner3Point',
+  polygonInscribedFirst: 'tools.polygonInscribed',
+  polygonInscribedSecond: 'tools.polygonInscribed',
+  polygonCircumscribedFirst: 'tools.polygonCircumscribed',
+  polygonCircumscribedSecond: 'tools.polygonCircumscribed',
   arcCenter: 'tools.arc',
   arcStart: 'tools.arc',
   arcEnd: 'tools.arc',

@@ -29,6 +29,8 @@
     | 'ellipseOppositeCorner'
     | 'ellipseCenter3Point'
     | 'ellipseCorner3Point'
+    | 'polygonInscribed'
+    | 'polygonCircumscribed'
     | 'arc'
     | 'arc3Point'
     | 'arcTangent'
@@ -174,7 +176,11 @@
     {
       id: 'polygon',
       label: 'toolGroups.polygon',
-      entries: [toolEntry('rectangle', 'rectangle')],
+      entries: [
+        toolEntry('rectangle', 'rectangle'),
+        toolEntry('polygonInscribed', 'polygonInscribed'),
+        toolEntry('polygonCircumscribed', 'polygonCircumscribed'),
+      ],
     },
     {
       id: 'dimension',

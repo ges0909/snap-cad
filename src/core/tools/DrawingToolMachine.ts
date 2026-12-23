@@ -24,6 +24,8 @@ export type DrawingTool =
   | 'circle'
   | 'arc'
   | 'ellipse'
+  | 'polygonInscribed'
+  | 'polygonCircumscribed'
   | 'midPointLine'
   | 'constructionLine'
   | 'smartWall';
@@ -40,6 +42,7 @@ export interface ExactInput {
   radius?: number;
   diameter?: number;
   thickness?: number;
+  sides?: number;
 }
 const toPoint = (value: Vector2): Point2D => ({ x: value.x, y: value.y });
 // Largest arc sweep: a full circle (2π) would make endAngle coincide with
@@ -58,6 +61,7 @@ export class DrawingToolMachine {
   private arcDirectionExplicit = false;
   private wallFlip = false;
   private wallThickness = 5;
+  private sidesCount = 6;
 
   get tool(): DrawingTool {
     return this.activeTool;
@@ -70,6 +74,9 @@ export class DrawingToolMachine {
   }
   get ellipseMode(): EllipseMode {
     return this.ellipseModeValue;
+  }
+  get sidesCountValue(): number {
+    return this.sidesCount;
   }
   get isActive(): boolean {
     return this.points.length > 0;
@@ -100,6 +107,11 @@ export class DrawingToolMachine {
       return []; // threePoint/tangent: no exact input in the machine
     }
     if (this.activeTool === 'ellipse') return []; // point-based, no exact input
+    if (
+      this.activeTool === 'polygonInscribed' ||
+      this.activeTool === 'polygonCircumscribed'
+    )
+      return ['diameter', 'sides'];
     if (this.activeTool === 'arc')
       return this.mode === 'center' ? ['radius', 'angle'] : [];
     return [];
@@ -121,6 +133,11 @@ export class DrawingToolMachine {
   setEllipseMode(mode: EllipseMode): void {
     this.ellipseModeValue = mode;
     this.cancel();
+  }
+  setSidesCount(count: number): void {
+    if (count >= 3 && Number.isFinite(count)) {
+      this.sidesCount = Math.round(count);
+    }
   }
   setArcDirection(counterClockwise: boolean): void {
     this.counterClockwise = counterClockwise;
@@ -481,6 +498,55 @@ export class DrawingToolMachine {
         }
       }
       // threePoint: no exact input, just 3 clicks
+    } else if (
+      this.activeTool === 'polygonInscribed' ||
+      this.activeTool === 'polygonCircumscribed'
+    ) {
+      // Update sides count if provided
+      if (input.sides !== undefined && Number.isFinite(input.sides)) {
+        this.setSidesCount(input.sides);
+      }
+      const currentDx = this.cursor.x - anchor.x;
+      const currentDy = this.cursor.y - anchor.y;
+      const currentLen = Math.hypot(currentDx, currentDy);
+      const radians =
+        currentLen > EPSILON ? Math.atan2(currentDy, currentDx) : 0;
+      const diameter =
+        input.diameter ??
+        (this.activeTool === 'polygonInscribed'
+          ? currentLen * 2
+          : currentLen * 2);
+      const n = this.sidesCount;
+      if (diameter > 0 && Number.isFinite(diameter) && n >= 3) {
+        const center = toPoint(anchor);
+        const radius = diameter / 2;
+        const vertices: Point2D[] = [];
+        if (this.activeTool === 'polygonInscribed') {
+          for (let k = 0; k < n; k++) {
+            const angle = radians + (2 * Math.PI * k) / n;
+            vertices.push({
+              x: center.x + radius * Math.cos(angle),
+              y: center.y + radius * Math.sin(angle),
+            });
+          }
+        } else {
+          const circumRadius = radius / Math.cos(Math.PI / n);
+          for (let k = 0; k < n; k++) {
+            const angle = radians + Math.PI / n + (2 * Math.PI * k) / n;
+            vertices.push({
+              x: center.x + circumRadius * Math.cos(angle),
+              y: center.y + circumRadius * Math.sin(angle),
+            });
+          }
+        }
+        result = {
+          id,
+          layerId,
+          type: 'polyline',
+          vertices,
+          closed: true,
+        };
+      }
     } else if (this.activeTool === 'arc' && this.mode === 'center') {
       const radius = input.radius ?? distance(anchor, this.cursor);
       const startAngle = Math.atan2(
@@ -748,6 +814,49 @@ export class DrawingToolMachine {
         radiusX: result.radiusX,
         radiusY: result.radiusY,
         rotation: result.rotation,
+      };
+    }
+    if (tool === 'polygonInscribed' || tool === 'polygonCircumscribed') {
+      // start = center, end = point on circumscribed circle (inscribed)
+      // or midpoint of one side (circumscribed)
+      const center = toPoint(start);
+      const n = this.sidesCount;
+      if (n < 3) return null;
+
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist <= 0) return null;
+      const baseAngle = Math.atan2(dy, dx);
+
+      const vertices: Point2D[] = [];
+      if (tool === 'polygonInscribed') {
+        // Vertices on the circle of radius dist
+        for (let k = 0; k < n; k++) {
+          const angle = baseAngle + (2 * Math.PI * k) / n;
+          vertices.push({
+            x: center.x + dist * Math.cos(angle),
+            y: center.y + dist * Math.sin(angle),
+          });
+        }
+      } else {
+        // Circumscribed: end is midpoint of one side (apothem = dist)
+        // Vertices at distance dist / cos(π/n), offset by π/n from side midpoints
+        const circumRadius = dist / Math.cos(Math.PI / n);
+        for (let k = 0; k < n; k++) {
+          const angle = baseAngle + Math.PI / n + (2 * Math.PI * k) / n;
+          vertices.push({
+            x: center.x + circumRadius * Math.cos(angle),
+            y: center.y + circumRadius * Math.sin(angle),
+          });
+        }
+      }
+      return {
+        id,
+        layerId,
+        type: 'polyline',
+        vertices,
+        closed: true,
       };
     }
     if (points.length < 3 || tool !== 'arc') return null;

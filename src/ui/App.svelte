@@ -1523,6 +1523,13 @@
     }
     if (activeTool === 'arc' && arcMode === 'center' && field === 'radius')
       return length;
+    if (
+      activeTool === 'polygonInscribed' ||
+      activeTool === 'polygonCircumscribed'
+    ) {
+      if (field === 'diameter') return length * 2;
+      if (field === 'sides') return toolMachine.sidesCountValue;
+    }
     return undefined;
   }
 
@@ -1746,6 +1753,10 @@
           ? 'ellipseCorner3Second'
           : 'ellipseCorner3Third';
     }
+    if (activeTool === 'polygonInscribed')
+      return first ? 'polygonInscribedFirst' : 'polygonInscribedSecond';
+    if (activeTool === 'polygonCircumscribed')
+      return first ? 'polygonCircumscribedFirst' : 'polygonCircumscribedSecond';
     if (activeTool !== 'arc') return 'arcCenter';
     if (arcMode === 'threePoint')
       return first
@@ -2474,7 +2485,8 @@
         field === 'radius' ||
         field === 'diameter' ||
         field === 'factor' ||
-        field === 'thickness'
+        field === 'thickness' ||
+        field === 'sides'
       )
         input[field] = value;
     }
