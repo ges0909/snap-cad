@@ -134,10 +134,42 @@ export class DrawingToolMachine {
     this.ellipseModeValue = mode;
     this.cancel();
   }
-  setSidesCount(count: number): void {
+  setSidesCount(count: number): boolean {
     if (count >= 3 && Number.isFinite(count)) {
       this.sidesCount = Math.round(count);
+      return true;
     }
+    return false;
+  }
+
+  /** Compute vertices of a regular polygon. */
+  private buildPolygonVertices(
+    center: Point2D,
+    radius: number,
+    sides: number,
+    baseAngle: number,
+    inscribed: boolean,
+  ): Point2D[] {
+    const vertices: Point2D[] = [];
+    if (inscribed) {
+      for (let k = 0; k < sides; k++) {
+        const angle = baseAngle + (2 * Math.PI * k) / sides;
+        vertices.push({
+          x: center.x + radius * Math.cos(angle),
+          y: center.y + radius * Math.sin(angle),
+        });
+      }
+    } else {
+      const circumRadius = radius / Math.cos(Math.PI / sides);
+      for (let k = 0; k < sides; k++) {
+        const angle = baseAngle + Math.PI / sides + (2 * Math.PI * k) / sides;
+        vertices.push({
+          x: center.x + circumRadius * Math.cos(angle),
+          y: center.y + circumRadius * Math.sin(angle),
+        });
+      }
+    }
+    return vertices;
   }
   setArcDirection(counterClockwise: boolean): void {
     this.counterClockwise = counterClockwise;
@@ -511,34 +543,17 @@ export class DrawingToolMachine {
       const currentLen = Math.hypot(currentDx, currentDy);
       const radians =
         currentLen > EPSILON ? Math.atan2(currentDy, currentDx) : 0;
-      const diameter =
-        input.diameter ??
-        (this.activeTool === 'polygonInscribed'
-          ? currentLen * 2
-          : currentLen * 2);
+      const diameter = input.diameter ?? currentLen * 2;
       const n = this.sidesCount;
       if (diameter > 0 && Number.isFinite(diameter) && n >= 3) {
         const center = toPoint(anchor);
-        const radius = diameter / 2;
-        const vertices: Point2D[] = [];
-        if (this.activeTool === 'polygonInscribed') {
-          for (let k = 0; k < n; k++) {
-            const angle = radians + (2 * Math.PI * k) / n;
-            vertices.push({
-              x: center.x + radius * Math.cos(angle),
-              y: center.y + radius * Math.sin(angle),
-            });
-          }
-        } else {
-          const circumRadius = radius / Math.cos(Math.PI / n);
-          for (let k = 0; k < n; k++) {
-            const angle = radians + Math.PI / n + (2 * Math.PI * k) / n;
-            vertices.push({
-              x: center.x + circumRadius * Math.cos(angle),
-              y: center.y + circumRadius * Math.sin(angle),
-            });
-          }
-        }
+        const vertices = this.buildPolygonVertices(
+          center,
+          diameter / 2,
+          n,
+          radians,
+          this.activeTool === 'polygonInscribed',
+        );
         result = {
           id,
           layerId,
@@ -829,28 +844,13 @@ export class DrawingToolMachine {
       if (dist <= 0) return null;
       const baseAngle = Math.atan2(dy, dx);
 
-      const vertices: Point2D[] = [];
-      if (tool === 'polygonInscribed') {
-        // Vertices on the circle of radius dist
-        for (let k = 0; k < n; k++) {
-          const angle = baseAngle + (2 * Math.PI * k) / n;
-          vertices.push({
-            x: center.x + dist * Math.cos(angle),
-            y: center.y + dist * Math.sin(angle),
-          });
-        }
-      } else {
-        // Circumscribed: end is midpoint of one side (apothem = dist)
-        // Vertices at distance dist / cos(π/n), offset by π/n from side midpoints
-        const circumRadius = dist / Math.cos(Math.PI / n);
-        for (let k = 0; k < n; k++) {
-          const angle = baseAngle + Math.PI / n + (2 * Math.PI * k) / n;
-          vertices.push({
-            x: center.x + circumRadius * Math.cos(angle),
-            y: center.y + circumRadius * Math.sin(angle),
-          });
-        }
-      }
+      const vertices = this.buildPolygonVertices(
+        center,
+        dist,
+        n,
+        baseAngle,
+        tool === 'polygonInscribed',
+      );
       return {
         id,
         layerId,

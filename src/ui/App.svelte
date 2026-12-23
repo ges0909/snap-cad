@@ -2474,6 +2474,10 @@
         rejectHudField(field);
         return;
       }
+      if (field === 'sides' && (value < 3 || !Number.isInteger(value))) {
+        rejectHudField(field);
+        return;
+      }
       if (
         field === 'x' ||
         field === 'y' ||
