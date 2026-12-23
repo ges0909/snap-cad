@@ -181,11 +181,8 @@
   },
   "agent": {
     "bannerWorking": "Agent arbeitet…",
-    "bannerProposalPending": "Vorschlag wartet auf Prüfung",
     "bannerDisconnected": "Agent getrennt",
     "stop": "Stopp",
-    "accept": "Akzeptieren",
-    "reject": "Ablehnen",
     "connectTitle": "Agent-Verbindung",
     "connectUrl": "WebSocket-URL",
     "connectToken": "Token",

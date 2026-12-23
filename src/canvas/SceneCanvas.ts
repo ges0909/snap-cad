@@ -38,7 +38,6 @@ export class SceneCanvas {
   private selectedDimensions: ReadonlySet<string> = new Set();
   private context: CanvasRenderingContext2D | null;
   private document: SnapCadDocument | null = null;
-  private proposalDocument: SnapCadDocument | null = null;
   private readonly selected = new Set<string>();
   private readonly index = new SpatialIndex<GeometryEntityData>();
   private readonly entityOrder = new Map<string, number>();
@@ -66,12 +65,6 @@ export class SceneCanvas {
       const entity = entities.get(id);
       if (!entity || !this.isSelectable(entity)) this.selected.delete(id);
     }
-    this.render();
-  }
-
-  /** Sets a working document whose new/changed entities render as a translucent proposal overlay. */
-  setProposal(document: SnapCadDocument | null): void {
-    this.proposalDocument = document;
     this.render();
   }
 
@@ -373,53 +366,6 @@ export class SceneCanvas {
         Math.max(0.7, dimension.lineWidth ?? layer.lineWidth),
         dimension.lineStyle ?? layer.lineStyle,
       );
-    }
-    // Render proposal: new/changed entities of the working document as a
-    // translucent overlay on top of the real objects.
-    if (this.proposalDocument) {
-      const baseEntities = new Map(
-        (document?.entities ?? []).map((e) => [e.id, e]),
-      );
-      const baseDimensions = new Map(
-        (document?.dimensions ?? []).map((d) => [d.id, d]),
-      );
-      const proposalEntities = this.proposalDocument.entities.filter((e) => {
-        const base = baseEntities.get(e.id);
-        return !base || JSON.stringify(base) !== JSON.stringify(e);
-      });
-      const proposalDimensions = this.proposalDocument.dimensions.filter(
-        (d) => {
-          const base = baseDimensions.get(d.id);
-          return !base || JSON.stringify(base) !== JSON.stringify(d);
-        },
-      );
-      if (proposalEntities.length > 0 || proposalDimensions.length > 0) {
-        context.save();
-        context.globalAlpha = 0.5;
-        const proposalLayers = new Map(
-          this.proposalDocument.layers.map((l) => [l.id, l]),
-        );
-        for (const entity of proposalEntities) {
-          const layer =
-            layers.get(entity.layerId) ?? proposalLayers.get(entity.layerId);
-          if (!layer?.visible) continue;
-          this.drawEntity(context, entity, layer);
-        }
-        for (const dimension of proposalDimensions) {
-          const layer =
-            layers.get(dimension.layerId) ??
-            proposalLayers.get(dimension.layerId);
-          if (!layer?.visible) continue;
-          this.drawDimension(
-            context,
-            resolveDimension(dimension, this.proposalDocument),
-            this.displayColor(layer.color),
-            Math.max(0.7, dimension.lineWidth ?? layer.lineWidth),
-            dimension.lineStyle ?? layer.lineStyle,
-          );
-        }
-        context.restore();
-      }
     }
   }
 

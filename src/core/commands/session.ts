@@ -2,10 +2,12 @@
  * Session lock state machine for agent drawing.
  * Pure TypeScript: no DOM, no host globals.
  *
- * Lock states: idle → agent running → proposal pending → idle
+ * Lock states: idle ↔ agent_running. Agent commands apply directly to the
+ * document; the app records the history once per session, so the whole
+ * session is a single undo step.
  */
 
-export type LockState = 'idle' | 'agent_running' | 'proposal_pending';
+export type LockState = 'idle' | 'agent_running';
 
 export interface AgentSession {
   state: LockState;
@@ -13,8 +15,6 @@ export interface AgentSession {
   lastActivity: number;
   /** Session timeout in ms. */
   timeoutMs: number;
-  /** Whether a proposal exists (lock stays after session ends). */
-  hasProposal: boolean;
 }
 
 export function createIdleSession(): AgentSession {
@@ -22,7 +22,6 @@ export function createIdleSession(): AgentSession {
     state: 'idle',
     lastActivity: 0,
     timeoutMs: 30000,
-    hasProposal: false,
   };
 }
 
@@ -40,47 +39,11 @@ export function beginAgentSession(
 
 export function endAgentSession(session: AgentSession): AgentSession {
   if (session.state !== 'agent_running') return session;
-  // If a proposal exists, the lock stays in proposal_pending.
-  // Otherwise, release directly to idle.
-  return {
-    ...session,
-    state: session.hasProposal ? 'proposal_pending' : 'idle',
-  };
+  return { ...session, state: 'idle' };
 }
 
 export function stopAgentSession(session: AgentSession): AgentSession {
-  // Stop ends the session at once; the proposal remains for review.
-  return {
-    ...session,
-    state: session.hasProposal ? 'proposal_pending' : 'idle',
-  };
-}
-
-export function acceptProposalSession(session: AgentSession): AgentSession {
-  return {
-    ...session,
-    state: 'idle',
-    hasProposal: false,
-  };
-}
-
-export function rejectProposalSession(session: AgentSession): AgentSession {
-  return {
-    ...session,
-    state: 'idle',
-    hasProposal: false,
-  };
-}
-
-export function setProposalPending(
-  session: AgentSession,
-  hasProposal: boolean,
-): AgentSession {
-  return {
-    ...session,
-    hasProposal,
-    state: hasProposal ? 'proposal_pending' : session.state,
-  };
+  return { ...session, state: 'idle' };
 }
 
 export function touchSession(session: AgentSession, now: number): AgentSession {
@@ -98,46 +61,3 @@ export function isTimedOut(session: AgentSession, now: number): boolean {
 export function isLocked(session: AgentSession): boolean {
   return session.state !== 'idle';
 }
-
-/** Actions that are blocked while locked. */
-export function isActionBlocked(
-  session: AgentSession,
-  action: LockedAction,
-): boolean {
-  if (!isLocked(session)) return false;
-  return BLOCKED_WHILE_LOCKED.has(action);
-}
-
-export type LockedAction =
-  | 'drawing_tool'
-  | 'editing_tool'
-  | 'undo'
-  | 'redo'
-  | 'cut'
-  | 'paste'
-  | 'units_change'
-  | 'new_document'
-  | 'open_document'
-  | 'layer_edit'
-  | 'grip'
-  | 'nudge'
-  | 'record_change';
-
-/** Actions that remain available while locked. */
-const ALLOWED_WHILE_LOCKED: ReadonlySet<LockedAction> = new Set();
-
-const BLOCKED_WHILE_LOCKED: ReadonlySet<LockedAction> = new Set([
-  'drawing_tool',
-  'editing_tool',
-  'undo',
-  'redo',
-  'cut',
-  'paste',
-  'units_change',
-  'new_document',
-  'open_document',
-  'layer_edit',
-  'grip',
-  'nudge',
-  'record_change',
-]);

@@ -1,13 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  acceptProposalSession,
   beginAgentSession,
   createIdleSession,
   endAgentSession,
   isLocked,
   isTimedOut,
-  rejectProposalSession,
-  setProposalPending,
   stopAgentSession,
   touchSession,
 } from './session';
@@ -26,55 +23,18 @@ describe('session lock', () => {
     expect(isLocked(running)).toBe(true);
   });
 
-  it('endAgentSession without proposal releases to idle', () => {
+  it('endAgentSession releases to idle', () => {
     const running = beginAgentSession(createIdleSession(), 1000);
     const ended = endAgentSession(running);
     expect(ended.state).toBe('idle');
     expect(isLocked(ended)).toBe(false);
   });
 
-  it('endAgentSession with proposal transitions to proposal_pending', () => {
-    let running = beginAgentSession(createIdleSession(), 1000);
-    running = setProposalPending(running, true);
-    const ended = endAgentSession(running);
-    expect(ended.state).toBe('proposal_pending');
-    expect(isLocked(ended)).toBe(true);
-  });
-
   it('stopAgentSession ends session immediately', () => {
     const running = beginAgentSession(createIdleSession(), 1000);
     const stopped = stopAgentSession(running);
     expect(stopped.state).toBe('idle');
-  });
-
-  it('stopAgentSession with proposal keeps lock', () => {
-    let running = beginAgentSession(createIdleSession(), 1000);
-    running = setProposalPending(running, true);
-    const stopped = stopAgentSession(running);
-    expect(stopped.state).toBe('proposal_pending');
-    expect(isLocked(stopped)).toBe(true);
-  });
-
-  it('acceptProposal releases lock', () => {
-    let pending = beginAgentSession(createIdleSession(), 1000);
-    pending = setProposalPending(pending, true);
-    pending = endAgentSession(pending);
-    expect(pending.state).toBe('proposal_pending');
-
-    const accepted = acceptProposalSession(pending);
-    expect(accepted.state).toBe('idle');
-    expect(accepted.hasProposal).toBe(false);
-    expect(isLocked(accepted)).toBe(false);
-  });
-
-  it('rejectProposal releases lock', () => {
-    let pending = beginAgentSession(createIdleSession(), 1000);
-    pending = setProposalPending(pending, true);
-    pending = endAgentSession(pending);
-
-    const rejected = rejectProposalSession(pending);
-    expect(rejected.state).toBe('idle');
-    expect(rejected.hasProposal).toBe(false);
+    expect(isLocked(stopped)).toBe(false);
   });
 
   it('touchSession updates lastActivity', () => {

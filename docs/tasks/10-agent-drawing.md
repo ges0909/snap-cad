@@ -1,5 +1,12 @@
 # Task: Agent Drawing (Coding Agent / LLM Chat creates drawings live)
 
+> **Update — Direct Mode:** On user request the proposal mode was replaced
+> by direct mode: agent commands apply immediately to the drawing, the
+> session lock remains while a session runs, and the whole session is
+> recorded once as a single undo step. Accept/Reject, the proposal
+> rendering and the `agent_accept/reject/get_proposal` tools were removed.
+> Sections below describe the original proposal-based design.
+
 ## Context & Goal
 
 A coding agent or LLM chat must be able to create and edit drawings **live** in the running SnapCAD app, including **associative dimensions**. This task covers the technical implementation only (no prompt design, no model choice).

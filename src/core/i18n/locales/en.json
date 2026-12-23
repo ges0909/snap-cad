@@ -181,11 +181,8 @@
   },
   "agent": {
     "bannerWorking": "Agent is working…",
-    "bannerProposalPending": "Proposal pending review",
     "bannerDisconnected": "Agent disconnected",
     "stop": "Stop",
-    "accept": "Accept",
-    "reject": "Reject",
     "connectTitle": "Agent Connection",
     "connectUrl": "WebSocket URL",
     "connectToken": "Token",

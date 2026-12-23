@@ -9,7 +9,6 @@
 
 import type { SnapCadDocument } from '../storage/DocumentSchema';
 import type { CommandOutcome } from './types';
-import type { Proposal } from './proposal';
 import type { AgentSession } from './session';
 
 // ---------------------------------------------------------------------------
@@ -46,8 +45,6 @@ export type ProtocolMessage = RequestMessage | ResultMessage | ErrorMessage;
 export type AgentEvent =
   | { type: 'selectionChanged'; entityIds: string[]; dimensionIds: string[] }
   | { type: 'sessionStopped' }
-  | { type: 'proposalAccepted'; batchId: string }
-  | { type: 'proposalRejected'; batchId: string }
   | { type: 'documentChanged'; revision: number };
 
 // ---------------------------------------------------------------------------
@@ -98,11 +95,6 @@ export const AgentMethods = {
   BEGIN_SESSION: 'agent.beginSession',
   END_SESSION: 'agent.endSession',
   STOP_SESSION: 'agent.stopSession',
-
-  // Proposal
-  ACCEPT_PROPOSAL: 'agent.acceptProposal',
-  REJECT_PROPOSAL: 'agent.rejectProposal',
-  GET_PROPOSAL: 'agent.getProposal',
 
   // Create
   ADD_LINE: 'entity.addLine',

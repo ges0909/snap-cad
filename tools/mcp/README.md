@@ -71,11 +71,11 @@ Use the absolute path to your `node` binary if `node` is not on Vibe's
 ### Session
 
 - `agent_begin_session` — Begin agent session (locks document)
-- `agent_end_session` — End session (lock stays if proposal exists)
+- `agent_end_session` — End session (releases the lock directly)
 - `agent_stop_session` — Stop session immediately
-- `agent_accept_proposal` — Accept proposal (merge into document)
-- `agent_reject_proposal` — Reject proposal (discard)
-- `agent_get_proposal` — Get current proposal
+
+Agent commands apply directly to the drawing; the whole session is a
+single undo step.
 
 ### Create
 
@@ -98,7 +98,7 @@ Use the absolute path to your `node` binary if `node` is not on Vibe's
 
 ### Export / Render
 
-- `export_svg` — export the drawing (or pending proposal) as SVG text
+- `export_svg` — export the drawing as SVG text
 - `render_png` — render the canvas as PNG (MCP image content)
 
 ### Queries

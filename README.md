@@ -114,16 +114,17 @@ snapcad/
 
 SnapCAD's pure TypeScript core (`src/core/`) and Git-friendly `.snap` format
 enable collaborative drafting with coding agents. The agent creates and edits
-drawings **live** in the running PWA, including associative dimensions, via a
-proposal/accept workflow.
+drawings **live** in the running PWA, including associative dimensions.
+Agent commands apply directly; the whole session is a single undo step.
 
 - **MCP Server (implemented):** `tools/mcp/` exposes the headless command
   layer (`src/core/commands/`) as MCP tools and relays them to the running
   PWA over a localhost WebSocket. See `tools/mcp/README.md` for setup and
   the Vibe (`.vibe/config.toml`) configuration.
-- **Session Lock & Proposal Mode (implemented):** While an agent session
-  runs or a proposal is pending, user edits (including Undo/Redo) are
-  blocked; the user accepts or rejects the proposal in the UI.
+- **Session Lock & Direct Mode (implemented):** While an agent session
+  runs, user edits (including Undo/Redo) stay locked. Agent commands apply
+  directly to the drawing; the session is recorded once, so the whole
+  session is a single undo step.
 - **Provenance & Batch Selection (implemented):** Agent-created entities
   carry optional `provenance` / `batchId` fields; the File menu offers
   "Select last agent batch".
@@ -146,8 +147,8 @@ proposal/accept workflow.
    `curl -s http://localhost:8766/`
 5. Open the URL in the PWA, or use File → "Connect Agent..." with URL +
    token
-6. Ask the agent to draw, e.g. "Draw a rectangle at the origin, 60 × 40 mm",
-   then accept or reject the proposal in the banner
+6. Ask the agent to draw, e.g. "Draw a rectangle at the origin, 60 × 40 mm" —
+   changes apply directly; end the session to release the lock
 
 If `curl` in step 4 returns nothing, the MCP server has not started yet:
 Vibe launches it with the session or on the first agent tool call. Trigger

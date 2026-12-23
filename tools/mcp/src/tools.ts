@@ -83,31 +83,6 @@ export const TOOLS: ToolDefinition[] = [
   },
 
   // -------------------------------------------------------------------------
-  // Proposal
-  // -------------------------------------------------------------------------
-  {
-    name: 'agent_accept_proposal',
-    description:
-      'Accept the current proposal, merging it into the document as one undo step.',
-    inputSchema: { type: 'object', properties: {} },
-    method: 'agent.acceptProposal',
-  },
-  {
-    name: 'agent_reject_proposal',
-    description:
-      'Reject the current proposal, discarding it without an undo step.',
-    inputSchema: { type: 'object', properties: {} },
-    method: 'agent.rejectProposal',
-  },
-  {
-    name: 'agent_get_proposal',
-    description:
-      'Get the current proposal (entities and dimensions pending review).',
-    inputSchema: { type: 'object', properties: {} },
-    method: 'agent.getProposal',
-  },
-
-  // -------------------------------------------------------------------------
   // Create
   // -------------------------------------------------------------------------
   {

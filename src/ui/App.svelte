@@ -140,18 +140,16 @@
   import type { DimensionOption } from '../core/entities/dimensionAuto';
   import { DocumentHistory } from '../core/history/DocumentHistory';
   import {
-    acceptProposalSession,
     beginAgentSession,
     createIdleSession,
     endAgentSession,
     isLocked,
     isTimedOut,
-    rejectProposalSession,
     stopAgentSession,
     touchSession,
     type AgentSession,
   } from '../core/commands/session';
-  import { findLastAgentBatch, type Proposal } from '../core/commands/proposal';
+  import { findLastAgentBatch } from '../core/commands/batches';
   import * as commands from '../core/commands';
   import type { Vector2 } from '../core/math/Vector2';
   import {
@@ -258,9 +256,6 @@
   let hudFieldIndex = $state(0);
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
   let agentSession = $state<AgentSession>(createIdleSession());
-  let agentProposal = $state<Proposal | null>(null);
-  let agentWorkingDocument = $state<SnapCadDocument | null>(null);
-  let agentBaseContent = $state('');
   let agentBatchId = $state('');
   let agentConnected = $state(false);
   let documentRevision = $state(0);
@@ -275,12 +270,6 @@
     return agentBridge.onEvent((event) => {
       if (event.type === 'sessionStopped') {
         agentSession = stopAgentSession(agentSession);
-      } else if (event.type === 'proposalAccepted') {
-        clearAgentProposal();
-        agentSession = acceptProposalSession(agentSession);
-      } else if (event.type === 'proposalRejected') {
-        clearAgentProposal();
-        agentSession = rejectProposalSession(agentSession);
       }
     });
   });
@@ -304,7 +293,7 @@
       return handleAgentCommand(method, params);
     });
   });
-  // End the session on silence timeout; the lock stays while a proposal exists.
+  // End the session on silence timeout; the lock releases directly.
   $effect(() => {
     if (agentSession.state !== 'agent_running') return;
     const timer = setInterval(() => {
@@ -504,89 +493,34 @@
     recordChangeWithContent(serializeDocument(drawing));
   }
   // ---------------------------------------------------------------------------
-  // Agent session lock (Phase 2) & Proposal mode (Phase 3)
+  // Agent session lock & direct mode
   // ---------------------------------------------------------------------------
+  let agentSessionRecorded = false;
   function startAgentSession() {
     if (isLocked(agentSession)) return;
-    // Proposal mode: agent commands work on a copy, the document only
-    // changes on Accept (one undo step). No record here.
-    agentBaseContent = serializeDocument(drawing);
-    agentWorkingDocument = parseDocument(agentBaseContent);
     agentBatchId = createId();
+    agentSessionRecorded = false;
     agentSession = beginAgentSession(agentSession, Date.now());
   }
   function stopAgentSessionHandler() {
-    // Stop ends the session at once; the proposal remains for review.
     agentSession = stopAgentSession(agentSession);
     agentBridge.emitEvent({ type: 'sessionStopped' });
   }
   function endAgentSessionHandler() {
     agentSession = endAgentSession(agentSession);
-    if (agentSession.state === 'idle') clearAgentProposal();
   }
-  function acceptAgentProposal() {
-    const batchId = agentBatchId;
-    if (!agentWorkingDocument) {
-      agentSession = acceptProposalSession(agentSession);
-      agentBridge.emitEvent({ type: 'proposalAccepted', batchId });
-      return;
+  /** Applies an agent command result directly to the drawing. The first
+   * change of a session records the history once, so the whole session
+   * is a single undo step. */
+  function applyAgentResult(result: commands.CommandOutcome<unknown>): void {
+    if (!result.ok) return;
+    if (!agentSessionRecorded) {
+      documentHistory.record(serializeDocument(drawing));
+      agentSessionRecorded = true;
+      syncHistoryButtons();
     }
-    // Accept: working document becomes the drawing, one undo step.
-    recordChangeWithContent(serializeDocument(drawing));
-    drawing = agentWorkingDocument;
-    scene.setDocument(drawing);
-    clearAgentProposal();
-    agentSession = acceptProposalSession(agentSession);
-    syncHistoryButtons();
-    agentBridge.emitEvent({ type: 'proposalAccepted', batchId });
-  }
-  function rejectAgentProposal() {
-    const batchId = agentBatchId;
-    clearAgentProposal();
-    agentSession = rejectProposalSession(agentSession);
-    agentBridge.emitEvent({ type: 'proposalRejected', batchId });
-  }
-  function clearAgentProposal() {
-    agentWorkingDocument = null;
-    agentProposal = null;
-    agentBaseContent = '';
-    agentBatchId = '';
-    scene.setProposal(null);
-  }
-  function setProposalPendingState(hasProposal: boolean) {
-    agentSession = { ...agentSession, hasProposal };
-    if (hasProposal && agentSession.state === 'agent_running') {
-      agentSession = { ...agentSession, state: 'proposal_pending' };
-    }
-  }
-  /** Recompute the proposal (new/changed entities) from the working document. */
-  function updateProposalFromWorkingDocument() {
-    const working = agentWorkingDocument;
-    scene.setProposal(working);
-    if (!working || !agentBaseContent) {
-      agentProposal = null;
-      setProposalPendingState(false);
-      return;
-    }
-    const base = parseDocument(agentBaseContent);
-    const baseEntities = new Map(base.entities.map((e) => [e.id, e]));
-    const baseDimensions = new Map(base.dimensions.map((d) => [d.id, d]));
-    const entities = working.entities.filter((e) => {
-      const b = baseEntities.get(e.id);
-      return !b || JSON.stringify(b) !== JSON.stringify(e);
-    });
-    const dimensions = working.dimensions.filter((d) => {
-      const b = baseDimensions.get(d.id);
-      return !b || JSON.stringify(b) !== JSON.stringify(d);
-    });
-    const changed =
-      entities.length > 0 ||
-      dimensions.length > 0 ||
-      JSON.stringify(working.layers) !== JSON.stringify(base.layers);
-    agentProposal = changed
-      ? { proposalId: agentBatchId, entities, dimensions, neededLayers: [] }
-      : null;
-    setProposalPendingState(changed);
+    isDirty = true;
+    applyDocument(tagCreatedEntities(result.document, result.changedIds));
   }
   function selectLastAgentBatch() {
     const batch = findLastAgentBatch(drawing);
@@ -656,28 +590,6 @@
         revision: documentRevision,
       };
     }
-    if (method === 'agent.acceptProposal') {
-      acceptAgentProposal();
-      return {
-        ok: true,
-        state: agentSession.state,
-        revision: documentRevision,
-      };
-    }
-    if (method === 'agent.rejectProposal') {
-      rejectAgentProposal();
-      return {
-        ok: true,
-        state: agentSession.state,
-        revision: documentRevision,
-      };
-    }
-    if (method === 'agent.getProposal') {
-      return agentProposal
-        ? { ok: true, proposal: agentProposal, revision: documentRevision }
-        : { ok: true, proposal: null, revision: documentRevision };
-    }
-
     const isQuery = method.startsWith('query.');
     // Reset the silence timeout on every agent command.
     if (agentSession.state === 'agent_running') {
@@ -685,8 +597,7 @@
     }
     // Lock from the first agent command: modifying commands auto-begin a session.
     if (!isQuery && !isLocked(agentSession)) startAgentSession();
-    // During a session, all commands (including queries) see the working document.
-    const doc = agentWorkingDocument ?? drawing;
+    const doc = drawing;
 
     // Query commands (don't modify the document)
     if (method === 'query.listEntities') {
@@ -755,10 +666,9 @@
       };
     }
 
-    // Export / render (Phase 5)
+    // Export / render
     if (method === 'export.svg') {
-      const svgDoc = params.includeProposal ? doc : drawing;
-      return { ok: true, svg: exportSvg(svgDoc), revision: documentRevision };
+      return { ok: true, svg: exportSvg(drawing), revision: documentRevision };
     }
     if (method === 'render.png') {
       const dataUrl = sceneElement.toDataURL('image/png');
@@ -780,13 +690,7 @@
     };
     if (method in createMap) {
       const result = createMap[method](doc, params as never);
-      if (result.ok) {
-        agentWorkingDocument = tagCreatedEntities(
-          result.document,
-          result.changedIds,
-        );
-        updateProposalFromWorkingDocument();
-      }
+      applyAgentResult(result);
       return trimCommandResult(result);
     }
 
@@ -808,13 +712,7 @@
     };
     if (method in editMap) {
       const result = editMap[method](doc, params as never);
-      if (result.ok) {
-        agentWorkingDocument = tagCreatedEntities(
-          result.document,
-          result.changedIds,
-        );
-        updateProposalFromWorkingDocument();
-      }
+      applyAgentResult(result);
       return trimCommandResult(result);
     }
 
@@ -833,13 +731,7 @@
     };
     if (method in dimMap) {
       const result = dimMap[method](doc, params as never);
-      if (result.ok) {
-        agentWorkingDocument = tagCreatedEntities(
-          result.document,
-          result.changedIds,
-        );
-        updateProposalFromWorkingDocument();
-      }
+      applyAgentResult(result);
       return trimCommandResult(result);
     }
 
@@ -4654,23 +4546,14 @@
     ? undefined
     : `--sl-layer-sidebar-width: ${layerSidebarWidth}px`}
 >
-  {#if !agentConnected && (agentSession.state !== 'idle' || agentProposal)}
+  {#if !agentConnected && agentSession.state !== 'idle'}
     <div class="agent-banner agent-banner-disconnected" role="status">
       <span>{tr('agent.bannerDisconnected')}</span>
     </div>
   {:else if isLocked(agentSession)}
     <div class="agent-banner" role="status">
-      <span>
-        {agentSession.state === 'agent_running'
-          ? tr('agent.bannerWorking')
-          : tr('agent.bannerProposalPending')}
-      </span>
-      {#if agentSession.state === 'agent_running'}
-        <button onclick={stopAgentSessionHandler}>{tr('agent.stop')}</button>
-      {:else}
-        <button onclick={acceptAgentProposal}>{tr('agent.accept')}</button>
-        <button onclick={rejectAgentProposal}>{tr('agent.reject')}</button>
-      {/if}
+      <span>{tr('agent.bannerWorking')}</span>
+      <button onclick={stopAgentSessionHandler}>{tr('agent.stop')}</button>
     </div>
   {/if}
   <Header

@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { WebSocketServer, WebSocket } from 'ws';
 
-// E2E for the agent drawing flow (docs/tasks/10-agent-drawing.md, Phase 4):
+// E2E for the agent drawing flow in direct mode (docs/tasks/10-agent-drawing.md):
 // the test acts as the MCP bridge — a WebSocket server the PWA connects to
-// via the pairing URL. It sends commands to the PWA and receives results,
-// then the user accepts the proposal in the UI.
+// via the pairing URL. Agent commands apply directly to the drawing; the
+// whole session is a single undo step.
 
 const TOKEN = 'e2e-test-token';
 
@@ -97,14 +97,25 @@ async function openAppWithAgent(page: Page, bridge: TestBridge): Promise<void> {
   await expect.poll(() => bridge.connected).toBe(true);
 }
 
-test.describe('agent drawing flow', () => {
-  test('agent draws a line with dimension, user accepts', async ({ page }) => {
+async function documentInfo(
+  bridge: TestBridge,
+): Promise<{ entityCount: number; dimensionCount: number }> {
+  return (await bridge.send('query.getDocumentInfo')) as {
+    entityCount: number;
+    dimensionCount: number;
+  };
+}
+
+test.describe('agent drawing flow (direct mode)', () => {
+  test('agent changes apply directly; one undo reverts the session', async ({
+    page,
+  }) => {
     const bridge = new TestBridge();
     await bridge.start();
     try {
       await openAppWithAgent(page, bridge);
 
-      // Agent draws a line (first modifying command auto-begins the session).
+      // First modifying command auto-begins the session and applies directly.
       const lineResult = (await bridge.send('entity.addLine', {
         start: { x: 0, y: 0 },
         end: { x: 100, y: 0 },
@@ -112,33 +123,37 @@ test.describe('agent drawing flow', () => {
       expect(lineResult.ok).toBe(true);
       const lineId = lineResult.changedIds[0]!;
 
+      // No accept step: the entity is already in the document.
+      expect((await documentInfo(bridge)).entityCount).toBe(1);
+      // The session banner is shown while the session runs.
+      await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
+
       // Agent adds an automatic (aligned) dimension to the line.
       const dimResult = (await bridge.send('dimension.addAuto', {
         entityId: lineId,
       })) as { ok: boolean };
       expect(dimResult.ok).toBe(true);
-
-      // Proposal is pending: the user sees the Accept button.
-      const acceptButton = page.getByRole('button', { name: 'Accept' });
-      await expect(acceptButton).toBeVisible();
-
-      // User accepts: proposal becomes the drawing (one undo step).
-      await acceptButton.click();
-      await expect(acceptButton).not.toBeVisible();
-
-      // Verify via queries: one line and one dimension in the document.
-      const info = (await bridge.send('query.getDocumentInfo')) as {
-        entityCount: number;
-        dimensionCount: number;
-      };
+      const info = await documentInfo(bridge);
       expect(info.entityCount).toBe(1);
       expect(info.dimensionCount).toBe(1);
+
+      // End the session: the lock releases directly.
+      await bridge.send('agent.endSession');
+      await expect(
+        page.getByRole('button', { name: 'Stop' }),
+      ).not.toBeVisible();
+
+      // One undo reverts the whole session (line + dimension).
+      await page.keyboard.press('Control+z');
+      const afterUndo = await documentInfo(bridge);
+      expect(afterUndo.entityCount).toBe(0);
+      expect(afterUndo.dimensionCount).toBe(0);
     } finally {
       await bridge.stop();
     }
   });
 
-  test('user rejects the proposal', async ({ page }) => {
+  test('stop session ends the lock at once', async ({ page }) => {
     const bridge = new TestBridge();
     await bridge.start();
     try {
@@ -149,17 +164,16 @@ test.describe('agent drawing flow', () => {
         radius: 25,
       })) as { ok: boolean };
       expect(result.ok).toBe(true);
+      expect((await documentInfo(bridge)).entityCount).toBe(1);
 
-      const rejectButton = page.getByRole('button', { name: 'Reject' });
-      await expect(rejectButton).toBeVisible();
-      await rejectButton.click();
-      await expect(rejectButton).not.toBeVisible();
+      await bridge.send('agent.stopSession');
+      await expect(
+        page.getByRole('button', { name: 'Stop' }),
+      ).not.toBeVisible();
 
-      // Rejected: the document stays empty.
-      const info = (await bridge.send('query.getDocumentInfo')) as {
-        entityCount: number;
-      };
-      expect(info.entityCount).toBe(0);
+      // The change is already part of the document; one undo reverts it.
+      await page.keyboard.press('Control+z');
+      expect((await documentInfo(bridge)).entityCount).toBe(0);
     } finally {
       await bridge.stop();
     }
