@@ -171,6 +171,14 @@ describe('AgentBridge protocol', () => {
     const states: boolean[] = [];
     bridge.onConnectionChange((c) => states.push(c));
     await connectBridge(bridge);
+    expect(states).toEqual([false, true]);
+  });
+
+  it('immediately reports the current state to late subscribers', async () => {
+    const bridge = new AgentBridge();
+    await connectBridge(bridge);
+    const states: boolean[] = [];
+    bridge.onConnectionChange((c) => states.push(c));
     expect(states).toEqual([true]);
   });
 });

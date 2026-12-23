@@ -2,7 +2,7 @@ import { mount } from 'svelte';
 import { registerSW } from 'virtual:pwa-register';
 import App from './ui/App.svelte';
 import { BrowserStorage } from './adapters/BrowserStorage';
-import { AgentBridge } from './adapters/AgentBridge';
+import { AGENT_STORAGE_KEY, AgentBridge } from './adapters/AgentBridge';
 
 const storage = new BrowserStorage();
 const agentBridge = new AgentBridge();
@@ -11,9 +11,9 @@ const agentBridge = new AgentBridge();
 const params = new URLSearchParams(window.location.search);
 const agentUrl = params.get('agent');
 const agentToken = params.get('token');
-if (agentUrl && agentToken) {
+if (agentUrl) {
   // Connect and remove params from address bar
-  void agentBridge.connect(agentUrl, agentToken).then(() => {
+  void agentBridge.connect(agentUrl, agentToken ?? '').then(() => {
     params.delete('agent');
     params.delete('token');
     const newUrl =
@@ -22,6 +22,17 @@ if (agentUrl && agentToken) {
       window.location.hash;
     window.history.replaceState({}, '', newUrl);
   });
+} else {
+  // No pairing params: reconnect with stored credentials if present
+  const stored = localStorage.getItem(AGENT_STORAGE_KEY);
+  if (stored) {
+    try {
+      const { url, token } = JSON.parse(stored);
+      if (url) void agentBridge.connect(url, token ?? '').catch(() => {});
+    } catch {
+      localStorage.removeItem(AGENT_STORAGE_KEY);
+    }
+  }
 }
 
 registerSW({ immediate: true });

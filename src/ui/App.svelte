@@ -149,7 +149,6 @@
     touchSession,
     type AgentSession,
   } from '../core/commands/session';
-  import { findLastAgentBatch } from '../core/commands/batches';
   import * as commands from '../core/commands';
   import type { Vector2 } from '../core/math/Vector2';
   import {
@@ -256,7 +255,6 @@
   let hudFieldIndex = $state(0);
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
   let agentSession = $state<AgentSession>(createIdleSession());
-  let agentBatchId = $state('');
   let agentConnected = $state(false);
   let documentRevision = $state(0);
   // Subscribe to connection changes
@@ -498,7 +496,6 @@
   let agentSessionRecorded = false;
   function startAgentSession() {
     if (isLocked(agentSession)) return;
-    agentBatchId = createId();
     agentSessionRecorded = false;
     agentSession = beginAgentSession(agentSession, Date.now());
   }
@@ -520,39 +517,11 @@
       syncHistoryButtons();
     }
     isDirty = true;
-    applyDocument(tagCreatedEntities(result.document, result.changedIds));
-  }
-  function selectLastAgentBatch() {
-    const batch = findLastAgentBatch(drawing);
-    if (!batch) return;
-    selectedEntityIds = batch.entities.map((e) => e.id);
-    selectedDimensionIds = batch.dimensions.map((d) => d.id);
-    scene.setSelectedIds(selectedEntityIds);
-    syncSelectionFromScene();
+    applyDocument(result.document);
   }
   // ---------------------------------------------------------------------------
   // Agent command dispatcher (Phase 4)
   // ---------------------------------------------------------------------------
-  /** Tags newly created entities/dimensions with agent provenance. */
-  function tagCreatedEntities(
-    doc: SnapCadDocument,
-    changedIds: string[],
-  ): SnapCadDocument {
-    const ids = new Set(changedIds);
-    return {
-      ...doc,
-      entities: doc.entities.map((e) =>
-        ids.has(e.id)
-          ? { ...e, provenance: 'agent', batchId: agentBatchId }
-          : e,
-      ),
-      dimensions: doc.dimensions.map((d) =>
-        ids.has(d.id)
-          ? { ...d, provenance: 'agent', batchId: agentBatchId }
-          : d,
-      ),
-    };
-  }
   /** Strips the full document from a command result for the wire. */
   function trimCommandResult(
     result: commands.CommandOutcome<unknown>,
@@ -595,8 +564,13 @@
     if (agentSession.state === 'agent_running') {
       agentSession = touchSession(agentSession, Date.now());
     }
-    // Lock from the first agent command: modifying commands auto-begin a session.
-    if (!isQuery && !isLocked(agentSession)) startAgentSession();
+    // Modifying commands run in a short-lived session: begin if needed and
+    // end right after applying, so no lock or banner persists between
+    // commands. Read-only commands never begin a session.
+    const readOnly =
+      isQuery || method === 'export.svg' || method === 'render.png';
+    const autoSession = !readOnly && !isLocked(agentSession);
+    if (autoSession) startAgentSession();
     const doc = drawing;
 
     // Query commands (don't modify the document)
@@ -676,7 +650,7 @@
       return { ok: true, imageData, revision: documentRevision };
     }
 
-    // Create commands — tag new entities with agent provenance.
+    // Create commands.
     const createMap: Record<
       string,
       (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>
@@ -689,9 +663,13 @@
       'layer.add': commands.addLayer,
     };
     if (method in createMap) {
-      const result = createMap[method](doc, params as never);
-      applyAgentResult(result);
-      return trimCommandResult(result);
+      try {
+        const result = createMap[method](doc, params as never);
+        applyAgentResult(result);
+        return trimCommandResult(result);
+      } finally {
+        if (autoSession) endAgentSessionHandler();
+      }
     }
 
     // Edit commands
@@ -711,9 +689,13 @@
       'entity.polarDuplicate': commands.polarDuplicate,
     };
     if (method in editMap) {
-      const result = editMap[method](doc, params as never);
-      applyAgentResult(result);
-      return trimCommandResult(result);
+      try {
+        const result = editMap[method](doc, params as never);
+        applyAgentResult(result);
+        return trimCommandResult(result);
+      } finally {
+        if (autoSession) endAgentSessionHandler();
+      }
     }
 
     // Dimension commands
@@ -730,11 +712,16 @@
       'dimension.setTolerance': commands.setDimensionTolerance,
     };
     if (method in dimMap) {
-      const result = dimMap[method](doc, params as never);
-      applyAgentResult(result);
-      return trimCommandResult(result);
+      try {
+        const result = dimMap[method](doc, params as never);
+        applyAgentResult(result);
+        return trimCommandResult(result);
+      } finally {
+        if (autoSession) endAgentSessionHandler();
+      }
     }
 
+    if (autoSession) endAgentSessionHandler();
     return {
       ok: false,
       error: { code: 'INVALID_INPUT', message: `Unknown method: ${method}` },
@@ -4382,7 +4369,6 @@
     openIntro: () => openIntro(),
     undo: () => undo(),
     redo: () => redo(),
-    selectLastAgentBatch: () => selectLastAgentBatch(),
     openAgentConnect: () => {
       agentConnectOpen = true;
       fileMenuOpen = false;
@@ -4546,16 +4532,6 @@
     ? undefined
     : `--sl-layer-sidebar-width: ${layerSidebarWidth}px`}
 >
-  {#if !agentConnected && agentSession.state !== 'idle'}
-    <div class="agent-banner agent-banner-disconnected" role="status">
-      <span>{tr('agent.bannerDisconnected')}</span>
-    </div>
-  {:else if isLocked(agentSession)}
-    <div class="agent-banner" role="status">
-      <span>{tr('agent.bannerWorking')}</span>
-      <button onclick={stopAgentSessionHandler}>{tr('agent.stop')}</button>
-    </div>
-  {/if}
   <Header
     language={locale}
     {fileMenuOpen}
@@ -4667,6 +4643,8 @@
     items={statusInputItems}
     {activeTool}
     {snapEnabled}
+    {agentConnected}
+    agentActive={isLocked(agentSession)}
     language={locale}
     actions={statusActions}
   />
@@ -4685,6 +4663,8 @@
     open={agentConnectOpen}
     onclose={() => (agentConnectOpen = false)}
     language={locale}
+    connected={agentConnected}
+    ondisconnect={() => agentBridge.disconnect()}
     onconnect={(url, token) => {
       agentConnectOpen = false;
       agentBridge.connect(url, token);

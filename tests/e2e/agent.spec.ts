@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { WebSocketServer, WebSocket } from 'ws';
 
-// E2E for the agent drawing flow in direct mode (docs/tasks/10-agent-drawing.md):
-// the test acts as the MCP bridge — a WebSocket server the PWA connects to
-// via the pairing URL. Agent commands apply directly to the drawing; the
-// whole session is a single undo step.
+// E2E for the agent drawing flow (docs/tasks/10-agent-drawing.md): the test
+// acts as the MCP bridge — a WebSocket server the PWA connects to via the
+// pairing URL. Modifying commands apply directly without a persistent
+// session; only an explicit agent.beginSession keeps the session banner.
 
 const TOKEN = 'e2e-test-token';
 
@@ -106,8 +106,8 @@ async function documentInfo(
   };
 }
 
-test.describe('agent drawing flow (direct mode)', () => {
-  test('agent changes apply directly; one undo reverts the session', async ({
+test.describe('agent drawing flow (direct commands, short-lived sessions)', () => {
+  test('commands apply directly without a persistent banner; each is one undo step', async ({
     page,
   }) => {
     const bridge = new TestBridge();
@@ -115,20 +115,19 @@ test.describe('agent drawing flow (direct mode)', () => {
     try {
       await openAppWithAgent(page, bridge);
 
-      // First modifying command auto-begins the session and applies directly.
+      // Connected and idle: the status-bar dot is green.
+      await expect(page.locator('.agent-dot-connected')).toBeVisible();
+
+      // Modifying command: applies immediately, no session banner.
       const lineResult = (await bridge.send('entity.addLine', {
         start: { x: 0, y: 0 },
         end: { x: 100, y: 0 },
       })) as { ok: boolean; changedIds: string[] };
       expect(lineResult.ok).toBe(true);
       const lineId = lineResult.changedIds[0]!;
-
-      // No accept step: the entity is already in the document.
       expect((await documentInfo(bridge)).entityCount).toBe(1);
-      // The session banner is shown while the session runs.
-      await expect(page.getByRole('button', { name: 'Stop' })).toBeVisible();
 
-      // Agent adds an automatic (aligned) dimension to the line.
+      // Second command: also direct, still no banner.
       const dimResult = (await bridge.send('dimension.addAuto', {
         entityId: lineId,
       })) as { ok: boolean };
@@ -137,13 +136,46 @@ test.describe('agent drawing flow (direct mode)', () => {
       expect(info.entityCount).toBe(1);
       expect(info.dimensionCount).toBe(1);
 
-      // End the session: the lock releases directly.
-      await bridge.send('agent.endSession');
-      await expect(
-        page.getByRole('button', { name: 'Stop' }),
-      ).not.toBeVisible();
+      // Each command is its own undo step.
+      await page.keyboard.press('Control+z');
+      let afterUndo = await documentInfo(bridge);
+      expect(afterUndo.dimensionCount).toBe(0);
+      expect(afterUndo.entityCount).toBe(1);
+      await page.keyboard.press('Control+z');
+      afterUndo = await documentInfo(bridge);
+      expect(afterUndo.entityCount).toBe(0);
+    } finally {
+      await bridge.stop();
+    }
+  });
 
-      // One undo reverts the whole session (line + dimension).
+  test('explicit session turns the dot red; one undo reverts the session', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+
+      await bridge.send('agent.beginSession');
+      // Locked session: the dot turns red.
+      await expect(page.locator('.agent-dot-active')).toBeVisible();
+
+      const lineResult = (await bridge.send('entity.addLine', {
+        start: { x: 0, y: 0 },
+        end: { x: 100, y: 0 },
+      })) as { ok: boolean; changedIds: string[] };
+      expect(lineResult.ok).toBe(true);
+      const dimResult = (await bridge.send('dimension.addAuto', {
+        entityId: lineResult.changedIds[0]!,
+      })) as { ok: boolean };
+      expect(dimResult.ok).toBe(true);
+
+      await bridge.send('agent.endSession');
+      // Session ended: the dot is green again.
+      await expect(page.locator('.agent-dot-connected')).toBeVisible();
+
+      // The whole explicit session is a single undo step.
       await page.keyboard.press('Control+z');
       const afterUndo = await documentInfo(bridge);
       expect(afterUndo.entityCount).toBe(0);
@@ -153,29 +185,58 @@ test.describe('agent drawing flow (direct mode)', () => {
     }
   });
 
-  test('stop session ends the lock at once', async ({ page }) => {
+  test('disconnect button ends the agent connection', async ({ page }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      await expect(page.locator('.agent-dot-connected')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Connect Agent' }).click();
+      await page.getByRole('button', { name: 'Disconnect' }).click();
+      await expect(page.locator('.agent-dot-disconnected')).toBeVisible();
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  test('a failing command does not lock the document', async ({ page }) => {
     const bridge = new TestBridge();
     await bridge.start();
     try {
       await openAppWithAgent(page, bridge);
 
-      const result = (await bridge.send('entity.addCircle', {
-        center: { x: 0, y: 0 },
-        radius: 25,
+      // Missing params make the core command throw; the error must not
+      // leave the auto session (and the edit lock) behind.
+      await expect(bridge.send('entity.addLine', {})).rejects.toThrow();
+      await expect(page.locator('.agent-dot-active')).not.toBeVisible();
+      await expect(page.locator('.agent-dot-connected')).toBeVisible();
+      expect((await documentInfo(bridge)).entityCount).toBe(0);
+
+      // A valid command still works afterwards.
+      const result = (await bridge.send('entity.addLine', {
+        start: { x: 0, y: 0 },
+        end: { x: 10, y: 0 },
       })) as { ok: boolean };
       expect(result.ok).toBe(true);
       expect((await documentInfo(bridge)).entityCount).toBe(1);
-
-      await bridge.send('agent.stopSession');
-      await expect(
-        page.getByRole('button', { name: 'Stop' }),
-      ).not.toBeVisible();
-
-      // The change is already part of the document; one undo reverts it.
-      await page.keyboard.press('Control+z');
-      expect((await documentInfo(bridge)).entityCount).toBe(0);
     } finally {
       await bridge.stop();
     }
+  });
+
+  test('dot is gray without an agent connection', async ({ page }) => {
+    await page.addInitScript(() => {
+      const key = 'snapcad.preferences';
+      const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
+      localStorage.setItem(key, JSON.stringify({ introSeen: true, ...stored }));
+    });
+    await page.goto('/');
+    await expect(page.locator('canvas.scene')).toBeVisible();
+    await expect(page.locator('.agent-dot-disconnected')).toBeVisible();
+
+    // Header button opens the agent connect dialog.
+    await page.getByRole('button', { name: 'Connect Agent' }).click();
+    await expect(page.getByText('Agent Connection')).toBeVisible();
   });
 });

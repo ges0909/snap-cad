@@ -89,15 +89,14 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 
 | Deutsch                          | Englisch                | Schlüssel                   | Bedeutung                                                                  |
 | -------------------------------- | ----------------------- | --------------------------- | -------------------------------------------------------------------------- |
-| Agent                            | Agent                   | —                           | Coding-Agent oder LLM-Chat, der Zeichnungen live erzeugt.                  |
-| Letzten Agenten-Stapel auswählen | Select last agent batch | `menu.selectLastAgentBatch` | Menüaktion: wählt alle Objekte des letzten Agenten-Stapels aus.            |
-| Agent arbeitet                   | Agent is working        | `agent.bannerWorking`       | Banner während einer laufenden Agenten-Session.                            |
-| Agent getrennt                   | Agent disconnected      | `agent.bannerDisconnected`  | Banner, wenn die Verbindung zum Agenten unterbrochen ist.                  |
-| Stopp                            | Stop                    | `agent.stop`                | Beendet die Agenten-Session sofort; der Lock wird aufgehoben.              |
-| Agent verbinden                  | Connect Agent           | `menu.connectAgent`         | Menüaktion: öffnet den Dialog zur manuellen Verbindung zum Agenten-Bridge. |
+| Agent                            | Agent                   | `menu.agent`                | Coding-Agent oder LLM-Chat, der Zeichnungen live erzeugt.                  |
+| Agent getrennt                   | Agent disconnected      | `agent.bannerDisconnected`  | Statusbar-Tooltip, wenn die Verbindung zum Agenten unterbrochen ist.      |
+| Agent verbunden                  | Agent connected         | `agent.statusConnected`     | Statusbar-Tooltip: Agent verbunden, keine Session aktiv.                  |
+| Agent aktiv                      | Agent active            | `agent.statusActive`        | Statusbar-Tooltip: Agenten-Session aktiv (Dokument gesperrt).             |
+| Trennen                          | Disconnect              | `agent.disconnect`          | Beendet die Agenten-Verbindung und löscht das gespeicherte Pairing.       |
+| Agent verbinden                  | Connect Agent           | `menu.connectAgent`         | Header-Button: öffnet den Dialog zur manuellen Verbindung zum Agenten-Bridge. |
 | Agent-Verbindung                 | Agent Connection        | `agent.connectTitle`        | Titel des Verbindungsdialogs.                                              |
 | WebSocket-URL                    | WebSocket URL           | `agent.connectUrl`          | Feld für die Bridge-WebSocket-Adresse im Verbindungsdialog.                |
-| Token                            | Token                   | `agent.connectToken`        | Feld für das Pairing-Token im Verbindungsdialog.                           |
 | Verbinden                        | Connect                 | `agent.connect`             | Button im Verbindungsdialog.                                               |
 
 ## Entscheidungen

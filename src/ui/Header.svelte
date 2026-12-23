@@ -19,7 +19,6 @@
     openIntro: () => void;
     undo: () => void;
     redo: () => void;
-    selectLastAgentBatch: () => void;
     openAgentConnect: () => void;
     toggleLayers: () => void;
     toggleSnap: () => void;
@@ -199,14 +198,6 @@
             Ctrl+Y
           </kbd>
         </button>
-        <button role="menuitem" onclick={actions.selectLastAgentBatch}>
-          <ToolIcon name="select" /><span>
-            {tr('menu.selectLastAgentBatch')}
-          </span>
-        </button>
-        <button role="menuitem" onclick={actions.openAgentConnect}>
-          <ToolIcon name="settings" /><span>{tr('menu.connectAgent')}</span>
-        </button>
         <span class="file-menu-divider"></span>
         <button role="menuitem" onclick={actions.openApplicationSettings}>
           <ToolIcon name="settings" /><span>
@@ -273,6 +264,14 @@
         </button>
       </div>{/if}
   </div>
+  <button
+    class="menu-trigger"
+    aria-label={tr('menu.connectAgent')}
+    title={tr('menu.connectAgent')}
+    onclick={actions.openAgentConnect}
+  >
+    <ToolIcon name="connect" /><span>{tr('menu.agent')}</span>
+  </button>
   <div class="drawing-name">
     <span class="drawing-name-text">{currentName ?? tr('app.untitled')}</span>
     <span class={{ 'saved-dot': true, unsaved: isDirty }}></span>

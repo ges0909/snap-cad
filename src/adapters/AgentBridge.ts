@@ -18,6 +18,8 @@ import type {
 import { PROTOCOL_VERSION } from '../core/commands/AgentPort';
 import type { CommandOutcome } from '../core/commands/types';
 
+export const AGENT_STORAGE_KEY = 'snapcad.agent';
+
 interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
@@ -61,6 +63,16 @@ export class AgentBridge implements AgentPort {
 
       const onOpen = () => {
         this.isConnected = true;
+        // Remember pairing only after a successful connection, so a wrong
+        // URL is never stored and retried on every reload.
+        try {
+          localStorage.setItem(
+            AGENT_STORAGE_KEY,
+            JSON.stringify({ url: this.url, token: this.token }),
+          );
+        } catch {
+          // Storage unavailable (e.g. tests): persistence is best-effort.
+        }
         this.notifyConnectionChange(true);
         resolve();
       };
@@ -94,6 +106,12 @@ export class AgentBridge implements AgentPort {
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
+    }
+    // Forget pairing so reloads do not reconnect automatically.
+    try {
+      localStorage.removeItem(AGENT_STORAGE_KEY);
+    } catch {
+      // Storage unavailable (e.g. tests): ignore.
     }
     this.url = '';
     this.token = '';
@@ -149,6 +167,9 @@ export class AgentBridge implements AgentPort {
 
   onConnectionChange(handler: (connected: boolean) => void): () => void {
     this.connectionHandlers.add(handler);
+    // Immediately report the current state so late subscribers (HMR,
+    // resubscription) never miss the connection event.
+    handler(this.isConnected);
     return () => this.connectionHandlers.delete(handler);
   }
 

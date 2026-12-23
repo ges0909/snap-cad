@@ -23,6 +23,8 @@
     items,
     activeTool,
     snapEnabled,
+    agentConnected,
+    agentActive,
     language,
     actions,
   }: {
@@ -37,6 +39,8 @@
     items: readonly { field: string; value: string; invalid: boolean }[];
     activeTool: ActiveTool;
     snapEnabled: boolean;
+    agentConnected: boolean;
+    agentActive: boolean;
     language: Locale;
     actions: StatusBarActions;
   } = $props();
@@ -50,9 +54,28 @@
     void language;
     return t(key);
   }
+
+  let agentLabel = $derived(
+    agentActive
+      ? tr('agent.statusActive')
+      : agentConnected
+        ? tr('agent.statusConnected')
+        : tr('agent.bannerDisconnected'),
+  );
 </script>
 
 <footer class="statusbar">
+  <span
+    class={{
+      'agent-dot': true,
+      'agent-dot-disconnected': !agentConnected,
+      'agent-dot-connected': agentConnected && !agentActive,
+      'agent-dot-active': agentActive,
+    }}
+    role="status"
+    aria-label={agentLabel}
+    title={agentLabel}
+  ></span>
   <div class="status-prompt">
     {#if statusMessage}<span class="status-message">
         {statusMessage}

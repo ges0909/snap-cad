@@ -6,26 +6,29 @@
     open,
     onclose,
     language,
+    connected,
     onconnect,
+    ondisconnect,
   }: {
     open: boolean;
     onclose: () => void;
     language: Locale;
+    connected: boolean;
     onconnect: (url: string, token: string) => void;
+    ondisconnect: () => void;
   } = $props();
 
   let url = $state('ws://localhost:8765');
-  let token = $state('');
 
   function tr(key: TranslationKey): string {
     void language;
     return t(key);
   }
 
-  function connect(close: () => void) {
-    if (!url.trim() || !token.trim()) return;
-    onconnect(url.trim(), token.trim());
-    close();
+  function connect() {
+    if (!url.trim()) return;
+    onconnect(url.trim(), '');
+    onclose();
   }
 </script>
 
@@ -35,14 +38,21 @@
       {tr('agent.connectUrl')}
       <input bind:value={url} type="text" spellcheck="false" />
     </label>
-    <label>
-      {tr('agent.connectToken')}
-      <input bind:value={token} type="password" spellcheck="false" />
-    </label>
+    <div class="agent-connect-buttons">
+      {#if connected}
+        <button
+          onclick={() => {
+            ondisconnect();
+            onclose();
+          }}
+        >
+          {tr('agent.disconnect')}
+        </button>
+      {:else}
+        <button onclick={connect}>{tr('agent.connect')}</button>
+      {/if}
+    </div>
   </div>
-  {#snippet actions(close: () => void)}
-    <button onclick={() => connect(close)}>{tr('agent.connect')}</button>
-  {/snippet}
 </Dialog>
 
 <style>
@@ -57,5 +67,9 @@
     flex-direction: column;
     gap: var(--sl-space-4);
     font-size: var(--sl-font-sm);
+  }
+  .agent-connect-buttons {
+    display: flex;
+    gap: var(--sl-space-8);
   }
 </style>

@@ -166,8 +166,8 @@
     "apply": "Apply",
     "undo": "Undo",
     "redo": "Redo",
-    "selectLastAgentBatch": "Select last agent batch",
     "connectAgent": "Connect Agent...",
+    "agent": "Agent",
     "group": "Group",
     "ungroup": "Ungroup",
     "deleteSelection": "Delete selection",
@@ -180,12 +180,12 @@
     "exportSvg": "Export SVG..."
   },
   "agent": {
-    "bannerWorking": "Agent is working…",
     "bannerDisconnected": "Agent disconnected",
-    "stop": "Stop",
+    "statusConnected": "Agent connected",
+    "statusActive": "Agent active",
+    "disconnect": "Disconnect",
     "connectTitle": "Agent Connection",
     "connectUrl": "WebSocket URL",
-    "connectToken": "Token",
     "connect": "Connect"
   },
   "status": {

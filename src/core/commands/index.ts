@@ -8,4 +8,3 @@ export * from './dimensions';
 export * from './query';
 export * from './validate';
 export * from './session';
-export * from './batches';

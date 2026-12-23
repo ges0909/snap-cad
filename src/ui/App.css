@@ -943,6 +943,21 @@ canvas {
   text-align: right;
   white-space: nowrap;
 }
+.agent-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.agent-dot-disconnected {
+  background: var(--sl-text-muted);
+}
+.agent-dot-connected {
+  background: #3fa34d;
+}
+.agent-dot-active {
+  background: #d64545;
+}
 .coordinate {
   font-variant-numeric: tabular-nums;
 }
@@ -1249,32 +1264,4 @@ html.kb-focus .workspace select:focus {
   color: var(--sl-text-muted);
   font-size: 9px;
   white-space: nowrap;
-}
-
-.agent-banner {
-  grid-column: 1 / -1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sl-space-8);
-  padding: var(--sl-space-4) var(--sl-space-8);
-  background: var(--sl-bg-accent, #2d3748);
-  color: var(--sl-text-inverse, #fff);
-  font-size: var(--sl-font-sm);
-}
-.agent-banner button {
-  padding: var(--sl-space-2) var(--sl-space-8);
-  border: 1px solid currentColor;
-  border-radius: var(--sl-radius-sm);
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  font-size: var(--sl-font-xs);
-}
-.agent-banner button:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.agent-banner-disconnected {
-  background: var(--sl-bg-error, #c53030);
 }

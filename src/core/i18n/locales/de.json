@@ -166,8 +166,8 @@
     "apply": "Ausführen",
     "undo": "Rückgängig",
     "redo": "Wiederholen",
-    "selectLastAgentBatch": "Letzten Agenten-Stapel auswählen",
     "connectAgent": "Agent verbinden...",
+    "agent": "Agent",
     "group": "Gruppieren",
     "ungroup": "Gruppierung aufheben",
     "deleteSelection": "Auswahl löschen",
@@ -180,12 +180,12 @@
     "exportSvg": "SVG exportieren..."
   },
   "agent": {
-    "bannerWorking": "Agent arbeitet…",
     "bannerDisconnected": "Agent getrennt",
-    "stop": "Stopp",
+    "statusConnected": "Agent verbunden",
+    "statusActive": "Agent aktiv",
+    "disconnect": "Trennen",
     "connectTitle": "Agent-Verbindung",
     "connectUrl": "WebSocket-URL",
-    "connectToken": "Token",
     "connect": "Verbinden"
   },
   "status": {
