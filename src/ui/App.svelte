@@ -4007,18 +4007,7 @@
             (pointerStartedDrawingOperation && moved)
           )
             commitPointerTransform(world, event.ctrlKey || event.altKey);
-        } else if (
-          [
-            'line',
-            'polyline',
-            'midPointLine',
-            'constructionLine',
-            'smartWall',
-            'rectangle',
-            'circle',
-            'arc',
-          ].includes(activeTool)
-        ) {
+        } else if (isDrawingTool(activeTool)) {
           if (
             pointerHadDrawingOperation ||
             (pointerStartedDrawingOperation && moved)
