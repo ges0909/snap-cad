@@ -1457,7 +1457,7 @@
       return transformBasePoint ? ['x', 'y'] : [];
     if (activeTool === 'rotate') return transformBasePoint ? ['angle'] : [];
     if (activeTool === 'scale') return transformBasePoint ? ['factor'] : [];
-    if (activeTool === 'circle' && circleMode === 'tangent' && !tangentSourceA)
+    if (activeTool === 'circle' && circleMode === 'tangent')
       return ['diameter'];
     if (isDrawingTool(activeTool) && !toolMachine.isActive) return ['x', 'y'];
     return toolMachine.inputFields;
