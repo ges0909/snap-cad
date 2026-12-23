@@ -85,8 +85,7 @@ export class DrawingToolMachine {
     if (this.activeTool === 'circle') {
       if (this.circleModeValue === 'center') return ['radius', 'diameter'];
       if (this.circleModeValue === 'opposite') return ['diameter'];
-      if (this.circleModeValue === 'tangent') return ['diameter'];
-      return []; // threePoint: no exact input
+      return []; // threePoint/tangent: no exact input in the machine
     }
     if (this.activeTool === 'arc')
       return this.mode === 'center' ? ['radius', 'angle'] : [];
