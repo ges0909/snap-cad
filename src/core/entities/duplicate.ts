@@ -136,6 +136,12 @@ export function offsetEntity(
     const radius = entity.radius + distance;
     return radius <= 0 ? null : { ...entity, radius };
   }
+  if (entity.type === 'ellipse') {
+    const radiusX = entity.radiusX + distance;
+    const radiusY = entity.radiusY + distance;
+    if (radiusX <= 0 || radiusY <= 0) return null;
+    return { ...entity, radiusX, radiusY };
+  }
   const width = entity.width + 2 * distance;
   const height = entity.height + 2 * distance;
   if (width <= 0 || height <= 0) return null;

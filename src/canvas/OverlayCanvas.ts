@@ -367,6 +367,17 @@ export class OverlayCanvas {
       context.moveTo(start.x, start.y);
       corners.slice(1).forEach(line);
       context.closePath();
+    } else if (entity.type === 'ellipse') {
+      const center = toScreen(entity.center);
+      context.ellipse(
+        center.x,
+        center.y,
+        entity.radiusX * camera.scale,
+        entity.radiusY * camera.scale,
+        -(entity.rotation ?? 0),
+        0,
+        Math.PI * 2,
+      );
     } else {
       entity.vertices.forEach((vertex, index) =>
         index === 0

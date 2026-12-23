@@ -468,6 +468,18 @@ export class SceneCanvas {
           : this.lineTo(context, corner),
       );
       context.closePath();
+    } else if (entity.type === 'ellipse') {
+      const center = this.camera.worldToScreen(entity.center);
+      const rot = -(entity.rotation ?? 0);
+      context.ellipse(
+        center.x,
+        center.y,
+        entity.radiusX * this.camera.scale,
+        entity.radiusY * this.camera.scale,
+        rot,
+        0,
+        Math.PI * 2,
+      );
     } else {
       entity.vertices.forEach((vertex, index) =>
         index === 0
@@ -519,6 +531,27 @@ export class SceneCanvas {
       return corners.some((corner, index) =>
         segmentHit(corner, corners[(index + 1) % corners.length]!),
       );
+    }
+    if (entity.type === 'ellipse') {
+      // Transform point into the ellipse's local frame and check distance.
+      const rot = -(entity.rotation ?? 0);
+      const cos = Math.cos(rot),
+        sin = Math.sin(rot);
+      const dx = point.x - entity.center.x;
+      const dy = point.y - entity.center.y;
+      const lx = dx * cos - dy * sin;
+      const ly = dx * sin + dy * cos;
+      // Approximate: normalized distance from the ellipse boundary.
+      const nx = lx / entity.radiusX;
+      const ny = ly / entity.radiusY;
+      const norm = Math.sqrt(nx * nx + ny * ny);
+      if (norm < 1e-10) return false;
+      // Distance to boundary along the radial direction.
+      const boundaryScale = 1 / norm;
+      const bx = lx * boundaryScale;
+      const by = ly * boundaryScale;
+      const boundaryDist = Math.hypot(lx - bx, ly - by);
+      return boundaryDist <= tolerance;
     }
     const edges = entity.vertices
       .slice(1)

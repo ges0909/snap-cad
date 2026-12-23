@@ -53,6 +53,10 @@ export type HelpStep =
   | 'circleThreeThird'
   | 'circleTangentFirst'
   | 'circleTangentSecond'
+  | 'ellipseCenterFirst'
+  | 'ellipseCenterSecond'
+  | 'ellipseCornerFirst'
+  | 'ellipseCornerSecond'
   | 'arcCenter'
   | 'arcStart'
   | 'arcEnd'
@@ -219,6 +223,16 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     click('help.action.pickTangentObject'),
   ],
   circleTangentSecond: [click('help.action.pickTangentObject')],
+  ellipseCenterFirst: [
+    click('help.action.pickEllipseCenter'),
+    type('help.action.enterXY'),
+  ],
+  ellipseCenterSecond: [click('help.action.pickEllipseCorner')],
+  ellipseCornerFirst: [
+    click('help.action.firstPoint'),
+    type('help.action.enterXY'),
+  ],
+  ellipseCornerSecond: [click('help.action.pickOppositeCorner')],
   arcCenter: [
     click('help.action.centerPoint'),
     type('help.action.enterXY'),
@@ -333,6 +347,10 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   circleThreeThird: 'tools.circle3Point',
   circleTangentFirst: 'tools.circleTangent',
   circleTangentSecond: 'tools.circleTangent',
+  ellipseCenterFirst: 'tools.ellipseCenter2Point',
+  ellipseCenterSecond: 'tools.ellipseCenter2Point',
+  ellipseCornerFirst: 'tools.ellipseOppositeCorner',
+  ellipseCornerSecond: 'tools.ellipseOppositeCorner',
   arcCenter: 'tools.arc',
   arcStart: 'tools.arc',
   arcEnd: 'tools.arc',

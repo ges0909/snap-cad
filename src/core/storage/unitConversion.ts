@@ -73,6 +73,13 @@ export function convertDocumentUnits(
           ...scaleLineWidth(entity),
           vertices: entity.vertices.map(point),
         };
+      case 'ellipse':
+        return {
+          ...scaleLineWidth(entity),
+          center: point(entity.center),
+          radiusX: entity.radiusX * factor,
+          radiusY: entity.radiusY * factor,
+        };
     }
   });
   const dimensions = document.dimensions.map((dimension) => {

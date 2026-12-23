@@ -182,6 +182,18 @@ export function validateDocument(
         value.vertices.length >= 2 &&
         value.vertices.every(isPoint) &&
         typeof value.closed === 'boolean';
+    else if (value.type === 'ellipse')
+      validGeometry =
+        isPoint(value.center) &&
+        typeof value.radiusX === 'number' &&
+        Number.isFinite(value.radiusX) &&
+        value.radiusX > 0 &&
+        typeof value.radiusY === 'number' &&
+        Number.isFinite(value.radiusY) &&
+        value.radiusY > 0 &&
+        (value.rotation === undefined ||
+          (typeof value.rotation === 'number' &&
+            Number.isFinite(value.rotation)));
     else throw new Error('Document contains an unsupported entity type');
     if (!validGeometry)
       throw new Error(`Entity ${value.id} contains invalid geometry`);

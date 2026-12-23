@@ -18,11 +18,13 @@ export type DrawingTool =
   | 'rectangle'
   | 'circle'
   | 'arc'
+  | 'ellipse'
   | 'midPointLine'
   | 'constructionLine'
   | 'smartWall';
 export type ArcMode = 'center' | 'threePoint' | 'tangent';
 export type CircleMode = 'center' | 'opposite' | 'threePoint' | 'tangent';
+export type EllipseMode = 'center2Point' | 'oppositeCorner';
 export interface ExactInput {
   length?: number;
   distance?: number;
@@ -46,6 +48,7 @@ export class DrawingToolMachine {
   private counterClockwise = true;
   private mode: ArcMode = 'center';
   private circleModeValue: CircleMode = 'center';
+  private ellipseModeValue: EllipseMode = 'center2Point';
   private arcDirectionExplicit = false;
   private wallFlip = false;
   private wallThickness = 5;
@@ -58,6 +61,9 @@ export class DrawingToolMachine {
   }
   get circleMode(): CircleMode {
     return this.circleModeValue;
+  }
+  get ellipseMode(): EllipseMode {
+    return this.ellipseModeValue;
   }
   get isActive(): boolean {
     return this.points.length > 0;
@@ -87,6 +93,7 @@ export class DrawingToolMachine {
       if (this.circleModeValue === 'opposite') return ['diameter'];
       return []; // threePoint/tangent: no exact input in the machine
     }
+    if (this.activeTool === 'ellipse') return []; // point-based, no exact input
     if (this.activeTool === 'arc')
       return this.mode === 'center' ? ['radius', 'angle'] : [];
     return [];
@@ -103,6 +110,10 @@ export class DrawingToolMachine {
   }
   setCircleMode(mode: CircleMode): void {
     this.circleModeValue = mode;
+    this.cancel();
+  }
+  setEllipseMode(mode: EllipseMode): void {
+    this.ellipseModeValue = mode;
     this.cancel();
   }
   setArcDirection(counterClockwise: boolean): void {
@@ -652,6 +663,31 @@ export class DrawingToolMachine {
       // threePoint: circumcircle through 3 points.
       if (points.length < 3) return null;
       return this.buildThreePointCircle(points, layerId, id);
+    }
+    if (tool === 'ellipse') {
+      if (this.ellipseModeValue === 'center2Point') {
+        // start = center, end = corner of the bounding rectangle.
+        const radiusX = Math.abs(end.x - start.x);
+        const radiusY = Math.abs(end.y - start.y);
+        if (radiusX <= 0 || radiusY <= 0) return null;
+        return {
+          id,
+          layerId,
+          type: 'ellipse',
+          center: toPoint(start),
+          radiusX,
+          radiusY,
+        };
+      }
+      // oppositeCorner: start and end are opposite corners.
+      const center = {
+        x: (start.x + end.x) / 2,
+        y: (start.y + end.y) / 2,
+      };
+      const radiusX = Math.abs(end.x - start.x) / 2;
+      const radiusY = Math.abs(end.y - start.y) / 2;
+      if (radiusX <= 0 || radiusY <= 0) return null;
+      return { id, layerId, type: 'ellipse', center, radiusX, radiusY };
     }
     if (points.length < 3 || tool !== 'arc') return null;
     if (this.mode === 'threePoint')

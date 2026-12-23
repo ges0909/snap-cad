@@ -2,7 +2,11 @@
   import { tick } from 'svelte';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import { DIMENSION_TOOLS, type ActiveTool } from '../core/tools/ToolTypes';
-  import type { ArcMode, CircleMode } from '../core/tools/DrawingToolMachine';
+  import type {
+    ArcMode,
+    CircleMode,
+    EllipseMode,
+  } from '../core/tools/DrawingToolMachine';
   import { TOOL_SHORTCUTS, type ShortcutTool } from '../core/help/shortcuts';
   import ToolIcon from './ToolIcon.svelte';
 
@@ -20,6 +24,9 @@
     | 'circleOpposite'
     | 'circle3Point'
     | 'circleTangent'
+    | 'ellipse'
+    | 'ellipseCenter2Point'
+    | 'ellipseOppositeCorner'
     | 'arc'
     | 'arc3Point'
     | 'arcTangent'
@@ -42,6 +49,7 @@
     operation?: OperationKind;
     arcMode?: ArcMode;
     circleMode?: CircleMode;
+    ellipseMode?: EllipseMode;
   };
   type RailGroup = {
     id: string;
@@ -79,6 +87,16 @@
   ): RailEntry => ({
     id: `circle-${mode}`,
     circleMode: mode,
+    icon,
+    label,
+  });
+  const ellipseModeEntry = (
+    mode: EllipseMode,
+    icon: RailIcon,
+    label: TranslationKey,
+  ): RailEntry => ({
+    id: `ellipse-${mode}`,
+    ellipseMode: mode,
     icon,
     label,
   });
@@ -125,6 +143,23 @@
       ],
     },
     {
+      id: 'ellipse',
+      label: 'tools.ellipse',
+      mainEntry: toolEntry('ellipse', 'ellipse'),
+      entries: [
+        ellipseModeEntry(
+          'center2Point',
+          'ellipseCenter2Point',
+          'tools.ellipseCenter2Point',
+        ),
+        ellipseModeEntry(
+          'oppositeCorner',
+          'ellipseOppositeCorner',
+          'tools.ellipseOppositeCorner',
+        ),
+      ],
+    },
+    {
       id: 'polygon',
       label: 'toolGroups.polygon',
       entries: [toolEntry('rectangle', 'rectangle')],
@@ -159,10 +194,12 @@
     language,
     arcMode,
     circleMode,
+    ellipseMode,
     onSelect,
     onOperation,
     onArcModeChange,
     onCircleModeChange,
+    onEllipseModeChange,
     disabled = false,
   }: {
     activeTool: ActiveTool;
@@ -170,10 +207,12 @@
     language: Locale;
     arcMode: ArcMode;
     circleMode: CircleMode;
+    ellipseMode: EllipseMode;
     onSelect: (tool: ActiveTool) => void;
     onOperation: (kind: OperationKind) => void;
     onArcModeChange: (mode: ArcMode) => void;
     onCircleModeChange: (mode: CircleMode) => void;
+    onEllipseModeChange: (mode: EllipseMode) => void;
     disabled?: boolean;
   } = $props();
 
@@ -207,6 +246,10 @@
       (entry) => entry.circleMode === circleMode,
     );
     if (circleModeEntry) return circleModeEntry;
+    const ellipseModeEntry = group.entries.find(
+      (entry) => entry.ellipseMode === ellipseMode,
+    );
+    if (ellipseModeEntry) return ellipseModeEntry;
     if (group.mainEntry) return group.mainEntry;
     return (
       group.entries.find((entry) => entry.tool === activeTool) ??
@@ -229,6 +272,9 @@
     if (entry.circleMode) {
       return activeTool === 'circle' && entry.circleMode === circleMode;
     }
+    if (entry.ellipseMode) {
+      return activeTool === 'ellipse' && entry.ellipseMode === ellipseMode;
+    }
     return currentEntry(group).id === entry.id;
   }
 
@@ -248,7 +294,8 @@
 
   function selectEntry(group: RailGroup, entry: RailEntry): void {
     if (groupDisabled(group)) return;
-    if (!entry.arcMode && !entry.circleMode) lastSelected[group.id] = entry.id;
+    if (!entry.arcMode && !entry.circleMode && !entry.ellipseMode)
+      lastSelected[group.id] = entry.id;
     openGroupId = null;
     if (entry.arcMode) {
       onArcModeChange(entry.arcMode);
@@ -256,9 +303,13 @@
     } else if (entry.circleMode) {
       onCircleModeChange(entry.circleMode);
       onSelect('circle');
+    } else if (entry.ellipseMode) {
+      onEllipseModeChange(entry.ellipseMode);
+      onSelect('ellipse');
     } else if (entry.tool) onSelect(entry.tool);
     else if (entry.operation) onOperation(entry.operation);
-    if (entry.tool || entry.arcMode || entry.circleMode) focusGroup(group.id);
+    if (entry.tool || entry.arcMode || entry.circleMode || entry.ellipseMode)
+      focusGroup(group.id);
   }
 
   async function showSubpalette(

@@ -74,6 +74,23 @@ export function entityBounds(entity: GeometryEntityData): Bounds {
     return boundsOf(corners);
   }
   if (entity.type === 'polyline') return boundsOf(entity.vertices);
+  if (entity.type === 'ellipse') {
+    const rot = entity.rotation ?? 0;
+    const cos = Math.cos(rot),
+      sin = Math.sin(rot);
+    const ex = Math.sqrt(
+      (entity.radiusX * cos) ** 2 + (entity.radiusY * sin) ** 2,
+    );
+    const ey = Math.sqrt(
+      (entity.radiusX * sin) ** 2 + (entity.radiusY * cos) ** 2,
+    );
+    return {
+      minX: entity.center.x - ex,
+      minY: entity.center.y - ey,
+      maxX: entity.center.x + ex,
+      maxY: entity.center.y + ey,
+    };
+  }
 
   const angles = [entity.startAngle, entity.endAngle];
   for (const cardinal of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2]) {
@@ -145,7 +162,11 @@ export function entityPoints(
       index,
       point: point(vertex),
     }));
-  if (entity.type === 'circle' || entity.type === 'arc')
+  if (
+    entity.type === 'circle' ||
+    entity.type === 'arc' ||
+    entity.type === 'ellipse'
+  )
     return [{ index: 0, point: point(entity.center) }];
   return [];
 }
@@ -186,7 +207,9 @@ export function moveEntityPoints(
     };
   }
   if (
-    (entity.type === 'circle' || entity.type === 'arc') &&
+    (entity.type === 'circle' ||
+      entity.type === 'arc' ||
+      entity.type === 'ellipse') &&
     indices.length === 1 &&
     indices[0] === 0
   ) {
@@ -198,7 +221,11 @@ export function moveEntityPoints(
 /** Reference point used when duplicating an entity with Ctrl+click (start/center/origin/first vertex). */
 export function entityReferencePoint(entity: GeometryEntityData): Vector2 {
   if (entity.type === 'line') return point(entity.start);
-  if (entity.type === 'circle' || entity.type === 'arc')
+  if (
+    entity.type === 'circle' ||
+    entity.type === 'arc' ||
+    entity.type === 'ellipse'
+  )
     return point(entity.center);
   if (entity.type === 'rectangle') return point(entity.origin);
   return entity.vertices.length > 0
@@ -224,6 +251,20 @@ export function entityGrips(entity: GeometryEntityData): Vector2[] {
         pointOnCircle(entity.center, entity.radius, radians),
       ),
     ];
+  }
+  if (entity.type === 'ellipse') {
+    const rot = entity.rotation ?? 0;
+    const cos = Math.cos(rot),
+      sin = Math.sin(rot);
+    const gripPoints = [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].map((t) => {
+      const lx = entity.radiusX * Math.cos(t);
+      const ly = entity.radiusY * Math.sin(t);
+      return {
+        x: entity.center.x + lx * cos - ly * sin,
+        y: entity.center.y + lx * sin + ly * cos,
+      };
+    });
+    return [point(entity.center), ...gripPoints];
   }
   return [
     point(entity.center),
@@ -283,6 +324,27 @@ export function applyGrip(
     const radius = distance(point(entity.center), target);
     return radius < 1e-10 ? null : { ...entity, radius };
   }
+  if (entity.type === 'ellipse') {
+    if (index === 0) return { ...entity, center: { ...target } };
+    if (index < 1 || index > 4) return null;
+    // Dragging a quadrant grip adjusts the corresponding semi-axis.
+    // Transform target into the ellipse's local frame.
+    const rot = entity.rotation ?? 0;
+    const cos = Math.cos(-rot),
+      sin = Math.sin(-rot);
+    const dx = target.x - entity.center.x;
+    const dy = target.y - entity.center.y;
+    const lx = dx * cos - dy * sin;
+    const ly = dx * sin + dy * cos;
+    if (index === 1 || index === 3) {
+      const radiusX = Math.abs(lx);
+      if (radiusX < 1e-10) return null;
+      return { ...entity, radiusX };
+    }
+    const radiusY = Math.abs(ly);
+    if (radiusY < 1e-10) return null;
+    return { ...entity, radiusY };
+  }
   if (index === 0) return { ...entity, center: { ...target } };
   if (index !== 1 && index !== 2) return null;
   const center = point(entity.center);
@@ -317,7 +379,11 @@ export function translateEntity(
       start: move(entity.start),
       end: move(entity.end),
     };
-  if (entity.type === 'circle' || entity.type === 'arc')
+  if (
+    entity.type === 'circle' ||
+    entity.type === 'arc' ||
+    entity.type === 'ellipse'
+  )
     return { ...entity, id, groupId, center: move(entity.center) };
   if (entity.type === 'rectangle')
     return { ...entity, id, groupId, origin: move(entity.origin) };
@@ -360,6 +426,13 @@ export function rotateEntity(
     return { ...entity, start: turn(entity.start), end: turn(entity.end) };
   if (entity.type === 'circle')
     return { ...entity, center: turn(entity.center) };
+  if (entity.type === 'ellipse') {
+    return {
+      ...entity,
+      center: turn(entity.center),
+      rotation: (entity.rotation ?? 0) + radians,
+    };
+  }
   if (entity.type === 'arc') {
     return {
       ...entity,
@@ -393,6 +466,13 @@ export function mirrorEntity(
     return { ...entity, start: mirror(entity.start), end: mirror(entity.end) };
   if (entity.type === 'circle')
     return { ...entity, center: mirror(entity.center) };
+  if (entity.type === 'ellipse') {
+    return {
+      ...entity,
+      center: mirror(entity.center),
+      rotation: 2 * phi - (entity.rotation ?? 0),
+    };
+  }
   if (entity.type === 'arc') {
     return {
       ...entity,
@@ -434,6 +514,13 @@ export function scaleEntity(
       ...entity,
       center: resize(entity.center),
       radius: entity.radius * factor,
+    };
+  if (entity.type === 'ellipse')
+    return {
+      ...entity,
+      center: resize(entity.center),
+      radiusX: entity.radiusX * factor,
+      radiusY: entity.radiusY * factor,
     };
   if (entity.type === 'arc')
     return {

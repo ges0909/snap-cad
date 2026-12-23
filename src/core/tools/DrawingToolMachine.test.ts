@@ -612,4 +612,56 @@ describe('Graphite arc modes', () => {
       radius: 10,
     });
   });
+
+  it('creates a 2-point center ellipse (center + corner)', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('ellipse');
+    machine.setEllipseMode('center2Point');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'ellipse-1');
+    const result = machine.click({ x: 10, y: 5 }, 'layer-0', 'ellipse-1');
+    expect(result).toMatchObject({
+      type: 'ellipse',
+      center: { x: 0, y: 0 },
+      radiusX: 10,
+      radiusY: 5,
+    });
+    expect(machine.isActive).toBe(false);
+  });
+
+  it('creates an opposite-corner ellipse', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('ellipse');
+    machine.setEllipseMode('oppositeCorner');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'ellipse-1');
+    const result = machine.click({ x: 10, y: 6 }, 'layer-0', 'ellipse-1');
+    expect(result).toMatchObject({
+      type: 'ellipse',
+      center: { x: 5, y: 3 },
+      radiusX: 5,
+      radiusY: 3,
+    });
+    expect(machine.isActive).toBe(false);
+  });
+
+  it('rejects degenerate ellipse (zero dimension)', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('ellipse');
+    machine.setEllipseMode('center2Point');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'ellipse-1');
+    expect(machine.click({ x: 0, y: 5 }, 'layer-0', 'ellipse-1')).toBeNull();
+    expect(machine.isActive).toBe(true);
+  });
+
+  it('switches ellipse modes and resets point count', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('ellipse');
+    expect(machine.ellipseMode).toBe('center2Point');
+    machine.setEllipseMode('oppositeCorner');
+    expect(machine.ellipseMode).toBe('oppositeCorner');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'ellipse-1');
+    expect(machine.pointCount).toBe(1);
+    machine.setEllipseMode('center2Point');
+    expect(machine.ellipseMode).toBe('center2Point');
+    expect(machine.pointCount).toBe(0);
+  });
 });

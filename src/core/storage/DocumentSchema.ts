@@ -80,12 +80,24 @@ export interface PolylineEntityData extends BaseEntityData {
   closed: boolean;
 }
 
+export interface EllipseEntityData extends BaseEntityData {
+  type: 'ellipse';
+  center: Point2D;
+  /** Semi-major axis length. */
+  radiusX: number;
+  /** Semi-minor axis length. */
+  radiusY: number;
+  /** Rotation of the major axis in radians. */
+  rotation?: number;
+}
+
 export type GeometryEntityData =
   | LineEntityData
   | CircleEntityData
   | ArcEntityData
   | RectangleEntityData
-  | PolylineEntityData;
+  | PolylineEntityData
+  | EllipseEntityData;
 
 export interface DimensionAnchorRef {
   entityId: string;

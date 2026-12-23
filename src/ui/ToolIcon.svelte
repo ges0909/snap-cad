@@ -12,6 +12,9 @@
     | 'circleOpposite'
     | 'circle3Point'
     | 'circleTangent'
+    | 'ellipse'
+    | 'ellipseCenter2Point'
+    | 'ellipseOppositeCorner'
     | 'arc'
     | 'arc3Point'
     | 'arcTangent'
@@ -139,6 +142,24 @@
       fill="currentColor"
       stroke="none"
     /><circle cx="21" cy="12" r="1.5" fill="currentColor" stroke="none" />
+  {:else if name === 'ellipse'}
+    <ellipse cx="12" cy="12" rx="9" ry="5" />
+  {:else if name === 'ellipseCenter2Point'}
+    <ellipse cx="12" cy="12" rx="7" ry="4" /><circle
+      cx="12"
+      cy="12"
+      r="1.5"
+      fill="currentColor"
+      stroke="none"
+    /><circle cx="19" cy="16" r="1.5" fill="currentColor" stroke="none" />
+  {:else if name === 'ellipseOppositeCorner'}
+    <ellipse cx="12" cy="12" rx="7" ry="4" /><circle
+      cx="5"
+      cy="8"
+      r="1.5"
+      fill="currentColor"
+      stroke="none"
+    /><circle cx="19" cy="16" r="1.5" fill="currentColor" stroke="none" />
   {:else if name === 'arc'}
     <path d="M5 18a9 9 0 0 1 13-13" /><path d="M5 15v3h3" />
   {:else if name === 'arc3Point'}

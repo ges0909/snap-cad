@@ -39,6 +39,7 @@ const DRAWING_TOOLS: readonly DrawingTool[] = [
   'rectangle',
   'circle',
   'arc',
+  'ellipse',
   'midPointLine',
   'constructionLine',
   'smartWall',

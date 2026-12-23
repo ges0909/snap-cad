@@ -730,3 +730,83 @@ describe('unionBounds', () => {
     expect(unionBounds(null, null)).toBeNull();
   });
 });
+
+describe('ellipse entities', () => {
+  const ellipse = (
+    cx: number,
+    cy: number,
+    rx: number,
+    ry: number,
+    rotation = 0,
+  ) => ({
+    id: 'e1',
+    layerId: 'layer',
+    type: 'ellipse' as const,
+    center: { x: cx, y: cy },
+    radiusX: rx,
+    radiusY: ry,
+    rotation,
+  });
+
+  it('computes axis-aligned ellipse bounds', () => {
+    expect(entityBounds(ellipse(0, 0, 10, 5))).toEqual({
+      minX: -10,
+      minY: -5,
+      maxX: 10,
+      maxY: 5,
+    });
+  });
+
+  it('computes rotated ellipse bounds', () => {
+    // 90° rotation swaps the axes
+    const bounds = entityBounds(ellipse(0, 0, 10, 5, Math.PI / 2));
+    expect(bounds.minX).toBeCloseTo(-5);
+    expect(bounds.maxX).toBeCloseTo(5);
+    expect(bounds.minY).toBeCloseTo(-10);
+    expect(bounds.maxY).toBeCloseTo(10);
+  });
+
+  it('translates ellipse by moving its center', () => {
+    const result = translateEntity(ellipse(0, 0, 10, 5), { x: 3, y: 4 });
+    expect(result.type).toBe('ellipse');
+    if (result.type === 'ellipse') {
+      expect(result.center).toEqual({ x: 3, y: 4 });
+      expect(result.radiusX).toBe(10);
+      expect(result.radiusY).toBe(5);
+    }
+  });
+
+  it('scales ellipse radii', () => {
+    const result = scaleEntity(ellipse(0, 0, 10, 5), { x: 0, y: 0 }, 2);
+    expect(result).not.toBeNull();
+    if (result?.type === 'ellipse') {
+      expect(result.radiusX).toBe(20);
+      expect(result.radiusY).toBe(10);
+    }
+  });
+
+  it('rotates ellipse center and rotation angle', () => {
+    const result = rotateEntity(
+      ellipse(10, 0, 5, 3),
+      { x: 0, y: 0 },
+      Math.PI / 2,
+    );
+    expect(result.type).toBe('ellipse');
+    if (result.type === 'ellipse') {
+      expect(result.center.x).toBeCloseTo(0);
+      expect(result.center.y).toBeCloseTo(10);
+      expect(result.rotation).toBeCloseTo(Math.PI / 2);
+    }
+  });
+
+  it('exposes center and quadrant grips', () => {
+    const grips = entityGrips(ellipse(0, 0, 10, 5));
+    expect(grips.length).toBe(5); // center + 4 quadrant points
+    expect(grips[0]!.x).toBeCloseTo(0);
+    expect(grips[0]!.y).toBeCloseTo(0); // center
+    expect(grips[1]!.x).toBeCloseTo(10);
+    expect(grips[1]!.y).toBeCloseTo(0); // +x quadrant
+    expect(grips[2]!.x).toBeCloseTo(0);
+    expect(grips[2]!.y).toBeCloseTo(5); // +y quadrant
+  });
+});

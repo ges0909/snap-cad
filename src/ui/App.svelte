@@ -79,6 +79,7 @@
     DrawingToolMachine,
     type ArcMode,
     type CircleMode,
+    type EllipseMode,
     type DrawingTool,
     type ExactInput,
   } from '../core/tools/DrawingToolMachine';
@@ -229,6 +230,7 @@
   } | null>(null);
   let arcMode = $state<ArcMode>('center');
   let circleMode = $state<CircleMode>('center');
+  let ellipseMode = $state<EllipseMode>('center2Point');
   let lastCreatedEntity = $state<GeometryEntityData | null>(null);
   let chainEntityIds: string[] = [];
   let selectedPoints = $state<{ entityId: string; index: number }[]>([]);
@@ -1738,6 +1740,11 @@
           ? 'circleThreeSecond'
           : 'circleThreeThird';
     }
+    if (activeTool === 'ellipse') {
+      if (ellipseMode === 'center2Point')
+        return first ? 'ellipseCenterFirst' : 'ellipseCenterSecond';
+      return first ? 'ellipseCornerFirst' : 'ellipseCornerSecond';
+    }
     if (activeTool !== 'arc') return 'arcCenter';
     if (arcMode === 'threePoint')
       return first
@@ -1767,6 +1774,14 @@
     toolMachine.setCircleMode(mode);
     tangentSourceA = null;
     tangentSourceB = null;
+    syncToolPointCount();
+    operationActive = toolMachine.isActive;
+    hudValues = {};
+  }
+
+  function setEllipseMode(mode: EllipseMode) {
+    ellipseMode = mode;
+    toolMachine.setEllipseMode(mode);
     syncToolPointCount();
     operationActive = toolMachine.isActive;
     hudValues = {};
@@ -4771,10 +4786,12 @@
     language={locale}
     {arcMode}
     {circleMode}
+    {ellipseMode}
     onSelect={chooseTool}
     onOperation={openOperationDialog}
     onArcModeChange={setArcMode}
     onCircleModeChange={setCircleMode}
+    onEllipseModeChange={setEllipseMode}
     disabled={isLocked(agentSession)}
   />
 

@@ -189,6 +189,28 @@ export function exportDxf(
         rotatePoint(entity.origin, 0, entity.height, entity.rotation),
       ];
       writePolyline(lines, layer, points, true);
+    } else if (entity.type === 'ellipse') {
+      const rot = entity.rotation ?? 0;
+      lines.push(
+        '0',
+        'ELLIPSE',
+        '8',
+        layer,
+        '10',
+        String(entity.center.x),
+        '20',
+        String(entity.center.y),
+        '30',
+        '0',
+        '11',
+        String(entity.radiusX * Math.cos(rot)),
+        '21',
+        String(entity.radiusX * Math.sin(rot)),
+        '31',
+        '0',
+        '40',
+        String(entity.radiusY / entity.radiusX),
+      );
     } else writePolyline(lines, layer, entity.vertices, entity.closed);
   }
   for (const dimension of document.dimensions) {
@@ -356,7 +378,11 @@ export function importDxf(
       inEntitiesSection = false;
       continue;
     }
-    if (!['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'DIMENSION'].includes(type)) {
+    if (
+      !['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'ELLIPSE', 'DIMENSION'].includes(
+        type,
+      )
+    ) {
       if (inEntitiesSection) onWarning?.();
       continue;
     }
@@ -566,6 +592,24 @@ export function importDxf(
           startAngle,
           endAngle,
           counterClockwise: true,
+        });
+      } else if (type === 'ELLIPSE') {
+        requireGroups(group, [10, 20, 11, 21, 40]);
+        const cx = number(10),
+          cy = number(20);
+        const majorX = number(11),
+          majorY = number(21);
+        const ratio = number(40, 1);
+        const radiusX = Math.hypot(majorX, majorY);
+        if (radiusX <= 0 || ratio <= 0 || ratio > 1) continue;
+        entities.push({
+          id: entityId,
+          type: 'ellipse',
+          layerId: layer.id,
+          center: { x: cx, y: cy },
+          radiusX,
+          radiusY: radiusX * ratio,
+          rotation: Math.atan2(majorY, majorX),
         });
       } else {
         const vertices: Point2D[] = [];

@@ -95,7 +95,10 @@
     "duplicatePolar": "Polares Mehrfachkopieren",
     "offset": "Parallele",
     "copyPath": "Entlang Pfad kopieren",
-    "circleTangent": "Tangentialkreis"
+    "circleTangent": "Tangentialkreis",
+    "ellipse": "Ellipse",
+    "ellipseCenter2Point": "2-Punkt-Mittelpunkt-Ellipse",
+    "ellipseOppositeCorner": "Gegenüberliegende-Ecken-Ellipse"
   },
   "toolGroups": {
     "polygon": "Polygon-Werkzeuge",
@@ -319,7 +322,10 @@
       "placeArc": "Winkelbogen platzieren",
       "duplicateLast": "duplizieren",
       "enterDiameter": "Durchmesser eingeben",
-      "pickTangentObject": "Tangentialobjekt wählen"
+      "pickTangentObject": "Tangentialobjekt wählen",
+      "pickEllipseCenter": "Ellipsenmittelpunkt wählen",
+      "pickEllipseCorner": "Ellipsenecke wählen",
+      "pickOppositeCorner": "Gegenüberliegende Ecke wählen"
     },
     "context": {
       "empty": "Leere Fläche",
