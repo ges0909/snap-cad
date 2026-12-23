@@ -143,39 +143,15 @@
       stroke="none"
     /><circle cx="21" cy="12" r="1.5" fill="currentColor" stroke="none" />
   {:else if name === 'ellipse'}
-    <rect
-      x="3"
-      y="7"
-      width="18"
-      height="10"
-      stroke-dasharray="2 2"
-      opacity="0.4"
-    />
-    <ellipse cx="12" cy="12" rx="9" ry="5" />
+    <ellipse cx="12" cy="12" rx="10" ry="6" />
   {:else if name === 'ellipseCenter2Point'}
-    <rect
-      x="5"
-      y="8"
-      width="14"
-      height="8"
-      stroke-dasharray="2 2"
-      opacity="0.4"
-    />
-    <ellipse cx="12" cy="12" rx="7" ry="4" />
-    <path d="M12 10v4M10 12h4" />
-    <circle cx="19" cy="16" r="1.5" fill="currentColor" stroke="none" />
+    <ellipse cx="12" cy="12" rx="8" ry="5" />
+    <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+    <circle cx="20" cy="17" r="1.5" fill="currentColor" stroke="none" />
   {:else if name === 'ellipseOppositeCorner'}
-    <rect
-      x="5"
-      y="8"
-      width="14"
-      height="8"
-      stroke-dasharray="2 2"
-      opacity="0.4"
-    />
-    <ellipse cx="12" cy="12" rx="7" ry="4" />
-    <circle cx="5" cy="8" r="1.5" fill="currentColor" stroke="none" />
-    <circle cx="19" cy="16" r="1.5" fill="currentColor" stroke="none" />
+    <ellipse cx="12" cy="12" rx="8" ry="5" />
+    <circle cx="4" cy="7" r="1.5" fill="currentColor" stroke="none" />
+    <circle cx="20" cy="17" r="1.5" fill="currentColor" stroke="none" />
   {:else if name === 'arc'}
     <path d="M5 18a9 9 0 0 1 13-13" /><path d="M5 15v3h3" />
   {:else if name === 'arc3Point'}
