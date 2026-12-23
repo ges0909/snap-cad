@@ -49,7 +49,7 @@ snapcad/
     │   ├── help/               # gestures (help line), shortcuts (dialog, toolForKey, commandForKey)
     │   ├── i18n/               # Typed t() helper + locales/{en,de}.json
     │   ├── theme/              # ThemeDefinition tokens, built-in light/dark/monokai themes & registry
-    │   └── storage/            # DocumentSchema, FileStorageProvider, serialization, dxf, svg, importMerge
+    │   └── storage/            # DocumentSchema, FileStorageProvider, serialization, dxf, importMerge
     ├── adapters/               # BrowserStorage.ts, UserPreferences.ts (incl. browserLocale)
     ├── canvas/                 # SceneCanvas, OverlayCanvas, ViewportCamera
     └── ui/                     # App.svelte (state, pointer/keyboard handling), dialogs, bars, ToolIcon.svelte
@@ -108,7 +108,6 @@ snapcad/
 - **Dimensions:** DIN/ISO-style extension lines with gap and overshoot, `45°` ticks, centered measurement text respecting `precision` and canvas theme. New dimensions are placed on the dimensions layer when present, otherwise on the active layer. Dimensions can be selected by clicking (a click on the label wins over geometry under it), Shift/Ctrl-click, marquee or Select All (visible, unlocked layers only) and deleted via Delete key or context menu. Dimension rendering inherits layer color, line width and line style (dashed/center) unless overridden per dimension (`undefined` = BY_LAYER).
 - **Units:** Drawing units are `mm`, `cm`, `m` or `inch` (`DocumentSchema.UnitSystem`). Direct HUD input uses the document unit; unit suffixes convert via millimeters. Changing units scales entities, line widths, dimension offsets and tolerances, hatch spacing and grid spacing so real-world sizes stay constant, and resets transient tool/HUD state like `restoreDrawing`. DXF `$INSUNITS`: mm=4, cm=5, m=6, inch=1.
 - **Native Format (`.snap`):** Lossless pretty-printed JSON (`format: "snapcad"`, `version: 1`). `Ctrl+S` / `Cmd+S` saves; `Open` is menu-only.
-- **SVG export (`.svg`):** File menu, export only. Real size (1 drawing unit = its length in mm on paper), visible layers only, the theme default colour as black, dimension text 3.5 mm. Replaces the manual's EPS/AI and WMF exports for the web. Export only by design: like the manual's graphics formats, SVG has no CAD semantics (layers, associative dimensions, units), so drawings are exchanged via DXF.
 - **Interchange (`.dxf`):** Explicit Import/Export only, ASCII **R2000 (`AC1015`)** covering `LINE`, `CIRCLE`, `ARC`, `LWPOLYLINE`, layers, and linear/aligned/radial/angular dimensions (group 1: empty = measured value, `<>` ↔ `#`; radial/angular re-attach to matching circles/arcs/lines on import, otherwise warn and skip).
 
 ---
@@ -121,7 +120,6 @@ snapcad/
   - Cross-app/system clipboard.
   - Fillet, Chamfer, Split/Divide; Extend only via Corner Trim.
   - Hatch: lines/arcs as boundaries, full DIN/ISO pattern library, Tracer, DXF `HATCH`.
-  - SVG export: light layer colours are hard to read on paper (black-and-white option undecided).
   - Visible move grip as an alternative to `Shift`+drag (undecided).
   - Auto-save / crash recovery for unsaved drawings (only a `beforeunload` warning today).
   - E2E runs in Chromium only; `App.svelte` has almost no unit coverage (see `docs/tasks/9-architecture-review-and-reorg.md`).

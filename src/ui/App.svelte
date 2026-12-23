@@ -100,7 +100,6 @@
     serializeDocument,
   } from '../core/storage/serialization';
   import { exportDxf, importDxf } from '../core/storage/dxf';
-  import { exportSvg } from '../core/storage/svg';
   import {
     getLocale,
     setLocale,
@@ -567,8 +566,7 @@
     // Modifying commands run in a short-lived session: begin if needed and
     // end right after applying, so no lock or banner persists between
     // commands. Read-only commands never begin a session.
-    const readOnly =
-      isQuery || method === 'export.svg' || method === 'render.png';
+    const readOnly = isQuery || method === 'render.png';
     const autoSession = !readOnly && !isLocked(agentSession);
     if (autoSession) startAgentSession();
     const doc = drawing;
@@ -640,10 +638,7 @@
       };
     }
 
-    // Export / render
-    if (method === 'export.svg') {
-      return { ok: true, svg: exportSvg(drawing), revision: documentRevision };
-    }
+    // Render
     if (method === 'render.png') {
       const dataUrl = sceneElement.toDataURL('image/png');
       const imageData = dataUrl.replace(/^data:image\/png;base64,/, '');
@@ -2601,18 +2596,6 @@
     });
   }
 
-  function exportDrawingSvg() {
-    return runFileAction(async () => {
-      const result = await storage.saveFile(
-        exportSvg(drawing),
-        tr('files.drawingSvg'),
-        [{ name: tr('files.svgDrawing'), extensions: ['svg'] }],
-      );
-      if (result?.confirmed) setStatusMessage(tr('statusMessage.svgExported'));
-      else if (result) setStatusMessage(tr('statusMessage.downloadStarted'));
-    });
-  }
-
   function exportDrawingDxf() {
     return runFileAction(async () => {
       let dxfWarning = false;
@@ -4361,9 +4344,6 @@
     },
     exportDxf: () => {
       void exportDrawingDxf();
-    },
-    exportSvg: () => {
-      void exportDrawingSvg();
     },
     openKeyboardShortcuts: () => openKeyboardShortcuts(),
     openIntro: () => openIntro(),

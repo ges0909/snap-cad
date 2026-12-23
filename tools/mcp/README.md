@@ -98,7 +98,6 @@ single undo step.
 
 ### Export / Render
 
-- `export_svg` — export the drawing as SVG text
 - `render_png` — render the canvas as PNG (MCP image content)
 
 ### Queries

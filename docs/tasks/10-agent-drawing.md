@@ -86,7 +86,6 @@ State after the architecture reorganisation (`docs/tasks/9-architecture-review-a
 All optional; text queries are the default.
 
 - Text: `listEntities`, `getDocumentInfo` (entity count per layer, bounds, units), `validate` as in Phase 1.
-- `exportSvg({region?, withIds?, includeProposal?})`: uses the existing exporter in `core/storage`; `withIds` adds `data-id` and layer groups; size limit. Works without the PWA.
 - `renderPng({region?, size?})`: rendered in the PWA from the canvas (same themes and dimension rendering), returned as MCP image content. For models that accept images. Needs the running PWA.
 
 ---

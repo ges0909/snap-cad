@@ -659,24 +659,8 @@ export const TOOLS: ToolDefinition[] = [
   },
 
   // -------------------------------------------------------------------------
-  // Export / Render (Phase 5)
+  // Render (Phase 5)
   // -------------------------------------------------------------------------
-  {
-    name: 'export_svg',
-    description:
-      'Export the drawing (or pending proposal) as an SVG string. Returns SVG markup as text.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        includeProposal: {
-          type: 'boolean',
-          description:
-            'If true and a proposal is pending, export the working document including proposal objects',
-        },
-      },
-    },
-    method: 'export.svg',
-  },
   {
     name: 'render_png',
     description:

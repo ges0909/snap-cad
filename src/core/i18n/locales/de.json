@@ -8,9 +8,7 @@
     "untitledSnap": "unbenannt.snap",
     "snapDrawing": "SnapCAD Zeichnung",
     "dxfDrawing": "DXF-Zeichnung",
-    "drawingDxf": "zeichnung.dxf",
-    "svgDrawing": "SVG-Grafik",
-    "drawingSvg": "zeichnung.svg"
+    "drawingDxf": "zeichnung.dxf"
   },
   "canvas": {
     "dimension": "Bemaßung",
@@ -34,8 +32,7 @@
     "linesCross": "Linien kreuzen sich — stattdessen Winkel zu Linie wählen.",
     "selectClosedBoundaries": "Zuerst geschlossene Begrenzungs-Entities auswählen.",
     "dxfExportIncomplete": "DXF-Export: einige Elemente wurden übersprungen (von DXF nicht unterstützt).",
-    "dxfImportIncomplete": "DXF-Import: einige Elemente wurden übersprungen oder konnten nicht gelesen werden.",
-    "svgExported": "SVG exportiert"
+    "dxfImportIncomplete": "DXF-Import: einige Elemente wurden übersprungen oder konnten nicht gelesen werden."
   },
   "dimensionMenu": {
     "radius": "Radius bemaßen",
@@ -176,8 +173,7 @@
     "fill": "Füllen",
     "hatch": "Schraffieren…",
     "fit": "Zoom Alles",
-    "intro": "Erste Schritte",
-    "exportSvg": "SVG exportieren..."
+    "intro": "Erste Schritte"
   },
   "agent": {
     "bannerDisconnected": "Agent getrennt",
