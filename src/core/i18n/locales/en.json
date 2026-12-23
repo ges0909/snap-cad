@@ -67,6 +67,9 @@
     "rectangle": "Rectangle",
     "circle": "Circle",
     "arc": "Arc",
+    "arcCenter": "Center-Point Arc",
+    "arc3Point": "3-Point Arc",
+    "arcTangent": "Tangent-Point Arc",
     "dimensionAuto": "Guided Dimension",
     "dimensionLinear": "Linear Dimension",
     "dimensionAligned": "Aligned Dimension",
@@ -83,6 +86,11 @@
     "duplicateLinear": "Linear Duplicate",
     "duplicatePolar": "Polar Duplicate",
     "copyPath": "Copy by Path"
+  },
+  "toolGroups": {
+    "polygon": "Polygon tools",
+    "dimensions": "Dimension tools",
+    "transformDuplicate": "Transform and Duplicate"
   },
   "operations": {
     "countX": "Columns",
@@ -115,8 +123,8 @@
     "toleranceLower": "Tolerance -",
     "associative": "associative",
     "factor": "Factor",
-    "ccw": "CCW",
-    "cw": "CW"
+    "ccw": "Counterclockwise",
+    "cw": "Clockwise"
   },
   "layers": {
     "title": "Layers",

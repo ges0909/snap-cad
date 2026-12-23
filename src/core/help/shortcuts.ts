@@ -11,7 +11,6 @@ export const TOOL_SHORTCUTS = {
   polyline: 'P',
   rectangle: 'R',
   circle: 'C',
-  arc: 'A',
   trim: 'T',
   move: 'M',
   copy: 'O',

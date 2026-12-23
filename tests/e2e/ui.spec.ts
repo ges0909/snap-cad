@@ -54,6 +54,177 @@ test.describe('toolbar and status bar', () => {
   });
 });
 
+test.describe('header menus', () => {
+  test('keeps one menu open and exposes menu semantics', async ({ page }) => {
+    await openApp(page);
+    const file = page.getByRole('button', { name: 'File', exact: true });
+    const help = page.getByRole('button', { name: 'Help', exact: true });
+    await expect(file).toHaveAttribute('aria-haspopup', 'menu');
+    await expect(help).toHaveAttribute('aria-haspopup', 'menu');
+
+    await file.click();
+    await expect(page.locator('.file-menu')).toBeVisible();
+    await help.focus();
+    await page.keyboard.press('Enter');
+
+    await expect(page.locator('.help-menu')).toBeVisible();
+    await expect(page.locator('.file-menu')).toHaveCount(0);
+    await expect(file).toHaveAttribute('aria-expanded', 'false');
+    await expect(help).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  test('returns focus to the trigger after Escape', async ({ page }) => {
+    await openApp(page);
+    const file = page.getByRole('button', { name: 'File', exact: true });
+    await file.click();
+    await page.keyboard.press('Escape');
+    await expect(file).toBeFocused();
+    await expect(page.locator('.file-menu')).toHaveCount(0);
+  });
+
+  test('keeps header controls inside narrow viewports', async ({ page }) => {
+    await openApp(page);
+    for (const width of [760, 700, 640, 480, 360]) {
+      await page.setViewportSize({ width, height: 700 });
+      const layout = await page.locator('.topbar').evaluate((header) => ({
+        clientWidth: header.clientWidth,
+        scrollWidth: header.scrollWidth,
+        outside: [...header.querySelectorAll('button')]
+          .filter((button) => {
+            const rect = button.getBoundingClientRect();
+            return (
+              rect.width > 0 &&
+              rect.height > 0 &&
+              (rect.left < -1 || rect.right > innerWidth + 1)
+            );
+          })
+          .map((button) => button.getAttribute('aria-label')),
+      }));
+      expect(
+        layout.scrollWidth,
+        `header overflow at ${width}px`,
+      ).toBeLessThanOrEqual(layout.clientWidth + 1);
+      expect(layout.outside, `controls outside at ${width}px`).toEqual([]);
+    }
+  });
+});
+
+test('groups related tools and opens duplicate operations from the rail', async ({
+  page,
+}) => {
+  const center = await openApp(page);
+  const lineGroup = page.locator('[data-group="line"]');
+  await lineGroup.locator('.group-tool').click();
+  await page.getByRole('menuitem', { name: /Polyline/ }).click();
+  await expect(lineGroup.locator('.group-tool')).toHaveAttribute(
+    'data-tool',
+    'polyline',
+  );
+
+  await drawAndSelectRectangle(page, center);
+  const transformGroup = page.locator('[data-group="transform"]');
+  await transformGroup.locator('.group-tool').click();
+  await page
+    .getByRole('menuitem', { name: 'Linear Duplicate', exact: true })
+    .click();
+  await expect(page.locator('dialog[open]')).toContainText('Linear Duplicate');
+});
+
+test('offers Graphite arc methods in the rail instead of the canvas HUD', async ({
+  page,
+}) => {
+  await openApp(page);
+  const arcGroup = page.locator('[data-group="arc"]');
+  const arcButton = arcGroup.locator('.group-tool');
+  await expect(arcButton).toHaveAttribute('data-tool', 'arc');
+  await expect(arcButton).toHaveAttribute('title', 'Center-Point Arc');
+  await page.keyboard.press('a');
+  await expect(arcButton).toHaveAttribute('aria-pressed', 'false');
+
+  await arcButton.click();
+  const menu = page.getByRole('menu', { name: 'Arc', exact: true });
+  await expect(menu.getByRole('menuitem')).toHaveCount(3);
+  const center = menu.locator('[data-tool="arc-center"]');
+  const threePoint = menu.locator('[data-tool="arc-threePoint"]');
+  const tangent = menu.locator('[data-tool="arc-tangent"]');
+  await expect(center).toHaveText('Center-Point Arc');
+  await expect(threePoint).toHaveText('3-Point Arc');
+  await expect(tangent).toHaveText('Tangent-Point Arc');
+  const icons = await Promise.all(
+    [center, threePoint, tangent].map((entry) =>
+      entry.locator('svg').innerHTML(),
+    ),
+  );
+  expect(new Set(icons).size).toBe(3);
+  await threePoint.click();
+  await expect(arcButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(arcButton).toHaveAttribute('title', '3-Point Arc');
+  expect(await arcButton.locator('svg').first().innerHTML()).toBe(icons[1]!);
+  await expect(page.locator('.context-hud')).toHaveCount(0);
+
+  await arcButton.click();
+  await expect(threePoint).toHaveClass(/active/);
+  await expect(arcButton).toHaveAttribute('title', '3-Point Arc');
+  await page.locator('[data-group="select"] .group-tool').click();
+  await expect(page.locator('.context-hud')).toHaveCount(0);
+});
+
+test('restores rail focus after Escape and entry selection', async ({
+  page,
+}) => {
+  await openApp(page);
+  const arcGroup = page.locator('[data-group="arc"]');
+  const arcButton = arcGroup.locator('.group-tool');
+  const menu = page.getByRole('menu', { name: 'Arc', exact: true });
+
+  await arcButton.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(arcButton).toBeFocused();
+
+  await page.keyboard.press('ArrowDown');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(arcButton).toBeFocused();
+  await expect(arcButton).toHaveAttribute('title', '3-Point Arc');
+});
+
+test('closes rail subpalette when a hotkey changes tool', async ({ page }) => {
+  await openApp(page);
+  const lineGroup = page.locator('[data-group="line"]');
+  await lineGroup.locator('.group-tool').click();
+  await expect(lineGroup.locator('.subpalette')).toBeVisible();
+
+  await page.keyboard.press('c');
+  await expect(lineGroup.locator('.subpalette')).toHaveCount(0);
+  await expect(
+    page.locator('[data-group="circle"] .group-tool'),
+  ).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('allows Tab to leave canvas when arc mode has no HUD fields', async ({
+  page,
+}) => {
+  for (const mode of ['threePoint', 'tangent'] as const) {
+    const origin = await openApp(page);
+    const arcGroup = page.locator('[data-group="arc"]');
+    await arcGroup.locator('.group-tool').click();
+    await page.locator(`[data-tool="arc-${mode}"]`).click();
+    await page.mouse.click(origin.x + 100, origin.y);
+    await expect(page.locator('.hud-field input')).toHaveCount(0);
+    await page.evaluate(() =>
+      (document.activeElement as HTMLElement | null)?.blur(),
+    );
+
+    await page.keyboard.press('Tab');
+    expect(
+      await page.evaluate(() => document.activeElement !== document.body),
+    ).toBe(true);
+  }
+});
+
 test.describe('language', () => {
   test('switches to German and sets the document language', async ({
     page,

@@ -27,6 +27,7 @@ describe('shortcuts', () => {
     expect(toolForKey('r', false)).toBe('rectangle');
     expect(toolForKey('R', true)).toBe('rotate');
     expect(toolForKey('d', false)).toBe('dimensionAuto');
+    expect(toolForKey('a', false)).toBeNull();
     expect(toolForKey('x', false)).toBeNull();
     expect(toolForKey('l', true)).toBeNull();
   });

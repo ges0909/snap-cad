@@ -164,13 +164,14 @@
       aria-label={tr('menu.file')}
       title={tr('menu.file')}
       aria-expanded={fileMenuOpen}
+      aria-haspopup="menu"
       onclick={actions.toggleFileMenu}
     >
       <ToolIcon name="fileMenu" /><span>{tr('menu.file')}</span><span
         class="menu-chevron"
         aria-hidden="true"
       >
-        ⌄
+        <ToolIcon name="chevronRight" />
       </span>
     </button>
     {#if fileMenuOpen}<div
@@ -232,13 +233,14 @@
       aria-label={tr('menu.help')}
       title={tr('menu.help')}
       aria-expanded={helpMenuOpen}
+      aria-haspopup="menu"
       onclick={actions.toggleHelp}
     >
       <ToolIcon name="help" /><span>{tr('menu.help')}</span><span
         class="menu-chevron"
         aria-hidden="true"
       >
-        ⌄
+        <ToolIcon name="chevronRight" />
       </span>
     </button>
     {#if helpMenuOpen}<div
@@ -358,7 +360,7 @@
           class="menu-chevron"
           aria-hidden="true"
         >
-          ⌄
+          <ToolIcon name="chevronRight" />
         </span>
       </button>
       {#if layerMenuOpen}<div

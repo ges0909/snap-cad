@@ -67,6 +67,9 @@
     "rectangle": "Rechteck",
     "circle": "Kreis",
     "arc": "Bogen",
+    "arcCenter": "Bogen über Mittelpunkt",
+    "arc3Point": "Bogen über 3 Punkte",
+    "arcTangent": "Tangentialer Bogen",
     "dimensionAuto": "Geführte Bemaßung",
     "dimensionLinear": "Bemaßung Linear",
     "dimensionAligned": "Bemaßung Ausgerichtet",
@@ -83,6 +86,11 @@
     "duplicatePolar": "Polares Mehrfachkopieren",
     "offset": "Parallele",
     "copyPath": "Entlang Pfad kopieren"
+  },
+  "toolGroups": {
+    "polygon": "Polygon-Werkzeuge",
+    "dimensions": "Bemaßungswerkzeuge",
+    "transformDuplicate": "Transformieren und Duplizieren"
   },
   "operations": {
     "countX": "Spalten",
@@ -115,8 +123,8 @@
     "toleranceLower": "Toleranz -",
     "associative": "assoziativ",
     "factor": "Faktor",
-    "ccw": "CCW",
-    "cw": "CW"
+    "ccw": "Gegen den Uhrzeigersinn",
+    "cw": "Im Uhrzeigersinn"
   },
   "layers": {
     "title": "Layer",

@@ -1,9 +1,19 @@
 import type { GeometryEntityData, Point2D } from '../storage/DocumentSchema';
 import type { Vector2 } from '../math/Vector2';
-import { distance, equals } from '../math/Vector2';
+import {
+  add,
+  cross,
+  distance,
+  equals,
+  EPSILON,
+  lengthSquared,
+  scale,
+  subtract,
+} from '../math/Vector2';
 import { anglesCoincide } from '../storage/serialization';
 
 export type DrawingTool = 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc';
+export type ArcMode = 'center' | 'threePoint' | 'tangent';
 export interface ExactInput {
   length?: number;
   distance?: number;
@@ -24,9 +34,14 @@ export class DrawingToolMachine {
   private cursor: Vector2 = { x: 0, y: 0 };
   private activePolylineId: string | null = null;
   private counterClockwise = true;
+  private mode: ArcMode = 'center';
+  private arcDirectionExplicit = false;
 
   get tool(): DrawingTool {
     return this.activeTool;
+  }
+  get arcMode(): ArcMode {
+    return this.mode;
   }
   get isActive(): boolean {
     return this.points.length > 0;
@@ -45,17 +60,38 @@ export class DrawingToolMachine {
       return ['length', 'angle'];
     if (this.activeTool === 'rectangle') return ['width', 'height'];
     if (this.activeTool === 'circle') return ['radius', 'diameter'];
-    return ['radius', 'angle'];
+    if (this.activeTool === 'arc')
+      return this.mode === 'center' ? ['radius', 'angle'] : [];
+    return [];
   }
 
   setTool(tool: DrawingTool): void {
     this.activeTool = tool;
     this.cancel();
   }
+  setArcMode(mode: ArcMode): void {
+    this.mode = mode;
+    this.arcDirectionExplicit = false;
+    this.cancel();
+  }
   setArcDirection(counterClockwise: boolean): void {
     this.counterClockwise = counterClockwise;
+    this.arcDirectionExplicit = true;
   }
   updateCursor(point: Vector2): void {
+    if (
+      this.activeTool === 'arc' &&
+      this.mode === 'center' &&
+      this.points.length === 2 &&
+      !this.arcDirectionExplicit
+    ) {
+      const center = this.points[0]!;
+      const turn = cross(
+        subtract(this.cursor, center),
+        subtract(point, center),
+      );
+      if (Math.abs(turn) > EPSILON) this.counterClockwise = turn > 0;
+    }
     this.cursor = { ...point };
   }
   replaceFirstPoint(point: Vector2): void {
@@ -113,7 +149,11 @@ export class DrawingToolMachine {
       };
     }
     const entity = this.build(this.points, this.activeTool, layerId, id);
-    this.cancel();
+    if (entity) {
+      this.cancel();
+    } else if (this.activeTool === 'arc') {
+      this.points.pop();
+    }
     return entity;
   }
 
@@ -207,7 +247,7 @@ export class DrawingToolMachine {
           center: toPoint(anchor),
           radius,
         };
-    } else if (this.activeTool === 'arc') {
+    } else if (this.activeTool === 'arc' && this.mode === 'center') {
       const radius = input.radius ?? distance(anchor, this.cursor);
       const startAngle = Math.atan2(
         this.cursor.y - anchor.y,
@@ -244,7 +284,7 @@ export class DrawingToolMachine {
       (this.activeTool === 'line' ||
         this.activeTool === 'rectangle' ||
         this.activeTool === 'circle' ||
-        this.activeTool === 'arc')
+        (this.activeTool === 'arc' && this.mode === 'center'))
     )
       this.cancel();
     return result;
@@ -252,7 +292,11 @@ export class DrawingToolMachine {
 
   preview(layerId: string, id = 'preview'): GeometryEntityData | null {
     if (!this.isActive) return null;
-    if (this.activeTool === 'arc' && this.points.length === 1) {
+    if (
+      this.activeTool === 'arc' &&
+      this.mode === 'center' &&
+      this.points.length === 1
+    ) {
       const radius = distance(this.points[0]!, this.cursor);
       return radius > 0
         ? {
@@ -316,23 +360,113 @@ export class DrawingToolMachine {
         ? { id, layerId, type: 'circle', center: toPoint(start), radius }
         : null;
     }
-    if (points.length < 3) return null;
+    if (points.length < 3 || tool !== 'arc') return null;
+    if (this.mode === 'threePoint')
+      return this.buildThreePointArc(points, layerId, id);
+    if (this.mode === 'tangent')
+      return this.buildTangentArc(points, layerId, id);
+    return this.buildCenterArc(points, layerId, id);
+  }
+
+  private buildCenterArc(
+    points: readonly Vector2[],
+    layerId: string,
+    id: string,
+  ): GeometryEntityData | null {
+    const center = points[0]!;
     const arcStart = points[1]!;
-    const radius = distance(start, arcStart);
-    if (radius <= 0) return null;
-    const startAngle = Math.atan2(arcStart.y - start.y, arcStart.x - start.x);
-    const endAngle = Math.atan2(end.y - start.y, end.x - start.x);
+    const end = points.at(-1)!;
+    const radius = distance(center, arcStart);
+    if (radius <= EPSILON) return null;
+    const startAngle = Math.atan2(arcStart.y - center.y, arcStart.x - center.x);
+    const endAngle = Math.atan2(end.y - center.y, end.x - center.x);
     // A zero-sweep arc renders nothing and is rejected by document validation.
     if (anglesCoincide(startAngle, endAngle)) return null;
     return {
       id,
       layerId,
       type: 'arc',
-      center: toPoint(start),
+      center: toPoint(center),
       radius,
       startAngle,
       endAngle,
       counterClockwise: this.counterClockwise,
+    };
+  }
+
+  private buildThreePointArc(
+    points: readonly Vector2[],
+    layerId: string,
+    id: string,
+  ): GeometryEntityData | null {
+    const first = points[0]!;
+    const second = points[1]!;
+    const third = points[2]!;
+    const ab = subtract(second, first);
+    const ac = subtract(third, first);
+    const orientation = cross(ab, ac);
+    const magnitude = Math.max(1, lengthSquared(ab), lengthSquared(ac));
+    if (Math.abs(orientation) <= EPSILON * magnitude) return null;
+
+    const abSquared = lengthSquared(ab);
+    const acSquared = lengthSquared(ac);
+    const denominator = 2 * orientation;
+    const center = add(first, {
+      x: (abSquared * ac.y - ab.y * acSquared) / denominator,
+      y: (ab.x * acSquared - abSquared * ac.x) / denominator,
+    });
+    const radius = distance(center, first);
+    if (!Number.isFinite(radius) || radius <= EPSILON) return null;
+    const startAngle = Math.atan2(first.y - center.y, first.x - center.x);
+    const endAngle = Math.atan2(third.y - center.y, third.x - center.x);
+    if (anglesCoincide(startAngle, endAngle)) return null;
+    return {
+      id,
+      layerId,
+      type: 'arc',
+      center: toPoint(center),
+      radius,
+      startAngle,
+      endAngle,
+      counterClockwise: orientation > 0,
+    };
+  }
+
+  private buildTangentArc(
+    points: readonly Vector2[],
+    layerId: string,
+    id: string,
+  ): GeometryEntityData | null {
+    const start = points[0]!;
+    const directionPoint = points[1]!;
+    const end = points[2]!;
+    const tangent = subtract(directionPoint, start);
+    const tangentLength = Math.hypot(tangent.x, tangent.y);
+    if (tangentLength <= EPSILON) return null;
+    const direction = scale(tangent, 1 / tangentLength);
+    const offset = subtract(end, start);
+    const offsetSquared = lengthSquared(offset);
+    if (offsetSquared <= EPSILON) return null;
+    const turn = cross(direction, offset);
+    if (Math.abs(turn) <= EPSILON * Math.max(1, Math.sqrt(offsetSquared)))
+      return null;
+
+    const normal = scale({ x: -direction.y, y: direction.x }, Math.sign(turn));
+    const radius = offsetSquared / (2 * Math.abs(turn));
+    if (!Number.isFinite(radius) || radius <= EPSILON) return null;
+    const center = add(start, scale(normal, radius));
+    const startAngle = Math.atan2(start.y - center.y, start.x - center.x);
+    const endAngle = Math.atan2(end.y - center.y, end.x - center.x);
+    if (anglesCoincide(startAngle, endAngle)) return null;
+    return {
+      id,
+      layerId,
+      type: 'arc',
+      center: toPoint(center),
+      radius,
+      startAngle,
+      endAngle,
+      counterClockwise: turn > 0,
     };
   }
 }

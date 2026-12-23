@@ -70,8 +70,10 @@ test.describe('message line and pointer shape in the select tool', () => {
   test('marks the tool shortcuts in the tool rail tooltips', async ({
     page,
   }) => {
-    await openApp(page);
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin);
     await expect(page.getByTitle('Rectangle (R)')).toBeVisible();
+    await page.locator('[data-group="transform"] > .group-tool').click();
     await expect(page.getByTitle('Rotate (Shift+R)')).toBeVisible();
   });
 });

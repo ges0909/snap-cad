@@ -176,11 +176,16 @@ body {
   height: 18px;
 }
 .menu-chevron {
-  font-size: var(--sl-font-sm);
-  transition: transform 120ms ease;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
 }
-.menu-trigger.open .menu-chevron {
-  transform: rotate(180deg);
+.menu-chevron svg {
+  width: 12px;
+  height: 12px;
 }
 .file-menu {
   position: absolute;
@@ -1221,6 +1226,19 @@ html.kb-focus .workspace select:focus {
 }
 /* Zoom steps stay reachable through the wheel, Ctrl+0 and Zoom All. */
 @media (max-width: 760px) {
+  .topbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--sl-chrome-height);
+    padding-top: var(--sl-space-6);
+    padding-bottom: var(--sl-space-6);
+  }
+  .view-toggles {
+    flex-wrap: wrap;
+  }
+  .workspace {
+    grid-template-rows: auto minmax(0, 1fr) var(--sl-chrome-height);
+  }
   .workspace .view-toggles button.zoom-step,
   .brand strong,
   .menu-trigger > span:not(.menu-chevron) {

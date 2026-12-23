@@ -75,6 +75,7 @@
   } from '../core/entities/dimensionAuto';
   import {
     DrawingToolMachine,
+    type ArcMode,
     type DrawingTool,
     type ExactInput,
   } from '../core/tools/DrawingToolMachine';
@@ -223,7 +224,7 @@
     entity: GeometryEntityData;
     originalContent: string;
   } | null>(null);
-  let arcCounterClockwise = $state(true);
+  let arcMode = $state<ArcMode>('center');
   let lastCreatedEntity = $state<GeometryEntityData | null>(null);
   let chainEntityIds: string[] = [];
   let selectedPoints = $state<{ entityId: string; index: number }[]>([]);
@@ -1482,7 +1483,11 @@
       return (Math.atan2(dy, dx) * 180) / Math.PI;
     if (activeTool === 'rectangle' && field === 'width') return Math.abs(dx);
     if (activeTool === 'rectangle' && field === 'height') return Math.abs(dy);
-    if ((activeTool === 'circle' || activeTool === 'arc') && field === 'radius')
+    if (
+      (activeTool === 'circle' ||
+        (activeTool === 'arc' && arcMode === 'center')) &&
+      field === 'radius'
+    )
       return length;
     if (activeTool === 'circle' && field === 'diameter') return length * 2;
     return undefined;
@@ -1669,12 +1674,28 @@
     if (activeTool === 'polyline') return first ? 'lineStart' : 'polylineNext';
     if (activeTool === 'rectangle') return first ? 'rectStart' : 'rectEnd';
     if (activeTool === 'circle') return first ? 'circleCenter' : 'circleRadius';
+    if (activeTool !== 'arc') return 'arcCenter';
+    if (arcMode === 'threePoint')
+      return first
+        ? 'arcThreeFirst'
+        : toolPointCount === 1
+          ? 'arcThreeSecond'
+          : 'arcThreeThird';
+    if (arcMode === 'tangent')
+      return first
+        ? 'arcTangentStart'
+        : toolPointCount === 1
+          ? 'arcTangentDirection'
+          : 'arcTangentEnd';
     return first ? 'arcCenter' : toolPointCount === 1 ? 'arcStart' : 'arcEnd';
   }
 
-  function setArcDirection(counterClockwise: boolean) {
-    arcCounterClockwise = counterClockwise;
-    toolMachine.setArcDirection(counterClockwise);
+  function setArcMode(mode: ArcMode) {
+    arcMode = mode;
+    toolMachine.setArcMode(mode);
+    syncToolPointCount();
+    operationActive = toolMachine.isActive;
+    hudValues = {};
   }
 
   function dimensionDistanceReady(): boolean {
@@ -4076,6 +4097,13 @@
       // running operation or clear the selection from a text field.
       if (!textEntry && event.key === 'Escape') {
         event.preventDefault();
+        const headerMenuTrigger = fileMenuOpen
+          ? '.file-menu-wrap > .menu-trigger'
+          : helpMenuOpen
+            ? '.help-menu-wrap > .menu-trigger'
+            : layerMenuOpen
+              ? '.layer-menu-wrap > .menu-trigger'
+              : null;
         if (
           fileMenuOpen ||
           helpMenuOpen ||
@@ -4088,6 +4116,11 @@
           layerMenuOpen = false;
           layersOpen = false;
           contextMenu = null;
+          if (headerMenuTrigger) {
+            globalThis.document
+              .querySelector<HTMLButtonElement>(headerMenuTrigger)
+              ?.focus();
+          }
           return;
         }
         if (gripDrag) {
@@ -4175,13 +4208,13 @@
         event.key === 'Tab' &&
         (!formControl || hudInput)
       ) {
-        event.preventDefault();
         const fields = [
           ...globalThis.document.querySelectorAll<HTMLInputElement>(
             '.hud-field input',
           ),
         ];
         if (!fields.length) return;
+        event.preventDefault();
         hudFieldIndex =
           (hudFieldIndex + (event.shiftKey ? fields.length - 1 : 1)) %
           fields.length;
@@ -4294,10 +4327,20 @@
     };
   });
 
+  function toggleHeaderMenu(menu: 'file' | 'help' | 'layer'): void {
+    const isOpen =
+      menu === 'file'
+        ? fileMenuOpen
+        : menu === 'help'
+          ? helpMenuOpen
+          : layerMenuOpen;
+    fileMenuOpen = menu === 'file' && !isOpen;
+    helpMenuOpen = menu === 'help' && !isOpen;
+    layerMenuOpen = menu === 'layer' && !isOpen;
+  }
+
   const headerActions = {
-    toggleFileMenu: () => {
-      fileMenuOpen = !fileMenuOpen;
-    },
+    toggleFileMenu: () => toggleHeaderMenu('file'),
     openApplicationSettings: () => {
       drawingSettingsOpen = false;
       settingsOpen = true;
@@ -4308,15 +4351,11 @@
       drawingSettingsOpen = true;
       fileMenuOpen = false;
     },
-    toggleHelp: () => {
-      helpMenuOpen = !helpMenuOpen;
-    },
+    toggleHelp: () => toggleHeaderMenu('help'),
     toggleGrid: () => {
       gridEnabled = !gridEnabled;
     },
-    toggleLayerMenu: () => {
-      layerMenuOpen = !layerMenuOpen;
-    },
+    toggleLayerMenu: () => toggleHeaderMenu('layer'),
     selectLayer: (id: string) => {
       setActiveLayer(id);
       layerMenuOpen = false;
@@ -4538,7 +4577,10 @@
     {activeTool}
     canTransformSelection={canTransformSelection()}
     language={locale}
+    {arcMode}
     onSelect={chooseTool}
+    onOperation={openOperationDialog}
+    onArcModeChange={setArcMode}
     disabled={isLocked(agentSession)}
   />
 
@@ -4580,15 +4622,13 @@
         onapply={applyDimensionText}
       />
     {/if}
-    {#if isDimensionTool(activeTool) || activeTool === 'trim' || activeTool === 'arc'}
+    {#if isDimensionTool(activeTool) || activeTool === 'trim'}
       <ToolModesHud
         language={locale}
         {activeTool}
         isDimensionTool={isDimensionTool(activeTool)}
         bind:dimensionRadialMode
         bind:trimRelimit
-        {arcCounterClockwise}
-        onArcDirectionChange={setArcDirection}
         onChooseTool={chooseTool}
       />
     {/if}

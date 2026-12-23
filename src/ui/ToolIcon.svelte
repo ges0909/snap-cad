@@ -6,6 +6,8 @@
     | 'rectangle'
     | 'circle'
     | 'arc'
+    | 'arc3Point'
+    | 'arcTangent'
     | 'dimension'
     | 'trim'
     | 'move'
@@ -51,6 +53,7 @@
     | 'deleteLayer'
     | 'chevronUp'
     | 'chevronDown'
+    | 'chevronRight'
     | 'connect';
   let { name }: { name: IconName } = $props();
 </script>
@@ -80,6 +83,22 @@
     <circle cx="12" cy="12" r="7" />
   {:else if name === 'arc'}
     <path d="M5 18a9 9 0 0 1 13-13" /><path d="M5 15v3h3" />
+  {:else if name === 'arc3Point'}
+    <path d="M4 18a10 10 0 0 1 16 0" /><circle
+      cx="4"
+      cy="18"
+      r="1.5"
+      fill="currentColor"
+      stroke="none"
+    /><circle cx="12" cy="8" r="1.5" fill="currentColor" stroke="none" /><circle
+      cx="20"
+      cy="18"
+      r="1.5"
+      fill="currentColor"
+      stroke="none"
+    />
+  {:else if name === 'arcTangent'}
+    <path d="M4 18a10 10 0 0 1 16 0" /><path d="M4 10v16" />
   {:else if name === 'dimension'}
     <path d="M4 6v12M20 6v12" /><path d="M4 12h5M15 12h5" /><path
       d="m7 10-3 2 3 2M17 10l3 2-3 2"
@@ -301,6 +320,8 @@
     <path d="m6 15 6-6 6 6" />
   {:else if name === 'chevronDown'}
     <path d="m6 9 6 6 6-6" />
+  {:else if name === 'chevronRight'}
+    <path d="M8 5 18 12 8 19Z" fill="currentColor" stroke="none" />
   {:else if name === 'connect'}
     <path
       d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"

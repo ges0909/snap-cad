@@ -1,174 +1,447 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
-  import {
-    DIMENSION_TOOLS,
-    type ActiveTool,
-    type DimensionTool,
-  } from '../core/tools/ToolTypes';
+  import { DIMENSION_TOOLS, type ActiveTool } from '../core/tools/ToolTypes';
+  import type { ArcMode } from '../core/tools/DrawingToolMachine';
   import { TOOL_SHORTCUTS, type ShortcutTool } from '../core/help/shortcuts';
   import ToolIcon from './ToolIcon.svelte';
+
+  type OperationKind = 'linear' | 'polar' | 'offset' | 'path';
+  type RailIcon =
+    | 'select'
+    | 'line'
+    | 'polyline'
+    | 'rectangle'
+    | 'circle'
+    | 'arc'
+    | 'arc3Point'
+    | 'arcTangent'
+    | 'dimension'
+    | 'trim'
+    | 'move'
+    | 'copy'
+    | 'rotate'
+    | 'mirror'
+    | 'scale'
+    | 'duplicateLinear'
+    | 'duplicatePolar'
+    | 'offset'
+    | 'copyPath';
+  type RailEntry = {
+    id: string;
+    icon: RailIcon;
+    label: TranslationKey;
+    tool?: ActiveTool;
+    operation?: OperationKind;
+    arcMode?: ArcMode;
+  };
+  type RailGroup = {
+    id: string;
+    label: TranslationKey;
+    entries: readonly RailEntry[];
+    mainEntry?: RailEntry;
+    requiresSelection?: boolean;
+  };
+
+  const toolEntry = (tool: ActiveTool, icon: RailIcon): RailEntry => ({
+    id: tool,
+    tool,
+    icon,
+    label: `tools.${tool}` as TranslationKey,
+  });
+  const operationEntry = (
+    operation: OperationKind,
+    icon: RailIcon,
+    label: TranslationKey,
+  ): RailEntry => ({ id: operation, operation, icon, label });
+  const arcModeEntry = (
+    mode: ArcMode,
+    icon: RailIcon,
+    label: TranslationKey,
+  ): RailEntry => ({
+    id: `arc-${mode}`,
+    arcMode: mode,
+    icon,
+    label,
+  });
+
+  // Keep the Graphite order; unavailable Graphite tools are not rendered as
+  // non-functional buttons.
+  const GROUPS: readonly RailGroup[] = [
+    {
+      id: 'select',
+      label: 'tools.select',
+      entries: [toolEntry('select', 'select')],
+    },
+    {
+      id: 'line',
+      label: 'tools.line',
+      entries: [toolEntry('line', 'line'), toolEntry('polyline', 'polyline')],
+    },
+    {
+      id: 'arc',
+      label: 'tools.arc',
+      mainEntry: toolEntry('arc', 'arc'),
+      entries: [
+        arcModeEntry('center', 'arc', 'tools.arcCenter'),
+        arcModeEntry('threePoint', 'arc3Point', 'tools.arc3Point'),
+        arcModeEntry('tangent', 'arcTangent', 'tools.arcTangent'),
+      ],
+    },
+    {
+      id: 'circle',
+      label: 'tools.circle',
+      entries: [toolEntry('circle', 'circle')],
+    },
+    {
+      id: 'polygon',
+      label: 'toolGroups.polygon',
+      entries: [toolEntry('rectangle', 'rectangle')],
+    },
+    {
+      id: 'dimension',
+      label: 'toolGroups.dimensions',
+      entries: DIMENSION_TOOLS.map((tool) => toolEntry(tool, 'dimension')),
+    },
+    { id: 'trim', label: 'tools.trim', entries: [toolEntry('trim', 'trim')] },
+    {
+      id: 'transform',
+      label: 'toolGroups.transformDuplicate',
+      requiresSelection: true,
+      entries: [
+        toolEntry('move', 'move'),
+        toolEntry('rotate', 'rotate'),
+        toolEntry('scale', 'scale'),
+        toolEntry('mirror', 'mirror'),
+        toolEntry('copy', 'copy'),
+        operationEntry('linear', 'duplicateLinear', 'tools.duplicateLinear'),
+        operationEntry('polar', 'duplicatePolar', 'tools.duplicatePolar'),
+        operationEntry('path', 'copyPath', 'tools.copyPath'),
+        operationEntry('offset', 'offset', 'tools.offset'),
+      ],
+    },
+  ];
 
   let {
     activeTool,
     canTransformSelection,
     language,
+    arcMode,
     onSelect,
+    onOperation,
+    onArcModeChange,
     disabled = false,
   }: {
     activeTool: ActiveTool;
     canTransformSelection: boolean;
     language: Locale;
+    arcMode: ArcMode;
     onSelect: (tool: ActiveTool) => void;
+    onOperation: (kind: OperationKind) => void;
+    onArcModeChange: (mode: ArcMode) => void;
     disabled?: boolean;
   } = $props();
 
-  const isDimensionTool = (tool: ActiveTool) =>
-    DIMENSION_TOOLS.includes(tool as DimensionTool);
-  function label(tool: ActiveTool): string {
-    const key = TOOL_SHORTCUTS[tool as ShortcutTool];
-    const name = tr(`tools.${tool}` as TranslationKey);
-    return key ? `${name} (${key})` : name;
-  }
+  let railEl = $state<HTMLElement>();
+  let subpaletteEl = $state<HTMLDivElement>();
+  let openGroupId = $state<string | null>(null);
+  let lastSelected = $state<Record<string, string>>({});
+  let subpalettePosition = $state({ left: 0, top: 0 });
 
   function tr(key: TranslationKey): string {
     void language;
     return t(key);
   }
+
+  function shortcut(entry: RailEntry): string | undefined {
+    return entry.tool ? TOOL_SHORTCUTS[entry.tool as ShortcutTool] : undefined;
+  }
+
+  function entryLabel(entry: RailEntry): string {
+    const name = tr(entry.label);
+    const key = shortcut(entry);
+    return key ? `${name} (${key})` : name;
+  }
+
+  function currentEntry(group: RailGroup): RailEntry {
+    const modeEntry = group.entries.find((entry) => entry.arcMode === arcMode);
+    if (modeEntry) return modeEntry;
+    if (group.mainEntry) return group.mainEntry;
+    return (
+      group.entries.find((entry) => entry.tool === activeTool) ??
+      group.entries.find((entry) => entry.id === lastSelected[group.id]) ??
+      group.entries[0]!
+    );
+  }
+
+  function isGroupActive(group: RailGroup): boolean {
+    return (
+      group.mainEntry?.tool === activeTool ||
+      currentEntry(group).tool === activeTool
+    );
+  }
+
+  function isEntryActive(group: RailGroup, entry: RailEntry): boolean {
+    if (entry.arcMode) {
+      return activeTool === 'arc' && entry.arcMode === arcMode;
+    }
+    return currentEntry(group).id === entry.id;
+  }
+
+  function groupDisabled(group: RailGroup): boolean {
+    return (
+      disabled || (group.requiresSelection === true && !canTransformSelection)
+    );
+  }
+
+  function focusGroup(groupId: string): void {
+    railEl
+      ?.querySelector<HTMLButtonElement>(
+        `[data-group="${groupId}"] .group-tool`,
+      )
+      ?.focus();
+  }
+
+  function selectEntry(group: RailGroup, entry: RailEntry): void {
+    if (groupDisabled(group)) return;
+    if (!entry.arcMode) lastSelected[group.id] = entry.id;
+    openGroupId = null;
+    if (entry.arcMode) {
+      onArcModeChange(entry.arcMode);
+      onSelect('arc');
+    } else if (entry.tool) onSelect(entry.tool);
+    else if (entry.operation) onOperation(entry.operation);
+    if (entry.tool || entry.arcMode) focusGroup(group.id);
+  }
+
+  async function showSubpalette(
+    group: RailGroup,
+    trigger: HTMLElement,
+  ): Promise<void> {
+    if (groupDisabled(group) || group.entries.length < 2) return;
+    const rect = trigger.getBoundingClientRect();
+    const menuHeight = group.entries.length * 36 + 12;
+    subpalettePosition = {
+      left: Math.max(4, Math.min(rect.right + 6, window.innerWidth - 240)),
+      top: Math.max(4, Math.min(rect.top, window.innerHeight - menuHeight - 4)),
+    };
+    openGroupId = group.id;
+    await tick();
+    subpaletteEl
+      ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+      ?.focus();
+  }
+
+  function toggleGroup(group: RailGroup, event: MouseEvent): void {
+    if (groupDisabled(group)) return;
+    if (group.entries.length === 1) {
+      selectEntry(group, group.entries[0]!);
+      return;
+    }
+    if (openGroupId === group.id) {
+      openGroupId = null;
+      return;
+    }
+    void showSubpalette(group, event.currentTarget as HTMLElement);
+  }
+
+  function onMainKeydown(event: KeyboardEvent, group: RailGroup): void {
+    if (event.key !== 'ArrowDown' || group.entries.length < 2) return;
+    event.preventDefault();
+    event.stopPropagation();
+    void showSubpalette(group, event.currentTarget as HTMLElement);
+  }
+
+  function onSubpaletteKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const items = [
+      ...(subpaletteEl?.querySelectorAll<HTMLButtonElement>(
+        'button[role="menuitem"]:not(:disabled)',
+      ) ?? []),
+    ];
+    if (!items.length) return;
+    const current = items.indexOf(
+      globalThis.document.activeElement as HTMLButtonElement,
+    );
+    const next =
+      event.key === 'ArrowDown'
+        ? (current + 1) % items.length
+        : (current - 1 + items.length) % items.length;
+    items[next]?.focus();
+  }
+
+  function onRailKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape' || !openGroupId) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const groupId = openGroupId;
+    openGroupId = null;
+    focusGroup(groupId);
+  }
+
+  function onWindowPointerDown(event: PointerEvent): void {
+    if (!openGroupId) return;
+    const target = event.target;
+    if (target && railEl?.contains(target as Node)) return;
+    openGroupId = null;
+  }
+
+  $effect(() => {
+    openGroupId = null;
+    const group = GROUPS.find((candidate) =>
+      candidate.entries.some((entry) => entry.tool === activeTool),
+    );
+    if (group && lastSelected[group.id] !== activeTool) {
+      lastSelected[group.id] = activeTool;
+    }
+  });
 </script>
 
-<aside
+<svelte:window onpointerdown={onWindowPointerDown} />
+
+<div
+  bind:this={railEl}
   class={`toolrail${disabled ? ' disabled' : ''}`}
+  role="toolbar"
+  tabindex="0"
   aria-label={tr('canvas.drawingTools')}
+  aria-orientation="vertical"
+  onkeydown={onRailKeydown}
 >
-  <button
-    class={activeTool === 'select' ? 'tool active' : 'tool'}
-    title={label('select')}
-    aria-pressed={activeTool === 'select'}
-    {disabled}
-    onclick={() => onSelect('select')}
-  >
-    <ToolIcon name="select" />
-  </button>
-  <span class="divider"></span>
-  <button
-    class={activeTool === 'move' ? 'tool active' : 'tool'}
-    title={label('move')}
-    aria-label={tr('tools.move')}
-    aria-pressed={activeTool === 'move'}
-    disabled={disabled || !canTransformSelection}
-    onclick={() => onSelect('move')}
-  >
-    <ToolIcon name="move" />
-  </button>
-  <button
-    class={activeTool === 'copy' ? 'tool active' : 'tool'}
-    title={label('copy')}
-    aria-label={tr('tools.copy')}
-    aria-pressed={activeTool === 'copy'}
-    disabled={disabled || !canTransformSelection}
-    onclick={() => onSelect('copy')}
-  >
-    <ToolIcon name="copy" />
-  </button>
-  <button
-    class={activeTool === 'rotate' ? 'tool active' : 'tool'}
-    title={label('rotate')}
-    aria-label={tr('tools.rotate')}
-    aria-pressed={activeTool === 'rotate'}
-    disabled={disabled || !canTransformSelection}
-    onclick={() => onSelect('rotate')}
-  >
-    <ToolIcon name="rotate" />
-  </button>
-  <button
-    class={activeTool === 'mirror' ? 'tool active' : 'tool'}
-    title={label('mirror')}
-    aria-label={tr('tools.mirror')}
-    aria-pressed={activeTool === 'mirror'}
-    disabled={disabled || !canTransformSelection}
-    onclick={() => onSelect('mirror')}
-  >
-    <ToolIcon name="mirror" />
-  </button>
-  <button
-    class={activeTool === 'scale' ? 'tool active' : 'tool'}
-    title={label('scale')}
-    aria-label={tr('tools.scale')}
-    aria-pressed={activeTool === 'scale'}
-    disabled={disabled || !canTransformSelection}
-    onclick={() => onSelect('scale')}
-  >
-    <ToolIcon name="scale" />
-  </button>
-  <span class="divider"></span>
-  <button
-    class={activeTool === 'line' ? 'tool active' : 'tool'}
-    title={label('line')}
-    aria-pressed={activeTool === 'line'}
-    {disabled}
-    onclick={() => onSelect('line')}
-  >
-    <ToolIcon name="line" />
-  </button>
-  <button
-    class={activeTool === 'polyline' ? 'tool active' : 'tool'}
-    title={label('polyline')}
-    aria-pressed={activeTool === 'polyline'}
-    {disabled}
-    onclick={() => onSelect('polyline')}
-  >
-    <ToolIcon name="polyline" />
-  </button>
-  <button
-    class={activeTool === 'rectangle' ? 'tool active' : 'tool'}
-    title={label('rectangle')}
-    aria-pressed={activeTool === 'rectangle'}
-    {disabled}
-    onclick={() => onSelect('rectangle')}
-  >
-    <ToolIcon name="rectangle" />
-  </button>
-  <button
-    class={activeTool === 'circle' ? 'tool active' : 'tool'}
-    title={label('circle')}
-    aria-pressed={activeTool === 'circle'}
-    {disabled}
-    onclick={() => onSelect('circle')}
-  >
-    <ToolIcon name="circle" />
-  </button>
-  <button
-    class={activeTool === 'arc' ? 'tool active' : 'tool'}
-    title={label('arc')}
-    aria-pressed={activeTool === 'arc'}
-    {disabled}
-    onclick={() => onSelect('arc')}
-  >
-    <ToolIcon name="arc" />
-  </button>
-  <span class="divider"></span>
-  <button
-    class={isDimensionTool(activeTool) ? 'tool active' : 'tool'}
-    title={label('dimensionAuto')}
-    aria-pressed={isDimensionTool(activeTool)}
-    {disabled}
-    onclick={() =>
-      onSelect(isDimensionTool(activeTool) ? activeTool : 'dimensionAuto')}
-  >
-    <ToolIcon name="dimension" />
-  </button>
-  <button
-    class={activeTool === 'trim' ? 'tool active' : 'tool'}
-    title={label('trim')}
-    aria-pressed={activeTool === 'trim'}
-    {disabled}
-    onclick={() => onSelect('trim')}
-  >
-    <ToolIcon name="trim" />
-  </button>
-</aside>
+  {#each GROUPS as group (group.id)}
+    <div class="tool-group" data-group={group.id}>
+      <button
+        class={`tool group-tool${isGroupActive(group) ? ' active' : ''}`}
+        title={entryLabel(currentEntry(group))}
+        aria-label={entryLabel(currentEntry(group))}
+        aria-pressed={isGroupActive(group)}
+        aria-haspopup={group.entries.length > 1 ? 'menu' : undefined}
+        aria-expanded={group.entries.length > 1
+          ? openGroupId === group.id
+          : undefined}
+        data-tool={group.mainEntry?.id ?? currentEntry(group).id}
+        disabled={groupDisabled(group)}
+        onclick={(event) => toggleGroup(group, event)}
+        onkeydown={(event) => onMainKeydown(event, group)}
+      >
+        <ToolIcon name={currentEntry(group).icon} />
+        {#if group.entries.length > 1}
+          <span class="subpalette-arrow" aria-hidden="true">
+            <ToolIcon name="chevronRight" />
+          </span>
+        {/if}
+      </button>
+      {#if openGroupId === group.id}
+        <div
+          bind:this={subpaletteEl}
+          class="subpalette"
+          role="menu"
+          tabindex="-1"
+          aria-label={tr(group.label)}
+          style={`left:${subpalettePosition.left}px;top:${subpalettePosition.top}px`}
+          onkeydown={onSubpaletteKeydown}
+        >
+          {#each group.entries as entry (entry.id)}
+            {#if entry.operation === 'linear'}
+              <span class="subpalette-divider"></span>
+            {/if}
+            <button
+              class={isEntryActive(group, entry)
+                ? 'subpalette-item active'
+                : 'subpalette-item'}
+              role="menuitem"
+              title={entryLabel(entry)}
+              data-tool={entry.id}
+              disabled={groupDisabled(group)}
+              onclick={() => selectEntry(group, entry)}
+            >
+              <ToolIcon name={entry.icon} /><span>{tr(entry.label)}</span>
+              {#if shortcut(entry)}<kbd>{shortcut(entry)}</kbd>{/if}
+            </button>
+          {/each}
+        </div>
+      {/if}
+    </div>
+  {/each}
+</div>
 
 <style>
+  .tool-group {
+    position: relative;
+    display: grid;
+    place-items: center;
+  }
+
+  .group-tool {
+    position: relative;
+  }
+
+  .subpalette-arrow {
+    position: absolute;
+    right: 2px;
+    bottom: 2px;
+    display: block;
+    width: 12px;
+    height: 12px;
+  }
+
+  .subpalette-arrow :global(svg) {
+    width: 12px;
+    height: 12px;
+  }
+
+  .subpalette {
+    position: fixed;
+    z-index: 20;
+    display: grid;
+    min-width: 220px;
+    max-width: calc(100vw - 8px);
+    max-height: calc(100vh - 8px);
+    overflow-y: auto;
+    padding: var(--sl-space-5);
+    border: 1px solid var(--sl-border-strong);
+    border-radius: 10px;
+    background: var(--sl-bg-elevated);
+    color: var(--sl-text-primary);
+    box-shadow: 0 16px 50px var(--sl-shadow);
+    font-size: var(--sl-menu-font-size);
+  }
+
+  .subpalette-item {
+    display: flex;
+    align-items: center;
+    gap: var(--sl-space-9);
+    min-height: var(--sl-menu-item-height);
+    padding: var(--sl-space-5) var(--sl-space-9);
+    border-color: transparent;
+    border-radius: 4px;
+    background: transparent;
+    text-align: left;
+    font-size: var(--sl-menu-font-size);
+  }
+
+  .subpalette-item :global(svg) {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+
+  .subpalette-item kbd {
+    margin-left: auto;
+  }
+
+  .subpalette-item.active {
+    background: var(--sl-surface-active);
+  }
+
+  .subpalette-divider {
+    height: 1px;
+    margin: var(--sl-space-4) var(--sl-space-2);
+    background: var(--sl-border);
+  }
+
   .toolrail.disabled {
     opacity: 0.5;
     pointer-events: none;

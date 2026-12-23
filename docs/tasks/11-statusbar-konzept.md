@@ -23,7 +23,7 @@ Die Statusleiste hat drei Bereiche:
 | Mitte   | Eingabefelder (`length`/`angle`, …) plus Hinweis `hud.legend`; nur sichtbar, wenn Felder existieren  |
 | rechts  | Layer-Auswahl, Fang, Raster, Ursprung, Zoom −, Zoom %, Zoom +, Einpassen (8 Bedienelemente)          |
 
-Die Anleitung zum nächsten Schritt steht nicht dort, sondern in `HelpLine.svelte` als schwebende Karte unten links über der Zeichenfläche (`.canvas-message`). Dazu kommt `ToolModesHud` für Modi (Bemaßung, Trim, Bogen). Der Zeichner schaut also an drei Stellen nach Hilfe: Hinweiskarte, Statusleiste, Modus-HUD.
+Die Anleitung zum nächsten Schritt steht nicht dort, sondern in `HelpLine.svelte` als schwebende Karte unten links über der Zeichenfläche (`.canvas-message`). Dazu kommt `ToolModesHud` für Modi (Bemaßung, Trim). Die Arc-Methoden (Center-Point, 3-Point, Tangent-Point) liegen in der Toolrail-Unterpalette. Der Zeichner schaut also an drei Stellen nach Hilfe: Hinweiskarte, Statusleiste, Modus-HUD.
 
 Schwächen:
 

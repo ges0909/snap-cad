@@ -53,6 +53,15 @@ async function drawCircle(page: Page, center: Point, radius: number) {
   await page.keyboard.press('v');
 }
 
+async function selectArcMode(
+  page: Page,
+  mode: 'center' | 'threePoint' | 'tangent',
+) {
+  const group = page.locator('[data-group="arc"]');
+  await group.locator('.group-tool').click();
+  await page.locator(`[data-tool="arc-${mode}"]`).click();
+}
+
 const types = (drawing: SnapCadDocument) =>
   drawing.entities.map((entity) => entity.type);
 
@@ -108,6 +117,36 @@ test('a saved drawing opens again unchanged', async ({ page }) => {
   // Opening replaces the history: there is nothing to undo.
   await page.keyboard.press('Control+z');
   expect((await savedDrawing(page)).entities).toEqual(saved.entities);
+});
+
+test('draws a 3-point arc from the rail', async ({ page }) => {
+  const origin = await openApp(page);
+  await selectArcMode(page, 'threePoint');
+  await page.mouse.click(origin.x + 100, origin.y);
+  await page.mouse.click(origin.x, origin.y - 100);
+  await page.mouse.click(origin.x - 100, origin.y);
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(1);
+  const arc = drawing.entities[0]!;
+  expect(arc).toMatchObject({ type: 'arc', counterClockwise: true });
+  if (arc.type !== 'arc') throw new Error('expected arc');
+  expect(arc.radius).toBeCloseTo(100);
+});
+
+test('draws a tangent arc from the rail', async ({ page }) => {
+  const origin = await openApp(page);
+  await selectArcMode(page, 'tangent');
+  await page.mouse.click(origin.x + 200, origin.y + 150);
+  await page.mouse.click(origin.x + 300, origin.y + 150);
+  await page.mouse.click(origin.x + 200, origin.y + 50);
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(1);
+  const arc = drawing.entities[0]!;
+  expect(arc).toMatchObject({ type: 'arc', counterClockwise: true });
+  if (arc.type !== 'arc') throw new Error('expected arc');
+  expect(arc.radius).toBeCloseTo(50);
 });
 
 test.describe('replacing the drawing resets the running operation', () => {

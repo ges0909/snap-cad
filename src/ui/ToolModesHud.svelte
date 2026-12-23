@@ -8,8 +8,6 @@
     isDimensionTool,
     dimensionRadialMode = $bindable(),
     trimRelimit = $bindable(),
-    arcCounterClockwise,
-    onArcDirectionChange,
     onChooseTool,
   }: {
     language: Locale;
@@ -17,8 +15,6 @@
     isDimensionTool: boolean;
     dimensionRadialMode: 'radius' | 'diameter';
     trimRelimit: boolean;
-    arcCounterClockwise: boolean;
-    onArcDirectionChange: (ccw: boolean) => void;
     onChooseTool: (tool: ActiveTool) => void;
   } = $props();
 
@@ -83,24 +79,6 @@
           onclick={() => (trimRelimit = true)}
         >
           {tr('tools.relimit')}
-        </button>
-      </div>
-    {/if}
-    {#if activeTool === 'arc'}
-      <div class="hud-modes">
-        <button
-          class={arcCounterClockwise ? 'hud-mode active' : 'hud-mode'}
-          aria-pressed={arcCounterClockwise}
-          onclick={() => onArcDirectionChange(true)}
-        >
-          {tr('hud.ccw')}
-        </button>
-        <button
-          class={!arcCounterClockwise ? 'hud-mode active' : 'hud-mode'}
-          aria-pressed={!arcCounterClockwise}
-          onclick={() => onArcDirectionChange(false)}
-        >
-          {tr('hud.cw')}
         </button>
       </div>
     {/if}

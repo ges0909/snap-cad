@@ -49,6 +49,12 @@ export type HelpStep =
   | 'arcCenter'
   | 'arcStart'
   | 'arcEnd'
+  | 'arcThreeFirst'
+  | 'arcThreeSecond'
+  | 'arcThreeThird'
+  | 'arcTangentStart'
+  | 'arcTangentDirection'
+  | 'arcTangentEnd'
   | 'trim'
   | 'relimit'
   | 'moveBase'
@@ -188,6 +194,12 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   ],
   arcStart: [click('help.action.setStart'), type('help.action.enterXY')],
   arcEnd: [click('help.action.endPoint'), type('help.action.enterRadiusAngle')],
+  arcThreeFirst: [click('help.action.firstPoint'), type('help.action.enterXY')],
+  arcThreeSecond: [click('help.action.secondPoint')],
+  arcThreeThird: [click('help.action.endPoint')],
+  arcTangentStart: [click('help.action.setStart'), type('help.action.enterXY')],
+  arcTangentDirection: [click('help.action.setDirection')],
+  arcTangentEnd: [click('help.action.endPoint')],
   trim: [
     click('help.action.removeInterval'),
     {
@@ -267,6 +279,12 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   arcCenter: 'tools.arc',
   arcStart: 'tools.arc',
   arcEnd: 'tools.arc',
+  arcThreeFirst: 'tools.arc',
+  arcThreeSecond: 'tools.arc',
+  arcThreeThird: 'tools.arc',
+  arcTangentStart: 'tools.arc',
+  arcTangentDirection: 'tools.arc',
+  arcTangentEnd: 'tools.arc',
   trim: 'tools.trim',
   relimit: 'tools.relimit',
   moveBase: 'tools.move',

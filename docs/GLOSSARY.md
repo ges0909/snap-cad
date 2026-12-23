@@ -6,16 +6,20 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 
 ## Zeichnen und Objekte
 
-| Deutsch    | Englisch   | Schlüssel           | Bedeutung                                                                                                                                     |
-| ---------- | ---------- | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Linie      | Line       | `tools.line`        | Gerade Strecke zwischen zwei Punkten. Nach jeder Linie beginnt eine neue.                                                                     |
-| Polylinie  | Polyline   | `tools.polyline`    | Zusammenhängender Zug aus mehreren geraden Stücken. Endet mit Doppelklick oder `Esc`.                                                         |
-| Rechteck   | Rectangle  | `tools.rectangle`   | Achsparalleles Rechteck aus zwei Gegenecken.                                                                                                  |
-| Kreis      | Circle     | `tools.circle`      | Kreis aus Mittelpunkt und Radius.                                                                                                             |
-| Bogen      | Arc        | `tools.arc`         | Teil eines Kreises aus Mittelpunkt, Start- und Endpunkt, im oder gegen den Uhrzeigersinn.                                                     |
-| Objekt     | —          | —                   | Alles Gezeichnete: Linie, Polylinie, Rechteck, Kreis, Bogen. Maße und Schraffuren sind keine Objekte, sie hängen an Objekten.                 |
-| Griffpunkt | Grip point | `help.context.grip` | Kleiner Punkt an einem ausgewählten Objekt (Ecke, Endpunkt, Mittelpunkt). Ziehen ändert die Form, `Shift`+Ziehen verschiebt das ganze Objekt. |
-| Gruppieren | Group      | `menu.group`        | Mehrere Objekte zu einer Einheit zusammenfassen, die gemeinsam ausgewählt und bewegt wird.                                                    |
+| Deutsch                | Englisch          | Schlüssel            | Bedeutung                                                                                                                                     |
+| ---------------------- | ----------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linie                  | Line              | `tools.line`         | Gerade Strecke zwischen zwei Punkten. Nach jeder Linie beginnt eine neue.                                                                     |
+| Polylinie              | Polyline          | `tools.polyline`     | Zusammenhängender Zug aus mehreren geraden Stücken. Endet mit Doppelklick oder `Esc`.                                                         |
+| Rechteck               | Rectangle         | `tools.rectangle`    | Achsparalleles Rechteck aus zwei Gegenecken.                                                                                                  |
+| Polygon-Werkzeuge      | Polygon tools     | `toolGroups.polygon` | Werkzeuggruppe für Rechtecke und reguläre Polygone.                                                                                           |
+| Kreis                  | Circle            | `tools.circle`       | Kreis aus Mittelpunkt und Radius.                                                                                                             |
+| Bogen                  | Arc               | `tools.arc`          | Teil eines Kreises, wahlweise über Mittelpunkt, drei Punkte oder eine Tangente aufgebaut.                                                     |
+| Bogen über Mittelpunkt | Center-Point Arc  | `tools.arcCenter`    | Bogen aus Mittelpunkt, Startpunkt und Endpunkt.                                                                                               |
+| Bogen über 3 Punkte    | 3-Point Arc       | `tools.arc3Point`    | Bogen, der durch drei angeklickte Punkte verläuft.                                                                                            |
+| Tangentialer Bogen     | Tangent-Point Arc | `tools.arcTangent`   | Bogen mit definierter Tangentenrichtung am Startpunkt.                                                                                        |
+| Objekt                 | —                 | —                    | Alles Gezeichnete: Linie, Polylinie, Rechteck, Kreis, Bogen. Maße und Schraffuren sind keine Objekte, sie hängen an Objekten.                 |
+| Griffpunkt             | Grip point        | `help.context.grip`  | Kleiner Punkt an einem ausgewählten Objekt (Ecke, Endpunkt, Mittelpunkt). Ziehen ändert die Form, `Shift`+Ziehen verschiebt das ganze Objekt. |
+| Gruppieren             | Group             | `menu.group`         | Mehrere Objekte zu einer Einheit zusammenfassen, die gemeinsam ausgewählt und bewegt wird.                                                    |
 
 ## Auswählen und Ändern
 
@@ -30,6 +34,7 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 | Drehen                          | Rotate                      | `tools.rotate`                  | Auswahl um einen Basispunkt drehen.                                                                                     |
 | Spiegeln                        | Mirror                      | `tools.mirror`                  | Auswahl an einer Achse aus zwei Punkten spiegeln.                                                                       |
 | Skalieren                       | Scale                       | `tools.scale`                   | Auswahl um einen Ankerpunkt mit einem Faktor vergrößern oder verkleinern. Linienstärke und Schriftgröße bleiben gleich. |
+| Transformieren und Duplizieren  | Transform and Duplicate     | `toolGroups.transformDuplicate` | Werkzeuggruppe für Transformationen und mehrfache Kopien.                                                               |
 | Parallele                       | Offset                      | `tools.offset`                  | Kopie eines Objekts in festem Abstand daneben, zum Beispiel eine Linie parallel zu einer anderen.                       |
 | Verschiebeschritt (Pfeiltasten) | Nudge distance (arrow keys) | `drawingSettings.nudgeDistance` | Weg, um den die Pfeiltasten die Auswahl bewegen, in Zeichnungseinheiten. `Ctrl` verdoppelt ihn. Gehört zur Zeichnung.   |
 | Mit Pfeiltasten verschieben     | Nudge with arrow keys       | `shortcuts.nudge`               | Auswahl mit den Pfeiltasten um den Verschiebeschritt bewegen.                                                           |
@@ -56,12 +61,13 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 
 ## Bemaßung
 
-| Deutsch           | Englisch         | Schlüssel                | Bedeutung                                                                                                             |
-| ----------------- | ---------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Maß               | Dimension        | `help.context.dimension` | Ein gezeichnetes Maß in der Zeichnung (Linien, Endmarken, Zahl).                                                      |
-| Geführte Bemaßung | Guided Dimension | `tools.dimensionAuto`    | Objekt anklicken und aus einem Menü wählen, was gemessen wird. Taste `D` wechselt zu den anderen Bemaßungswerkzeugen. |
-| assoziativ        | associative      | `hud.associative`        | Ein Maß hängt an Punkten von Objekten und passt sich an, wenn diese sich ändern.                                      |
-| Anker             | —                | —                        | Der Punkt eines Objekts, an dem ein Maß hängt (zum Beispiel Ecke 2 eines Rechtecks).                                  |
+| Deutsch            | Englisch         | Schlüssel                | Bedeutung                                                                                                             |
+| ------------------ | ---------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| Maß                | Dimension        | `help.context.dimension` | Ein gezeichnetes Maß in der Zeichnung (Linien, Endmarken, Zahl).                                                      |
+| Geführte Bemaßung  | Guided Dimension | `tools.dimensionAuto`    | Objekt anklicken und aus einem Menü wählen, was gemessen wird. Taste `D` wechselt zu den anderen Bemaßungswerkzeugen. |
+| Bemaßungswerkzeuge | Dimension tools  | `toolGroups.dimensions`  | Werkzeuggruppe für die Bemaßungswerkzeuge.                                                                            |
+| assoziativ         | associative      | `hud.associative`        | Ein Maß hängt an Punkten von Objekten und passt sich an, wenn diese sich ändern.                                      |
+| Anker              | —                | —                        | Der Punkt eines Objekts, an dem ein Maß hängt (zum Beispiel Ecke 2 eines Rechtecks).                                  |
 
 ## Layer und Darstellung
 

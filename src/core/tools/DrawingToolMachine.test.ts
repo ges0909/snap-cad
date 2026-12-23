@@ -265,3 +265,142 @@ describe('DrawingToolMachine', () => {
     expect(negative.startAngle - negative.endAngle).toBeLessThan(2 * Math.PI);
   });
 });
+
+describe('Graphite arc modes', () => {
+  it('builds a 3-point arc through the second point in either direction', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('arc');
+    machine.setArcMode('threePoint');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'arc-1');
+    machine.click({ x: 0, y: 10 }, 'layer-0', 'arc-1');
+    expect(machine.click({ x: -10, y: 0 }, 'layer-0', 'arc-1')).toMatchObject({
+      type: 'arc',
+      center: { x: 0, y: 0 },
+      radius: 10,
+      startAngle: 0,
+      endAngle: Math.PI,
+      counterClockwise: true,
+    });
+
+    machine.setArcMode('threePoint');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'arc-2');
+    machine.click({ x: 0, y: -10 }, 'layer-0', 'arc-2');
+    expect(machine.click({ x: -10, y: 0 }, 'layer-0', 'arc-2')).toMatchObject({
+      type: 'arc',
+      center: { x: 0, y: 0 },
+      radius: 10,
+      startAngle: 0,
+      endAngle: Math.PI,
+      counterClockwise: false,
+    });
+
+    machine.setArcMode('threePoint');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'arc-3');
+    machine.click({ x: 0, y: 10 }, 'layer-0', 'arc-3');
+    expect(machine.click({ x: 0, y: -10 }, 'layer-0', 'arc-3')).toMatchObject({
+      type: 'arc',
+      startAngle: 0,
+      endAngle: -Math.PI / 2,
+      counterClockwise: true,
+    });
+  });
+
+  it('rejects collinear and repeated-endpoint 3-point arcs', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('arc');
+    machine.setArcMode('threePoint');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-1');
+    machine.click({ x: 1, y: 1 }, 'layer-0', 'arc-1');
+    expect(machine.click({ x: 2, y: 2 }, 'layer-0', 'arc-1')).toBeNull();
+    expect(machine.pointCount).toBe(2);
+    expect(machine.click({ x: 2, y: 0 }, 'layer-0', 'arc-1')).toMatchObject({
+      type: 'arc',
+    });
+
+    machine.setArcMode('threePoint');
+    machine.click({ x: 1, y: 0 }, 'layer-0', 'arc-2');
+    machine.click({ x: 0, y: 1 }, 'layer-0', 'arc-2');
+    expect(machine.click({ x: 1, y: 0 }, 'layer-0', 'arc-2')).toBeNull();
+    expect(machine.pointCount).toBe(2);
+  });
+
+  it('builds tangent arcs with the requested tangent direction', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('arc');
+    machine.setArcMode('tangent');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-1');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'arc-1');
+    expect(machine.click({ x: 0, y: 10 }, 'layer-0', 'arc-1')).toMatchObject({
+      type: 'arc',
+      center: { x: 0, y: 5 },
+      radius: 5,
+      startAngle: -Math.PI / 2,
+      endAngle: Math.PI / 2,
+      counterClockwise: true,
+    });
+
+    machine.setArcMode('tangent');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-2');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'arc-2');
+    expect(machine.click({ x: -10, y: 10 }, 'layer-0', 'arc-2')).toMatchObject({
+      type: 'arc',
+      center: { x: 0, y: 10 },
+      radius: 10,
+      startAngle: -Math.PI / 2,
+      endAngle: Math.PI,
+      counterClockwise: true,
+    });
+
+    machine.setArcMode('tangent');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-3');
+    machine.click({ x: -10, y: 0 }, 'layer-0', 'arc-3');
+    expect(machine.click({ x: 0, y: 10 }, 'layer-0', 'arc-3')).toMatchObject({
+      type: 'arc',
+      center: { x: 0, y: 5 },
+      radius: 5,
+      counterClockwise: false,
+    });
+  });
+
+  it('rejects degenerate tangent arcs', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('arc');
+    machine.setArcMode('tangent');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-1');
+    expect(machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-1')).toBeNull();
+
+    machine.setArcMode('tangent');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-2');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'arc-2');
+    expect(machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-2')).toBeNull();
+    expect(machine.pointCount).toBe(2);
+    expect(machine.click({ x: 0, y: 10 }, 'layer-0', 'arc-2')).toMatchObject({
+      type: 'arc',
+    });
+
+    machine.setArcMode('tangent');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-3');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'arc-3');
+    expect(machine.click({ x: 20, y: 0 }, 'layer-0', 'arc-3')).toBeNull();
+  });
+
+  it('cancels on mode changes and follows center-arc drag direction', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('arc');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-1');
+    machine.setArcMode('threePoint');
+    expect(machine.pointCount).toBe(0);
+    expect(machine.arcMode).toBe('threePoint');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-2');
+    expect(machine.inputFields).toEqual([]);
+
+    machine.setArcMode('center');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'arc-3');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'arc-3');
+    machine.updateCursor({ x: 0, y: -10 });
+    expect(machine.preview('layer-0')).toMatchObject({
+      type: 'arc',
+      counterClockwise: false,
+    });
+  });
+});
