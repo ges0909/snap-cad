@@ -22,7 +22,7 @@ export type DrawingTool =
   | 'constructionLine'
   | 'smartWall';
 export type ArcMode = 'center' | 'threePoint' | 'tangent';
-export type CircleMode = 'center' | 'opposite' | 'threePoint';
+export type CircleMode = 'center' | 'opposite' | 'threePoint' | 'tangent';
 export interface ExactInput {
   length?: number;
   distance?: number;
@@ -85,6 +85,7 @@ export class DrawingToolMachine {
     if (this.activeTool === 'circle') {
       if (this.circleModeValue === 'center') return ['radius', 'diameter'];
       if (this.circleModeValue === 'opposite') return ['diameter'];
+      if (this.circleModeValue === 'tangent') return ['diameter'];
       return []; // threePoint: no exact input
     }
     if (this.activeTool === 'arc')

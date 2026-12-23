@@ -51,6 +51,8 @@ export type HelpStep =
   | 'circleThreeFirst'
   | 'circleThreeSecond'
   | 'circleThreeThird'
+  | 'circleTangentFirst'
+  | 'circleTangentSecond'
   | 'arcCenter'
   | 'arcStart'
   | 'arcEnd'
@@ -212,6 +214,11 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   ],
   circleThreeSecond: [click('help.action.secondPoint')],
   circleThreeThird: [click('help.action.endPoint')],
+  circleTangentFirst: [
+    type('help.action.enterDiameter'),
+    click('help.action.pickTangentObject'),
+  ],
+  circleTangentSecond: [click('help.action.pickTangentObject')],
   arcCenter: [
     click('help.action.centerPoint'),
     type('help.action.enterXY'),
@@ -324,6 +331,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   circleThreeFirst: 'tools.circle3Point',
   circleThreeSecond: 'tools.circle3Point',
   circleThreeThird: 'tools.circle3Point',
+  circleTangentFirst: 'tools.circleTangent',
+  circleTangentSecond: 'tools.circleTangent',
   arcCenter: 'tools.arc',
   arcStart: 'tools.arc',
   arcEnd: 'tools.arc',

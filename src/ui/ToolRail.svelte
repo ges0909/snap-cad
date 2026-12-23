@@ -19,6 +19,7 @@
     | 'circle'
     | 'circleOpposite'
     | 'circle3Point'
+    | 'circleTangent'
     | 'arc'
     | 'arc3Point'
     | 'arcTangent'
@@ -120,6 +121,7 @@
         circleModeEntry('center', 'circle', 'tools.circleCenter'),
         circleModeEntry('opposite', 'circleOpposite', 'tools.circleOpposite'),
         circleModeEntry('threePoint', 'circle3Point', 'tools.circle3Point'),
+        circleModeEntry('tangent', 'circleTangent', 'tools.circleTangent'),
       ],
     },
     {

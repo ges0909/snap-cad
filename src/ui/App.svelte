@@ -58,6 +58,7 @@
     polarDuplicateEntities,
   } from '../core/entities/duplicate';
   import { createParallelLine } from '../core/entities/parallelLine';
+  import { findTangentCircle } from '../core/entities/tangentCircle';
   import {
     alignedOffsetDistance,
     dimensionHitAt,
@@ -450,6 +451,9 @@
     start: { x: number; y: number };
     end: { x: number; y: number };
   } | null>(null);
+  let tangentSourceA = $state<GeometryEntityData | null>(null);
+  let tangentSourceB = $state<GeometryEntityData | null>(null);
+  let tangentDiameter = $state<number>(10);
   let wakeTimer: ReturnType<typeof setTimeout> | undefined;
   let constructionGuidesSuppressed = false;
   let guideSuppressionPosition: { x: number; y: number } | null = null;
@@ -1022,6 +1026,8 @@
     if (isLocked(agentSession) && tool !== 'select') return;
     if (isTransformTool(tool) && !canTransformSelection()) return;
     activeTool = tool;
+    tangentSourceA = null;
+    tangentSourceB = null;
     gripDrag = null;
     pointsDrag = null;
     selectedPoints = [];
@@ -1451,6 +1457,8 @@
       return transformBasePoint ? ['x', 'y'] : [];
     if (activeTool === 'rotate') return transformBasePoint ? ['angle'] : [];
     if (activeTool === 'scale') return transformBasePoint ? ['factor'] : [];
+    if (activeTool === 'circle' && circleMode === 'tangent' && !tangentSourceA)
+      return ['diameter'];
     if (isDrawingTool(activeTool) && !toolMachine.isActive) return ['x', 'y'];
     return toolMachine.inputFields;
   }
@@ -1518,6 +1526,8 @@
         if (field === 'diameter') return length * 2;
       } else if (circleMode === 'opposite') {
         if (field === 'diameter') return length;
+      } else if (circleMode === 'tangent') {
+        if (field === 'diameter') return tangentDiameter;
       }
       // threePoint: no exact input fields
     }
@@ -1719,6 +1729,8 @@
         return first ? 'circleCenter' : 'circleRadius';
       if (circleMode === 'opposite')
         return first ? 'circleOppositeFirst' : 'circleOppositeSecond';
+      if (circleMode === 'tangent')
+        return tangentSourceA ? 'circleTangentSecond' : 'circleTangentFirst';
       // threePoint
       return first
         ? 'circleThreeFirst'
@@ -1753,6 +1765,8 @@
   function setCircleMode(mode: CircleMode) {
     circleMode = mode;
     toolMachine.setCircleMode(mode);
+    tangentSourceA = null;
+    tangentSourceB = null;
     syncToolPointCount();
     operationActive = toolMachine.isActive;
     hudValues = {};
@@ -2399,6 +2413,21 @@
     // parallelLine is handled in placeDrawingPoint, not by toolMachine.
     // Skip commitExact to avoid activating the toolMachine.
     if (activeTool === 'parallelLine') {
+      hudValues = {};
+      return;
+    }
+    // Tangent circle: diameter is stored in component state, entities are
+    // picked via hit-testing in placeDrawingPoint.
+    if (activeTool === 'circle' && circleMode === 'tangent') {
+      const draft = hudValues.diameter;
+      if (draft !== undefined && draft.trim() !== '') {
+        const value = evaluateExpression(draft, drawing.units);
+        if (value === null || !Number.isFinite(value) || value <= 0) {
+          rejectHudField('diameter');
+          return;
+        }
+        tangentDiameter = value;
+      }
       hudValues = {};
       return;
     }
@@ -3136,6 +3165,45 @@
     };
 
     const placeDrawingPoint = (world: Vector2) => {
+      if (activeTool === 'circle' && circleMode === 'tangent') {
+        const screen = scene.camera.worldToScreen(world);
+        const hit = scene.hitAt(screen);
+        if (
+          !hit ||
+          (hit.type !== 'line' && hit.type !== 'circle' && hit.type !== 'arc')
+        ) {
+          setStatusMessage(tr('statusMessage.pickTangentObject'));
+          return;
+        }
+        if (!tangentSourceA) {
+          tangentSourceA = hit;
+          return;
+        }
+        if (!tangentSourceB) {
+          tangentSourceB = hit;
+          const result = findTangentCircle(
+            tangentSourceA,
+            tangentSourceB,
+            tangentDiameter / 2,
+            world,
+          );
+          tangentSourceA = null;
+          tangentSourceB = null;
+          if (result) {
+            finishEntity({
+              id: createId(),
+              layerId: drawing.activeLayerId,
+              type: 'circle',
+              center: result.center,
+              radius: result.radius,
+            });
+          } else {
+            setStatusMessage(tr('statusMessage.noTangentCircle'));
+          }
+          return;
+        }
+        return;
+      }
       if (activeTool === 'parallelLine') {
         if (!parallelSourceLine) {
           // First click: hit-test for a line entity to duplicate.

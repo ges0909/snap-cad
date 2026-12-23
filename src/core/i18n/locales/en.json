@@ -32,7 +32,9 @@
     "linesCross": "Lines cross — choose angle to line instead.",
     "selectClosedBoundaries": "Select closed boundary entities first.",
     "dxfExportIncomplete": "DXF export: some elements were skipped (not supported by DXF).",
-    "dxfImportIncomplete": "DXF import: some elements were skipped or could not be read."
+    "dxfImportIncomplete": "DXF import: some elements were skipped or could not be read.",
+    "pickTangentObject": "Pick an object to be tangent to the circle",
+    "noTangentCircle": "No tangent circle possible for these objects and diameter"
   },
   "dimensionMenu": {
     "radius": "Dimension radius",
@@ -92,7 +94,8 @@
     "scale": "Scale",
     "duplicateLinear": "Linear Duplicate",
     "duplicatePolar": "Polar Duplicate",
-    "copyPath": "Copy by Path"
+    "copyPath": "Copy by Path",
+    "circleTangent": "Tangent Circle"
   },
   "toolGroups": {
     "polygon": "Polygon tools",
@@ -314,7 +317,9 @@
       "placeDimension": "place dimension",
       "placeLeader": "place leader",
       "placeArc": "place angle arc",
-      "duplicateLast": "duplicate last object"
+      "duplicateLast": "duplicate last object",
+      "enterDiameter": "enter diameter",
+      "pickTangentObject": "pick tangent object"
     },
     "context": {
       "empty": "Empty area",

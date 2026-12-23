@@ -32,7 +32,9 @@
     "linesCross": "Linien kreuzen sich — stattdessen Winkel zu Linie wählen.",
     "selectClosedBoundaries": "Zuerst geschlossene Begrenzungs-Entities auswählen.",
     "dxfExportIncomplete": "DXF-Export: einige Elemente wurden übersprungen (von DXF nicht unterstützt).",
-    "dxfImportIncomplete": "DXF-Import: einige Elemente wurden übersprungen oder konnten nicht gelesen werden."
+    "dxfImportIncomplete": "DXF-Import: einige Elemente wurden übersprungen oder konnten nicht gelesen werden.",
+    "pickTangentObject": "Objekt wählen, das den Kreis tangieren soll",
+    "noTangentCircle": "Kein Tangentialkreis mit diesen Objekten und Durchmesser möglich"
   },
   "dimensionMenu": {
     "radius": "Radius bemaßen",
@@ -92,7 +94,8 @@
     "duplicateLinear": "Lineares Mehrfachkopieren",
     "duplicatePolar": "Polares Mehrfachkopieren",
     "offset": "Parallele",
-    "copyPath": "Entlang Pfad kopieren"
+    "copyPath": "Entlang Pfad kopieren",
+    "circleTangent": "Tangentialkreis"
   },
   "toolGroups": {
     "polygon": "Polygon-Werkzeuge",
@@ -314,7 +317,9 @@
       "placeDimension": "Maß platzieren",
       "placeLeader": "Führungslinie platzieren",
       "placeArc": "Winkelbogen platzieren",
-      "duplicateLast": "duplizieren"
+      "duplicateLast": "duplizieren",
+      "enterDiameter": "Durchmesser eingeben",
+      "pickTangentObject": "Tangentialobjekt wählen"
     },
     "context": {
       "empty": "Leere Fläche",

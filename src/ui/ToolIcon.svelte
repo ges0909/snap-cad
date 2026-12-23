@@ -11,6 +11,7 @@
     | 'circle'
     | 'circleOpposite'
     | 'circle3Point'
+    | 'circleTangent'
     | 'arc'
     | 'arc3Point'
     | 'arcTangent'
@@ -130,6 +131,14 @@
       fill="currentColor"
       stroke="none"
     />
+  {:else if name === 'circleTangent'}
+    <circle cx="12" cy="12" r="5" /><path d="M3 12h4M17 12h4" /><circle
+      cx="3"
+      cy="12"
+      r="1.5"
+      fill="currentColor"
+      stroke="none"
+    /><circle cx="21" cy="12" r="1.5" fill="currentColor" stroke="none" />
   {:else if name === 'arc'}
     <path d="M5 18a9 9 0 0 1 13-13" /><path d="M5 15v3h3" />
   {:else if name === 'arc3Point'}
