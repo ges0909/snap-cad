@@ -99,7 +99,11 @@ describe('proposal commands', () => {
     doc = lineResult.document;
     const line = doc.entities[0]!;
 
-    const tagged = { ...line, provenance: 'agent' as const, batchId: 'batch-1' };
+    const tagged = {
+      ...line,
+      provenance: 'agent' as const,
+      batchId: 'batch-1',
+    };
     doc.entities = [tagged];
 
     const found = findByBatchId(doc, 'batch-1');

@@ -138,7 +138,9 @@ function sendToPwa(
 ): Promise<unknown> {
   return new Promise((resolve, reject) => {
     if (!pwaSocket || pwaSocket.readyState !== WebSocket.OPEN) {
-      reject(new Error('PWA not connected. Open the pairing URL in your browser.'));
+      reject(
+        new Error('PWA not connected. Open the pairing URL in your browser.'),
+      );
       return;
     }
     const id = `req-${++requestId}`;
@@ -194,7 +196,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
   }
 
   try {
-    const result = await sendToPwa(tool.method, args ?? {}) as {
+    const result = (await sendToPwa(tool.method, args ?? {})) as {
       ok?: boolean;
       imageData?: string;
       [key: string]: unknown;

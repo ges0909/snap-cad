@@ -47,7 +47,12 @@ function resolveLayerId(
   if (layer.locked) {
     return {
       ok: false,
-      error: fail(document, 'LAYER_LOCKED', `Layer is locked: ${target}`, target),
+      error: fail(
+        document,
+        'LAYER_LOCKED',
+        `Layer is locked: ${target}`,
+        target,
+      ),
     };
   }
   if (!layer.visible) {
@@ -73,8 +78,14 @@ export function addLine(
   params: AddLineParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
-  if (!checkFinite(params.start.x, params.start.y, params.end.x, params.end.y)) {
-    return fail(document, 'NON_FINITE_NUMBER', 'Line coordinates must be finite');
+  if (
+    !checkFinite(params.start.x, params.start.y, params.end.x, params.end.y)
+  ) {
+    return fail(
+      document,
+      'NON_FINITE_NUMBER',
+      'Line coordinates must be finite',
+    );
   }
   const layerResult = resolveLayerId(document, params.layerId);
   if (!layerResult.ok) return layerResult.error;
@@ -108,7 +119,11 @@ export function addPolyline(
   }
   for (const v of params.vertices) {
     if (!checkFinite(v.x, v.y)) {
-      return fail(document, 'NON_FINITE_NUMBER', 'Vertex coordinates must be finite');
+      return fail(
+        document,
+        'NON_FINITE_NUMBER',
+        'Vertex coordinates must be finite',
+      );
     }
   }
   const layerResult = resolveLayerId(document, params.layerId);
@@ -134,8 +149,14 @@ export function addRectangle(
   params: AddRectangleParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
-  if (!checkFinite(params.origin.x, params.origin.y, params.width, params.height)) {
-    return fail(document, 'NON_FINITE_NUMBER', 'Rectangle values must be finite');
+  if (
+    !checkFinite(params.origin.x, params.origin.y, params.width, params.height)
+  ) {
+    return fail(
+      document,
+      'NON_FINITE_NUMBER',
+      'Rectangle values must be finite',
+    );
   }
   if (params.width <= 0 || params.height <= 0) {
     return fail(

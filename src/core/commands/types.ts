@@ -41,9 +41,7 @@ export interface CommandFailure {
   document: SnapCadDocument;
 }
 
-export type CommandOutcome<T = undefined> =
-  | CommandResult<T>
-  | CommandFailure;
+export type CommandOutcome<T = undefined> = CommandResult<T> | CommandFailure;
 
 /** Generates a unique ID for a new entity, dimension, or layer. */
 export type IdGenerator = () => string;

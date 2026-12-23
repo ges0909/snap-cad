@@ -41,9 +41,15 @@ const anchorSchema = {
       ],
       description: 'Anchor type on the entity',
     },
-    cornerIndex: { type: 'integer', description: 'Corner index (0-3) for rectangles' },
+    cornerIndex: {
+      type: 'integer',
+      description: 'Corner index (0-3) for rectangles',
+    },
     vertexIndex: { type: 'integer', description: 'Vertex index for polylines' },
-    segmentIndex: { type: 'integer', description: 'Segment index for midpoints' },
+    segmentIndex: {
+      type: 'integer',
+      description: 'Segment index for midpoints',
+    },
     quadrantIndex: { type: 'integer', description: 'Quadrant index (0-3)' },
     fallbackPoint: pointSchema,
   },
@@ -56,19 +62,22 @@ export const TOOLS: ToolDefinition[] = [
   // -------------------------------------------------------------------------
   {
     name: 'agent_begin_session',
-    description: 'Begin an agent drawing session. Locks the document against user edits.',
+    description:
+      'Begin an agent drawing session. Locks the document against user edits.',
     inputSchema: { type: 'object', properties: {} },
     method: 'agent.beginSession',
   },
   {
     name: 'agent_end_session',
-    description: 'End the agent session. If a proposal exists, the lock stays until accepted or rejected.',
+    description:
+      'End the agent session. If a proposal exists, the lock stays until accepted or rejected.',
     inputSchema: { type: 'object', properties: {} },
     method: 'agent.endSession',
   },
   {
     name: 'agent_stop_session',
-    description: 'Stop the agent session immediately. Proposal remains for review.',
+    description:
+      'Stop the agent session immediately. Proposal remains for review.',
     inputSchema: { type: 'object', properties: {} },
     method: 'agent.stopSession',
   },
@@ -78,19 +87,22 @@ export const TOOLS: ToolDefinition[] = [
   // -------------------------------------------------------------------------
   {
     name: 'agent_accept_proposal',
-    description: 'Accept the current proposal, merging it into the document as one undo step.',
+    description:
+      'Accept the current proposal, merging it into the document as one undo step.',
     inputSchema: { type: 'object', properties: {} },
     method: 'agent.acceptProposal',
   },
   {
     name: 'agent_reject_proposal',
-    description: 'Reject the current proposal, discarding it without an undo step.',
+    description:
+      'Reject the current proposal, discarding it without an undo step.',
     inputSchema: { type: 'object', properties: {} },
     method: 'agent.rejectProposal',
   },
   {
     name: 'agent_get_proposal',
-    description: 'Get the current proposal (entities and dimensions pending review).',
+    description:
+      'Get the current proposal (entities and dimensions pending review).',
     inputSchema: { type: 'object', properties: {} },
     method: 'agent.getProposal',
   },
@@ -106,7 +118,10 @@ export const TOOLS: ToolDefinition[] = [
       properties: {
         start: pointSchema,
         end: pointSchema,
-        layerId: { type: 'string', description: 'Target layer ID (optional, defaults to active layer)' },
+        layerId: {
+          type: 'string',
+          description: 'Target layer ID (optional, defaults to active layer)',
+        },
       },
       required: ['start', 'end'],
     },
@@ -124,7 +139,10 @@ export const TOOLS: ToolDefinition[] = [
           minItems: 2,
           description: 'Polyline vertices',
         },
-        closed: { type: 'boolean', description: 'Whether the polyline is closed' },
+        closed: {
+          type: 'boolean',
+          description: 'Whether the polyline is closed',
+        },
         layerId: { type: 'string', description: 'Target layer ID' },
       },
       required: ['vertices', 'closed'],
@@ -138,9 +156,18 @@ export const TOOLS: ToolDefinition[] = [
       type: 'object',
       properties: {
         origin: pointSchema,
-        width: { type: 'number', description: 'Rectangle width (must be positive)' },
-        height: { type: 'number', description: 'Rectangle height (must be positive)' },
-        rotation: { type: 'number', description: 'Rotation in radians (optional)' },
+        width: {
+          type: 'number',
+          description: 'Rectangle width (must be positive)',
+        },
+        height: {
+          type: 'number',
+          description: 'Rectangle height (must be positive)',
+        },
+        rotation: {
+          type: 'number',
+          description: 'Rotation in radians (optional)',
+        },
         layerId: { type: 'string', description: 'Target layer ID' },
       },
       required: ['origin', 'width', 'height'],
@@ -154,7 +181,10 @@ export const TOOLS: ToolDefinition[] = [
       type: 'object',
       properties: {
         center: pointSchema,
-        radius: { type: 'number', description: 'Circle radius (must be positive)' },
+        radius: {
+          type: 'number',
+          description: 'Circle radius (must be positive)',
+        },
         layerId: { type: 'string', description: 'Target layer ID' },
       },
       required: ['center', 'radius'],
@@ -168,10 +198,16 @@ export const TOOLS: ToolDefinition[] = [
       type: 'object',
       properties: {
         center: pointSchema,
-        radius: { type: 'number', description: 'Arc radius (must be positive)' },
+        radius: {
+          type: 'number',
+          description: 'Arc radius (must be positive)',
+        },
         startAngle: { type: 'number', description: 'Start angle in radians' },
         endAngle: { type: 'number', description: 'End angle in radians' },
-        counterClockwise: { type: 'boolean', description: 'Draw counterclockwise (optional)' },
+        counterClockwise: {
+          type: 'boolean',
+          description: 'Draw counterclockwise (optional)',
+        },
         layerId: { type: 'string', description: 'Target layer ID' },
       },
       required: ['center', 'radius', 'startAngle', 'endAngle'],
@@ -207,7 +243,11 @@ export const TOOLS: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        entityIds: { type: 'array', items: { type: 'string' }, description: 'Entity IDs to move' },
+        entityIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Entity IDs to move',
+        },
         delta: pointSchema,
       },
       required: ['entityIds', 'delta'],
@@ -220,7 +260,11 @@ export const TOOLS: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        entityIds: { type: 'array', items: { type: 'string' }, description: 'Entity IDs to copy' },
+        entityIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Entity IDs to copy',
+        },
         delta: pointSchema,
       },
       required: ['entityIds', 'delta'],
@@ -235,7 +279,10 @@ export const TOOLS: ToolDefinition[] = [
       properties: {
         entityIds: { type: 'array', items: { type: 'string' } },
         basePoint: pointSchema,
-        angleRadians: { type: 'number', description: 'Rotation angle in radians' },
+        angleRadians: {
+          type: 'number',
+          description: 'Rotation angle in radians',
+        },
       },
       required: ['entityIds', 'basePoint', 'angleRadians'],
     },
@@ -263,7 +310,10 @@ export const TOOLS: ToolDefinition[] = [
       properties: {
         entityIds: { type: 'array', items: { type: 'string' } },
         anchorPoint: pointSchema,
-        factor: { type: 'number', description: 'Scale factor (must be positive)' },
+        factor: {
+          type: 'number',
+          description: 'Scale factor (must be positive)',
+        },
       },
       required: ['entityIds', 'anchorPoint', 'factor'],
     },
@@ -288,8 +338,16 @@ export const TOOLS: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        entityIds: { type: 'array', items: { type: 'string' }, description: 'Entity IDs to delete' },
-        dimensionIds: { type: 'array', items: { type: 'string' }, description: 'Dimension IDs to delete' },
+        entityIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Entity IDs to delete',
+        },
+        dimensionIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Dimension IDs to delete',
+        },
       },
     },
     method: 'entity.delete',
@@ -315,8 +373,14 @@ export const TOOLS: ToolDefinition[] = [
       type: 'object',
       properties: {
         entityIds: { type: 'array', items: { type: 'string' } },
-        countX: { type: 'integer', description: 'Number of copies in X direction' },
-        countY: { type: 'integer', description: 'Number of copies in Y direction' },
+        countX: {
+          type: 'integer',
+          description: 'Number of copies in X direction',
+        },
+        countY: {
+          type: 'integer',
+          description: 'Number of copies in Y direction',
+        },
         stepX: { type: 'number', description: 'Step in X direction' },
         stepY: { type: 'number', description: 'Step in Y direction' },
       },
@@ -332,11 +396,23 @@ export const TOOLS: ToolDefinition[] = [
       properties: {
         entityIds: { type: 'array', items: { type: 'string' } },
         center: pointSchema,
-        count: { type: 'integer', description: 'Total count including original (minimum 2)' },
-        totalAngleRadians: { type: 'number', description: 'Total angle in radians' },
+        count: {
+          type: 'integer',
+          description: 'Total count including original (minimum 2)',
+        },
+        totalAngleRadians: {
+          type: 'number',
+          description: 'Total angle in radians',
+        },
         rotateObjects: { type: 'boolean', description: 'Rotate each copy' },
       },
-      required: ['entityIds', 'center', 'count', 'totalAngleRadians', 'rotateObjects'],
+      required: [
+        'entityIds',
+        'center',
+        'count',
+        'totalAngleRadians',
+        'rotateObjects',
+      ],
     },
     method: 'entity.polarDuplicate',
   },
@@ -353,7 +429,10 @@ export const TOOLS: ToolDefinition[] = [
         anchor1: anchorSchema,
         anchor2: anchorSchema,
         orientation: { type: 'string', enum: ['horizontal', 'vertical'] },
-        offsetDistance: { type: 'number', description: 'Offset distance from measured geometry' },
+        offsetDistance: {
+          type: 'number',
+          description: 'Offset distance from measured geometry',
+        },
         layerId: { type: 'string', description: 'Target layer ID' },
       },
       required: ['anchor1', 'anchor2', 'orientation', 'offsetDistance'],
@@ -377,11 +456,15 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     name: 'add_dimension_radial',
-    description: 'Add a radial dimension (radius or diameter) to a circle or arc.',
+    description:
+      'Add a radial dimension (radius or diameter) to a circle or arc.',
     inputSchema: {
       type: 'object',
       properties: {
-        targetEntityId: { type: 'string', description: 'Circle or arc entity ID' },
+        targetEntityId: {
+          type: 'string',
+          description: 'Circle or arc entity ID',
+        },
         mode: { type: 'string', enum: ['radius', 'diameter'] },
         leaderAngle: { type: 'number', description: 'Leader angle in radians' },
         leaderLength: { type: 'number', description: 'Leader length' },
@@ -399,7 +482,10 @@ export const TOOLS: ToolDefinition[] = [
       properties: {
         line1EntityId: { type: 'string', description: 'First line entity ID' },
         line2EntityId: { type: 'string', description: 'Second line entity ID' },
-        arcRadius: { type: 'number', description: 'Arc radius for the dimension' },
+        arcRadius: {
+          type: 'number',
+          description: 'Arc radius for the dimension',
+        },
         layerId: { type: 'string' },
       },
       required: ['line1EntityId', 'line2EntityId', 'arcRadius'],
@@ -408,17 +494,37 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     name: 'add_dimension_auto',
-    description: 'Add a dimension chosen automatically from the entity type: line -> aligned length, circle/arc -> radial, two lines (with secondEntityId) -> angular. Rectangle/polyline are rejected as ambiguous.',
+    description:
+      'Add a dimension chosen automatically from the entity type: line -> aligned length, circle/arc -> radial, two lines (with secondEntityId) -> angular. Rectangle/polyline are rejected as ambiguous.',
     inputSchema: {
       type: 'object',
       properties: {
         entityId: { type: 'string', description: 'Entity to dimension' },
-        secondEntityId: { type: 'string', description: 'Second line entity for angular dimension' },
-        offsetDistance: { type: 'number', description: 'Offset for aligned line dimension (default 10)' },
-        mode: { type: 'string', enum: ['radius', 'diameter'], description: 'Radial mode (default radius)' },
-        leaderAngle: { type: 'number', description: 'Leader angle in radians (default 0)' },
-        leaderLength: { type: 'number', description: 'Leader length (default 2x radius)' },
-        arcRadius: { type: 'number', description: 'Arc radius for angular dimension (default 10)' },
+        secondEntityId: {
+          type: 'string',
+          description: 'Second line entity for angular dimension',
+        },
+        offsetDistance: {
+          type: 'number',
+          description: 'Offset for aligned line dimension (default 10)',
+        },
+        mode: {
+          type: 'string',
+          enum: ['radius', 'diameter'],
+          description: 'Radial mode (default radius)',
+        },
+        leaderAngle: {
+          type: 'number',
+          description: 'Leader angle in radians (default 0)',
+        },
+        leaderLength: {
+          type: 'number',
+          description: 'Leader length (default 2x radius)',
+        },
+        arcRadius: {
+          type: 'number',
+          description: 'Arc radius for angular dimension (default 10)',
+        },
         layerId: { type: 'string' },
       },
       required: ['entityId'],
@@ -432,7 +538,10 @@ export const TOOLS: ToolDefinition[] = [
       type: 'object',
       properties: {
         dimensionId: { type: 'string' },
-        textOverride: { type: 'string', description: 'Custom text (omit to clear)' },
+        textOverride: {
+          type: 'string',
+          description: 'Custom text (omit to clear)',
+        },
       },
       required: ['dimensionId'],
     },
@@ -490,7 +599,11 @@ export const TOOLS: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        entityIds: { type: 'array', items: { type: 'string' }, description: 'Entity IDs (optional)' },
+        entityIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Entity IDs (optional)',
+        },
       },
     },
     method: 'query.getBounds',
@@ -526,7 +639,11 @@ export const TOOLS: ToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        entityIds: { type: 'array', items: { type: 'string' }, description: 'Entity IDs to check (optional)' },
+        entityIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Entity IDs to check (optional)',
+        },
       },
     },
     method: 'query.intersections',
@@ -538,7 +655,10 @@ export const TOOLS: ToolDefinition[] = [
       type: 'object',
       properties: {
         near: pointSchema,
-        radius: { type: 'number', description: 'Search radius in document units' },
+        radius: {
+          type: 'number',
+          description: 'Search radius in document units',
+        },
       },
       required: ['near', 'radius'],
     },
@@ -546,7 +666,8 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     name: 'get_document_info',
-    description: 'Get document summary: units, precision, entity counts, layers, bounds.',
+    description:
+      'Get document summary: units, precision, entity counts, layers, bounds.',
     inputSchema: { type: 'object', properties: {} },
     method: 'query.getDocumentInfo',
   },
@@ -556,7 +677,8 @@ export const TOOLS: ToolDefinition[] = [
   // -------------------------------------------------------------------------
   {
     name: 'validate_document',
-    description: 'Validate the document: open contours, duplicates, dangling references, etc.',
+    description:
+      'Validate the document: open contours, duplicates, dangling references, etc.',
     inputSchema: { type: 'object', properties: {} },
     method: 'query.validate',
   },
@@ -566,13 +688,15 @@ export const TOOLS: ToolDefinition[] = [
   // -------------------------------------------------------------------------
   {
     name: 'export_svg',
-    description: 'Export the drawing (or pending proposal) as an SVG string. Returns SVG markup as text.',
+    description:
+      'Export the drawing (or pending proposal) as an SVG string. Returns SVG markup as text.',
     inputSchema: {
       type: 'object',
       properties: {
         includeProposal: {
           type: 'boolean',
-          description: 'If true and a proposal is pending, export the working document including proposal objects',
+          description:
+            'If true and a proposal is pending, export the working document including proposal objects',
         },
       },
     },
@@ -580,7 +704,8 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     name: 'render_png',
-    description: 'Render the current canvas view as a PNG image (returned as MCP image content). Requires the running PWA.',
+    description:
+      'Render the current canvas view as a PNG image (returned as MCP image content). Requires the running PWA.',
     inputSchema: { type: 'object', properties: {} },
     method: 'render.png',
   },

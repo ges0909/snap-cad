@@ -44,19 +44,45 @@ function fail(
 function getEntities(
   document: SnapCadDocument,
   entityIds: string[],
-): { ok: true; entities: GeometryEntityData[] } | { ok: false; error: CommandFailure } {
+):
+  | { ok: true; entities: GeometryEntityData[] }
+  | { ok: false; error: CommandFailure } {
   const entities: GeometryEntityData[] = [];
   for (const id of entityIds) {
     const entity = document.entities.find((e) => e.id === id);
     if (!entity) {
-      return { ok: false, error: fail(document, 'ENTITY_NOT_FOUND', `Entity not found: ${id}`, id) };
+      return {
+        ok: false,
+        error: fail(
+          document,
+          'ENTITY_NOT_FOUND',
+          `Entity not found: ${id}`,
+          id,
+        ),
+      };
     }
     const layer = document.layers.find((l) => l.id === entity.layerId);
     if (layer?.locked) {
-      return { ok: false, error: fail(document, 'LAYER_LOCKED', `Layer is locked: ${entity.layerId}`, id) };
+      return {
+        ok: false,
+        error: fail(
+          document,
+          'LAYER_LOCKED',
+          `Layer is locked: ${entity.layerId}`,
+          id,
+        ),
+      };
     }
     if (layer && !layer.visible) {
-      return { ok: false, error: fail(document, 'LAYER_HIDDEN', `Layer is hidden: ${entity.layerId}`, id) };
+      return {
+        ok: false,
+        error: fail(
+          document,
+          'LAYER_HIDDEN',
+          `Layer is hidden: ${entity.layerId}`,
+          id,
+        ),
+      };
     }
     entities.push(entity);
   }
@@ -112,8 +138,15 @@ export function rotate(
   document: SnapCadDocument,
   params: RotateParams,
 ): CommandOutcome {
-  if (!checkFinitePoint(params.basePoint) || !Number.isFinite(params.angleRadians)) {
-    return fail(document, 'NON_FINITE_NUMBER', 'Base point and angle must be finite');
+  if (
+    !checkFinitePoint(params.basePoint) ||
+    !Number.isFinite(params.angleRadians)
+  ) {
+    return fail(
+      document,
+      'NON_FINITE_NUMBER',
+      'Base point and angle must be finite',
+    );
   }
   const result = getEntities(document, params.entityIds);
   if (!result.ok) return result.error;
@@ -135,7 +168,10 @@ export function mirror(
   document: SnapCadDocument,
   params: MirrorParams,
 ): CommandOutcome {
-  if (!checkFinitePoint(params.axisPoint1) || !checkFinitePoint(params.axisPoint2)) {
+  if (
+    !checkFinitePoint(params.axisPoint1) ||
+    !checkFinitePoint(params.axisPoint2)
+  ) {
     return fail(document, 'NON_FINITE_NUMBER', 'Axis points must be finite');
   }
   const result = getEntities(document, params.entityIds);
@@ -143,9 +179,7 @@ export function mirror(
 
   const idSet = new Set(params.entityIds);
   const mirrored = document.entities.map((e) =>
-    idSet.has(e.id)
-      ? mirrorEntity(e, params.axisPoint1, params.axisPoint2)
-      : e,
+    idSet.has(e.id) ? mirrorEntity(e, params.axisPoint1, params.axisPoint2) : e,
   );
   return {
     ok: true,
@@ -158,8 +192,15 @@ export function scale(
   document: SnapCadDocument,
   params: ScaleParams,
 ): CommandOutcome {
-  if (!checkFinitePoint(params.anchorPoint) || !Number.isFinite(params.factor)) {
-    return fail(document, 'NON_FINITE_NUMBER', 'Anchor and factor must be finite');
+  if (
+    !checkFinitePoint(params.anchorPoint) ||
+    !Number.isFinite(params.factor)
+  ) {
+    return fail(
+      document,
+      'NON_FINITE_NUMBER',
+      'Anchor and factor must be finite',
+    );
   }
   if (params.factor <= 0) {
     return fail(document, 'INVALID_INPUT', 'Scale factor must be positive');
@@ -173,7 +214,12 @@ export function scale(
     if (idSet.has(e.id)) {
       const s = scaleEntity(e, params.anchorPoint, params.factor);
       if (!s) {
-        return fail(document, 'INVALID_INPUT', `Cannot scale entity: ${e.id}`, e.id);
+        return fail(
+          document,
+          'INVALID_INPUT',
+          `Cannot scale entity: ${e.id}`,
+          e.id,
+        );
       }
       scaled.push(s);
     } else {
@@ -202,7 +248,11 @@ export function offset(
     .map((e) => offsetEntity(e, params.distance))
     .filter((e): e is GeometryEntityData => e !== null);
   if (offsetEntities.length !== result.entities.length) {
-    return fail(document, 'INVALID_INPUT', 'Cannot offset one or more entities');
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Cannot offset one or more entities',
+    );
   }
 
   // Generate new IDs for the offset copies
@@ -233,13 +283,23 @@ export function remove(
     }
     const layer = document.layers.find((l) => l.id === entity.layerId);
     if (layer?.locked) {
-      return fail(document, 'LAYER_LOCKED', `Layer is locked: ${entity.layerId}`, id);
+      return fail(
+        document,
+        'LAYER_LOCKED',
+        `Layer is locked: ${entity.layerId}`,
+        id,
+      );
     }
   }
   for (const id of dimensionIds) {
     const dim = document.dimensions.find((d) => d.id === id);
     if (!dim) {
-      return fail(document, 'DIMENSION_NOT_FOUND', `Dimension not found: ${id}`, id);
+      return fail(
+        document,
+        'DIMENSION_NOT_FOUND',
+        `Dimension not found: ${id}`,
+        id,
+      );
     }
     const layer = document.layers.find((l) => l.id === dim.layerId);
     if (layer?.locked) {
@@ -264,13 +324,28 @@ export function setLayer(
 ): CommandOutcome {
   const targetLayer = document.layers.find((l) => l.id === params.layerId);
   if (!targetLayer) {
-    return fail(document, 'LAYER_NOT_FOUND', `Layer not found: ${params.layerId}`, params.layerId);
+    return fail(
+      document,
+      'LAYER_NOT_FOUND',
+      `Layer not found: ${params.layerId}`,
+      params.layerId,
+    );
   }
   if (targetLayer.locked) {
-    return fail(document, 'LAYER_LOCKED', `Target layer is locked: ${params.layerId}`, params.layerId);
+    return fail(
+      document,
+      'LAYER_LOCKED',
+      `Target layer is locked: ${params.layerId}`,
+      params.layerId,
+    );
   }
   if (!targetLayer.visible) {
-    return fail(document, 'LAYER_HIDDEN', `Target layer is hidden: ${params.layerId}`, params.layerId);
+    return fail(
+      document,
+      'LAYER_HIDDEN',
+      `Target layer is hidden: ${params.layerId}`,
+      params.layerId,
+    );
   }
 
   // Check source entities
@@ -283,23 +358,47 @@ export function setLayer(
     }
     const layer = document.layers.find((l) => l.id === entity.layerId);
     if (layer?.locked) {
-      return fail(document, 'LAYER_LOCKED', `Source layer is locked: ${entity.layerId}`, id);
+      return fail(
+        document,
+        'LAYER_LOCKED',
+        `Source layer is locked: ${entity.layerId}`,
+        id,
+      );
     }
   }
   for (const id of dimensionIds) {
     const dim = document.dimensions.find((d) => d.id === id);
     if (!dim) {
-      return fail(document, 'DIMENSION_NOT_FOUND', `Dimension not found: ${id}`, id);
+      return fail(
+        document,
+        'DIMENSION_NOT_FOUND',
+        `Dimension not found: ${id}`,
+        id,
+      );
     }
     const layer = document.layers.find((l) => l.id === dim.layerId);
     if (layer?.locked) {
-      return fail(document, 'LAYER_LOCKED', `Source layer is locked: ${layer.id}`, id);
+      return fail(
+        document,
+        'LAYER_LOCKED',
+        `Source layer is locked: ${layer.id}`,
+        id,
+      );
     }
   }
 
-  const next = reassignToLayer(document, entityIds, dimensionIds, params.layerId);
+  const next = reassignToLayer(
+    document,
+    entityIds,
+    dimensionIds,
+    params.layerId,
+  );
   if (next === document) {
-    return fail(document, 'INVALID_INPUT', 'No changes: entities already on target layer');
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'No changes: entities already on target layer',
+    );
   }
   return {
     ok: true,
@@ -321,7 +420,11 @@ export function linearDuplicate(
     !Number.isFinite(params.stepX) ||
     !Number.isFinite(params.stepY)
   ) {
-    return fail(document, 'INVALID_INPUT', 'Invalid linear duplicate parameters');
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Invalid linear duplicate parameters',
+    );
   }
   const result = getEntities(document, params.entityIds);
   if (!result.ok) return result.error;
@@ -353,7 +456,11 @@ export function polarDuplicate(
     !checkFinitePoint(params.center) ||
     !Number.isFinite(params.totalAngleRadians)
   ) {
-    return fail(document, 'INVALID_INPUT', 'Invalid polar duplicate parameters');
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Invalid polar duplicate parameters',
+    );
   }
   const result = getEntities(document, params.entityIds);
   if (!result.ok) return result.error;

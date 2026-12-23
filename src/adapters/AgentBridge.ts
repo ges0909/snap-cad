@@ -181,9 +181,7 @@ export class AgentBridge implements AgentPort {
     }
   }
 
-  private async handleIncomingCommand(
-    message: RequestMessage,
-  ): Promise<void> {
+  private async handleIncomingCommand(message: RequestMessage): Promise<void> {
     if (!this.ws || !this.commandHandler) return;
 
     // Request-ID idempotency: a repeated ID returns the cached result

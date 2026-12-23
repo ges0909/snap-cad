@@ -50,9 +50,7 @@ class MockWebSocket {
 vi.stubGlobal('WebSocket', MockWebSocket);
 
 /** Connect a bridge and resolve once the mock socket opens. */
-async function connectBridge(
-  bridge: AgentBridge,
-): Promise<MockWebSocket> {
+async function connectBridge(bridge: AgentBridge): Promise<MockWebSocket> {
   const promise = bridge.connect('ws://localhost:8765', 'token');
   const ws = MockWebSocket.instances[MockWebSocket.instances.length - 1];
   ws.simulateOpen();

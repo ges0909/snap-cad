@@ -82,7 +82,11 @@ export function validate(document: SnapCadDocument): ValidateResult {
 
   // Check for open contours (simplified: open polylines with 2+ vertices)
   for (const entity of document.entities) {
-    if (entity.type === 'polyline' && !entity.closed && entity.vertices.length >= 2) {
+    if (
+      entity.type === 'polyline' &&
+      !entity.closed &&
+      entity.vertices.length >= 2
+    ) {
       issues.push({
         type: 'open_contour',
         entityId: entity.id,

@@ -401,8 +401,7 @@ export class SceneCanvas {
         );
         for (const entity of proposalEntities) {
           const layer =
-            layers.get(entity.layerId) ??
-            proposalLayers.get(entity.layerId);
+            layers.get(entity.layerId) ?? proposalLayers.get(entity.layerId);
           if (!layer?.visible) continue;
           this.drawEntity(context, entity, layer);
         }

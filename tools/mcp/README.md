@@ -44,6 +44,7 @@ Then configure your MCP client to run:
 ## Available Tools
 
 ### Session
+
 - `agent_begin_session` — Begin agent session (locks document)
 - `agent_end_session` — End session (lock stays if proposal exists)
 - `agent_stop_session` — Stop session immediately
@@ -52,25 +53,30 @@ Then configure your MCP client to run:
 - `agent_get_proposal` — Get current proposal
 
 ### Create
+
 - `add_line`, `add_polyline`, `add_rectangle`, `add_circle`, `add_arc`
 - `add_layer`
 
 ### Edit
+
 - `move_entities`, `copy_entities`, `rotate_entities`, `mirror_entities`
 - `scale_entities`, `offset_entities`, `delete_entities`, `set_entity_layer`
 - `linear_duplicate`, `polar_duplicate`
 
 ### Dimensions
+
 - `add_dimension_linear`, `add_dimension_aligned`
 - `add_dimension_radial`, `add_dimension_angular`
 - `set_dimension_text`, `set_dimension_tolerance`
 
 ### Queries
+
 - `list_entities`, `get_entity`, `get_bounds`, `get_anchors`
 - `measure_distance`, `get_intersections`, `get_snap_points`
 - `get_document_info`
 
 ### Validation
+
 - `validate_document`
 
 ## Architecture
@@ -80,6 +86,7 @@ MCP Client  <--stdio/MCP-->  This server  <--WebSocket-->  SnapCAD PWA
 ```
 
 The server:
+
 1. Starts a WebSocket server on `localhost:8765`
 2. Generates a token for this run
 3. Prints a pairing URL to stderr

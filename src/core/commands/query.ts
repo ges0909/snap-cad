@@ -62,10 +62,15 @@ export function getAnchors(
 ): Array<{ anchorType: string; point: { x: number; y: number } }> {
   const entity = document.entities.find((e) => e.id === entityId);
   if (!entity) return [];
-  const anchors: Array<{ anchorType: string; point: { x: number; y: number } }> = [];
+  const anchors: Array<{
+    anchorType: string;
+    point: { x: number; y: number };
+  }> = [];
 
   // Create a dummy anchor ref to resolve each anchor type
-  const makeRef = (anchorType: Parameters<typeof resolveAnchor>[0]['anchorType']) => ({
+  const makeRef = (
+    anchorType: Parameters<typeof resolveAnchor>[0]['anchorType'],
+  ) => ({
     entityId,
     anchorType,
     fallbackPoint: { x: 0, y: 0 },
@@ -105,14 +110,13 @@ export function intersections(
   params: IntersectionsParams = {},
 ): IntersectionResult[] {
   const ids = params.entityIds ? new Set(params.entityIds) : null;
-  const entities = document.entities.filter(
-    (e) => !ids || ids.has(e.id),
-  );
+  const entities = document.entities.filter((e) => !ids || ids.has(e.id));
   const results: IntersectionResult[] = [];
 
   // Line-line intersections
   const lines = entities.filter(
-    (e): e is Extract<GeometryEntityData, { type: 'line' }> => e.type === 'line',
+    (e): e is Extract<GeometryEntityData, { type: 'line' }> =>
+      e.type === 'line',
   );
   for (let i = 0; i < lines.length; i++) {
     for (let j = i + 1; j < lines.length; j++) {
@@ -136,8 +140,7 @@ function lineIntersection(
   b1: { x: number; y: number },
   b2: { x: number; y: number },
 ): { x: number; y: number } | null {
-  const denom =
-    (a1.x - a2.x) * (b1.y - b2.y) - (a1.y - a2.y) * (b1.x - b2.x);
+  const denom = (a1.x - a2.x) * (b1.y - b2.y) - (a1.y - a2.y) * (b1.x - b2.x);
   if (Math.abs(denom) < 1e-10) return null;
   const t =
     ((a1.x - b1.x) * (b1.y - b2.y) - (a1.y - b1.y) * (b1.x - b2.x)) / denom;
@@ -161,8 +164,10 @@ export function snapPoints(
     const layer = document.layers.find((l) => l.id === entity.layerId);
     if (layer && !layer.visible) continue;
 
-    const candidates: Array<{ point: { x: number; y: number }; anchorType: string }> =
-      [];
+    const candidates: Array<{
+      point: { x: number; y: number };
+      anchorType: string;
+    }> = [];
 
     if (entity.type === 'line') {
       candidates.push(

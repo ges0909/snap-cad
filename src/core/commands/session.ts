@@ -38,9 +38,7 @@ export function beginAgentSession(
   };
 }
 
-export function endAgentSession(
-  session: AgentSession,
-): AgentSession {
+export function endAgentSession(session: AgentSession): AgentSession {
   if (session.state !== 'agent_running') return session;
   // If a proposal exists, the lock stays in proposal_pending.
   // Otherwise, release directly to idle.
@@ -85,10 +83,7 @@ export function setProposalPending(
   };
 }
 
-export function touchSession(
-  session: AgentSession,
-  now: number,
-): AgentSession {
+export function touchSession(session: AgentSession, now: number): AgentSession {
   if (session.state !== 'agent_running') return session;
   return { ...session, lastActivity: now };
 }

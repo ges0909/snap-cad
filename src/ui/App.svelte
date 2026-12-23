@@ -151,10 +151,7 @@
     touchSession,
     type AgentSession,
   } from '../core/commands/session';
-  import {
-    findLastAgentBatch,
-    type Proposal,
-  } from '../core/commands/proposal';
+  import { findLastAgentBatch, type Proposal } from '../core/commands/proposal';
   import * as commands from '../core/commands';
   import type { Vector2 } from '../core/math/Vector2';
   import {
@@ -186,7 +183,10 @@
   import './App.css';
 
   import type { AgentPort } from '../core/commands/AgentPort';
-  let { storage, agentBridge }: { storage: FileStorageProvider; agentBridge: AgentPort } = $props();
+  let {
+    storage,
+    agentBridge,
+  }: { storage: FileStorageProvider; agentBridge: AgentPort } = $props();
   const initialPreferences = loadUserPreferences();
   const initialDrawingSettings = normalizeDrawingSettings(initialPreferences);
   setLocale(initialPreferences.language ?? browserLocale());
@@ -620,7 +620,9 @@
     };
   }
   /** Strips the full document from a command result for the wire. */
-  function trimCommandResult(result: commands.CommandOutcome<unknown>): unknown {
+  function trimCommandResult(
+    result: commands.CommandOutcome<unknown>,
+  ): unknown {
     if (!result.ok) return result;
     const { document: _document, ...rest } = result;
     return { ...rest, revision: documentRevision };
@@ -632,23 +634,43 @@
     // Session commands
     if (method === 'agent.beginSession') {
       startAgentSession();
-      return { ok: true, state: agentSession.state, revision: documentRevision };
+      return {
+        ok: true,
+        state: agentSession.state,
+        revision: documentRevision,
+      };
     }
     if (method === 'agent.endSession') {
       endAgentSessionHandler();
-      return { ok: true, state: agentSession.state, revision: documentRevision };
+      return {
+        ok: true,
+        state: agentSession.state,
+        revision: documentRevision,
+      };
     }
     if (method === 'agent.stopSession') {
       stopAgentSessionHandler();
-      return { ok: true, state: agentSession.state, revision: documentRevision };
+      return {
+        ok: true,
+        state: agentSession.state,
+        revision: documentRevision,
+      };
     }
     if (method === 'agent.acceptProposal') {
       acceptAgentProposal();
-      return { ok: true, state: agentSession.state, revision: documentRevision };
+      return {
+        ok: true,
+        state: agentSession.state,
+        revision: documentRevision,
+      };
     }
     if (method === 'agent.rejectProposal') {
       rejectAgentProposal();
-      return { ok: true, state: agentSession.state, revision: documentRevision };
+      return {
+        ok: true,
+        state: agentSession.state,
+        revision: documentRevision,
+      };
     }
     if (method === 'agent.getProposal') {
       return agentProposal
@@ -668,34 +690,69 @@
 
     // Query commands (don't modify the document)
     if (method === 'query.listEntities') {
-      return { ok: true, entities: commands.listEntities(doc, params as never), revision: documentRevision };
+      return {
+        ok: true,
+        entities: commands.listEntities(doc, params as never),
+        revision: documentRevision,
+      };
     }
     if (method === 'query.getEntity') {
       const entity = commands.getEntity(doc, params.entityId as string);
       return entity
         ? { ok: true, entity, revision: documentRevision }
-        : { ok: false, error: { code: 'ENTITY_NOT_FOUND', message: 'Entity not found' } };
+        : {
+            ok: false,
+            error: { code: 'ENTITY_NOT_FOUND', message: 'Entity not found' },
+          };
     }
     if (method === 'query.getBounds') {
-      return { ok: true, bounds: commands.getBounds(doc, params as never), revision: documentRevision };
+      return {
+        ok: true,
+        bounds: commands.getBounds(doc, params as never),
+        revision: documentRevision,
+      };
     }
     if (method === 'query.getDocumentInfo') {
-      return { ok: true, ...commands.getDocumentInfo(doc), revision: documentRevision };
+      return {
+        ok: true,
+        ...commands.getDocumentInfo(doc),
+        revision: documentRevision,
+      };
     }
     if (method === 'query.measure') {
-      return { ok: true, ...commands.measure(doc, params as never), revision: documentRevision };
+      return {
+        ok: true,
+        ...commands.measure(doc, params as never),
+        revision: documentRevision,
+      };
     }
     if (method === 'query.validate') {
-      return { ok: true, ...commands.validate(doc), revision: documentRevision };
+      return {
+        ok: true,
+        ...commands.validate(doc),
+        revision: documentRevision,
+      };
     }
     if (method === 'query.getAnchors') {
-      return { ok: true, anchors: commands.getAnchors(doc, params.entityId as string), revision: documentRevision };
+      return {
+        ok: true,
+        anchors: commands.getAnchors(doc, params.entityId as string),
+        revision: documentRevision,
+      };
     }
     if (method === 'query.intersections') {
-      return { ok: true, intersections: commands.intersections(doc, params as never), revision: documentRevision };
+      return {
+        ok: true,
+        intersections: commands.intersections(doc, params as never),
+        revision: documentRevision,
+      };
     }
     if (method === 'query.snapPoints') {
-      return { ok: true, snapPoints: commands.snapPoints(doc, params as never), revision: documentRevision };
+      return {
+        ok: true,
+        snapPoints: commands.snapPoints(doc, params as never),
+        revision: documentRevision,
+      };
     }
 
     // Export / render (Phase 5)
@@ -710,7 +767,10 @@
     }
 
     // Create commands — tag new entities with agent provenance.
-    const createMap: Record<string, (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>> = {
+    const createMap: Record<
+      string,
+      (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>
+    > = {
       'entity.addLine': commands.addLine,
       'entity.addPolyline': commands.addPolyline,
       'entity.addRectangle': commands.addRectangle,
@@ -721,14 +781,20 @@
     if (method in createMap) {
       const result = createMap[method](doc, params as never);
       if (result.ok) {
-        agentWorkingDocument = tagCreatedEntities(result.document, result.changedIds);
+        agentWorkingDocument = tagCreatedEntities(
+          result.document,
+          result.changedIds,
+        );
         updateProposalFromWorkingDocument();
       }
       return trimCommandResult(result);
     }
 
     // Edit commands
-    const editMap: Record<string, (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>> = {
+    const editMap: Record<
+      string,
+      (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>
+    > = {
       'entity.move': commands.move,
       'entity.copy': commands.copy,
       'entity.rotate': commands.rotate,
@@ -743,14 +809,20 @@
     if (method in editMap) {
       const result = editMap[method](doc, params as never);
       if (result.ok) {
-        agentWorkingDocument = tagCreatedEntities(result.document, result.changedIds);
+        agentWorkingDocument = tagCreatedEntities(
+          result.document,
+          result.changedIds,
+        );
         updateProposalFromWorkingDocument();
       }
       return trimCommandResult(result);
     }
 
     // Dimension commands
-    const dimMap: Record<string, (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>> = {
+    const dimMap: Record<
+      string,
+      (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>
+    > = {
       'dimension.addLinear': commands.addDimensionLinear,
       'dimension.addAligned': commands.addDimensionAligned,
       'dimension.addRadial': commands.addDimensionRadial,
@@ -762,13 +834,19 @@
     if (method in dimMap) {
       const result = dimMap[method](doc, params as never);
       if (result.ok) {
-        agentWorkingDocument = tagCreatedEntities(result.document, result.changedIds);
+        agentWorkingDocument = tagCreatedEntities(
+          result.document,
+          result.changedIds,
+        );
         updateProposalFromWorkingDocument();
       }
       return trimCommandResult(result);
     }
 
-    return { ok: false, error: { code: 'INVALID_INPUT', message: `Unknown method: ${method}` } };
+    return {
+      ok: false,
+      error: { code: 'INVALID_INPUT', message: `Unknown method: ${method}` },
+    };
   }
   function combinedBounds(entities: GeometryEntityData[]) {
     return entities.map(entityBounds).reduce(unionBounds, null);
@@ -3989,7 +4067,10 @@
         const isZoom =
           (event.ctrlKey && (key === '0' || key === '+' || key === '-')) ||
           key === 'escape';
-        const isToolHotkey = !event.ctrlKey && !event.metaKey && !event.altKey &&
+        const isToolHotkey =
+          !event.ctrlKey &&
+          !event.metaKey &&
+          !event.altKey &&
           ['v', 'l', 'p', 'r', 'c', 'a', 't', 'm', 'o', 'd'].includes(key);
         const isEditingShortcut =
           (event.ctrlKey || event.metaKey) &&

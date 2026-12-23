@@ -339,11 +339,7 @@ describe('edit commands', () => {
   it('offset creates offset copies', () => {
     const doc = docWithLine();
     const lineId = doc.entities[0]!.id;
-    const result = offset(
-      doc,
-      { entityIds: [lineId], distance: 2 },
-      testId,
-    );
+    const result = offset(doc, { entityIds: [lineId], distance: 2 }, testId);
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.document.entities).toHaveLength(2);

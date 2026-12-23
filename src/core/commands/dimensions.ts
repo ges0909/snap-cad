@@ -39,7 +39,8 @@ function resolveAnchorRef(
     quadrantIndex?: number;
     fallbackPoint: { x: number; y: number };
   },
-): { ok: true; ref: DimensionAnchorRef } | { ok: false; error: CommandFailure } {
+):
+  { ok: true; ref: DimensionAnchorRef } | { ok: false; error: CommandFailure } {
   const entity = document.entities.find((e) => e.id === anchor.entityId);
   if (!entity) {
     return {
@@ -76,18 +77,29 @@ function resolveDimensionLayer(
   document: SnapCadDocument,
   layerId: string | undefined,
 ): { ok: true; layerId: string } | { ok: false; error: CommandFailure } {
-  const target = layerId ?? dimensionLayerId(document.layers, document.activeLayerId);
+  const target =
+    layerId ?? dimensionLayerId(document.layers, document.activeLayerId);
   const layer = document.layers.find((l) => l.id === target);
   if (!layer) {
     return {
       ok: false,
-      error: fail(document, 'LAYER_NOT_FOUND', `Layer not found: ${target}`, target),
+      error: fail(
+        document,
+        'LAYER_NOT_FOUND',
+        `Layer not found: ${target}`,
+        target,
+      ),
     };
   }
   if (layer.locked) {
     return {
       ok: false,
-      error: fail(document, 'LAYER_LOCKED', `Layer is locked: ${target}`, target),
+      error: fail(
+        document,
+        'LAYER_LOCKED',
+        `Layer is locked: ${target}`,
+        target,
+      ),
     };
   }
   return { ok: true, layerId: target };
@@ -103,7 +115,11 @@ export function addDimensionLinear(
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
   if (!checkFinite(params.offsetDistance)) {
-    return fail(document, 'NON_FINITE_NUMBER', 'Offset distance must be finite');
+    return fail(
+      document,
+      'NON_FINITE_NUMBER',
+      'Offset distance must be finite',
+    );
   }
   const a1 = resolveAnchorRef(document, params.anchor1);
   if (!a1.ok) return a1.error;
@@ -135,7 +151,11 @@ export function addDimensionAligned(
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
   if (!checkFinite(params.offsetDistance)) {
-    return fail(document, 'NON_FINITE_NUMBER', 'Offset distance must be finite');
+    return fail(
+      document,
+      'NON_FINITE_NUMBER',
+      'Offset distance must be finite',
+    );
   }
   const a1 = resolveAnchorRef(document, params.anchor1);
   if (!a1.ok) return a1.error;
@@ -350,7 +370,9 @@ export function setDimensionText(
   document: SnapCadDocument,
   params: SetDimensionTextParams,
 ): CommandOutcome {
-  const index = document.dimensions.findIndex((d) => d.id === params.dimensionId);
+  const index = document.dimensions.findIndex(
+    (d) => d.id === params.dimensionId,
+  );
   if (index < 0) {
     return fail(
       document,
@@ -362,7 +384,12 @@ export function setDimensionText(
   const dim = document.dimensions[index];
   const layer = document.layers.find((l) => l.id === dim.layerId);
   if (layer?.locked) {
-    return fail(document, 'LAYER_LOCKED', `Layer is locked: ${dim.layerId}`, params.dimensionId);
+    return fail(
+      document,
+      'LAYER_LOCKED',
+      `Layer is locked: ${dim.layerId}`,
+      params.dimensionId,
+    );
   }
 
   const updated: DimensionEntityData = {
@@ -382,7 +409,9 @@ export function setDimensionTolerance(
   document: SnapCadDocument,
   params: SetDimensionToleranceParams,
 ): CommandOutcome {
-  const index = document.dimensions.findIndex((d) => d.id === params.dimensionId);
+  const index = document.dimensions.findIndex(
+    (d) => d.id === params.dimensionId,
+  );
   if (index < 0) {
     return fail(
       document,
@@ -394,13 +423,24 @@ export function setDimensionTolerance(
   const dim = document.dimensions[index];
   const layer = document.layers.find((l) => l.id === dim.layerId);
   if (layer?.locked) {
-    return fail(document, 'LAYER_LOCKED', `Layer is locked: ${dim.layerId}`, params.dimensionId);
+    return fail(
+      document,
+      'LAYER_LOCKED',
+      `Layer is locked: ${dim.layerId}`,
+      params.dimensionId,
+    );
   }
   if (
-    (params.toleranceUpper !== undefined && !Number.isFinite(params.toleranceUpper)) ||
-    (params.toleranceLower !== undefined && !Number.isFinite(params.toleranceLower))
+    (params.toleranceUpper !== undefined &&
+      !Number.isFinite(params.toleranceUpper)) ||
+    (params.toleranceLower !== undefined &&
+      !Number.isFinite(params.toleranceLower))
   ) {
-    return fail(document, 'NON_FINITE_NUMBER', 'Tolerance values must be finite');
+    return fail(
+      document,
+      'NON_FINITE_NUMBER',
+      'Tolerance values must be finite',
+    );
   }
 
   const updated: DimensionEntityData = {

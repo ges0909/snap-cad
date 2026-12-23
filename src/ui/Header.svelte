@@ -200,7 +200,9 @@
           </kbd>
         </button>
         <button role="menuitem" onclick={actions.selectLastAgentBatch}>
-          <ToolIcon name="select" /><span>{tr('menu.selectLastAgentBatch')}</span>
+          <ToolIcon name="select" /><span>
+            {tr('menu.selectLastAgentBatch')}
+          </span>
         </button>
         <button role="menuitem" onclick={actions.openAgentConnect}>
           <ToolIcon name="settings" /><span>{tr('menu.connectAgent')}</span>
