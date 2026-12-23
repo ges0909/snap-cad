@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import { DIMENSION_TOOLS, type ActiveTool } from '../core/tools/ToolTypes';
-  import type { ArcMode } from '../core/tools/DrawingToolMachine';
+  import type { ArcMode, CircleMode } from '../core/tools/DrawingToolMachine';
   import { TOOL_SHORTCUTS, type ShortcutTool } from '../core/help/shortcuts';
   import ToolIcon from './ToolIcon.svelte';
 
@@ -17,6 +17,8 @@
     | 'parallelLine'
     | 'rectangle'
     | 'circle'
+    | 'circleOpposite'
+    | 'circle3Point'
     | 'arc'
     | 'arc3Point'
     | 'arcTangent'
@@ -38,6 +40,7 @@
     tool?: ActiveTool;
     operation?: OperationKind;
     arcMode?: ArcMode;
+    circleMode?: CircleMode;
   };
   type RailGroup = {
     id: string;
@@ -65,6 +68,16 @@
   ): RailEntry => ({
     id: `arc-${mode}`,
     arcMode: mode,
+    icon,
+    label,
+  });
+  const circleModeEntry = (
+    mode: CircleMode,
+    icon: RailIcon,
+    label: TranslationKey,
+  ): RailEntry => ({
+    id: `circle-${mode}`,
+    circleMode: mode,
     icon,
     label,
   });
@@ -102,7 +115,12 @@
     {
       id: 'circle',
       label: 'tools.circle',
-      entries: [toolEntry('circle', 'circle')],
+      mainEntry: toolEntry('circle', 'circle'),
+      entries: [
+        circleModeEntry('center', 'circle', 'tools.circleCenter'),
+        circleModeEntry('opposite', 'circleOpposite', 'tools.circleOpposite'),
+        circleModeEntry('threePoint', 'circle3Point', 'tools.circle3Point'),
+      ],
     },
     {
       id: 'polygon',
@@ -138,18 +156,22 @@
     canTransformSelection,
     language,
     arcMode,
+    circleMode,
     onSelect,
     onOperation,
     onArcModeChange,
+    onCircleModeChange,
     disabled = false,
   }: {
     activeTool: ActiveTool;
     canTransformSelection: boolean;
     language: Locale;
     arcMode: ArcMode;
+    circleMode: CircleMode;
     onSelect: (tool: ActiveTool) => void;
     onOperation: (kind: OperationKind) => void;
     onArcModeChange: (mode: ArcMode) => void;
+    onCircleModeChange: (mode: CircleMode) => void;
     disabled?: boolean;
   } = $props();
 
@@ -175,8 +197,14 @@
   }
 
   function currentEntry(group: RailGroup): RailEntry {
-    const modeEntry = group.entries.find((entry) => entry.arcMode === arcMode);
-    if (modeEntry) return modeEntry;
+    const arcModeEntry = group.entries.find(
+      (entry) => entry.arcMode === arcMode,
+    );
+    if (arcModeEntry) return arcModeEntry;
+    const circleModeEntry = group.entries.find(
+      (entry) => entry.circleMode === circleMode,
+    );
+    if (circleModeEntry) return circleModeEntry;
     if (group.mainEntry) return group.mainEntry;
     return (
       group.entries.find((entry) => entry.tool === activeTool) ??
@@ -195,6 +223,9 @@
   function isEntryActive(group: RailGroup, entry: RailEntry): boolean {
     if (entry.arcMode) {
       return activeTool === 'arc' && entry.arcMode === arcMode;
+    }
+    if (entry.circleMode) {
+      return activeTool === 'circle' && entry.circleMode === circleMode;
     }
     return currentEntry(group).id === entry.id;
   }
@@ -215,14 +246,17 @@
 
   function selectEntry(group: RailGroup, entry: RailEntry): void {
     if (groupDisabled(group)) return;
-    if (!entry.arcMode) lastSelected[group.id] = entry.id;
+    if (!entry.arcMode && !entry.circleMode) lastSelected[group.id] = entry.id;
     openGroupId = null;
     if (entry.arcMode) {
       onArcModeChange(entry.arcMode);
       onSelect('arc');
+    } else if (entry.circleMode) {
+      onCircleModeChange(entry.circleMode);
+      onSelect('circle');
     } else if (entry.tool) onSelect(entry.tool);
     else if (entry.operation) onOperation(entry.operation);
-    if (entry.tool || entry.arcMode) focusGroup(group.id);
+    if (entry.tool || entry.arcMode || entry.circleMode) focusGroup(group.id);
   }
 
   async function showSubpalette(

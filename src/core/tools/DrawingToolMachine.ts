@@ -22,6 +22,7 @@ export type DrawingTool =
   | 'constructionLine'
   | 'smartWall';
 export type ArcMode = 'center' | 'threePoint' | 'tangent';
+export type CircleMode = 'center' | 'opposite' | 'threePoint';
 export interface ExactInput {
   length?: number;
   distance?: number;
@@ -44,6 +45,7 @@ export class DrawingToolMachine {
   private activePolylineId: string | null = null;
   private counterClockwise = true;
   private mode: ArcMode = 'center';
+  private circleModeValue: CircleMode = 'center';
   private arcDirectionExplicit = false;
   private wallFlip = false;
   private wallThickness = 5;
@@ -53,6 +55,9 @@ export class DrawingToolMachine {
   }
   get arcMode(): ArcMode {
     return this.mode;
+  }
+  get circleMode(): CircleMode {
+    return this.circleModeValue;
   }
   get isActive(): boolean {
     return this.points.length > 0;
@@ -77,7 +82,11 @@ export class DrawingToolMachine {
     )
       return ['length', 'angle'];
     if (this.activeTool === 'rectangle') return ['width', 'height'];
-    if (this.activeTool === 'circle') return ['radius', 'diameter'];
+    if (this.activeTool === 'circle') {
+      if (this.circleModeValue === 'center') return ['radius', 'diameter'];
+      if (this.circleModeValue === 'opposite') return ['diameter'];
+      return []; // threePoint: no exact input
+    }
     if (this.activeTool === 'arc')
       return this.mode === 'center' ? ['radius', 'angle'] : [];
     return [];
@@ -90,6 +99,10 @@ export class DrawingToolMachine {
   setArcMode(mode: ArcMode): void {
     this.mode = mode;
     this.arcDirectionExplicit = false;
+    this.cancel();
+  }
+  setCircleMode(mode: CircleMode): void {
+    this.circleModeValue = mode;
     this.cancel();
   }
   setArcDirection(counterClockwise: boolean): void {
@@ -167,7 +180,11 @@ export class DrawingToolMachine {
         closed: false,
       };
     }
-    const required = this.activeTool === 'arc' ? 3 : 2;
+    const required =
+      this.activeTool === 'arc' ||
+      (this.activeTool === 'circle' && this.circleModeValue === 'threePoint')
+        ? 3
+        : 2;
     if (this.points.length < required) return null;
     if (this.activeTool === 'line' || this.activeTool === 'constructionLine') {
       const start = this.points[this.points.length - 2]!;
@@ -402,19 +419,48 @@ export class DrawingToolMachine {
         };
       }
     } else if (this.activeTool === 'circle') {
-      const radius =
-        input.radius ??
-        (input.diameter !== undefined
-          ? input.diameter / 2
-          : distance(anchor, this.cursor));
-      if (radius > 0 && Number.isFinite(radius))
-        result = {
-          id,
-          layerId,
-          type: 'circle',
-          center: toPoint(anchor),
-          radius,
-        };
+      if (this.circleModeValue === 'center') {
+        const radius =
+          input.radius ??
+          (input.diameter !== undefined
+            ? input.diameter / 2
+            : distance(anchor, this.cursor));
+        if (radius > 0 && Number.isFinite(radius))
+          result = {
+            id,
+            layerId,
+            type: 'circle',
+            center: toPoint(anchor),
+            radius,
+          };
+      } else if (this.circleModeValue === 'opposite') {
+        // Diameter input: place second point at diameter distance from anchor
+        // in the cursor direction, then center is the midpoint.
+        const currentDx = this.cursor.x - anchor.x;
+        const currentDy = this.cursor.y - anchor.y;
+        const currentLen = Math.hypot(currentDx, currentDy);
+        const radians =
+          currentLen > EPSILON ? Math.atan2(currentDy, currentDx) : 0;
+        const diameter = input.diameter ?? currentLen * 2;
+        if (diameter > 0 && Number.isFinite(diameter)) {
+          const end = {
+            x: anchor.x + Math.cos(radians) * diameter,
+            y: anchor.y + Math.sin(radians) * diameter,
+          };
+          const center = {
+            x: (anchor.x + end.x) / 2,
+            y: (anchor.y + end.y) / 2,
+          };
+          result = {
+            id,
+            layerId,
+            type: 'circle',
+            center,
+            radius: diameter / 2,
+          };
+        }
+      }
+      // threePoint: no exact input, just 3 clicks
     } else if (this.activeTool === 'arc' && this.mode === 'center') {
       const radius = input.radius ?? distance(anchor, this.cursor);
       const startAngle = Math.atan2(
@@ -586,10 +632,26 @@ export class DrawingToolMachine {
       };
     }
     if (tool === 'circle') {
-      const radius = distance(start, end);
-      return radius > 0
-        ? { id, layerId, type: 'circle', center: toPoint(start), radius }
-        : null;
+      if (this.circleModeValue === 'center') {
+        const radius = distance(start, end);
+        return radius > 0
+          ? { id, layerId, type: 'circle', center: toPoint(start), radius }
+          : null;
+      }
+      if (this.circleModeValue === 'opposite') {
+        // Two points are opposite ends of the diameter.
+        const center = {
+          x: (start.x + end.x) / 2,
+          y: (start.y + end.y) / 2,
+        };
+        const radius = distance(start, end) / 2;
+        return radius > 0
+          ? { id, layerId, type: 'circle', center, radius }
+          : null;
+      }
+      // threePoint: circumcircle through 3 points.
+      if (points.length < 3) return null;
+      return this.buildThreePointCircle(points, layerId, id);
     }
     if (points.length < 3 || tool !== 'arc') return null;
     if (this.mode === 'threePoint')
@@ -661,6 +723,28 @@ export class DrawingToolMachine {
       endAngle,
       counterClockwise: orientation > 0,
     };
+  }
+
+  private buildThreePointCircle(
+    points: readonly Vector2[],
+    layerId: string,
+    id: string,
+  ): GeometryEntityData | null {
+    const a = points[0]!;
+    const b = points[1]!;
+    const c = points[2]!;
+    // Circumcenter formula: intersection of perpendicular bisectors.
+    const d = 2 * (a.x * (b.y - c.y) + b.x * (c.y - a.y) + c.x * (a.y - b.y));
+    if (Math.abs(d) < EPSILON) return null; // collinear points
+    const aSq = a.x * a.x + a.y * a.y;
+    const bSq = b.x * b.x + b.y * b.y;
+    const cSq = c.x * c.x + c.y * c.y;
+    const ux = (aSq * (b.y - c.y) + bSq * (c.y - a.y) + cSq * (a.y - b.y)) / d;
+    const uy = (aSq * (c.x - b.x) + bSq * (a.x - c.x) + cSq * (b.x - a.x)) / d;
+    const center: Vector2 = { x: ux, y: uy };
+    const radius = distance(center, a);
+    if (!Number.isFinite(radius) || radius <= EPSILON) return null;
+    return { id, layerId, type: 'circle', center: toPoint(center), radius };
   }
 
   private buildTangentArc(

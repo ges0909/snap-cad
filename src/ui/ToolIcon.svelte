@@ -9,6 +9,8 @@
     | 'parallelLine'
     | 'rectangle'
     | 'circle'
+    | 'circleOpposite'
+    | 'circle3Point'
     | 'arc'
     | 'arc3Point'
     | 'arcTangent'
@@ -106,6 +108,28 @@
     <rect x="5" y="6" width="14" height="12" rx=".5" />
   {:else if name === 'circle'}
     <circle cx="12" cy="12" r="7" />
+  {:else if name === 'circleOpposite'}
+    <circle cx="12" cy="12" r="7" /><path d="M5 5 19 19" /><circle
+      cx="5"
+      cy="5"
+      r="1.5"
+      fill="currentColor"
+      stroke="none"
+    /><circle cx="19" cy="19" r="1.5" fill="currentColor" stroke="none" />
+  {:else if name === 'circle3Point'}
+    <circle cx="12" cy="12" r="7" /><circle
+      cx="12"
+      cy="5"
+      r="1.5"
+      fill="currentColor"
+      stroke="none"
+    /><circle cx="6" cy="17" r="1.5" fill="currentColor" stroke="none" /><circle
+      cx="18"
+      cy="17"
+      r="1.5"
+      fill="currentColor"
+      stroke="none"
+    />
   {:else if name === 'arc'}
     <path d="M5 18a9 9 0 0 1 13-13" /><path d="M5 15v3h3" />
   {:else if name === 'arc3Point'}

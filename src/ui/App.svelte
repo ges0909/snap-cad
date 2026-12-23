@@ -77,6 +77,7 @@
   import {
     DrawingToolMachine,
     type ArcMode,
+    type CircleMode,
     type DrawingTool,
     type ExactInput,
   } from '../core/tools/DrawingToolMachine';
@@ -226,6 +227,7 @@
     originalContent: string;
   } | null>(null);
   let arcMode = $state<ArcMode>('center');
+  let circleMode = $state<CircleMode>('center');
   let lastCreatedEntity = $state<GeometryEntityData | null>(null);
   let chainEntityIds: string[] = [];
   let selectedPoints = $state<{ entityId: string; index: number }[]>([]);
@@ -1510,13 +1512,17 @@
       return toolMachine.wallThicknessValue;
     if (activeTool === 'rectangle' && field === 'width') return Math.abs(dx);
     if (activeTool === 'rectangle' && field === 'height') return Math.abs(dy);
-    if (
-      (activeTool === 'circle' ||
-        (activeTool === 'arc' && arcMode === 'center')) &&
-      field === 'radius'
-    )
+    if (activeTool === 'circle') {
+      if (circleMode === 'center') {
+        if (field === 'radius') return length;
+        if (field === 'diameter') return length * 2;
+      } else if (circleMode === 'opposite') {
+        if (field === 'diameter') return length;
+      }
+      // threePoint: no exact input fields
+    }
+    if (activeTool === 'arc' && arcMode === 'center' && field === 'radius')
       return length;
-    if (activeTool === 'circle' && field === 'diameter') return length * 2;
     return undefined;
   }
 
@@ -1708,7 +1714,18 @@
     if (activeTool === 'smartWall')
       return first ? 'smartWallStart' : 'smartWallNext';
     if (activeTool === 'rectangle') return first ? 'rectStart' : 'rectEnd';
-    if (activeTool === 'circle') return first ? 'circleCenter' : 'circleRadius';
+    if (activeTool === 'circle') {
+      if (circleMode === 'center')
+        return first ? 'circleCenter' : 'circleRadius';
+      if (circleMode === 'opposite')
+        return first ? 'circleOppositeFirst' : 'circleOppositeSecond';
+      // threePoint
+      return first
+        ? 'circleThreeFirst'
+        : toolPointCount === 1
+          ? 'circleThreeSecond'
+          : 'circleThreeThird';
+    }
     if (activeTool !== 'arc') return 'arcCenter';
     if (arcMode === 'threePoint')
       return first
@@ -1728,6 +1745,14 @@
   function setArcMode(mode: ArcMode) {
     arcMode = mode;
     toolMachine.setArcMode(mode);
+    syncToolPointCount();
+    operationActive = toolMachine.isActive;
+    hudValues = {};
+  }
+
+  function setCircleMode(mode: CircleMode) {
+    circleMode = mode;
+    toolMachine.setCircleMode(mode);
     syncToolPointCount();
     operationActive = toolMachine.isActive;
     hudValues = {};
@@ -4677,9 +4702,11 @@
     canTransformSelection={canTransformSelection()}
     language={locale}
     {arcMode}
+    {circleMode}
     onSelect={chooseTool}
     onOperation={openOperationDialog}
     onArcModeChange={setArcMode}
+    onCircleModeChange={setCircleMode}
     disabled={isLocked(agentSession)}
   />
 

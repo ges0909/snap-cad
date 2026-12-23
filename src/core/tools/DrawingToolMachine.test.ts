@@ -552,4 +552,64 @@ describe('Graphite arc modes', () => {
     expect(machine.wallThicknessValue).toBe(8);
     expect(machine.isActive).toBe(true);
   });
+
+  it('creates a circle from two opposite points (diameter ends)', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('circle');
+    machine.setCircleMode('opposite');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'circle-1');
+    const result = machine.click({ x: 10, y: 0 }, 'layer-0', 'circle-1');
+    expect(result).toMatchObject({
+      type: 'circle',
+      center: { x: 5, y: 0 },
+      radius: 5,
+    });
+    expect(machine.isActive).toBe(false);
+  });
+
+  it('creates a circle through three points (circumcircle)', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('circle');
+    machine.setCircleMode('threePoint');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'circle-1');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'circle-1');
+    const result = machine.click({ x: 5, y: 10 }, 'layer-0', 'circle-1');
+    expect(result).toMatchObject({ type: 'circle' });
+    if (result?.type === 'circle') {
+      // Circumcenter of (0,0), (10,0), (5,10) is (5, 3.75)
+      expect(result.center.x).toBeCloseTo(5);
+      expect(result.center.y).toBeCloseTo(3.75);
+      // Radius = distance from center to any point
+      const dx = result.center.x - 0;
+      const dy = result.center.y - 0;
+      expect(result.radius).toBeCloseTo(Math.sqrt(dx * dx + dy * dy));
+    }
+  });
+
+  it('switches circle modes and resets point count', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('circle');
+    expect(machine.circleMode).toBe('center');
+    machine.setCircleMode('opposite');
+    expect(machine.circleMode).toBe('opposite');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'circle-1');
+    expect(machine.pointCount).toBe(1);
+    machine.setCircleMode('threePoint');
+    expect(machine.circleMode).toBe('threePoint');
+    expect(machine.pointCount).toBe(0);
+  });
+
+  it('commits exact diameter for opposite-point circle mode', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('circle');
+    machine.setCircleMode('opposite');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'circle-1');
+    expect(
+      machine.commitExact({ diameter: 20 }, 'layer-0', 'circle-1'),
+    ).toMatchObject({
+      type: 'circle',
+      center: { x: 10, y: 0 },
+      radius: 10,
+    });
+  });
 });

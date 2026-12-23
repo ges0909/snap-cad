@@ -46,6 +46,11 @@ export type HelpStep =
   | 'rectEnd'
   | 'circleCenter'
   | 'circleRadius'
+  | 'circleOppositeFirst'
+  | 'circleOppositeSecond'
+  | 'circleThreeFirst'
+  | 'circleThreeSecond'
+  | 'circleThreeThird'
   | 'arcCenter'
   | 'arcStart'
   | 'arcEnd'
@@ -193,6 +198,20 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     click('help.action.radiusPoint'),
     type('help.action.enterRadiusDiameter'),
   ],
+  circleOppositeFirst: [
+    click('help.action.firstPoint'),
+    type('help.action.enterXY'),
+  ],
+  circleOppositeSecond: [
+    click('help.action.secondPoint'),
+    type('help.action.enterDistance'),
+  ],
+  circleThreeFirst: [
+    click('help.action.firstPoint'),
+    type('help.action.enterXY'),
+  ],
+  circleThreeSecond: [click('help.action.secondPoint')],
+  circleThreeThird: [click('help.action.endPoint')],
   arcCenter: [
     click('help.action.centerPoint'),
     type('help.action.enterXY'),
@@ -300,6 +319,11 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   rectEnd: 'tools.rectangle',
   circleCenter: 'tools.circle',
   circleRadius: 'tools.circle',
+  circleOppositeFirst: 'tools.circleOpposite',
+  circleOppositeSecond: 'tools.circleOpposite',
+  circleThreeFirst: 'tools.circle3Point',
+  circleThreeSecond: 'tools.circle3Point',
+  circleThreeThird: 'tools.circle3Point',
   arcCenter: 'tools.arc',
   arcStart: 'tools.arc',
   arcEnd: 'tools.arc',
