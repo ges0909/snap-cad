@@ -82,6 +82,9 @@ export interface AgentPort {
   /** Subscribe to events from the app. */
   onEvent(handler: (event: AgentEvent) => void): () => void;
 
+  /** Emit an event from the app to the agent. */
+  emitEvent(event: AgentEvent): void;
+
   /** Subscribe to connection state changes. */
   onConnectionChange(handler: (connected: boolean) => void): () => void;
 }
