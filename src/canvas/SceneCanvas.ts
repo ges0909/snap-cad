@@ -533,25 +533,36 @@ export class SceneCanvas {
       );
     }
     if (entity.type === 'ellipse') {
-      // Transform point into the ellipse's local frame and check distance.
-      const rot = -(entity.rotation ?? 0);
+      // Sample the ellipse boundary and find minimum distance to the polyline.
+      // More accurate than radial approximation for elongated ellipses.
+      const rot = entity.rotation ?? 0;
       const cos = Math.cos(rot),
         sin = Math.sin(rot);
-      const dx = point.x - entity.center.x;
-      const dy = point.y - entity.center.y;
-      const lx = dx * cos - dy * sin;
-      const ly = dx * sin + dy * cos;
-      // Approximate: normalized distance from the ellipse boundary.
-      const nx = lx / entity.radiusX;
-      const ny = ly / entity.radiusY;
-      const norm = Math.sqrt(nx * nx + ny * ny);
-      if (norm < 1e-10) return false;
-      // Distance to boundary along the radial direction.
-      const boundaryScale = 1 / norm;
-      const bx = lx * boundaryScale;
-      const by = ly * boundaryScale;
-      const boundaryDist = Math.hypot(lx - bx, ly - by);
-      return boundaryDist <= tolerance;
+      const SAMPLES = 64;
+      let minDist = Infinity;
+      let prevX = 0,
+        prevY = 0;
+      for (let i = 0; i <= SAMPLES; i++) {
+        const t = (i / SAMPLES) * Math.PI * 2;
+        const lx = entity.radiusX * Math.cos(t);
+        const ly = entity.radiusY * Math.sin(t);
+        const wx = entity.center.x + lx * cos - ly * sin;
+        const wy = entity.center.y + lx * sin + ly * cos;
+        if (i > 0) {
+          const d = distance(
+            point,
+            projectPointToSegment(
+              point,
+              { x: prevX, y: prevY },
+              { x: wx, y: wy },
+            ),
+          );
+          if (d < minDist) minDist = d;
+        }
+        prevX = wx;
+        prevY = wy;
+      }
+      return minDist <= tolerance;
     }
     const edges = entity.vertices
       .slice(1)

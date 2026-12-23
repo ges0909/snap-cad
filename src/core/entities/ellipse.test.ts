@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ellipseFromCenterSideCorner,
   ellipseFromThreeCorners,
+  normalizeEllipseAxes,
   principalAxesFromConjugate,
 } from './ellipse';
 
@@ -117,5 +118,53 @@ describe('ellipse math', () => {
     expect(result!.radiusX).toBeGreaterThan(0);
     expect(result!.radiusY).toBeGreaterThan(0);
     expect(result!.radiusX).toBeGreaterThanOrEqual(result!.radiusY);
+  });
+
+  it('3-corner ellipse: handles arbitrary click order', () => {
+    // Same three corners clicked in different orders should give same ellipse
+    const corners = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 6 },
+    ];
+    // Order 1: A, B, C (natural)
+    const r1 = ellipseFromThreeCorners(corners[0]!, corners[1]!, corners[2]!);
+    // Order 2: A, C, B (swapped)
+    const r2 = ellipseFromThreeCorners(corners[0]!, corners[2]!, corners[1]!);
+    // Order 3: B, A, C
+    const r3 = ellipseFromThreeCorners(corners[1]!, corners[0]!, corners[2]!);
+
+    expect(r1).not.toBeNull();
+    expect(r2).not.toBeNull();
+    expect(r3).not.toBeNull();
+    // All should give the same center (5, 3)
+    expect(r1!.center.x).toBeCloseTo(5);
+    expect(r1!.center.y).toBeCloseTo(3);
+    expect(r2!.center.x).toBeCloseTo(5);
+    expect(r2!.center.y).toBeCloseTo(3);
+    expect(r3!.center.x).toBeCloseTo(5);
+    expect(r3!.center.y).toBeCloseTo(3);
+  });
+
+  it('normalizeEllipseAxes swaps axes when radiusY > radiusX', () => {
+    const result = normalizeEllipseAxes({
+      radiusX: 3,
+      radiusY: 5,
+      rotation: 0,
+    });
+    expect(result.radiusX).toBe(5);
+    expect(result.radiusY).toBe(3);
+    expect(result.rotation).toBeCloseTo(Math.PI / 2);
+  });
+
+  it('normalizeEllipseAxes keeps order when radiusX >= radiusY', () => {
+    const result = normalizeEllipseAxes({
+      radiusX: 5,
+      radiusY: 3,
+      rotation: 0.5,
+    });
+    expect(result.radiusX).toBe(5);
+    expect(result.radiusY).toBe(3);
+    expect(result.rotation).toBe(0.5);
   });
 });

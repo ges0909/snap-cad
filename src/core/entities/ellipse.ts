@@ -7,6 +7,20 @@ export interface EllipseAxes {
 }
 
 /**
+ * Normalize ellipse axes so that radiusX >= radiusY (major axis first).
+ * If radiusY > radiusX, swaps the axes and rotates by 90°.
+ * This invariant is required for DXF export (ratio must be ≤ 1).
+ */
+export function normalizeEllipseAxes(axes: EllipseAxes): EllipseAxes {
+  if (axes.radiusY <= axes.radiusX) return axes;
+  return {
+    radiusX: axes.radiusY,
+    radiusY: axes.radiusX,
+    rotation: axes.rotation + Math.PI / 2,
+  };
+}
+
+/**
  * Compute the principal axes of an ellipse given by conjugate semi-diameter
  * vectors a and b (ellipse: P(t) = center + a*cos(t) + b*sin(t)).
  *
@@ -51,7 +65,7 @@ export function principalAxesFromConjugate(
   const dy = v1 * a.y + v2 * b.y;
   const rotation = Math.atan2(dy, dx);
 
-  return { radiusX, radiusY, rotation };
+  return normalizeEllipseAxes({ radiusX, radiusY, rotation });
 }
 
 /**
@@ -64,6 +78,7 @@ export function principalAxesFromConjugate(
  * The ellipse P(t) = C + a*cos(t) + b*sin(t) is tangent to all sides.
  *
  * Returns the ellipse data including center.
+ * Returns null if C, M, P are collinear (degenerate parallelogram).
  */
 export function ellipseFromCenterSideCorner(
   center: Point2D,
@@ -78,22 +93,48 @@ export function ellipseFromCenterSideCorner(
 }
 
 /**
- * 3-Corner Ellipse: given three corners A, B, C of a parallelogram
- * clicked in order around the shape (B adjacent to both A and C),
+ * 3-Corner Ellipse: given three corners of a parallelogram in any order,
  * compute the inscribed ellipse.
  *
- * The fourth corner is D = A + C - B. The center is (A+C)/2 = (B+D)/2.
- * Side midpoints: M1 = (A+B)/2, M2 = (B+C)/2.
- * Conjugate radii: u = M1 - center, v = M2 - center.
+ * The three points could be any three of the four corners. We determine
+ * which pair are opposite corners (the farthest pair — the longer diagonal
+ * of the parallelogram), then the third point is adjacent to both.
+ *
+ * The fourth corner is D = P1 + P3 - P2 where P2 is the middle (adjacent)
+ * corner. Center = (P1 + P3) / 2 = (P2 + D) / 2.
  */
 export function ellipseFromThreeCorners(
   a1: Point2D,
   b1: Point2D,
   c1: Point2D,
 ): (EllipseAxes & { center: Point2D }) | null {
-  const center = { x: (a1.x + c1.x) / 2, y: (a1.y + c1.y) / 2 };
-  const m1 = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 };
-  const m2 = { x: (b1.x + c1.x) / 2, y: (b1.y + c1.y) / 2 };
+  const dist = (p: Point2D, q: Point2D) => Math.hypot(p.x - q.x, p.y - q.y);
+  const dAB = dist(a1, b1);
+  const dAC = dist(a1, c1);
+  const dBC = dist(b1, c1);
+
+  // The farthest pair are opposite corners; the third is adjacent to both.
+  let p1: Point2D, p2: Point2D, p3: Point2D;
+  if (dAB >= dAC && dAB >= dBC) {
+    // A and B are opposite; C is the middle (adjacent) corner
+    p1 = a1;
+    p2 = c1;
+    p3 = b1;
+  } else if (dAC >= dAB && dAC >= dBC) {
+    // A and C are opposite; B is the middle corner
+    p1 = a1;
+    p2 = b1;
+    p3 = c1;
+  } else {
+    // B and C are opposite; A is the middle corner
+    p1 = b1;
+    p2 = a1;
+    p3 = c1;
+  }
+
+  const center = { x: (p1.x + p3.x) / 2, y: (p1.y + p3.y) / 2 };
+  const m1 = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+  const m2 = { x: (p2.x + p3.x) / 2, y: (p2.y + p3.y) / 2 };
   const u = { x: m1.x - center.x, y: m1.y - center.y };
   const v = { x: m2.x - center.x, y: m2.y - center.y };
   const axes = principalAxesFromConjugate(u, v);

@@ -14,6 +14,7 @@ import { anglesCoincide } from '../storage/serialization';
 import {
   ellipseFromCenterSideCorner,
   ellipseFromThreeCorners,
+  normalizeEllipseAxes,
 } from '../entities/ellipse';
 
 export type DrawingTool =
@@ -675,16 +676,20 @@ export class DrawingToolMachine {
     if (tool === 'ellipse') {
       if (this.ellipseModeValue === 'center2Point') {
         // start = center, end = corner of the bounding rectangle.
-        const radiusX = Math.abs(end.x - start.x);
-        const radiusY = Math.abs(end.y - start.y);
-        if (radiusX <= 0 || radiusY <= 0) return null;
+        const axes = normalizeEllipseAxes({
+          radiusX: Math.abs(end.x - start.x),
+          radiusY: Math.abs(end.y - start.y),
+          rotation: 0,
+        });
+        if (axes.radiusX <= 0 || axes.radiusY <= 0) return null;
         return {
           id,
           layerId,
           type: 'ellipse',
           center: toPoint(start),
-          radiusX,
-          radiusY,
+          radiusX: axes.radiusX,
+          radiusY: axes.radiusY,
+          rotation: axes.rotation,
         };
       }
       if (this.ellipseModeValue === 'oppositeCorner') {
@@ -693,10 +698,21 @@ export class DrawingToolMachine {
           x: (start.x + end.x) / 2,
           y: (start.y + end.y) / 2,
         };
-        const radiusX = Math.abs(end.x - start.x) / 2;
-        const radiusY = Math.abs(end.y - start.y) / 2;
-        if (radiusX <= 0 || radiusY <= 0) return null;
-        return { id, layerId, type: 'ellipse', center, radiusX, radiusY };
+        const axes = normalizeEllipseAxes({
+          radiusX: Math.abs(end.x - start.x) / 2,
+          radiusY: Math.abs(end.y - start.y) / 2,
+          rotation: 0,
+        });
+        if (axes.radiusX <= 0 || axes.radiusY <= 0) return null;
+        return {
+          id,
+          layerId,
+          type: 'ellipse',
+          center,
+          radiusX: axes.radiusX,
+          radiusY: axes.radiusY,
+          rotation: axes.rotation,
+        };
       }
       if (points.length < 3) return null;
       if (this.ellipseModeValue === 'center3Point') {
