@@ -31,6 +31,7 @@
     | 'ellipseCorner3Point'
     | 'polygonInscribed'
     | 'polygonCircumscribed'
+    | 'parallelogram'
     | 'arc'
     | 'arc3Point'
     | 'arcTangent'
@@ -180,6 +181,7 @@
         toolEntry('rectangle', 'rectangle'),
         toolEntry('polygonInscribed', 'polygonInscribed'),
         toolEntry('polygonCircumscribed', 'polygonCircumscribed'),
+        toolEntry('parallelogram', 'parallelogram'),
       ],
     },
     {

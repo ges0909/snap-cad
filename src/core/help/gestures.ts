@@ -67,6 +67,9 @@ export type HelpStep =
   | 'polygonInscribedSecond'
   | 'polygonCircumscribedFirst'
   | 'polygonCircumscribedSecond'
+  | 'parallelogramFirst'
+  | 'parallelogramSecond'
+  | 'parallelogramThird'
   | 'arcCenter'
   | 'arcStart'
   | 'arcEnd'
@@ -271,6 +274,12 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     click('help.action.pickSideMidpoint'),
     type('help.action.enterDiameter'),
   ],
+  parallelogramFirst: [
+    click('help.action.firstPoint'),
+    type('help.action.enterXY'),
+  ],
+  parallelogramSecond: [click('help.action.secondPoint')],
+  parallelogramThird: [click('help.action.pickFourthCorner')],
   arcCenter: [
     click('help.action.centerPoint'),
     type('help.action.enterXY'),
@@ -399,6 +408,9 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   polygonInscribedSecond: 'tools.polygonInscribed',
   polygonCircumscribedFirst: 'tools.polygonCircumscribed',
   polygonCircumscribedSecond: 'tools.polygonCircumscribed',
+  parallelogramFirst: 'tools.parallelogram',
+  parallelogramSecond: 'tools.parallelogram',
+  parallelogramThird: 'tools.parallelogram',
   arcCenter: 'tools.arc',
   arcStart: 'tools.arc',
   arcEnd: 'tools.arc',

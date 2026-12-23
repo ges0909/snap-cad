@@ -42,6 +42,7 @@ const DRAWING_TOOLS: readonly DrawingTool[] = [
   'ellipse',
   'polygonInscribed',
   'polygonCircumscribed',
+  'parallelogram',
   'midPointLine',
   'constructionLine',
   'smartWall',

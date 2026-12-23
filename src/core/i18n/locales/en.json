@@ -102,7 +102,8 @@
     "ellipseCenter3Point": "3-Point Center Ellipse",
     "ellipseCorner3Point": "3-Corner Ellipse",
     "polygonInscribed": "Inscribed Polygon",
-    "polygonCircumscribed": "Circumscribed Polygon"
+    "polygonCircumscribed": "Circumscribed Polygon",
+    "parallelogram": "Parallelogram"
   },
   "toolGroups": {
     "polygon": "Polygon tools",
@@ -334,7 +335,8 @@
       "pickSideMidpoint": "pick side midpoint",
       "pickThirdCorner": "pick third corner",
       "pickPolygonCenter": "pick polygon center",
-      "pickCirclePoint": "pick point on circle"
+      "pickCirclePoint": "pick point on circle",
+      "pickFourthCorner": "pick fourth corner"
     },
     "context": {
       "empty": "Empty area",

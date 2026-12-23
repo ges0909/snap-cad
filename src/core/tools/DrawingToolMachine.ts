@@ -26,6 +26,7 @@ export type DrawingTool =
   | 'ellipse'
   | 'polygonInscribed'
   | 'polygonCircumscribed'
+  | 'parallelogram'
   | 'midPointLine'
   | 'constructionLine'
   | 'smartWall';
@@ -251,7 +252,8 @@ export class DrawingToolMachine {
       (this.activeTool === 'circle' && this.circleModeValue === 'threePoint') ||
       (this.activeTool === 'ellipse' &&
         (this.ellipseModeValue === 'center3Point' ||
-          this.ellipseModeValue === 'corner3Point'))
+          this.ellipseModeValue === 'corner3Point')) ||
+      this.activeTool === 'parallelogram'
         ? 3
         : 2;
     if (this.points.length < required) return null;
@@ -856,6 +858,26 @@ export class DrawingToolMachine {
         layerId,
         type: 'polyline',
         vertices,
+        closed: true,
+      };
+    }
+    if (tool === 'parallelogram') {
+      // Three corners clicked; the fourth is D = A + C - B
+      // (B is the middle corner, adjacent to both A and C)
+      if (points.length < 3) return null;
+      const [a, b, c] = points;
+      const d = { x: a!.x + c!.x - b!.x, y: a!.y + c!.y - b!.y };
+      // Validate: no three consecutive collinear points
+      const cross1 =
+        (b!.x - a!.x) * (c!.y - b!.y) - (b!.y - a!.y) * (c!.x - b!.x);
+      const cross2 =
+        (c!.x - b!.x) * (d.y - c!.y) - (c!.y - b!.y) * (d.x - c!.x);
+      if (Math.abs(cross1) < EPSILON || Math.abs(cross2) < EPSILON) return null;
+      return {
+        id,
+        layerId,
+        type: 'polyline',
+        vertices: [toPoint(a!), toPoint(b!), toPoint(c!), d],
         closed: true,
       };
     }

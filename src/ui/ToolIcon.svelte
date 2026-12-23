@@ -19,6 +19,7 @@
     | 'ellipseCorner3Point'
     | 'polygonInscribed'
     | 'polygonCircumscribed'
+    | 'parallelogram'
     | 'arc'
     | 'arc3Point'
     | 'arcTangent'
@@ -180,6 +181,8 @@
       stroke="currentColor"
     />
     <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" />
+  {:else if name === 'parallelogram'}
+    <polygon points="4,8 18,4 20,16 6,20" fill="none" stroke="currentColor" />
   {:else if name === 'arc'}
     <path d="M5 18a9 9 0 0 1 13-13" /><path d="M5 15v3h3" />
   {:else if name === 'arc3Point'}

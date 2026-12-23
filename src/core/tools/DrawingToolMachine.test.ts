@@ -769,4 +769,38 @@ describe('Graphite arc modes', () => {
       }
     }
   });
+
+  it('creates a parallelogram from three corners', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('parallelogram');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'para-1'); // A
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'para-1'); // B
+    const result = machine.click({ x: 12, y: 6 }, 'layer-0', 'para-1'); // C
+    expect(result).toMatchObject({
+      type: 'polyline',
+      closed: true,
+    });
+    if (result?.type === 'polyline') {
+      expect(result.vertices.length).toBe(4);
+      // D = A + C - B = (0+12-10, 0+6-0) = (2, 6)
+      expect(result.vertices[3]!.x).toBeCloseTo(2);
+      expect(result.vertices[3]!.y).toBeCloseTo(6);
+      // Opposite sides are parallel: A→B and D→C
+      const abx = result.vertices[1]!.x - result.vertices[0]!.x;
+      const aby = result.vertices[1]!.y - result.vertices[0]!.y;
+      const dcx = result.vertices[2]!.x - result.vertices[3]!.x;
+      const dcy = result.vertices[2]!.y - result.vertices[3]!.y;
+      expect(abx).toBeCloseTo(dcx);
+      expect(aby).toBeCloseTo(dcy);
+    }
+  });
+
+  it('rejects collinear parallelogram points', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('parallelogram');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'para-1');
+    machine.click({ x: 5, y: 0 }, 'layer-0', 'para-1');
+    // Third point collinear with first two
+    expect(machine.click({ x: 10, y: 0 }, 'layer-0', 'para-1')).toBeNull();
+  });
 });

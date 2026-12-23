@@ -1757,6 +1757,12 @@
       return first ? 'polygonInscribedFirst' : 'polygonInscribedSecond';
     if (activeTool === 'polygonCircumscribed')
       return first ? 'polygonCircumscribedFirst' : 'polygonCircumscribedSecond';
+    if (activeTool === 'parallelogram')
+      return first
+        ? 'parallelogramFirst'
+        : toolPointCount === 1
+          ? 'parallelogramSecond'
+          : 'parallelogramThird';
     if (activeTool !== 'arc') return 'arcCenter';
     if (arcMode === 'threePoint')
       return first
