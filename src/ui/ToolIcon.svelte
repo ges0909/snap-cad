@@ -182,7 +182,7 @@
     />
     <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" />
   {:else if name === 'parallelogram'}
-    <polygon points="3,5 13,5 20,12 10,12" fill="none" stroke="currentColor" />
+    <polygon points="3,19 13,19 19,9 9,9" fill="none" stroke="currentColor" />
   {:else if name === 'arc'}
     <path d="M5 18a9 9 0 0 1 13-13" /><path d="M5 15v3h3" />
   {:else if name === 'arc3Point'}
