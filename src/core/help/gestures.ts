@@ -76,7 +76,13 @@ export type HelpStep =
   | 'dimRadialPlace'
   | 'dimAngularFirst'
   | 'dimAngularSecond'
-  | 'dimAngularPlace';
+  | 'dimAngularPlace'
+  | 'parallelFirst'
+  | 'parallelSecond'
+  | 'midPointCenter'
+  | 'midPointEnd'
+  | 'smartWallStart'
+  | 'smartWallNext';
 
 export const HELP_CONTEXTS: readonly HoverContext[] = [
   'empty',
@@ -263,6 +269,24 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   dimAngularFirst: [click('help.action.pickFirstLine')],
   dimAngularSecond: [click('help.action.pickSecondLine')],
   dimAngularPlace: [click('help.action.placeArc')],
+  parallelFirst: [click('help.action.pickLineToDuplicate')],
+  parallelSecond: [click('help.action.setParallelPosition')],
+  midPointCenter: [
+    click('help.action.centerPoint'),
+    type('help.action.enterXY'),
+  ],
+  midPointEnd: [
+    click('help.action.endPoint'),
+    type('help.action.enterLengthAngle'),
+  ],
+  smartWallStart: [
+    click('help.action.setStart'),
+    type('help.action.enterThickness'),
+  ],
+  smartWallNext: [
+    click('help.action.setNext'),
+    type('help.action.enterLengthAngle'),
+  ],
 };
 
 export const HELP_STEPS = Object.keys(STEP_ITEMS) as HelpStep[];
@@ -307,6 +331,12 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   dimAngularFirst: 'tools.dimensionAngular',
   dimAngularSecond: 'tools.dimensionAngular',
   dimAngularPlace: 'tools.dimensionAngular',
+  parallelFirst: 'tools.parallelLine',
+  parallelSecond: 'tools.parallelLine',
+  midPointCenter: 'tools.midPointLine',
+  midPointEnd: 'tools.midPointLine',
+  smartWallStart: 'tools.smartWall',
+  smartWallNext: 'tools.smartWall',
 };
 
 /**

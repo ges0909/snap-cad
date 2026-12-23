@@ -6,20 +6,24 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 
 ## Zeichnen und Objekte
 
-| Deutsch                | Englisch          | Schlüssel            | Bedeutung                                                                                                                                     |
-| ---------------------- | ----------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Linie                  | Line              | `tools.line`         | Gerade Strecke zwischen zwei Punkten. Nach jeder Linie beginnt eine neue.                                                                     |
-| Polylinie              | Polyline          | `tools.polyline`     | Zusammenhängender Zug aus mehreren geraden Stücken. Endet mit Doppelklick oder `Esc`.                                                         |
-| Rechteck               | Rectangle         | `tools.rectangle`    | Achsparalleles Rechteck aus zwei Gegenecken.                                                                                                  |
-| Polygon-Werkzeuge      | Polygon tools     | `toolGroups.polygon` | Werkzeuggruppe für Rechtecke und reguläre Polygone.                                                                                           |
-| Kreis                  | Circle            | `tools.circle`       | Kreis aus Mittelpunkt und Radius.                                                                                                             |
-| Bogen                  | Arc               | `tools.arc`          | Teil eines Kreises, wahlweise über Mittelpunkt, drei Punkte oder eine Tangente aufgebaut.                                                     |
-| Bogen über Mittelpunkt | Center-Point Arc  | `tools.arcCenter`    | Bogen aus Mittelpunkt, Startpunkt und Endpunkt.                                                                                               |
-| Bogen über 3 Punkte    | 3-Point Arc       | `tools.arc3Point`    | Bogen, der durch drei angeklickte Punkte verläuft.                                                                                            |
-| Tangentialer Bogen     | Tangent-Point Arc | `tools.arcTangent`   | Bogen mit definierter Tangentenrichtung am Startpunkt.                                                                                        |
-| Objekt                 | —                 | —                    | Alles Gezeichnete: Linie, Polylinie, Rechteck, Kreis, Bogen. Maße und Schraffuren sind keine Objekte, sie hängen an Objekten.                 |
-| Griffpunkt             | Grip point        | `help.context.grip`  | Kleiner Punkt an einem ausgewählten Objekt (Ecke, Endpunkt, Mittelpunkt). Ziehen ändert die Form, `Shift`+Ziehen verschiebt das ganze Objekt. |
-| Gruppieren             | Group             | `menu.group`         | Mehrere Objekte zu einer Einheit zusammenfassen, die gemeinsam ausgewählt und bewegt wird.                                                    |
+| Deutsch                | Englisch          | Schlüssel                | Bedeutung                                                                                                                                     |
+| ---------------------- | ----------------- | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Linie                  | Line              | `tools.line`             | Gerade Strecke zwischen zwei Punkten. Nach jeder Linie beginnt eine neue.                                                                     |
+| Polylinie              | Polyline          | `tools.polyline`         | Zusammenhängender Zug aus mehreren geraden Stücken. Endet mit Doppelklick oder `Esc`.                                                         |
+| Mittelpunkt-Linie      | Mid-Point Line    | `tools.midPointLine`     | Linie, die vom angeklickten Mittelpunkt in beide Richtungen gleich lang wächst.                                                               |
+| Konstruktionslinie     | Construction Line | `tools.constructionLine` | Linie durch zwei Punkte, gestrichelt dargestellt als Konstruktionshilfe.                                                                      |
+| Smart Wall             | Smart Wall        | `tools.smartWall`        | Doppelte Linie (Wand) mit einstellbarer Dicke, eine Seite auf der gezogenen Linie. `Shift` flippt die Seite.                                  |
+| Parallele Linie        | Parallel Line     | `tools.parallelLine`     | Linie parallel zu einer vorhandenen Linie, im Abstand der anklickten Position.                                                                |
+| Rechteck               | Rectangle         | `tools.rectangle`        | Achsparalleles Rechteck aus zwei Gegenecken.                                                                                                  |
+| Polygon-Werkzeuge      | Polygon tools     | `toolGroups.polygon`     | Werkzeuggruppe für Rechtecke und reguläre Polygone.                                                                                           |
+| Kreis                  | Circle            | `tools.circle`           | Kreis aus Mittelpunkt und Radius.                                                                                                             |
+| Bogen                  | Arc               | `tools.arc`              | Teil eines Kreises, wahlweise über Mittelpunkt, drei Punkte oder eine Tangente aufgebaut.                                                     |
+| Bogen über Mittelpunkt | Center-Point Arc  | `tools.arcCenter`        | Bogen aus Mittelpunkt, Startpunkt und Endpunkt.                                                                                               |
+| Bogen über 3 Punkte    | 3-Point Arc       | `tools.arc3Point`        | Bogen, der durch drei angeklickte Punkte verläuft.                                                                                            |
+| Tangentialer Bogen     | Tangent-Point Arc | `tools.arcTangent`       | Bogen mit definierter Tangentenrichtung am Startpunkt.                                                                                        |
+| Objekt                 | —                 | —                        | Alles Gezeichnete: Linie, Polylinie, Rechteck, Kreis, Bogen. Maße und Schraffuren sind keine Objekte, sie hängen an Objekten.                 |
+| Griffpunkt             | Grip point        | `help.context.grip`      | Kleiner Punkt an einem ausgewählten Objekt (Ecke, Endpunkt, Mittelpunkt). Ziehen ändert die Form, `Shift`+Ziehen verschiebt das ganze Objekt. |
+| Gruppieren             | Group             | `menu.group`             | Mehrere Objekte zu einer Einheit zusammenfassen, die gemeinsam ausgewählt und bewegt wird.                                                    |
 
 ## Auswählen und Ändern
 

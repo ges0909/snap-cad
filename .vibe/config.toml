@@ -73,5 +73,5 @@ sensitive_file_patterns = [
 [[mcp_servers]]
 name = "snapcad"
 transport = "stdio"
-command = "/home/gerrit.schrader/.nvm/versions/node/v24.15.0/bin/node"
+command = "node"
 args = ["/home/gerrit.schrader/projekte/snap-cad/tools/mcp/dist/index.js"]

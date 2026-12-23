@@ -9,6 +9,7 @@ export type DimensionTool =
 export type ActiveTool =
   | 'select'
   | DrawingTool
+  | 'parallelLine'
   | 'trim'
   | DimensionTool
   | 'move'
@@ -38,6 +39,9 @@ const DRAWING_TOOLS: readonly DrawingTool[] = [
   'rectangle',
   'circle',
   'arc',
+  'midPointLine',
+  'constructionLine',
+  'smartWall',
 ];
 export const isTransformTool = (tool: ActiveTool): boolean =>
   TRANSFORM_TOOLS.includes(tool);

@@ -12,7 +12,15 @@ import {
 } from '../math/Vector2';
 import { anglesCoincide } from '../storage/serialization';
 
-export type DrawingTool = 'line' | 'polyline' | 'rectangle' | 'circle' | 'arc';
+export type DrawingTool =
+  | 'line'
+  | 'polyline'
+  | 'rectangle'
+  | 'circle'
+  | 'arc'
+  | 'midPointLine'
+  | 'constructionLine'
+  | 'smartWall';
 export type ArcMode = 'center' | 'threePoint' | 'tangent';
 export interface ExactInput {
   length?: number;
@@ -22,6 +30,7 @@ export interface ExactInput {
   height?: number;
   radius?: number;
   diameter?: number;
+  thickness?: number;
 }
 const toPoint = (value: Vector2): Point2D => ({ x: value.x, y: value.y });
 // Largest arc sweep: a full circle (2π) would make endAngle coincide with
@@ -36,6 +45,8 @@ export class DrawingToolMachine {
   private counterClockwise = true;
   private mode: ArcMode = 'center';
   private arcDirectionExplicit = false;
+  private wallFlip = false;
+  private wallThickness = 5;
 
   get tool(): DrawingTool {
     return this.activeTool;
@@ -56,7 +67,14 @@ export class DrawingToolMachine {
   }
   get inputFields(): readonly string[] {
     if (!this.isActive) return [];
-    if (this.activeTool === 'line' || this.activeTool === 'polyline')
+    if (this.activeTool === 'smartWall')
+      return ['length', 'angle', 'thickness'];
+    if (
+      this.activeTool === 'line' ||
+      this.activeTool === 'polyline' ||
+      this.activeTool === 'midPointLine' ||
+      this.activeTool === 'constructionLine'
+    )
       return ['length', 'angle'];
     if (this.activeTool === 'rectangle') return ['width', 'height'];
     if (this.activeTool === 'circle') return ['radius', 'diameter'];
@@ -77,6 +95,21 @@ export class DrawingToolMachine {
   setArcDirection(counterClockwise: boolean): void {
     this.counterClockwise = counterClockwise;
     this.arcDirectionExplicit = true;
+  }
+  setWallFlip(flip: boolean): void {
+    this.wallFlip = flip;
+  }
+  toggleWallFlip(): void {
+    this.wallFlip = !this.wallFlip;
+  }
+  setWallThickness(thickness: number): void {
+    this.wallThickness = thickness;
+  }
+  get wallFlipState(): boolean {
+    return this.wallFlip;
+  }
+  get wallThicknessValue(): number {
+    return this.wallThickness;
   }
   updateCursor(point: Vector2): void {
     if (
@@ -136,7 +169,7 @@ export class DrawingToolMachine {
     }
     const required = this.activeTool === 'arc' ? 3 : 2;
     if (this.points.length < required) return null;
-    if (this.activeTool === 'line') {
+    if (this.activeTool === 'line' || this.activeTool === 'constructionLine') {
       const start = this.points[this.points.length - 2]!;
       const end = this.points[this.points.length - 1]!;
       this.cancel();
@@ -146,6 +179,65 @@ export class DrawingToolMachine {
         type: 'line',
         start: toPoint(start),
         end: toPoint(end),
+        ...(this.activeTool === 'constructionLine'
+          ? { lineStyle: 'center' as const }
+          : {}),
+      };
+    }
+    if (this.activeTool === 'midPointLine') {
+      const center = this.points[0]!;
+      const end = this.points[1]!;
+      const dx = end.x - center.x;
+      const dy = end.y - center.y;
+      this.cancel();
+      return {
+        id,
+        layerId,
+        type: 'line',
+        start: { x: center.x - dx, y: center.y - dy },
+        end: { x: center.x + dx, y: center.y + dy },
+      };
+    }
+    if (this.activeTool === 'smartWall') {
+      const start = this.points[this.points.length - 2]!;
+      const end = this.points[this.points.length - 1]!;
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const wallLength = Math.hypot(dx, dy);
+      if (wallLength <= EPSILON) {
+        this.cancel();
+        return null;
+      }
+      const thickness = this.wallThickness;
+      this.cancel();
+      if (thickness <= 0) {
+        // Thickness 0: single line (tip from the guide).
+        return {
+          id,
+          layerId,
+          type: 'line',
+          start: toPoint(start),
+          end: toPoint(end),
+        };
+      }
+      // Perpendicular direction (normalized).
+      const nx = -dy / wallLength;
+      const ny = dx / wallLength;
+      const sign = this.wallFlip ? -1 : 1;
+      const ox = nx * thickness * sign;
+      const oy = ny * thickness * sign;
+      // Wall: one side on the dragged line, other side offset by thickness.
+      return {
+        id,
+        layerId,
+        type: 'polyline',
+        vertices: [
+          toPoint(start),
+          toPoint(end),
+          { x: end.x + ox, y: end.y + oy },
+          { x: start.x + ox, y: start.y + oy },
+        ],
+        closed: true,
       };
     }
     const entity = this.build(this.points, this.activeTool, layerId, id);
@@ -176,7 +268,23 @@ export class DrawingToolMachine {
     const anchor =
       this.activeTool === 'polyline' ? this.points.at(-1)! : this.points[0]!;
     let result: GeometryEntityData | null = null;
-    if (this.activeTool === 'line' || this.activeTool === 'polyline') {
+    if (
+      this.activeTool === 'line' ||
+      this.activeTool === 'polyline' ||
+      this.activeTool === 'constructionLine' ||
+      this.activeTool === 'smartWall' ||
+      this.activeTool === 'midPointLine'
+    ) {
+      // Smart Wall: if only thickness is provided, just update it.
+      if (
+        this.activeTool === 'smartWall' &&
+        input.thickness !== undefined &&
+        input.length === undefined &&
+        input.angle === undefined
+      ) {
+        this.wallThickness = input.thickness;
+        return null;
+      }
       const current = {
         x: this.cursor.x - anchor.x,
         y: this.cursor.y - anchor.y,
@@ -203,6 +311,66 @@ export class DrawingToolMachine {
             closed: false,
           };
           this.points.push(end);
+        } else if (this.activeTool === 'midPointLine') {
+          // Mid-point line: anchor is the center, end is one endpoint.
+          // The other endpoint is symmetric.
+          const dx = end.x - anchor.x;
+          const dy = end.y - anchor.y;
+          result = {
+            id,
+            layerId,
+            type: 'line',
+            start: { x: anchor.x - dx, y: anchor.y - dy },
+            end,
+          };
+        } else if (this.activeTool === 'constructionLine') {
+          result = {
+            id,
+            layerId,
+            type: 'line',
+            start: toPoint(anchor),
+            end,
+            lineStyle: 'center',
+          };
+        } else if (this.activeTool === 'smartWall') {
+          const dx = end.x - anchor.x;
+          const dy = end.y - anchor.y;
+          const wallLength = Math.hypot(dx, dy);
+          if (wallLength > EPSILON) {
+            const thickness =
+              input.thickness !== undefined
+                ? input.thickness
+                : this.wallThickness;
+            if (thickness !== this.wallThickness)
+              this.wallThickness = thickness;
+            if (thickness <= 0) {
+              result = {
+                id,
+                layerId,
+                type: 'line',
+                start: toPoint(anchor),
+                end,
+              };
+            } else {
+              const nx = -dy / wallLength;
+              const ny = dx / wallLength;
+              const sign = this.wallFlip ? -1 : 1;
+              const ox = nx * thickness * sign;
+              const oy = ny * thickness * sign;
+              result = {
+                id,
+                layerId,
+                type: 'polyline',
+                vertices: [
+                  toPoint(anchor),
+                  toPoint(end),
+                  { x: end.x + ox, y: end.y + oy },
+                  { x: anchor.x + ox, y: anchor.y + oy },
+                ],
+                closed: true,
+              };
+            }
+          }
         } else {
           result = { id, layerId, type: 'line', start: toPoint(anchor), end };
           this.points.push(end);
@@ -282,6 +450,9 @@ export class DrawingToolMachine {
     if (
       result &&
       (this.activeTool === 'line' ||
+        this.activeTool === 'constructionLine' ||
+        this.activeTool === 'smartWall' ||
+        this.activeTool === 'midPointLine' ||
         this.activeTool === 'rectangle' ||
         this.activeTool === 'circle' ||
         (this.activeTool === 'arc' && this.mode === 'center'))
@@ -308,14 +479,74 @@ export class DrawingToolMachine {
           }
         : null;
     }
-    if (this.activeTool === 'line') {
+    if (
+      this.activeTool === 'line' ||
+      this.activeTool === 'constructionLine' ||
+      this.activeTool === 'smartWall'
+    ) {
       const start = this.points.at(-1)!;
       if (distance(start, this.cursor) === 0) return null;
+      if (this.activeTool === 'constructionLine') {
+        return {
+          id,
+          layerId,
+          type: 'line',
+          start: toPoint(start),
+          end: toPoint(this.cursor),
+          lineStyle: 'center',
+        };
+      }
+      if (this.activeTool === 'smartWall') {
+        const dx = this.cursor.x - start.x;
+        const dy = this.cursor.y - start.y;
+        const wallLength = Math.hypot(dx, dy);
+        if (wallLength <= EPSILON) return null;
+        const thickness = this.wallThickness;
+        if (thickness <= 0) {
+          return {
+            id,
+            layerId,
+            type: 'line',
+            start: toPoint(start),
+            end: toPoint(this.cursor),
+          };
+        }
+        const nx = -dy / wallLength;
+        const ny = dx / wallLength;
+        const sign = this.wallFlip ? -1 : 1;
+        const ox = nx * thickness * sign;
+        const oy = ny * thickness * sign;
+        return {
+          id,
+          layerId,
+          type: 'polyline',
+          vertices: [
+            toPoint(start),
+            toPoint(this.cursor),
+            { x: this.cursor.x + ox, y: this.cursor.y + oy },
+            { x: start.x + ox, y: start.y + oy },
+          ],
+          closed: true,
+        };
+      }
       return {
         id,
         layerId,
         type: 'line',
         start: toPoint(start),
+        end: toPoint(this.cursor),
+      };
+    }
+    if (this.activeTool === 'midPointLine') {
+      const center = this.points[0]!;
+      if (distance(center, this.cursor) === 0) return null;
+      const dx = this.cursor.x - center.x;
+      const dy = this.cursor.y - center.y;
+      return {
+        id,
+        layerId,
+        type: 'line',
+        start: { x: center.x - dx, y: center.y - dy },
         end: toPoint(this.cursor),
       };
     }

@@ -3,6 +3,10 @@
     | 'select'
     | 'line'
     | 'polyline'
+    | 'midPointLine'
+    | 'constructionLine'
+    | 'smartWall'
+    | 'parallelLine'
     | 'rectangle'
     | 'circle'
     | 'arc'
@@ -78,6 +82,26 @@
       cy="8"
       r="1"
     /><circle cx="15" cy="14" r="1" /><circle cx="20" cy="6" r="1" />
+  {:else if name === 'midPointLine'}
+    <path d="M3 12h18" /><circle
+      cx="12"
+      cy="12"
+      r="2"
+      fill="currentColor"
+      stroke="none"
+    /><circle cx="3" cy="12" r="1" /><circle cx="21" cy="12" r="1" />
+  {:else if name === 'constructionLine'}
+    <path d="M3 12h18" stroke-dasharray="4 2" /><circle
+      cx="3"
+      cy="12"
+      r="1"
+    /><circle cx="21" cy="12" r="1" />
+  {:else if name === 'smartWall'}
+    <path d="M3 9h18M3 15h18" /><path d="M3 9v6M21 9v6" />
+  {:else if name === 'parallelLine'}
+    <path d="M3 8h18M3 16h18" /><path
+      d="m3 8 2-2M3 8l2 2M21 16l-2-2M21 16l-2 2"
+    />
   {:else if name === 'rectangle'}
     <rect x="5" y="6" width="14" height="12" rx=".5" />
   {:else if name === 'circle'}

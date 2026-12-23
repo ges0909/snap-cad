@@ -403,4 +403,153 @@ describe('Graphite arc modes', () => {
       counterClockwise: false,
     });
   });
+
+  it('creates a mid-point line symmetric around the center', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('midPointLine');
+    machine.click({ x: 5, y: 5 }, 'layer-0', 'mpl-1');
+    expect(machine.click({ x: 10, y: 5 }, 'layer-0', 'mpl-1')).toEqual({
+      id: 'mpl-1',
+      layerId: 'layer-0',
+      type: 'line',
+      start: { x: 0, y: 5 },
+      end: { x: 10, y: 5 },
+    });
+    expect(machine.isActive).toBe(false);
+  });
+
+  it('previews a mid-point line growing in both directions', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('midPointLine');
+    machine.click({ x: 5, y: 5 }, 'layer-0', 'mpl-1');
+    machine.updateCursor({ x: 10, y: 5 });
+    expect(machine.preview('layer-0')).toMatchObject({
+      type: 'line',
+      start: { x: 0, y: 5 },
+      end: { x: 10, y: 5 },
+    });
+  });
+
+  it('creates a construction line with center line style', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('constructionLine');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'cl-1');
+    expect(machine.click({ x: 10, y: 10 }, 'layer-0', 'cl-1')).toEqual({
+      id: 'cl-1',
+      layerId: 'layer-0',
+      type: 'line',
+      start: { x: 0, y: 0 },
+      end: { x: 10, y: 10 },
+      lineStyle: 'center',
+    });
+  });
+
+  it('creates a smart wall as a closed polyline outline', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('smartWall');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'sw-1');
+    const result = machine.click({ x: 10, y: 0 }, 'layer-0', 'sw-1');
+    expect(result).toMatchObject({
+      id: 'sw-1',
+      layerId: 'layer-0',
+      type: 'polyline',
+      closed: true,
+    });
+    expect(result?.type === 'polyline' && result.vertices).toHaveLength(4);
+    expect(machine.isActive).toBe(false);
+  });
+
+  it('commits exact length and angle for mid-point line', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('midPointLine');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'mpl-1');
+    machine.updateCursor({ x: 5, y: 0 });
+    const result = machine.commitExact(
+      { length: 5, angle: 0 },
+      'layer-0',
+      'mpl-1',
+    );
+    expect(result).toMatchObject({
+      type: 'line',
+      start: { x: -5, y: 0 },
+      end: { x: 5, y: 0 },
+    });
+    expect(machine.isActive).toBe(false);
+  });
+
+  it('commits exact length and angle for construction line', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('constructionLine');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'cl-1');
+    machine.updateCursor({ x: 5, y: 0 });
+    const result = machine.commitExact(
+      { length: 10, angle: 0 },
+      'layer-0',
+      'cl-1',
+    );
+    expect(result).toMatchObject({
+      type: 'line',
+      start: { x: 0, y: 0 },
+      end: { x: 10, y: 0 },
+      lineStyle: 'center',
+    });
+  });
+
+  it('creates a smart wall with user-defined thickness on one side', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('smartWall');
+    machine.setWallThickness(4);
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'sw-1');
+    const result = machine.click({ x: 10, y: 0 }, 'layer-0', 'sw-1');
+    expect(result).toMatchObject({
+      type: 'polyline',
+      closed: true,
+    });
+    if (result?.type === 'polyline') {
+      expect(result.vertices).toHaveLength(4);
+      // One side on the dragged line (y=0), other side offset by thickness.
+      expect(result.vertices[0]).toEqual({ x: 0, y: 0 });
+      expect(result.vertices[1]).toEqual({ x: 10, y: 0 });
+      // Perpendicular is (0, 1) for a horizontal line, so offset is in y.
+      expect(result.vertices[2].y).toBeCloseTo(4);
+      expect(result.vertices[3].y).toBeCloseTo(4);
+    }
+  });
+
+  it('flips the smart wall side with setWallFlip', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('smartWall');
+    machine.setWallThickness(4);
+    machine.setWallFlip(true);
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'sw-1');
+    const result = machine.click({ x: 10, y: 0 }, 'layer-0', 'sw-1');
+    if (result?.type === 'polyline') {
+      // Flipped: offset is in negative y direction.
+      expect(result.vertices[2].y).toBeCloseTo(-4);
+      expect(result.vertices[3].y).toBeCloseTo(-4);
+    }
+  });
+
+  it('creates a single line when smart wall thickness is 0', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('smartWall');
+    machine.setWallThickness(0);
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'sw-1');
+    const result = machine.click({ x: 10, y: 0 }, 'layer-0', 'sw-1');
+    expect(result).toMatchObject({
+      type: 'line',
+      start: { x: 0, y: 0 },
+      end: { x: 10, y: 0 },
+    });
+  });
+
+  it('updates wall thickness via commitExact without creating entity', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('smartWall');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'sw-1');
+    const result = machine.commitExact({ thickness: 8 }, 'layer-0', 'sw-1');
+    expect(result).toBeNull();
+    expect(machine.wallThicknessValue).toBe(8);
+    expect(machine.isActive).toBe(true);
+  });
 });

@@ -11,6 +11,10 @@
     | 'select'
     | 'line'
     | 'polyline'
+    | 'midPointLine'
+    | 'constructionLine'
+    | 'smartWall'
+    | 'parallelLine'
     | 'rectangle'
     | 'circle'
     | 'arc'
@@ -76,7 +80,14 @@
     {
       id: 'line',
       label: 'tools.line',
-      entries: [toolEntry('line', 'line'), toolEntry('polyline', 'polyline')],
+      entries: [
+        toolEntry('line', 'line'),
+        toolEntry('polyline', 'polyline'),
+        toolEntry('midPointLine', 'midPointLine'),
+        toolEntry('constructionLine', 'constructionLine'),
+        toolEntry('smartWall', 'smartWall'),
+        toolEntry('parallelLine', 'parallelLine'),
+      ],
     },
     {
       id: 'arc',
@@ -376,6 +387,15 @@
 
   .group-tool {
     position: relative;
+  }
+
+  .group-tool.active {
+    background: var(--sl-surface-active);
+    color: var(--sl-accent);
+  }
+
+  .group-tool.active :global(svg) {
+    color: var(--sl-accent);
   }
 
   .subpalette-arrow {

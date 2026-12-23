@@ -57,6 +57,7 @@
     offsetEntity,
     polarDuplicateEntities,
   } from '../core/entities/duplicate';
+  import { createParallelLine } from '../core/entities/parallelLine';
   import {
     alignedOffsetDistance,
     dimensionHitAt,
@@ -443,6 +444,10 @@
     'grid',
   ];
   const toolMachine = new DrawingToolMachine();
+  let parallelSourceLine = $state<{
+    start: { x: number; y: number };
+    end: { x: number; y: number };
+  } | null>(null);
   let wakeTimer: ReturnType<typeof setTimeout> | undefined;
   let constructionGuidesSuppressed = false;
   let guideSuppressionPosition: { x: number; y: number } | null = null;
@@ -1037,7 +1042,19 @@
     dimensionAutoIntent = null;
     hudValues = {};
     snapOverride = null;
-    if (['line', 'polyline', 'rectangle', 'circle', 'arc'].includes(tool))
+    parallelSourceLine = null;
+    if (
+      [
+        'line',
+        'polyline',
+        'rectangle',
+        'circle',
+        'arc',
+        'midPointLine',
+        'constructionLine',
+        'smartWall',
+      ].includes(tool)
+    )
       toolMachine.setTool(tool as DrawingTool);
     toolMachine.cancel();
     syncToolPointCount();
@@ -1472,15 +1489,25 @@
     const dy = cursorPosition.y - anchor.y;
     const length = Math.hypot(dx, dy);
     if (
-      (activeTool === 'line' || activeTool === 'polyline') &&
+      (activeTool === 'line' ||
+        activeTool === 'polyline' ||
+        activeTool === 'midPointLine' ||
+        activeTool === 'constructionLine' ||
+        activeTool === 'smartWall') &&
       field === 'length'
     )
       return length;
     if (
-      (activeTool === 'line' || activeTool === 'polyline') &&
+      (activeTool === 'line' ||
+        activeTool === 'polyline' ||
+        activeTool === 'midPointLine' ||
+        activeTool === 'constructionLine' ||
+        activeTool === 'smartWall') &&
       field === 'angle'
     )
       return (Math.atan2(dy, dx) * 180) / Math.PI;
+    if (activeTool === 'smartWall' && field === 'thickness')
+      return toolMachine.wallThicknessValue;
     if (activeTool === 'rectangle' && field === 'width') return Math.abs(dx);
     if (activeTool === 'rectangle' && field === 'height') return Math.abs(dy);
     if (
@@ -1504,6 +1531,8 @@
   function helpStep(): HelpStep | null {
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
+    if (activeTool === 'parallelLine')
+      return parallelSourceLine === null ? 'parallelFirst' : 'parallelSecond';
     if (isDrawingTool(activeTool)) return drawingHelpStep();
     const steps: Partial<Record<ActiveTool, readonly [HelpStep, HelpStep]>> = {
       move: ['moveBase', 'moveTarget'],
@@ -1672,6 +1701,12 @@
     const first = toolPointCount === 0;
     if (activeTool === 'line') return first ? 'lineStart' : 'lineNext';
     if (activeTool === 'polyline') return first ? 'lineStart' : 'polylineNext';
+    if (activeTool === 'midPointLine')
+      return first ? 'midPointCenter' : 'midPointEnd';
+    if (activeTool === 'constructionLine')
+      return first ? 'lineStart' : 'lineNext';
+    if (activeTool === 'smartWall')
+      return first ? 'smartWallStart' : 'smartWallNext';
     if (activeTool === 'rectangle') return first ? 'rectStart' : 'rectEnd';
     if (activeTool === 'circle') return first ? 'circleCenter' : 'circleRadius';
     if (activeTool !== 'arc') return 'arcCenter';
@@ -2336,6 +2371,12 @@
       commitEntityParameters();
       return;
     }
+    // parallelLine is handled in placeDrawingPoint, not by toolMachine.
+    // Skip commitExact to avoid activating the toolMachine.
+    if (activeTool === 'parallelLine') {
+      hudValues = {};
+      return;
+    }
     const input: ExactInput & { x?: number; y?: number; factor?: number } = {};
     for (const field of statusFields) {
       const draft = hudValues[field];
@@ -2362,7 +2403,8 @@
         field === 'height' ||
         field === 'radius' ||
         field === 'diameter' ||
-        field === 'factor'
+        field === 'factor' ||
+        field === 'thickness'
       )
         input[field] = value;
     }
@@ -2957,6 +2999,10 @@
         ([
           'line',
           'polyline',
+          'midPointLine',
+          'constructionLine',
+          'smartWall',
+          'parallelLine',
           'rectangle',
           'circle',
           'arc',
@@ -3065,6 +3111,30 @@
     };
 
     const placeDrawingPoint = (world: Vector2) => {
+      if (activeTool === 'parallelLine') {
+        if (!parallelSourceLine) {
+          // First click: hit-test for a line entity to duplicate.
+          const screen = scene.camera.worldToScreen(world);
+          const hit = scene.hitAt(screen);
+          if (hit && hit.type === 'line') {
+            parallelSourceLine = {
+              start: { ...hit.start },
+              end: { ...hit.end },
+            };
+          }
+          return;
+        }
+        // Second click: create parallel line at clicked position.
+        const entity = createParallelLine(
+          parallelSourceLine,
+          world,
+          drawing.activeLayerId,
+          createId(),
+        );
+        parallelSourceLine = null;
+        if (entity) finishEntity(entity);
+        return;
+      }
       const entity = toolMachine.click(
         world,
         drawing.activeLayerId,
@@ -3186,9 +3256,18 @@
         }
       }
       const writesDrawing =
-        ['line', 'polyline', 'rectangle', 'circle', 'arc', 'trim'].includes(
-          activeTool,
-        ) || isDimensionTool(activeTool);
+        [
+          'line',
+          'polyline',
+          'midPointLine',
+          'constructionLine',
+          'smartWall',
+          'parallelLine',
+          'rectangle',
+          'circle',
+          'arc',
+          'trim',
+        ].includes(activeTool) || isDimensionTool(activeTool);
       const activeLayer = drawing.layers.find(
         (layer) => layer.id === drawing.activeLayerId,
       );
@@ -3212,7 +3291,8 @@
       panGesture = event.button === 1;
       pointerHadDrawingOperation = operationActive;
       pointerStartedDrawingOperation = false;
-      const drawingTool = isDrawingTool(activeTool);
+      const drawingTool =
+        isDrawingTool(activeTool) || activeTool === 'parallelLine';
       if (event.button === 0 && drawingTool && !operationActive) {
         constructionGuidesSuppressed = false;
         guideSuppressionPosition = null;
@@ -3839,9 +3919,16 @@
           )
             commitPointerTransform(world, event.ctrlKey || event.altKey);
         } else if (
-          ['line', 'polyline', 'rectangle', 'circle', 'arc'].includes(
-            activeTool,
-          )
+          [
+            'line',
+            'polyline',
+            'midPointLine',
+            'constructionLine',
+            'smartWall',
+            'rectangle',
+            'circle',
+            'arc',
+          ].includes(activeTool)
         ) {
           if (
             pointerHadDrawingOperation ||
@@ -4006,6 +4093,18 @@
             updateFirstPointFromPointer(lastPointerEvent);
           return;
         }
+      }
+      // Smart Wall: Shift flips which side of the construction line the wall is on.
+      if (
+        !textEntry &&
+        activeTool === 'smartWall' &&
+        event.key === 'Shift' &&
+        toolMachine.isActive
+      ) {
+        event.preventDefault();
+        toolMachine.toggleWallFlip();
+        if (lastPointerEvent) updateAssistant(lastPointerEvent, false);
+        return;
       }
       if (!textEntry && (event.ctrlKey || event.metaKey)) {
         // Ctrl+letter commands come from the list the shortcuts dialog shows.
