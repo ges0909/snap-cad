@@ -17,6 +17,7 @@ denylist = [
   "coverage/**",
   "test-results/**",
   "playwright-report/**",
+  "examples/**",
   "docs/guides/DBP*",
 ]
 
@@ -27,6 +28,7 @@ denylist = [
   "coverage/**",
   "test-results/**",
   "playwright-report/**",
+  "examples/**",
   "docs/guides/DBP*",
 ]
 
@@ -37,6 +39,7 @@ denylist = [
   "coverage/**",
   "test-results/**",
   "playwright-report/**",
+  "examples/**",
   "docs/guides/DBP*",
 ]
 
@@ -52,6 +55,7 @@ denylist = [
   "coverage/**",
   "test-results/**",
   "playwright-report/**",
+  "examples/**",
   "docs/guides/DBP*",
 ]
 sensitive_file_patterns = [
@@ -62,6 +66,7 @@ sensitive_file_patterns = [
   "coverage/**",
   "test-results/**",
   "playwright-report/**",
+  "examples/**",
   "docs/guides/DBP*",
 ]
 
