@@ -1053,19 +1053,7 @@
     hudValues = {};
     snapOverride = null;
     parallelSourceLine = null;
-    if (
-      [
-        'line',
-        'polyline',
-        'rectangle',
-        'circle',
-        'arc',
-        'midPointLine',
-        'constructionLine',
-        'smartWall',
-      ].includes(tool)
-    )
-      toolMachine.setTool(tool as DrawingTool);
+    if (isDrawingTool(tool)) toolMachine.setTool(tool as DrawingTool);
     toolMachine.cancel();
     syncToolPointCount();
     if (scene && overlay)
@@ -3075,6 +3063,7 @@
           'rectangle',
           'circle',
           'arc',
+          'ellipse',
           'dimensionLinear',
           'dimensionAligned',
           'dimensionAuto',
@@ -3364,18 +3353,10 @@
         }
       }
       const writesDrawing =
-        [
-          'line',
-          'polyline',
-          'midPointLine',
-          'constructionLine',
-          'smartWall',
-          'parallelLine',
-          'rectangle',
-          'circle',
-          'arc',
-          'trim',
-        ].includes(activeTool) || isDimensionTool(activeTool);
+        isDrawingTool(activeTool) ||
+        activeTool === 'parallelLine' ||
+        activeTool === 'trim' ||
+        isDimensionTool(activeTool);
       const activeLayer = drawing.layers.find(
         (layer) => layer.id === drawing.activeLayerId,
       );
