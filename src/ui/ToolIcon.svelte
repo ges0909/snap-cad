@@ -143,15 +143,15 @@
       stroke="none"
     /><circle cx="21" cy="12" r="1.5" fill="currentColor" stroke="none" />
   {:else if name === 'ellipse'}
-    <ellipse cx="12" cy="12" rx="10" ry="6" />
+    <ellipse cx="12" cy="12" rx="11" ry="7" />
   {:else if name === 'ellipseCenter2Point'}
-    <ellipse cx="12" cy="12" rx="8" ry="5" />
+    <ellipse cx="12" cy="12" rx="9" ry="6" />
     <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
-    <circle cx="20" cy="17" r="1.5" fill="currentColor" stroke="none" />
+    <circle cx="21" cy="18" r="1.5" fill="currentColor" stroke="none" />
   {:else if name === 'ellipseOppositeCorner'}
-    <ellipse cx="12" cy="12" rx="8" ry="5" />
-    <circle cx="4" cy="7" r="1.5" fill="currentColor" stroke="none" />
-    <circle cx="20" cy="17" r="1.5" fill="currentColor" stroke="none" />
+    <ellipse cx="12" cy="12" rx="9" ry="6" />
+    <circle cx="3" cy="6" r="1.5" fill="currentColor" stroke="none" />
+    <circle cx="21" cy="18" r="1.5" fill="currentColor" stroke="none" />
   {:else if name === 'arc'}
     <path d="M5 18a9 9 0 0 1 13-13" /><path d="M5 15v3h3" />
   {:else if name === 'arc3Point'}
