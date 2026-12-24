@@ -36,7 +36,13 @@ export interface ErrorMessage {
   error: { code: string; message: string };
 }
 
-export type ProtocolMessage = RequestMessage | ResultMessage | ErrorMessage;
+export interface ReadyMessage {
+  version: typeof PROTOCOL_VERSION;
+  type: 'ready';
+}
+
+export type ProtocolMessage =
+  RequestMessage | ResultMessage | ErrorMessage | ReadyMessage;
 
 // ---------------------------------------------------------------------------
 // Events from the app to the agent

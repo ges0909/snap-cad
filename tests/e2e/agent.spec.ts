@@ -33,6 +33,7 @@ class TestBridge {
       ws.on('close', () => {
         this.socket = null;
       });
+      ws.send(JSON.stringify({ version: 1, type: 'ready' }));
     });
     await new Promise<void>((resolve) => this.server.on('listening', resolve));
     const address = this.server.address();
@@ -249,15 +250,25 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
       await page
         .getByLabel('WebSocket URL')
         .fill(`ws://127.0.0.1:${bridge.port}`);
+      await page.getByLabel('Token').fill('wrong');
+      await page.getByRole('button', { name: 'Connect', exact: true }).click();
+
+      await expect(page.getByRole('alert')).toHaveText(
+        'Pairing rejected. Check the token.',
+      );
+      await expect(page.getByText('Agent Connection')).toBeVisible();
+
       await page.getByLabel('Token').fill(TOKEN);
       await page.getByRole('button', { name: 'Connect', exact: true }).click();
 
       await expect.poll(() => bridge.connected).toBe(true);
+      await expect(page.getByText('Agent Connection')).not.toBeVisible();
       await expect(page.getByRole('alert')).toHaveCount(0);
+
+      await page.getByRole('button', { name: 'Connect Agent' }).click();
       await expect(
         page.getByRole('button', { name: 'Disconnect' }),
       ).toBeVisible();
-
       await page.getByRole('button', { name: 'Disconnect' }).click();
       await expect(page.locator('.agent-dot-disconnected')).toBeVisible();
     } finally {

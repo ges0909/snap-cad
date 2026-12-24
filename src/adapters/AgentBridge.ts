@@ -65,21 +65,6 @@ export class AgentBridge implements AgentPort {
       const wsUrl = `${this.url}?token=${encodeURIComponent(this.token)}`;
       this.ws = new WebSocket(wsUrl);
 
-      const onOpen = () => {
-        this.isConnected = true;
-        // Remember pairing only after a successful connection, so a wrong
-        // URL is never stored and retried on every reload.
-        try {
-          localStorage.setItem(
-            AGENT_STORAGE_KEY,
-            JSON.stringify({ url: this.url, token: this.token }),
-          );
-        } catch {
-          // Storage unavailable (e.g. tests): persistence is best-effort.
-        }
-        this.notifyConnectionChange(true);
-        resolve();
-      };
       const onError = (event: Event) => {
         this.isConnected = false;
         this.notifyConnectionChange(false, 'connection');
@@ -98,6 +83,9 @@ export class AgentBridge implements AgentPort {
           error = 'connection';
         }
         this.notifyConnectionChange(false, error);
+        reject(
+          new Error(event.reason || `WebSocket closed with code ${event.code}`),
+        );
         // Attempt reconnect after 2 seconds
         if (this.url) {
           this.reconnectTimer = setTimeout(() => {
@@ -107,10 +95,22 @@ export class AgentBridge implements AgentPort {
         }
       };
       const onMessage = (event: MessageEvent) => {
-        void this.handleMessage(event.data);
+        void this.handleMessage(event.data, () => {
+          this.isConnected = true;
+          // Remember pairing only after the server confirmed it.
+          try {
+            localStorage.setItem(
+              AGENT_STORAGE_KEY,
+              JSON.stringify({ url: this.url, token: this.token }),
+            );
+          } catch {
+            // Storage unavailable (e.g. tests): persistence is best-effort.
+          }
+          this.notifyConnectionChange(true);
+          resolve();
+        });
       };
 
-      this.ws.addEventListener('open', onOpen);
       this.ws.addEventListener('error', onError);
       this.ws.addEventListener('close', onClose);
       this.ws.addEventListener('message', onMessage);
@@ -194,7 +194,10 @@ export class AgentBridge implements AgentPort {
     return () => this.connectionHandlers.delete(handler);
   }
 
-  private async handleMessage(data: string): Promise<void> {
+  private async handleMessage(
+    data: string,
+    onReady?: () => void,
+  ): Promise<void> {
     let message: ProtocolMessage;
     try {
       message = JSON.parse(data) as ProtocolMessage;
@@ -202,6 +205,10 @@ export class AgentBridge implements AgentPort {
       return;
     }
     if (message.version !== PROTOCOL_VERSION) return;
+    if ('type' in message) {
+      if (message.type === 'ready') onReady?.();
+      return;
+    }
 
     // Incoming command from the MCP server (has 'method' field)
     if ('method' in message && message.method) {

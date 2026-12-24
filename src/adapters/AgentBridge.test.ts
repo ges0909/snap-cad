@@ -42,6 +42,9 @@ class MockWebSocket {
   simulateOpen() {
     this.emit('open');
   }
+  simulateReady() {
+    this.simulateMessage({ version: PROTOCOL_VERSION, type: 'ready' });
+  }
   simulateClose(code = 1006, reason = '') {
     this.emit('close', { code, reason });
   }
@@ -52,11 +55,12 @@ class MockWebSocket {
 
 vi.stubGlobal('WebSocket', MockWebSocket);
 
-/** Connect a bridge and resolve once the mock socket opens. */
+/** Connect a bridge and resolve once the mock server confirms readiness. */
 async function connectBridge(bridge: AgentBridge): Promise<MockWebSocket> {
   const promise = bridge.connect('ws://localhost:8765', 'token');
   const ws = MockWebSocket.instances[MockWebSocket.instances.length - 1];
   ws.simulateOpen();
+  ws.simulateReady();
   await promise;
   return ws;
 }
@@ -76,6 +80,8 @@ describe('AgentBridge protocol', () => {
     const ws = MockWebSocket.instances[0];
     expect(ws.url).toBe('ws://localhost:8765?token=test-token');
     ws.simulateOpen();
+    expect(bridge.connected).toBe(false);
+    ws.simulateReady();
     await promise;
     expect(bridge.connected).toBe(true);
   });
@@ -194,10 +200,11 @@ describe('AgentBridge protocol', () => {
         states.push({ connected, error });
       });
       const promise = bridge.connect('ws://localhost:8765', 'wrong');
+      const rejection = expect(promise).rejects.toThrow('Invalid token');
       const ws = MockWebSocket.instances[0];
       ws.simulateOpen();
-      await promise;
       ws.simulateClose(4001, 'Invalid token');
+      await rejection;
 
       expect(states[states.length - 1]).toEqual({
         connected: false,
@@ -227,6 +234,7 @@ describe('AgentBridge protocol', () => {
       const promise = bridge.connect('ws://localhost:8765', 'token');
       const ws = MockWebSocket.instances[0];
       ws.simulateOpen();
+      ws.simulateReady();
       await promise;
       ws.simulateClose(1006);
 

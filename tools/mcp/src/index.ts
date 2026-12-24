@@ -79,7 +79,6 @@ wss.on('connection', (ws: WebSocket, req) => {
   }
 
   pwaSocket = ws;
-  console.error(`[bridge] PWA connected`);
 
   ws.on('message', (data: Buffer) => {
     handlePwaMessage(data.toString());
@@ -97,6 +96,9 @@ wss.on('connection', (ws: WebSocket, req) => {
   ws.on('error', (err) => {
     console.error(`[bridge] WebSocket error: ${err.message}`);
   });
+
+  ws.send(JSON.stringify({ version: PROTOCOL_VERSION, type: 'ready' }));
+  console.error(`[bridge] PWA connected`);
 });
 
 function handlePwaMessage(data: string): void {

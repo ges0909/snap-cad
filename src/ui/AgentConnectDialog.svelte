@@ -17,21 +17,30 @@
     language: Locale;
     connected: boolean;
     error?: AgentConnectionError;
-    onconnect: (url: string, token: string) => void;
+    onconnect: (url: string, token: string) => Promise<void>;
     ondisconnect: () => void;
   } = $props();
 
   let url = $state('ws://localhost:8765');
   let token = $state('');
+  let connecting = $state(false);
 
   function tr(key: TranslationKey): string {
     void language;
     return t(key);
   }
 
-  function connect() {
+  async function connect() {
     if (!url.trim() || !token.trim()) return;
-    onconnect(url.trim(), token.trim());
+    connecting = true;
+    try {
+      await onconnect(url.trim(), token.trim());
+      onclose();
+    } catch {
+      // The bridge supplies the localized error through the error prop.
+    } finally {
+      connecting = false;
+    }
   }
 </script>
 
@@ -68,7 +77,10 @@
           {tr('agent.disconnect')}
         </button>
       {:else}
-        <button onclick={connect} disabled={!url.trim() || !token.trim()}>
+        <button
+          onclick={connect}
+          disabled={connecting || !url.trim() || !token.trim()}
+        >
           {tr('agent.connect')}
         </button>
       {/if}

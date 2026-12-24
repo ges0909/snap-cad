@@ -5137,7 +5137,7 @@
     ondisconnect={() => agentBridge.disconnect()}
     onconnect={(url, token) => {
       agentConnectionError = undefined;
-      void agentBridge.connect(url, token).catch(() => undefined);
+      return agentBridge.connect(url, token);
     }}
   />
   <EditObjectsDialog

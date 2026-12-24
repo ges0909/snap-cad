@@ -143,9 +143,13 @@ The server:
 
 ## Protocol
 
-WebSocket messages (version 1):
+WebSocket messages (version 1). The PWA completes pairing only after the
+server confirms successful authentication with `ready`:
 
 ```json
+// Ready (server → PWA, after successful authentication)
+{ "version": 1, "type": "ready" }
+
 // Request (server → PWA)
 { "version": 1, "id": "req-1", "method": "entity.addLine", "params": {...} }
 
