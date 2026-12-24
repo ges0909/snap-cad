@@ -11,6 +11,8 @@ export type ActiveTool =
   | DrawingTool
   | 'parallelLine'
   | 'trim'
+  | 'split'
+  | 'extend'
   | DimensionTool
   | 'move'
   | 'copy'

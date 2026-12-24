@@ -3,8 +3,11 @@ import type {
   DimensionEntityData,
   GeometryEntityData,
   HatchEntityData,
+  Point2D,
 } from '../storage/DocumentSchema';
 import { resolveAnchor } from './dimensions';
+import { arcContainsAngle } from './geometry';
+import { distance, projectPointToSegment } from '../math/Vector2';
 
 /** Hatches whose boundary entities all still exist. */
 export function hatchesWithBoundaries(
@@ -50,5 +53,209 @@ export function dimensionsWithTargets(
     return anchor1 === dimension.anchor1 && anchor2 === dimension.anchor2
       ? [dimension]
       : [{ ...dimension, anchor1, anchor2 }];
+  });
+}
+
+const REMAP_EPSILON = 1e-7;
+
+function remapTolerance(a: Point2D, b: Point2D): number {
+  const magnitude = Math.max(
+    1,
+    Math.abs(a.x),
+    Math.abs(a.y),
+    Math.abs(b.x),
+    Math.abs(b.y),
+  );
+  return Math.max(REMAP_EPSILON, 16 * Number.EPSILON * magnitude);
+}
+
+function supportsAnchor(
+  entity: GeometryEntityData,
+  anchorType: DimensionAnchorRef['anchorType'],
+): boolean {
+  switch (anchorType) {
+    case 'endpoint_start':
+    case 'endpoint_end':
+      return (
+        entity.type === 'line' ||
+        entity.type === 'arc' ||
+        entity.type === 'polyline'
+      );
+    case 'midpoint':
+      return (
+        entity.type === 'line' ||
+        entity.type === 'arc' ||
+        entity.type === 'polyline' ||
+        entity.type === 'rectangle'
+      );
+    case 'center':
+      return (
+        entity.type === 'circle' ||
+        entity.type === 'arc' ||
+        entity.type === 'rectangle'
+      );
+    case 'quadrant':
+      return entity.type === 'circle' || entity.type === 'arc';
+    case 'corner':
+      return entity.type === 'rectangle';
+    case 'vertex':
+      return entity.type === 'polyline' || entity.type === 'rectangle';
+  }
+}
+
+/** Possible references with the same meaning on one replacement fragment. */
+function anchorCandidates(
+  anchor: DimensionAnchorRef,
+  fragment: GeometryEntityData,
+): DimensionAnchorRef[] {
+  if (!supportsAnchor(fragment, anchor.anchorType)) return [];
+  const base = { ...anchor, entityId: fragment.id };
+  if (anchor.anchorType === 'midpoint' && fragment.type === 'polyline') {
+    const count = fragment.vertices.length - 1 + (fragment.closed ? 1 : 0);
+    return Array.from({ length: count }, (_, segmentIndex) => ({
+      ...base,
+      segmentIndex,
+    }));
+  }
+  if (anchor.anchorType === 'vertex') {
+    if (fragment.type === 'polyline')
+      return fragment.vertices.map((_, vertexIndex) => ({
+        ...base,
+        vertexIndex,
+      }));
+    if (fragment.type === 'rectangle')
+      return [0, 1, 2, 3].map((cornerIndex) => ({ ...base, cornerIndex }));
+  }
+  if (
+    anchor.anchorType === 'quadrant' &&
+    (fragment.type === 'arc' || fragment.type === 'circle')
+  )
+    return [0, 1, 2, 3].map((quadrantIndex) => ({
+      ...base,
+      quadrantIndex,
+    }));
+  if (anchor.anchorType === 'corner' && fragment.type === 'rectangle')
+    return [0, 1, 2, 3].map((cornerIndex) => ({ ...base, cornerIndex }));
+  return [base];
+}
+
+/**
+ * Remap an anchor only when the same point and meaning still exist. In
+ * particular, a midpoint of a removed segment must not silently become the
+ * midpoint of a different fragment.
+ */
+function remapAnchor(
+  anchor: DimensionAnchorRef,
+  original: GeometryEntityData,
+  fragments: readonly GeometryEntityData[],
+): DimensionAnchorRef {
+  if (anchor.entityId !== original.id || fragments.length === 0) return anchor;
+  const originalPoint = resolveAnchor(anchor, [original]);
+  let best: { anchor: DimensionAnchorRef; distance: number } | null = null;
+  for (const fragment of fragments) {
+    for (const candidate of anchorCandidates(anchor, fragment)) {
+      const point = resolveAnchor(candidate, [fragment]);
+      const currentDistance = distance(originalPoint, point);
+      if (
+        currentDistance <= remapTolerance(originalPoint, point) &&
+        (!best || currentDistance < best.distance)
+      )
+        best = { anchor: candidate, distance: currentDistance };
+    }
+  }
+  return (
+    best?.anchor ?? {
+      ...anchor,
+      entityId: '',
+      fallbackPoint: { ...originalPoint },
+    }
+  );
+}
+
+function lineFragment(
+  original: GeometryEntityData,
+  fragments: readonly GeometryEntityData[],
+): GeometryEntityData | null {
+  if (original.type !== 'line') return null;
+  const middle = {
+    x: (original.start.x + original.end.x) / 2,
+    y: (original.start.y + original.end.y) / 2,
+  };
+  return (
+    fragments.find((fragment) => {
+      if (fragment.type !== 'line') return false;
+      const projected = projectPointToSegment(
+        middle,
+        fragment.start,
+        fragment.end,
+      );
+      return distance(middle, projected) <= remapTolerance(middle, projected);
+    }) ??
+    fragments[0] ??
+    null
+  );
+}
+
+function radialFragment(
+  original: GeometryEntityData,
+  fragments: readonly GeometryEntityData[],
+  leaderAngle: number,
+): GeometryEntityData | null {
+  if (original.type !== 'arc') return null;
+  return (
+    fragments.find(
+      (fragment) =>
+        fragment.type === 'arc' &&
+        arcContainsAngle(
+          fragment.startAngle,
+          fragment.endAngle,
+          leaderAngle,
+          fragment.counterClockwise,
+        ),
+    ) ??
+    fragments[0] ??
+    null
+  );
+}
+
+/** Keep dimensions linked to the appropriate fragments after a one-to-two split. */
+export function remapDimensionsForSplit(
+  dimensions: readonly DimensionEntityData[],
+  original: GeometryEntityData,
+  fragments: readonly GeometryEntityData[],
+): DimensionEntityData[] {
+  return dimensions.map((dimension) => {
+    if (dimension.type === 'dimension_radial') {
+      if (dimension.targetEntityId !== original.id) return dimension;
+      const fragment = radialFragment(
+        original,
+        fragments,
+        dimension.leaderAngle,
+      );
+      return fragment
+        ? { ...dimension, targetEntityId: fragment.id }
+        : dimension;
+    }
+    if (dimension.type === 'dimension_angular') {
+      const first =
+        dimension.line1EntityId === original.id
+          ? lineFragment(original, fragments)
+          : null;
+      const second =
+        dimension.line2EntityId === original.id
+          ? lineFragment(original, fragments)
+          : null;
+      if (!first && !second) return dimension;
+      return {
+        ...dimension,
+        ...(first ? { line1EntityId: first.id } : {}),
+        ...(second ? { line2EntityId: second.id } : {}),
+      };
+    }
+    const anchor1 = remapAnchor(dimension.anchor1, original, fragments);
+    const anchor2 = remapAnchor(dimension.anchor2, original, fragments);
+    return anchor1 === dimension.anchor1 && anchor2 === dimension.anchor2
+      ? dimension
+      : { ...dimension, anchor1, anchor2 };
   });
 }

@@ -36,6 +36,7 @@ export class SceneCanvas {
   private theme: ResolvedTheme = getBuiltInTheme('dark')!;
   private showOrigin = true;
   private selectedDimensions: ReadonlySet<string> = new Set();
+  private selectedHatches: ReadonlySet<string> = new Set();
   private context: CanvasRenderingContext2D | null;
   private document: SnapCadDocument | null = null;
   private readonly selected = new Set<string>();
@@ -70,6 +71,11 @@ export class SceneCanvas {
 
   setSelectedDimensionIds(ids: readonly string[]): void {
     this.selectedDimensions = new Set(ids);
+    this.render();
+  }
+
+  setSelectedHatchIds(ids: readonly string[]): void {
+    this.selectedHatches = new Set(ids);
     this.render();
   }
 
@@ -319,9 +325,13 @@ export class SceneCanvas {
         continue;
       const loops = hatchLoops(document, hatch);
       if (loops.length === 0) continue;
-      const color = this.displayColor(
-        hatch.color && hatch.color !== 'BY_LAYER' ? hatch.color : layer.color,
-      );
+      const color = this.selectedHatches.has(hatch.id)
+        ? this.theme.tokens.selection
+        : this.displayColor(
+            hatch.color && hatch.color !== 'BY_LAYER'
+              ? hatch.color
+              : layer.color,
+          );
       if (hatch.kind === 'solid') {
         this.drawSolidHatch(context, loops, color);
       } else {

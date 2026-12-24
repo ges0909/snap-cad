@@ -15,6 +15,7 @@ import {
   polarDuplicateEntities,
 } from '../entities/duplicate';
 import { reassignToLayer } from '../layers/LayerManager';
+import { hatchesWithBoundaries } from '../entities/integrity';
 import type {
   CommandFailure,
   CommandOutcome,
@@ -274,6 +275,7 @@ export function remove(
 ): CommandOutcome {
   const entityIds = new Set(params.entityIds ?? []);
   const dimensionIds = new Set(params.dimensionIds ?? []);
+  const hatchIds = new Set(params.hatchIds ?? []);
 
   // Check that all entities exist and are on unlocked layers
   for (const id of entityIds) {
@@ -306,15 +308,33 @@ export function remove(
       return fail(document, 'LAYER_LOCKED', `Layer is locked: ${layer.id}`, id);
     }
   }
+  for (const id of hatchIds) {
+    const hatch = (document.hatches ?? []).find((h) => h.id === id);
+    if (!hatch) {
+      return fail(document, 'HATCH_NOT_FOUND', `Hatch not found: ${id}`, id);
+    }
+    const layer = document.layers.find((l) => l.id === hatch.layerId);
+    if (layer?.locked) {
+      return fail(document, 'LAYER_LOCKED', `Layer is locked: ${layer.id}`, id);
+    }
+  }
 
+  const entities = document.entities.filter((e) => !entityIds.has(e.id));
+  const remainingHatches = (document.hatches ?? []).filter(
+    (h) => !hatchIds.has(h.id),
+  );
   return {
     ok: true,
     document: {
       ...document,
-      entities: document.entities.filter((e) => !entityIds.has(e.id)),
+      entities,
       dimensions: document.dimensions.filter((d) => !dimensionIds.has(d.id)),
+      // Deleting boundary entities orphans their hatches; prune them like the app does.
+      ...(document.hatches
+        ? { hatches: hatchesWithBoundaries(remainingHatches, entities) }
+        : {}),
     },
-    changedIds: [...entityIds, ...dimensionIds],
+    changedIds: [...entityIds, ...dimensionIds, ...hatchIds],
   };
 }
 
@@ -351,6 +371,7 @@ export function setLayer(
   // Check source entities
   const entityIds = new Set(params.entityIds);
   const dimensionIds = new Set(params.dimensionIds ?? []);
+  const hatchIds = new Set(params.hatchIds ?? []);
   for (const id of entityIds) {
     const entity = document.entities.find((e) => e.id === id);
     if (!entity) {
@@ -386,11 +407,27 @@ export function setLayer(
       );
     }
   }
+  for (const id of hatchIds) {
+    const hatch = (document.hatches ?? []).find((h) => h.id === id);
+    if (!hatch) {
+      return fail(document, 'HATCH_NOT_FOUND', `Hatch not found: ${id}`, id);
+    }
+    const layer = document.layers.find((l) => l.id === hatch.layerId);
+    if (layer?.locked) {
+      return fail(
+        document,
+        'LAYER_LOCKED',
+        `Source layer is locked: ${layer.id}`,
+        id,
+      );
+    }
+  }
 
   const next = reassignToLayer(
     document,
     entityIds,
     dimensionIds,
+    hatchIds,
     params.layerId,
   );
   if (next === document) {
@@ -403,7 +440,7 @@ export function setLayer(
   return {
     ok: true,
     document: next,
-    changedIds: [...entityIds, ...dimensionIds],
+    changedIds: [...entityIds, ...dimensionIds, ...hatchIds],
   };
 }
 

@@ -12,6 +12,7 @@ export type CommandErrorCode =
   | 'INVALID_INPUT'
   | 'ENTITY_NOT_FOUND'
   | 'DIMENSION_NOT_FOUND'
+  | 'HATCH_NOT_FOUND'
   | 'LAYER_NOT_FOUND'
   | 'LAYER_LOCKED'
   | 'LAYER_HIDDEN'
@@ -140,11 +141,13 @@ export interface OffsetParams {
 export interface DeleteParams {
   entityIds?: string[];
   dimensionIds?: string[];
+  hatchIds?: string[];
 }
 
 export interface SetLayerParams {
   entityIds: string[];
   dimensionIds?: string[];
+  hatchIds?: string[];
   layerId: string;
 }
 

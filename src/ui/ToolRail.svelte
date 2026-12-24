@@ -37,6 +37,8 @@
     | 'arcTangent'
     | 'dimension'
     | 'trim'
+    | 'split'
+    | 'extend'
     | 'move'
     | 'copy'
     | 'rotate'
@@ -191,6 +193,16 @@
     },
     { id: 'trim', label: 'tools.trim', entries: [toolEntry('trim', 'trim')] },
     {
+      id: 'split',
+      label: 'tools.split',
+      entries: [toolEntry('split', 'split')],
+    },
+    {
+      id: 'extend',
+      label: 'tools.extend',
+      entries: [toolEntry('extend', 'extend')],
+    },
+    {
       id: 'transform',
       label: 'toolGroups.transformDuplicate',
       requiresSelection: true,
@@ -314,9 +326,9 @@
 
   function selectEntry(group: RailGroup, entry: RailEntry): void {
     if (groupDisabled(group)) return;
+    openGroupId = null;
     if (!entry.arcMode && !entry.circleMode && !entry.ellipseMode)
       lastSelected[group.id] = entry.id;
-    openGroupId = null;
     if (entry.arcMode) {
       onArcModeChange(entry.arcMode);
       onSelect('arc');

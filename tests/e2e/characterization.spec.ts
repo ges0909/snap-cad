@@ -323,6 +323,365 @@ test.describe('operations on a selected rectangle', () => {
     expect(deleted.entities).toEqual([]);
     expect(deleted.hatches ?? []).toEqual([]);
   });
+
+  test('hatch and fill commands are available from the context menu', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin, 40, 20);
+
+    // Right-click on the selected rectangle's edge opens the entity menu.
+    await page.mouse.click(origin.x, origin.y + 20, { button: 'right' });
+    await page.getByRole('menuitem', { name: /Fill/ }).click();
+    expect((await savedDrawing(page)).hatches).toMatchObject([
+      { kind: 'solid' },
+    ]);
+
+    await page.mouse.click(origin.x, origin.y + 20, { button: 'right' });
+    await page.getByRole('menuitem', { name: /Hatch/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Crosshatch' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    expect((await savedDrawing(page)).hatches).toMatchObject([
+      { kind: 'solid' },
+      { kind: 'pattern' },
+    ]);
+  });
+});
+
+test.describe('hatch selection and editing', () => {
+  test('clicking the hatch area selects it and Delete removes only the hatch', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin, 40, 20);
+    await page.keyboard.press('Control+b');
+    expect((await savedDrawing(page)).hatches).toHaveLength(1);
+
+    // An interior click with the select tool hits the hatch, not the edges.
+    await page.mouse.click(origin.x, origin.y);
+    await page.keyboard.press('Delete');
+    const afterDelete = await savedDrawing(page);
+    expect(afterDelete.hatches ?? []).toEqual([]);
+    expect(afterDelete.entities).toHaveLength(1);
+
+    await page.keyboard.press('Control+z');
+    expect((await savedDrawing(page)).hatches).toHaveLength(1);
+  });
+
+  test('Hatch… on a selected hatch edits it instead of creating a new one', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin, 40, 20);
+    await page.keyboard.press('Control+h');
+    const dialog = page.getByRole('dialog', { name: 'Crosshatch' });
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    expect((await savedDrawing(page)).hatches).toHaveLength(1);
+
+    await page.mouse.click(origin.x, origin.y);
+    await page.keyboard.press('Control+h');
+    const editDialog = page.getByRole('dialog', { name: 'Crosshatch' });
+    await expect(editDialog).toBeVisible();
+    await editDialog.getByLabel('Spacing').fill('5');
+    await editDialog.getByRole('button', { name: 'Apply' }).click();
+    const drawing = await savedDrawing(page);
+    expect(drawing.hatches).toHaveLength(1);
+    expect(drawing.hatches![0]).toMatchObject({
+      kind: 'pattern',
+      spacing: 5,
+    });
+  });
+
+  test('right-click on a hatch opens the hatch menu', async ({ page }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin, 40, 20);
+    await page.keyboard.press('Control+b');
+    expect((await savedDrawing(page)).hatches).toHaveLength(1);
+
+    // Right-click inside the hatched area opens the hatch menu.
+    await page.mouse.click(origin.x, origin.y, { button: 'right' });
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: /Hatch/ })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /Fill/ })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: /Delete/ })).toBeVisible();
+
+    // Hatch… opens the edit dialog for the selected hatch.
+    await menu.getByRole('menuitem', { name: /Hatch/ }).click();
+    await expect(
+      page.getByRole('dialog', { name: 'Crosshatch' }),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // The Delete entry removes the hatch; the rectangle stays.
+    await page.mouse.click(origin.x, origin.y, { button: 'right' });
+    await page.getByRole('menuitem', { name: /Delete/ }).click();
+    const drawing = await savedDrawing(page);
+    expect(drawing.hatches ?? []).toEqual([]);
+    expect(drawing.entities).toHaveLength(1);
+  });
+
+  test('applying the dialog unchanged keeps a solid fill solid', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin, 40, 20);
+    await page.keyboard.press('Control+b');
+    await page.mouse.click(origin.x, origin.y);
+    await page.keyboard.press('Control+h');
+    const dialog = page.getByRole('dialog', { name: 'Crosshatch' });
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    expect((await savedDrawing(page)).hatches).toMatchObject([
+      { kind: 'solid' },
+    ]);
+
+    // Picking a different pattern converts it to a crosshatch.
+    await page.mouse.click(origin.x, origin.y);
+    await page.keyboard.press('Control+h');
+    const editDialog = page.getByRole('dialog', { name: 'Crosshatch' });
+    await editDialog.getByLabel('Pattern').selectOption('cross-45');
+    await editDialog.getByRole('button', { name: 'Apply' }).click();
+    expect((await savedDrawing(page)).hatches).toMatchObject([
+      { kind: 'pattern', pattern: 'cross-45' },
+    ]);
+  });
+
+  test('Select All includes hatches', async ({ page }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin, 40, 20);
+    await page.keyboard.press('Control+b');
+    expect((await savedDrawing(page)).hatches).toHaveLength(1);
+
+    // Clear the selection on empty canvas, then select everything.
+    await page.mouse.click(origin.x + 200, origin.y + 200);
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Delete');
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities).toEqual([]);
+    expect(drawing.hatches ?? []).toEqual([]);
+  });
+
+  test('layer sidebar moves a selected hatch to another layer', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin, 40, 20);
+    await page.keyboard.press('Control+b');
+    await page.mouse.click(origin.x, origin.y);
+
+    const toggle = page.getByRole('button', { name: 'Toggle layer sidebar' });
+    await toggle.click();
+    const sidebar = page.getByRole('complementary', { name: 'Layers' });
+    await sidebar.getByRole('button', { name: 'New Layer' }).click();
+    const withLayer = await savedDrawing(page);
+    const target = withLayer.layers.at(-1)!;
+
+    await sidebar.getByLabel('Move to layer…').selectOption(target.id);
+    const drawing = await savedDrawing(page);
+    expect(drawing.hatches![0]!.layerId).toBe(target.id);
+  });
+});
+
+test.describe('split and extend tools', () => {
+  async function drawLine(page: Page, start: Point, end: Point) {
+    await page.keyboard.press('l');
+    await page.mouse.click(start.x, start.y);
+    await page.mouse.click(end.x, end.y);
+  }
+
+  test('split divides a line at a snapped intersection and undoes as one step', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawLine(
+      page,
+      { x: origin.x - 100, y: origin.y },
+      { x: origin.x + 100, y: origin.y },
+    );
+    await drawLine(
+      page,
+      { x: origin.x, y: origin.y - 100 },
+      { x: origin.x, y: origin.y + 100 },
+    );
+
+    await page.locator('[data-group="split"] .group-tool').click();
+    await page.mouse.click(origin.x, origin.y);
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities).toHaveLength(3);
+    const lines = drawing.entities.flatMap((entity) =>
+      entity.type === 'line' ? [entity] : [],
+    );
+    const atOrigin = lines.filter(
+      (line) =>
+        (Math.abs(line.start.x) < 1e-6 && Math.abs(line.start.y) < 1e-6) ||
+        (Math.abs(line.end.x) < 1e-6 && Math.abs(line.end.y) < 1e-6),
+    );
+    expect(atOrigin).toHaveLength(2);
+
+    await page.keyboard.press('Control+z');
+    expect((await savedDrawing(page)).entities).toHaveLength(2);
+  });
+
+  test('extend moves an open line end to the nearest boundary', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawLine(
+      page,
+      { x: origin.x - 100, y: origin.y },
+      { x: origin.x, y: origin.y },
+    );
+    await drawLine(
+      page,
+      { x: origin.x + 50, y: origin.y - 50 },
+      { x: origin.x + 50, y: origin.y + 50 },
+    );
+
+    await page.locator('[data-group="extend"] .group-tool').click();
+    await page.mouse.click(origin.x, origin.y);
+    const drawing = await savedDrawing(page);
+    const target = drawing.entities.find(
+      (entity) => entity.type === 'line' && entity.start.y === entity.end.y,
+    );
+    if (!target || target.type !== 'line') throw new Error('expected a line');
+    expect(target.start.x).toBeCloseTo(-100);
+    expect(target.end.x).toBeCloseTo(50);
+
+    await page.keyboard.press('Control+z');
+    const undone = await savedDrawing(page);
+    const restored = undone.entities.find(
+      (entity) => entity.type === 'line' && entity.start.y === entity.end.y,
+    );
+    if (!restored || restored.type !== 'line')
+      throw new Error('expected a line');
+    expect(restored.end.x).toBeCloseTo(0);
+  });
+
+  test('split keeps dimensions attached to the correct fragments', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawLine(
+      page,
+      { x: origin.x - 100, y: origin.y },
+      { x: origin.x + 100, y: origin.y },
+    );
+    await drawLine(
+      page,
+      { x: origin.x, y: origin.y - 100 },
+      { x: origin.x, y: origin.y + 100 },
+    );
+    const dimensionTool = async (presses: number) => {
+      await page.keyboard.press('v');
+      for (let index = 0; index < presses; index++)
+        await page.keyboard.press('d');
+    };
+
+    await dimensionTool(2);
+    await page.mouse.click(origin.x - 100, origin.y);
+    await page.mouse.click(origin.x + 100, origin.y);
+    await page.mouse.click(origin.x, origin.y + 40);
+    await dimensionTool(5);
+    await page.mouse.click(origin.x + 50, origin.y);
+    await page.mouse.click(origin.x, origin.y - 50);
+    await page.mouse.click(origin.x + 50, origin.y - 50);
+
+    await page.locator('[data-group="split"] .group-tool').click();
+    await page.mouse.click(origin.x + 50, origin.y);
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities).toHaveLength(3);
+    expect(drawing.dimensions).toHaveLength(2);
+    const linear = drawing.dimensions.find(
+      (dimension) => dimension.type === 'dimension_linear',
+    );
+    const angular = drawing.dimensions.find(
+      (dimension) => dimension.type === 'dimension_angular',
+    );
+    if (!linear || linear.type !== 'dimension_linear')
+      throw new Error('expected a linear dimension');
+    if (!angular || angular.type !== 'dimension_angular')
+      throw new Error('expected an angular dimension');
+    const entityIds = new Set(drawing.entities.map((entity) => entity.id));
+    expect(linear.anchor1.entityId).not.toBe('');
+    expect(linear.anchor2.entityId).not.toBe('');
+    expect(entityIds.has(linear.anchor1.entityId)).toBe(true);
+    expect(entityIds.has(linear.anchor2.entityId)).toBe(true);
+    expect(linear.anchor1.entityId).not.toBe(linear.anchor2.entityId);
+    expect(entityIds.has(angular.line1EntityId)).toBe(true);
+    expect(angular.line1EntityId).toBe(linear.anchor1.entityId);
+    expect(entityIds.has(angular.line2EntityId)).toBe(true);
+  });
+
+  test('extend uses a visible locked layer as a reference', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    const initial = await savedDrawing(page);
+    const geometry = initial.layers[0]!;
+    const toggle = page.getByRole('button', { name: 'Toggle layer sidebar' });
+    const sidebar = page.getByRole('complementary', { name: 'Layers' });
+
+    await toggle.click();
+    await sidebar.getByRole('button', { name: 'New Layer' }).click();
+    const withReference = await savedDrawing(page);
+    const reference = withReference.layers.at(-1)!;
+    await toggle.click();
+    await drawLine(
+      page,
+      { x: origin.x + 50, y: origin.y - 50 },
+      { x: origin.x + 50, y: origin.y + 50 },
+    );
+
+    await toggle.click();
+    await sidebar
+      .getByRole('button', { name: geometry.name, exact: true })
+      .click();
+    await toggle.click();
+    await drawLine(
+      page,
+      { x: origin.x - 50, y: origin.y },
+      { x: origin.x, y: origin.y },
+    );
+
+    await toggle.click();
+    await sidebar
+      .getByRole('button', { name: `Locked: ${reference.name}`, exact: true })
+      .click();
+    await toggle.click();
+    await page.locator('[data-group="extend"] .group-tool').click();
+    await page.mouse.click(origin.x, origin.y);
+
+    const drawing = await savedDrawing(page);
+    const target = drawing.entities.find(
+      (entity) => entity.type === 'line' && entity.start.y === entity.end.y,
+    );
+    if (!target || target.type !== 'line') throw new Error('expected a line');
+    expect(target.end.x).toBeCloseTo(50);
+    expect(
+      drawing.layers.find((layer) => layer.id === reference.id),
+    ).toMatchObject({ visible: true, locked: true });
+  });
+
+  test('unsupported split and extend clicks explain the failure', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin, 40, 20);
+    const edge = { x: origin.x, y: origin.y + 20 };
+
+    await page.locator('[data-group="split"] .group-tool').click();
+    await page.mouse.click(edge.x, edge.y);
+    await expect(page.locator('.status-message')).toHaveText(
+      'Split needs an interior point on an open line, polyline, or arc.',
+    );
+
+    await page.locator('[data-group="extend"] .group-tool').click();
+    await page.mouse.click(edge.x, edge.y);
+    await expect(page.locator('.status-message')).toHaveText(
+      'Extend needs an open end and a visible boundary in its path.',
+    );
+    expect((await savedDrawing(page)).entities).toHaveLength(1);
+  });
 });
 
 test('layer actions are saved with the drawing', async ({ page }) => {

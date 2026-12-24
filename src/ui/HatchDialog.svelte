@@ -8,17 +8,28 @@
     onclose,
     language,
     onapply,
+    initial = null,
   }: {
     open: boolean;
     onclose: () => void;
     language: Locale;
     onapply: (patternId: string, spacing: number, angleDeg: number) => void;
+    initial?: { patternId: string; spacing: number; angleDeg: number } | null;
   } = $props();
 
   // Kept while the dialog stays mounted, so the last choice is offered again.
   let hatchPatternId = $state('lines-45');
   let hatchSpacing = $state(2);
   let hatchAngleDeg = $state(45);
+
+  // Edit mode: pre-fill with the selected hatch's current values.
+  $effect(() => {
+    if (open && initial) {
+      hatchPatternId = initial.patternId;
+      hatchSpacing = initial.spacing;
+      hatchAngleDeg = initial.angleDeg;
+    }
+  });
 
   function tr(key: TranslationKey): string {
     void language;

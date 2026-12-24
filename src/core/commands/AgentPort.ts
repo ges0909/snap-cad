@@ -43,7 +43,12 @@ export type ProtocolMessage = RequestMessage | ResultMessage | ErrorMessage;
 // ---------------------------------------------------------------------------
 
 export type AgentEvent =
-  | { type: 'selectionChanged'; entityIds: string[]; dimensionIds: string[] }
+  | {
+      type: 'selectionChanged';
+      entityIds: string[];
+      dimensionIds: string[];
+      hatchIds: string[];
+    }
   | { type: 'sessionStopped' }
   | { type: 'documentChanged'; revision: number };
 

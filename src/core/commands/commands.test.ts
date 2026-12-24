@@ -218,6 +218,31 @@ describe('edit commands', () => {
     return result.document;
   }
 
+  function docWithHatchedRectangle(): SnapCadDocument {
+    const doc = makeDocument();
+    const result = addRectangle(
+      doc,
+      { origin: { x: 0, y: 0 }, width: 10, height: 10 },
+      testId,
+    );
+    if (!result.ok) throw new Error('Failed to create test rectangle');
+    return {
+      ...result.document,
+      hatches: [
+        {
+          id: 'hatch-1',
+          type: 'hatch',
+          kind: 'solid',
+          pattern: 'lines-45',
+          spacing: 2,
+          angle: Math.PI / 4,
+          layerId: result.document.activeLayerId,
+          boundaries: [result.document.entities[0]!.id],
+        },
+      ],
+    };
+  }
+
   it('move translates entities', () => {
     const doc = docWithLine();
     const lineId = doc.entities[0]!.id;
@@ -384,6 +409,62 @@ describe('edit commands', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.document.entities[0]!.layerId).toBe(targetLayerId);
+    }
+  });
+
+  it('remove deletes hatches and prunes hatches orphaned by entity deletion', () => {
+    const doc = docWithHatchedRectangle();
+    const rectId = doc.entities[0]!.id;
+
+    const direct = remove(doc, { hatchIds: ['hatch-1'] });
+    expect(direct.ok).toBe(true);
+    if (direct.ok) {
+      expect(direct.document.hatches).toEqual([]);
+      expect(direct.document.entities).toHaveLength(1);
+      expect(direct.changedIds).toContain('hatch-1');
+    }
+
+    const orphaned = remove(doc, { entityIds: [rectId] });
+    expect(orphaned.ok).toBe(true);
+    if (orphaned.ok) {
+      expect(orphaned.document.entities).toHaveLength(0);
+      expect(orphaned.document.hatches).toEqual([]);
+    }
+  });
+
+  it('remove rejects unknown or locked-layer hatches', () => {
+    const doc = docWithHatchedRectangle();
+    const missing = remove(doc, { hatchIds: ['nope'] });
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.error.code).toBe('HATCH_NOT_FOUND');
+
+    const lockedDoc: SnapCadDocument = {
+      ...doc,
+      layers: doc.layers.map((layer, index) =>
+        index === 0 ? { ...layer, locked: true } : layer,
+      ),
+    };
+    const locked = remove(lockedDoc, { hatchIds: ['hatch-1'] });
+    expect(locked.ok).toBe(false);
+    if (!locked.ok) expect(locked.error.code).toBe('LAYER_LOCKED');
+  });
+
+  it('setLayer moves hatches to another layer', () => {
+    let doc = docWithHatchedRectangle();
+    const layerResult = addLayer(doc, { name: 'Layer 2' }, testId);
+    if (!layerResult.ok) throw new Error('Failed to add layer');
+    doc = layerResult.document;
+    const targetLayerId = doc.layers[doc.layers.length - 1]!.id;
+
+    const result = setLayer(doc, {
+      entityIds: [],
+      hatchIds: ['hatch-1'],
+      layerId: targetLayerId,
+    });
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.hatches![0]!.layerId).toBe(targetLayerId);
+      expect(result.changedIds).toContain('hatch-1');
     }
   });
 

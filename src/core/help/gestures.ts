@@ -81,6 +81,8 @@ export type HelpStep =
   | 'arcTangentEnd'
   | 'trim'
   | 'relimit'
+  | 'split'
+  | 'extend'
   | 'moveBase'
   | 'moveTarget'
   | 'copyBase'
@@ -309,6 +311,8 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
       action: 'help.action.removeInterval',
     },
   ],
+  split: [click('help.action.splitAt')],
+  extend: [click('help.action.extendEnd')],
   moveBase: [
     click('help.action.setBase'),
     {
@@ -422,6 +426,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   arcTangentEnd: 'tools.arc',
   trim: 'tools.trim',
   relimit: 'tools.relimit',
+  split: 'tools.split',
+  extend: 'tools.extend',
   moveBase: 'tools.move',
   moveTarget: 'tools.move',
   copyBase: 'tools.copy',

@@ -2,11 +2,18 @@ import { describe, expect, it } from 'vitest';
 import {
   boundaryLoop,
   closedBoundaryIds,
+  hatchHitAt,
   hatchLoops,
   hatchSegments,
+  isHatchSelectable,
+  selectableHatchIds,
   HATCH_PATTERNS,
 } from './hatch';
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type {
+  HatchEntityData,
+  LayerData,
+  SnapCadDocument,
+} from '../storage/DocumentSchema';
 
 const square = (id: string, min: number, max: number) => ({
   id,
@@ -156,5 +163,88 @@ describe('closedBoundaryIds', () => {
       'a',
       'b',
     ]);
+  });
+});
+
+describe('hatchHitAt and selectability', () => {
+  const layer: LayerData = {
+    id: 'layer-0',
+    name: 'Layer 0',
+    color: '#e2e8f0',
+    lineWidth: 1,
+    lineStyle: 'solid',
+    visible: true,
+    locked: false,
+  };
+  const hatch = (id: string, boundaries: string[]): HatchEntityData => ({
+    id,
+    type: 'hatch',
+    kind: 'pattern',
+    pattern: 'lines-45',
+    spacing: 2,
+    angle: Math.PI / 4,
+    layerId: 'layer-0',
+    boundaries,
+  });
+  const document = (
+    hatches: HatchEntityData[],
+    layers: LayerData[] = [layer],
+  ): SnapCadDocument => ({
+    format: 'snapcad',
+    version: 1,
+    units: 'mm',
+    precision: 2,
+    activeLayerId: 'layer-0',
+    layers,
+    entities: [square('outer', 0, 10), square('hole', 4, 6)],
+    dimensions: [],
+    hatches,
+  });
+
+  it('hits inside the area and misses outside', () => {
+    const doc = document([hatch('h', ['outer'])]);
+    expect(hatchHitAt(doc.hatches!, doc, { x: 5, y: 5 })).toBe('h');
+    expect(hatchHitAt(doc.hatches!, doc, { x: 20, y: 20 })).toBeNull();
+  });
+
+  it('excludes holes with the even-odd rule', () => {
+    const doc = document([hatch('h', ['outer', 'hole'])]);
+    expect(hatchHitAt(doc.hatches!, doc, { x: 5, y: 5 })).toBeNull();
+    expect(hatchHitAt(doc.hatches!, doc, { x: 2, y: 2 })).toBe('h');
+  });
+
+  it('returns the topmost hatch', () => {
+    const doc = document([hatch('h1', ['outer']), hatch('h2', ['outer'])]);
+    expect(hatchHitAt(doc.hatches!, doc, { x: 2, y: 2 })).toBe('h2');
+  });
+
+  it('skips hatches on locked, invisible or hidden-styled layers', () => {
+    const hatches = [hatch('h', ['outer'])];
+    const locked = document(hatches, [{ ...layer, locked: true }]);
+    expect(hatchHitAt(locked.hatches!, locked, { x: 2, y: 2 })).toBeNull();
+    const invisible = document(hatches, [{ ...layer, visible: false }]);
+    expect(
+      hatchHitAt(invisible.hatches!, invisible, { x: 2, y: 2 }),
+    ).toBeNull();
+    const hidden = document(hatches, [{ ...layer, lineStyle: 'hidden' }]);
+    expect(hatchHitAt(hidden.hatches!, hidden, { x: 2, y: 2 })).toBeNull();
+  });
+
+  it('selectableHatchIds lists exactly the selectable hatches', () => {
+    const hatches = [hatch('h1', ['outer']), hatch('h2', ['outer'])];
+    const doc = document(hatches);
+    expect(selectableHatchIds(doc.hatches!, doc)).toEqual(['h1', 'h2']);
+    expect(isHatchSelectable(doc.hatches![0]!, doc)).toBe(true);
+
+    const variants: LayerData[] = [
+      { ...layer, locked: true },
+      { ...layer, visible: false },
+      { ...layer, lineStyle: 'hidden' },
+    ];
+    for (const variant of variants) {
+      const rejected = document(hatches, [variant]);
+      expect(selectableHatchIds(rejected.hatches!, rejected)).toEqual([]);
+      expect(isHatchSelectable(rejected.hatches![0]!, rejected)).toBe(false);
+    }
   });
 });

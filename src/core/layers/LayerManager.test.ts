@@ -195,11 +195,66 @@ describe('default layers and document helpers', () => {
       withContent,
       new Set(['line']),
       new Set(),
+      new Set(),
       DIMENSIONS_LAYER_ID,
     );
     expect(next.entities[0]!.layerId).toBe(DIMENSIONS_LAYER_ID);
     expect(
-      reassignToLayer(withContent, new Set(['line']), new Set(), 'missing'),
+      reassignToLayer(
+        withContent,
+        new Set(['line']),
+        new Set(),
+        new Set(),
+        'missing',
+      ),
     ).toBe(withContent);
+  });
+
+  it('reassignToLayer moves hatches and keeps documents without hatches unchanged in shape', () => {
+    const withLine: SnapCadDocument = {
+      ...createEmptyDocument(names),
+      entities: [
+        {
+          id: 'line',
+          type: 'line',
+          layerId: GEOMETRY_LAYER_ID,
+          start: { x: 0, y: 0 },
+          end: { x: 1, y: 1 },
+        },
+      ],
+    };
+    const withHatch: SnapCadDocument = {
+      ...withLine,
+      hatches: [
+        {
+          id: 'hatch',
+          type: 'hatch',
+          kind: 'solid',
+          pattern: 'lines-45',
+          spacing: 2,
+          angle: Math.PI / 4,
+          layerId: GEOMETRY_LAYER_ID,
+          boundaries: ['line'],
+        },
+      ],
+    };
+    const next = reassignToLayer(
+      withHatch,
+      new Set(),
+      new Set(),
+      new Set(['hatch']),
+      DIMENSIONS_LAYER_ID,
+    );
+    expect(next.hatches![0]!.layerId).toBe(DIMENSIONS_LAYER_ID);
+    // Documents without a hatches key must not gain one.
+    const { hatches: _omitted, ...withoutHatches } = withLine;
+    const plain = reassignToLayer(
+      withoutHatches,
+      new Set(),
+      new Set(),
+      new Set(),
+      DIMENSIONS_LAYER_ID,
+    );
+    expect('hatches' in plain).toBe(false);
   });
 });

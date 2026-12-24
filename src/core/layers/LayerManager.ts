@@ -164,6 +164,7 @@ export function reassignToLayer(
   document: SnapCadDocument,
   entityIds: ReadonlySet<string>,
   dimensionIds: ReadonlySet<string>,
+  hatchIds: ReadonlySet<string>,
   layerId: string,
 ): SnapCadDocument {
   if (!document.layers.some((layer) => layer.id === layerId)) return document;
@@ -175,6 +176,13 @@ export function reassignToLayer(
     dimensions: document.dimensions.map((dimension) =>
       dimensionIds.has(dimension.id) ? { ...dimension, layerId } : dimension,
     ),
+    ...(document.hatches
+      ? {
+          hatches: document.hatches.map((hatch) =>
+            hatchIds.has(hatch.id) ? { ...hatch, layerId } : hatch,
+          ),
+        }
+      : {}),
   };
 }
 

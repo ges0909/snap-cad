@@ -25,6 +25,8 @@
     | 'arcTangent'
     | 'dimension'
     | 'trim'
+    | 'split'
+    | 'extend'
     | 'move'
     | 'copy'
     | 'rotate'
@@ -209,6 +211,10 @@
     <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path
       d="M20 4 8.12 15.88M14.47 14.48 20 20M8.12 8.12 12 12"
     />
+  {:else if name === 'split'}
+    <path d="M3 12h7m4 0h7" /><path d="M12 3v18" stroke-dasharray="3 3" />
+  {:else if name === 'extend'}
+    <path d="M3 12h13m-3-3 3 3-3 3M19 4v16" />
   {:else if name === 'move'}
     <path
       d="M12 3v18m-3-3 3 3 3-3M9 6l3-3 3 3M3 12h18m-3-3 3 3-3 3M6 9l-3 3 3 3"

@@ -44,6 +44,8 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 | Mit Pfeiltasten verschieben     | Nudge with arrow keys       | `shortcuts.nudge`               | Auswahl mit den Pfeiltasten um den Verschiebeschritt bewegen.                                                           |
 | Trimmen                         | Trim                        | `tools.trim`                    | Das angeklickte Stück eines Objekts zwischen zwei Schnittpunkten entfernen.                                             |
 | Anpassen                        | Relimit                     | `tools.relimit`                 | Gegenstück zu Trimmen: nur das angeklickte Stück behalten.                                                              |
+| Segmentieren                    | Split                       | `tools.split`                   | Eine offene Linie, Polylinie oder einen Bogen an einem gefangenen Punkt in zwei Objekte teilen.                         |
+| Verlängern                      | Extend                      | `tools.extend`                  | Ein offenes Ende bis zur nächsten Begrenzung in Verlängerungsrichtung verlängern.                                       |
 
 ## Hilfe beim Zeichnen
 

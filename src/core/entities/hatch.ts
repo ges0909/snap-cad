@@ -100,6 +100,69 @@ export function hatchLoops(
   return loops;
 }
 
+/** Ray-casting point-in-polygon test for a single loop. */
+function pointInLoop(loop: Point2D[], point: Point2D): boolean {
+  let inside = false;
+  for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+    const a = loop[i]!;
+    const b = loop[j]!;
+    if (
+      a.y > point.y !== b.y > point.y &&
+      point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x
+    )
+      inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * Id of the topmost hatch whose area contains the point, or null. Loops combine
+ * with the even-odd rule like the rendering, so holes are excluded. Hatches on
+ * invisible, locked or hidden-styled layers are not hit, mirroring entity
+ * selectability.
+ */
+/** Mirrors entity selectability: visible, unlocked, not hidden-styled layer. */
+export function isHatchSelectable(
+  hatch: HatchEntityData,
+  document: SnapCadDocument,
+): boolean {
+  const layer = document.layers.find(
+    (candidate) => candidate.id === hatch.layerId,
+  );
+  return (
+    !!layer?.visible &&
+    !layer.locked &&
+    (hatch.lineStyle ?? layer.lineStyle) !== 'hidden'
+  );
+}
+
+/** Ids of all selectable hatches, in document order. */
+export function selectableHatchIds(
+  hatches: readonly HatchEntityData[],
+  document: SnapCadDocument,
+): string[] {
+  return hatches
+    .filter((hatch) => isHatchSelectable(hatch, document))
+    .map((hatch) => hatch.id);
+}
+
+export function hatchHitAt(
+  hatches: readonly HatchEntityData[],
+  document: SnapCadDocument,
+  point: Point2D,
+): string | null {
+  for (let index = hatches.length - 1; index >= 0; index--) {
+    const hatch = hatches[index]!;
+    if (!isHatchSelectable(hatch, document)) continue;
+    let inside = false;
+    for (const loop of hatchLoops(document, hatch)) {
+      if (pointInLoop(loop, point)) inside = !inside;
+    }
+    if (inside) return hatch.id;
+  }
+  return null;
+}
+
 export interface HatchSegment {
   start: Point2D;
   end: Point2D;

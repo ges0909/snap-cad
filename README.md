@@ -31,6 +31,14 @@
 - **Type Checking:** `tsc` (TypeScript) + `svelte-check` (Svelte components)
 - **Testing:** Vitest (unit/coverage) + Playwright (E2E)
 
+### Resource Usage & Performance Notes
+
+- **The framework is not the bottleneck:** Svelte 5 compiles away and all heavy lifting happens in Canvas 2D and the pure TypeScript core.
+- **On-demand rendering:** `SceneCanvas.render()` runs only on state changes; there is no continuous `requestAnimationFrame` loop, so an idle app uses ~0 CPU.
+- **Dual-layer split:** Ephemeral feedback (snap markers, rubber-banding, tooltips) lives on the `OverlayCanvas`; the scene canvas is redrawn only when geometry changes.
+- **Spatial index:** `rbush` keeps hit-testing at O(log n) instead of scanning all entities.
+- **Known scaling limits:** A full scene redraw scales linearly with entity count, so viewport culling is the next lever for very large drawings. `devicePixelRatio` scaling quadruples pixel count (and canvas memory) on HiDPI displays. Canvas 2D eventually reaches its limits at 100k+ entities, where WebGL would be the next step.
+
 ---
 
 ## 🚀 Getting Started

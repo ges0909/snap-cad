@@ -78,7 +78,7 @@
     menu: {
       x: number;
       y: number;
-      target: 'canvas' | 'entity' | 'dimension' | 'dimensionSelected';
+      target: 'canvas' | 'entity' | 'dimension' | 'dimensionSelected' | 'hatch';
       dimensionEntityId?: string;
       dimensionPoint?: { x: number; y: number };
     };
@@ -183,6 +183,16 @@
   {:else if menu.target === 'dimensionSelected'}
     <button role="menuitem" onclick={actions.delete}>
       <ToolIcon name="delete" /><span>{tr('dimensionMenu.delete')}</span>
+    </button>
+  {:else if menu.target === 'hatch'}
+    <button role="menuitem" onclick={actions.hatch}>
+      <ToolIcon name="hatch" /><span>{tr('menu.hatch')}</span><kbd>Ctrl+H</kbd>
+    </button>
+    <button role="menuitem" onclick={actions.fill}>
+      <ToolIcon name="fill" /><span>{tr('menu.fill')}</span><kbd>Ctrl+B</kbd>
+    </button>
+    <button role="menuitem" onclick={actions.delete}>
+      <ToolIcon name="delete" /><span>{tr('menu.deleteSelection')}</span>
     </button>
   {:else}
     <button role="menuitem" onclick={() => actions.chooseTool('select')}>

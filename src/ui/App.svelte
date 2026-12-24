@@ -13,6 +13,9 @@
   import {
     closedBoundaryIds,
     getHatchPattern,
+    hatchHitAt,
+    isHatchSelectable,
+    selectableHatchIds,
     HATCH_PATTERNS,
   } from '../core/entities/hatch';
   import { pointsInArea, selectedLayerId } from '../core/entities/selection';
@@ -97,7 +100,12 @@
     type HoverContext,
   } from '../core/help/gestures';
   import { commandForKey, toolForKey } from '../core/help/shortcuts';
-  import { cornerTrimAtPoint, trimEntityAtPoint } from '../core/tools/trim';
+  import {
+    cornerTrimAtPoint,
+    extendEntityAtPoint,
+    splitEntityAtPoint,
+    trimEntityAtPoint,
+  } from '../core/tools/trim';
   import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
   import { convertDocumentUnits } from '../core/storage/unitConversion';
   import {
@@ -162,6 +170,7 @@
   import {
     dimensionsWithTargets,
     hatchesWithBoundaries,
+    remapDimensionsForSplit,
   } from '../core/entities/integrity';
   import Header from './Header.svelte';
   import LayerSidebar from './LayerSidebar.svelte';
@@ -235,6 +244,7 @@
   let chainEntityIds: string[] = [];
   let selectedPoints = $state<{ entityId: string; index: number }[]>([]);
   let selectedDimensionIds = $state<string[]>([]);
+  let selectedHatchIds = $state<string[]>([]);
   let dimensionTextDraft = $state('#');
   let dimTolUpperDraft = $state('');
   let dimTolLowerDraft = $state('');
@@ -283,6 +293,7 @@
       type: 'selectionChanged',
       entityIds: [...selectedEntityIds],
       dimensionIds: [...selectedDimensionIds],
+      hatchIds: [...selectedHatchIds],
     });
   });
   $effect(() => {
@@ -362,6 +373,7 @@
   let editOpen = $state(false);
   let operationOpen = $state(false);
   let hatchOpen = $state(false);
+  let hatchEditId = $state<string | null>(null);
   let agentConnectOpen = $state(false);
   type OperationKind = 'linear' | 'polar' | 'offset' | 'path';
   let operationKind = $state<OperationKind>('linear');
@@ -391,7 +403,7 @@
   let contextMenu = $state<{
     x: number;
     y: number;
-    target: 'canvas' | 'entity' | 'dimension' | 'dimensionSelected';
+    target: 'canvas' | 'entity' | 'dimension' | 'dimensionSelected' | 'hatch';
     dimensionEntityId?: string;
     dimensionPoint?: { x: number; y: number };
   } | null>(null);
@@ -428,6 +440,7 @@
   const CONTEXT_MENU_HEIGHT_ENTITY = 560;
   const CONTEXT_MENU_HEIGHT_SELECTION = 900;
   const CONTEXT_MENU_HEIGHT_CANVAS = 450;
+  const CONTEXT_MENU_HEIGHT_HATCH = 140;
   const DOUBLE_CLICK_MS = 350;
   const DOUBLE_CLICK_DISTANCE_PX = 6;
   const GRIP_HIT_RADIUS_PX = 8;
@@ -748,6 +761,7 @@
     selectedPoints = [];
     pointsDrag = null;
     selectedDimensionIds = [];
+    selectedHatchIds = [];
     operationActive = false;
     dimensionPoints = [];
     dimensionAnchors = [];
@@ -952,8 +966,16 @@
     if (!target || target.locked || !target.visible) return;
     const entityIds = new Set(selectedEntityIds);
     const dimensionIds = new Set(selectedDimensionIds);
-    if (entityIds.size === 0 && dimensionIds.size === 0) return;
-    const next = reassignToLayer(drawing, entityIds, dimensionIds, layerId);
+    const hatchIds = new Set(selectedHatchIds);
+    if (entityIds.size === 0 && dimensionIds.size === 0 && hatchIds.size === 0)
+      return;
+    const next = reassignToLayer(
+      drawing,
+      entityIds,
+      dimensionIds,
+      hatchIds,
+      layerId,
+    );
     if (next === drawing) return;
     recordChange();
     drawing = next;
@@ -983,6 +1005,12 @@
         (candidate) => candidate.id === id,
       );
       if (dimension) layerIds.add(dimension.layerId);
+    }
+    for (const id of selectedHatchIds) {
+      const hatch = (drawing.hatches ?? []).find(
+        (candidate) => candidate.id === id,
+      );
+      if (hatch) layerIds.add(hatch.layerId);
     }
     if (layerIds.size === 0) return '—';
     if (layerIds.size > 1) return tr('layers.mixed');
@@ -1243,6 +1271,12 @@
         (dimension.lineStyle ?? layer.lineStyle) !== 'hidden'
       );
     });
+    selectedHatchIds = selectedHatchIds.filter((id) => {
+      const hatch = (drawing.hatches ?? []).find(
+        (candidate) => candidate.id === id,
+      );
+      return !!hatch && isHatchSelectable(hatch, drawing);
+    });
   }
 
   function selectAllEntities() {
@@ -1261,6 +1295,9 @@
     selectedDimensionIds = selectionMaskActive
       ? []
       : selectableDimensionIds(drawing.dimensions, drawing);
+    selectedHatchIds = selectionMaskActive
+      ? []
+      : selectableHatchIds(drawing.hatches ?? [], drawing);
     selectedPoints = [];
     syncSelectionFromScene();
   }
@@ -1307,6 +1344,7 @@
       drawing.entities = [...drawing.entities, ...copies];
       selectedEntityIds = copies.map((entity) => entity.id);
       selectedDimensionIds = [];
+      selectedHatchIds = [];
       selectedPoints = [];
       scene.setDocument(drawing);
       scene.setSelectedIds(selectedEntityIds);
@@ -1339,6 +1377,7 @@
       drawing.entities = [...drawing.entities, ...copies];
       selectedEntityIds = copies.map((entity) => entity.id);
       selectedDimensionIds = [];
+      selectedHatchIds = [];
       selectedPoints = [];
       scene.setDocument(drawing);
       scene.setSelectedIds(selectedEntityIds);
@@ -1544,6 +1583,7 @@
   function helpStep(): HelpStep | null {
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
+    if (activeTool === 'split' || activeTool === 'extend') return activeTool;
     if (activeTool === 'parallelLine')
       return parallelSourceLine === null ? 'parallelFirst' : 'parallelSecond';
     if (isDrawingTool(activeTool)) return drawingHelpStep();
@@ -1559,15 +1599,16 @@
     return null;
   }
 
-  // Objects that cut or can be trimmed: visible, unlocked, not hidden-styled.
-  function trimCandidates() {
+  // Objects that cut or can be trimmed: visible and not hidden-styled.
+  // Locked entities are references for Extend, but never edit targets.
+  function trimCandidates(allowLocked = false) {
     return drawing.entities.filter((entity) => {
       const layer = drawing.layers.find(
         (candidate) => candidate.id === entity.layerId,
       );
       return (
         !!layer?.visible &&
-        !layer.locked &&
+        (allowLocked || !layer.locked) &&
         (entity.lineStyle ?? layer.lineStyle) !== 'hidden'
       );
     });
@@ -1596,6 +1637,18 @@
       () => 'trim-preview',
       relimit ? 'trim' : 'relimit',
     );
+  }
+
+  function splitExtendPreview(
+    screen: { x: number; y: number },
+    world: { x: number; y: number },
+  ) {
+    const hit = scene.hitAt(screen);
+    if (!hit) return null;
+    const tolerance = 8 / scene.camera.scale;
+    return activeTool === 'split'
+      ? splitEntityAtPoint(hit, world, tolerance, () => 'split-preview')
+      : extendEntityAtPoint(hit, trimCandidates(true), world, tolerance);
   }
 
   // Redraws the overlay at the last pointer position (typed values, held keys).
@@ -1879,6 +1932,7 @@
     drawing.entities = [...drawing.entities, ...pasted];
     selectedEntityIds = pasted.map((entity) => entity.id);
     selectedDimensionIds = [];
+    selectedHatchIds = [];
     selectedPoints = [];
     scene.setDocument(drawing);
     scene.setSelectedIds(selectedEntityIds);
@@ -1961,7 +2015,12 @@
     );
   }
   function deleteSelected() {
-    if (!selectedEntityIds.length && !selectedDimensionIds.length) return;
+    if (
+      !selectedEntityIds.length &&
+      !selectedDimensionIds.length &&
+      !selectedHatchIds.length
+    )
+      return;
     const ids = new Set(selectedEntityIds);
     recordChange();
     const entitiesBefore = drawing.entities;
@@ -1974,10 +2033,17 @@
         (dimension) => !dimensionIds.has(dimension.id),
       );
     }
+    if (selectedHatchIds.length) {
+      const hatchIds = new Set(selectedHatchIds);
+      drawing.hatches = (drawing.hatches ?? []).filter(
+        (hatch) => !hatchIds.has(hatch.id),
+      );
+    }
     scene.clearSelection();
     scene.setDocument(drawing);
     selectedEntityIds = [];
     selectedDimensionIds = [];
+    selectedHatchIds = [];
     selectedPoints = [];
     overlay.drawAssistant(
       scene.camera,
@@ -1990,6 +2056,30 @@
       null,
       selectionGrips(),
     );
+  }
+
+  /** Opens the context menu for a single selected dimension or hatch. */
+  function openTargetContextMenu(
+    event: MouseEvent,
+    target: 'dimensionSelected' | 'hatch',
+    height: number,
+    dimensionId: string | null,
+    hatchId: string | null,
+  ): void {
+    scene.clearSelection();
+    selectedEntityIds = [];
+    selectedPoints = [];
+    selectedDimensionIds = dimensionId ? [dimensionId] : [];
+    selectedHatchIds = hatchId ? [hatchId] : [];
+    const bounds = sceneElement.parentElement!.getBoundingClientRect();
+    contextMenu = {
+      x: Math.max(4, Math.min(event.clientX - bounds.left, bounds.width - 220)),
+      y: Math.max(
+        4,
+        Math.min(event.clientY - bounds.top, bounds.height - height),
+      ),
+      target,
+    };
   }
 
   function showCanvasContextMenu(event: MouseEvent) {
@@ -2008,6 +2098,7 @@
     selectedEntityIds = scene.getSelectedIds();
     if (hit) {
       selectedDimensionIds = [];
+      selectedHatchIds = [];
       selectedPoints = [];
     }
     const dimensionId =
@@ -2021,22 +2112,25 @@
           )
         : null);
     if (dimensionId) {
-      scene.clearSelection();
-      selectedEntityIds = [];
-      selectedPoints = [];
-      selectedDimensionIds = [dimensionId];
-      const bounds = sceneElement.parentElement!.getBoundingClientRect();
-      contextMenu = {
-        x: Math.max(
-          4,
-          Math.min(event.clientX - bounds.left, bounds.width - 220),
-        ),
-        y: Math.max(
-          4,
-          Math.min(event.clientY - bounds.top, bounds.height - 120),
-        ),
-        target: 'dimensionSelected',
-      };
+      openTargetContextMenu(event, 'dimensionSelected', 120, dimensionId, null);
+      return;
+    }
+    const hatchId =
+      !hit && !dimensionId
+        ? hatchHitAt(
+            drawing.hatches ?? [],
+            drawing,
+            scene.camera.screenToWorld(screenPoint),
+          )
+        : null;
+    if (hatchId) {
+      openTargetContextMenu(
+        event,
+        'hatch',
+        CONTEXT_MENU_HEIGHT_HATCH,
+        null,
+        hatchId,
+      );
       return;
     }
     const bounds = sceneElement.parentElement!.getBoundingClientRect();
@@ -2146,18 +2240,78 @@
     drawing.hatches = [...(drawing.hatches ?? []), hatch];
     scene.setDocument(drawing);
   }
+  /** The single selected hatch when no entities are selected (edit target). */
+  function singleSelectedHatch(): HatchEntityData | undefined {
+    if (
+      selectedHatchIds.length !== 1 ||
+      selectedEntityIds.length > 0 ||
+      selectedDimensionIds.length > 0
+    )
+      return undefined;
+    return (drawing.hatches ?? []).find(
+      (hatch) => hatch.id === selectedHatchIds[0],
+    );
+  }
+  /** Fill command: converts a single selected hatch to solid, else fills the selection. */
+  function fillCommand() {
+    const editTarget = singleSelectedHatch();
+    if (editTarget) {
+      recordChange();
+      drawing.hatches = (drawing.hatches ?? []).map((hatch) =>
+        hatch.id === editTarget.id ? { ...hatch, kind: 'solid' } : hatch,
+      );
+      scene.setDocument(drawing);
+      return;
+    }
+    createHatch('solid');
+  }
   function openHatchDialog() {
-    if (selectedBoundaryIds().length === 0) {
+    const editTarget = singleSelectedHatch();
+    hatchEditId = editTarget?.id ?? null;
+    if (!editTarget && selectedBoundaryIds().length === 0) {
       setStatusMessage(tr('statusMessage.selectClosedBoundaries'));
       return;
     }
     hatchOpen = true;
   }
+  const hatchEditInitial = $derived.by(() => {
+    const hatch = (drawing.hatches ?? []).find(
+      (candidate) => candidate.id === hatchEditId,
+    );
+    return hatch
+      ? {
+          patternId: hatch.pattern,
+          spacing: hatch.spacing,
+          angleDeg: (hatch.angle * 180) / Math.PI,
+        }
+      : null;
+  });
   function applyHatchDialog(
     patternId: string,
     spacing: number,
     angleDeg: number,
   ) {
+    if (hatchEditId) {
+      const pattern = getHatchPattern(patternId) ?? HATCH_PATTERNS[0]!;
+      recordChange();
+      drawing.hatches = (drawing.hatches ?? []).map((hatch) => {
+        if (hatch.id !== hatchEditId) return hatch;
+        // Applying an unchanged pattern keeps a solid fill solid; picking a
+        // different pattern converts it to a crosshatch.
+        const keepSolid = hatch.kind === 'solid' && patternId === hatch.pattern;
+        return {
+          ...hatch,
+          kind: keepSolid ? 'solid' : 'pattern',
+          pattern: pattern.id,
+          spacing,
+          angle: (angleDeg * Math.PI) / 180,
+        };
+      });
+      scene.setDocument(drawing);
+      hatchEditId = null;
+      hatchOpen = false;
+      return;
+    }
     createHatch('pattern', patternId, spacing, angleDeg);
     hatchOpen = false;
   }
@@ -2852,6 +3006,10 @@
     const ids = [...selectedDimensionIds];
     scene?.setSelectedDimensionIds(ids);
   });
+  $effect(() => {
+    const ids = [...selectedHatchIds];
+    scene?.setSelectedHatchIds(ids);
+  });
   function preferencesSnapshot(themeId = activeThemeId) {
     return {
       themeId,
@@ -2955,7 +3113,7 @@
     'menu.group': groupSelected,
     'menu.ungroup': ungroupSelected,
     'menu.editObjects': openEditObjects,
-    'menu.fill': () => createHatch('solid'),
+    'menu.fill': fillCommand,
     'menu.hatch': openHatchDialog,
     'layers.title': () => (layersOpen = !layersOpen),
     'menu.fit': fitDrawing,
@@ -3090,6 +3248,8 @@
         snapEnabled &&
         (isDrawingTool(activeTool) ||
           activeTool === 'parallelLine' ||
+          activeTool === 'split' ||
+          activeTool === 'extend' ||
           isDimensionTool(activeTool) ||
           isTransformTool(activeTool) ||
           selectDragMoving ||
@@ -3144,7 +3304,10 @@
           ? toolMachine.preview(drawing.activeLayerId)
           : activeTool === 'trim' && activePointer === null
             ? trimRemovalPreview(cursor, world)
-            : null;
+            : (activeTool === 'split' || activeTool === 'extend') &&
+                activePointer === null
+              ? splitExtendPreview(cursor, cursorPosition)
+              : null;
       const activeDimension = isDimensionTool(activeTool)
         ? buildActiveDimension(dimensionBuildInput(cursorPosition))
         : null;
@@ -3375,6 +3538,8 @@
         isDrawingTool(activeTool) ||
         activeTool === 'parallelLine' ||
         activeTool === 'trim' ||
+        activeTool === 'split' ||
+        activeTool === 'extend' ||
         isDimensionTool(activeTool);
       const activeLayer = drawing.layers.find(
         (layer) => layer.id === drawing.activeLayerId,
@@ -3720,6 +3885,10 @@
               8 / scene.camera.scale,
             )
           : null);
+      const hatchId =
+        !moved && !hit && !dimensionId
+          ? hatchHitAt(drawing.hatches ?? [], drawing, world)
+          : null;
       if (moved && pointerStartScreen) {
         const first = scene.camera.screenToWorld(pointerStartScreen);
         const inArea = dimensionsInArea(
@@ -3736,6 +3905,7 @@
         selectedDimensionIds = additive
           ? [...new Set([...selectedDimensionIds, ...inArea])]
           : inArea;
+        if (!additive) selectedHatchIds = [];
         selectedEntityIds = scene.getSelectedIds();
         selectedPoints = pointsInRectangle(
           pointerStartScreen,
@@ -3752,9 +3922,23 @@
           selectedEntityIds = [];
           selectedPoints = [];
           selectedDimensionIds = [dimensionId];
+          selectedHatchIds = [];
+        }
+      } else if (hatchId) {
+        if (additive) {
+          selectedHatchIds = selectedHatchIds.includes(hatchId)
+            ? selectedHatchIds.filter((id) => id !== hatchId)
+            : [...selectedHatchIds, hatchId];
+        } else {
+          scene.clearSelection();
+          selectedEntityIds = [];
+          selectedPoints = [];
+          selectedDimensionIds = [];
+          selectedHatchIds = [hatchId];
         }
       } else {
         if (!additive) selectedDimensionIds = [];
+        if (!additive) selectedHatchIds = [];
         selectedEntityIds = scene.getSelectedIds();
         selectedPoints = [];
       }
@@ -3769,6 +3953,57 @@
         dimTolUpperDraft = single.toleranceUpper?.toString() ?? '';
         dimTolLowerDraft = single.toleranceLower?.toString() ?? '';
       }
+    };
+    const commitEntityReplacement = (
+      hit: GeometryEntityData,
+      replacement: readonly GeometryEntityData[],
+    ) => {
+      recordChange();
+      const entitiesBefore = drawing.entities;
+      drawing.entities = drawing.entities.flatMap((entity) =>
+        entity.id === hit.id ? replacement : [entity],
+      );
+      const original = entitiesBefore.find((entity) => entity.id === hit.id);
+      if (original && replacement.length > 1) {
+        drawing.dimensions = remapDimensionsForSplit(
+          drawing.dimensions,
+          original,
+          replacement,
+        );
+      }
+      pruneOrphanedHatches();
+      pruneOrphanedDimensions(entitiesBefore);
+      scene.clearSelection();
+      selectedEntityIds = [];
+      scene.setDocument(drawing);
+      assistant.clearWakePoints();
+      clearStatusMessage();
+    };
+    const splitAt = (screen: ScreenPoint, world: Vector2) => {
+      const hit = scene.selectAt(screen);
+      selectedEntityIds = scene.getSelectedIds();
+      if (!hit) return;
+      const replacement = splitEntityAtPoint(
+        hit,
+        world,
+        8 / scene.camera.scale,
+        createId,
+      );
+      if (replacement) commitEntityReplacement(hit, replacement);
+      else setStatusMessage(tr('statusMessage.splitFailed'));
+    };
+    const extendAt = (screen: ScreenPoint, world: Vector2) => {
+      const hit = scene.selectAt(screen);
+      selectedEntityIds = scene.getSelectedIds();
+      if (!hit) return;
+      const replacement = extendEntityAtPoint(
+        hit,
+        trimCandidates(true),
+        world,
+        8 / scene.camera.scale,
+      );
+      if (replacement) commitEntityReplacement(hit, [replacement]);
+      else setStatusMessage(tr('statusMessage.extendFailed'));
     };
     const trimAt = (
       event: PointerEvent,
@@ -4039,6 +4274,10 @@
           finishSelectClick(event, screen, world);
         } else if (!moved && activeTool === 'trim') {
           trimAt(event, screen, world);
+        } else if (!moved && activeTool === 'split') {
+          splitAt(screen, world);
+        } else if (!moved && activeTool === 'extend') {
+          extendAt(screen, world);
         } else if (
           !moved &&
           (activeTool === 'dimensionLinear' ||
@@ -4102,7 +4341,13 @@
         [drawingSettingsOpen, () => (drawingSettingsOpen = false)],
         [keyboardOpen, () => (keyboardOpen = false)],
         [editOpen, () => (editOpen = false)],
-        [hatchOpen, () => (hatchOpen = false)],
+        [
+          hatchOpen,
+          () => {
+            hatchOpen = false;
+            hatchEditId = null;
+          },
+        ],
         [operationOpen, () => (operationOpen = false), applyOperation],
         [selectionMaskOpen, () => (selectionMaskOpen = false)],
         [agentConnectOpen, () => (agentConnectOpen = false)],
@@ -4264,7 +4509,11 @@
         ) {
           event.preventDefault();
           deleteChain();
-        } else if (selectedEntityIds.length || selectedDimensionIds.length) {
+        } else if (
+          selectedEntityIds.length ||
+          selectedDimensionIds.length ||
+          selectedHatchIds.length
+        ) {
           event.preventDefault();
           deleteSelected();
         }
@@ -4669,7 +4918,7 @@
       contextMenu = null;
     },
     fill: () => {
-      createHatch('solid');
+      fillCommand();
       contextMenu = null;
     },
     hatch: () => {
@@ -4843,6 +5092,7 @@
     {layerNameDraft}
     selectedEntityCount={selectedEntityIds.length}
     selectedDimensionCount={selectedDimensionIds.length}
+    selectedHatchCount={selectedHatchIds.length}
     selectionLayerLabel={selectionLayerLabel()}
     language={locale}
     actions={layerActions}
@@ -4870,9 +5120,13 @@
   />
   <HatchDialog
     open={hatchOpen}
-    onclose={() => (hatchOpen = false)}
+    onclose={() => {
+      hatchOpen = false;
+      hatchEditId = null;
+    }}
     language={locale}
     onapply={applyHatchDialog}
+    initial={hatchEditInitial}
   />
   <ShortcutsDialog
     open={keyboardOpen}
