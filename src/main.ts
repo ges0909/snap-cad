@@ -13,15 +13,18 @@ const agentUrl = params.get('agent');
 const agentToken = params.get('token');
 if (agentUrl) {
   // Connect and remove params from address bar
-  void agentBridge.connect(agentUrl, agentToken ?? '').then(() => {
-    params.delete('agent');
-    params.delete('token');
-    const newUrl =
-      window.location.pathname +
-      (params.toString() ? `?${params.toString()}` : '') +
-      window.location.hash;
-    window.history.replaceState({}, '', newUrl);
-  });
+  void agentBridge
+    .connect(agentUrl, agentToken ?? '')
+    .then(() => {
+      params.delete('agent');
+      params.delete('token');
+      const newUrl =
+        window.location.pathname +
+        (params.toString() ? `?${params.toString()}` : '') +
+        window.location.hash;
+      window.history.replaceState({}, '', newUrl);
+    })
+    .catch(() => undefined);
 } else {
   // No pairing params: reconnect with stored credentials if present
   const stored = localStorage.getItem(AGENT_STORAGE_KEY);

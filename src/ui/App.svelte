@@ -192,7 +192,10 @@
   import ToolModesHud from './ToolModesHud.svelte';
   import './App.css';
 
-  import type { AgentPort } from '../core/commands/AgentPort';
+  import type {
+    AgentConnectionError,
+    AgentPort,
+  } from '../core/commands/AgentPort';
   let {
     storage,
     agentBridge,
@@ -272,11 +275,15 @@
   let snapEnabled = $state(initialPreferences.snapEnabled ?? true);
   let agentSession = $state<AgentSession>(createIdleSession());
   let agentConnected = $state(false);
+  let agentConnectionError = $state<AgentConnectionError | undefined>(
+    undefined,
+  );
   let documentRevision = $state(0);
   // Subscribe to connection changes
   $effect(() => {
-    return agentBridge.onConnectionChange((connected) => {
+    return agentBridge.onConnectionChange((connected, error) => {
       agentConnected = connected;
+      agentConnectionError = error;
     });
   });
   // Subscribe to events from the bridge
@@ -375,6 +382,9 @@
   let hatchOpen = $state(false);
   let hatchEditId = $state<string | null>(null);
   let agentConnectOpen = $state(false);
+  $effect(() => {
+    if (agentConnectionError === 'auth') agentConnectOpen = true;
+  });
   type OperationKind = 'linear' | 'polar' | 'offset' | 'path';
   let operationKind = $state<OperationKind>('linear');
   let operationError = $state(false);
@@ -5123,10 +5133,11 @@
     onclose={() => (agentConnectOpen = false)}
     language={locale}
     connected={agentConnected}
+    error={agentConnectionError}
     ondisconnect={() => agentBridge.disconnect()}
     onconnect={(url, token) => {
-      agentConnectOpen = false;
-      agentBridge.connect(url, token);
+      agentConnectionError = undefined;
+      void agentBridge.connect(url, token).catch(() => undefined);
     }}
   />
   <EditObjectsDialog

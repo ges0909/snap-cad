@@ -7,6 +7,7 @@
  */
 
 import type {
+  AgentConnectionError,
   AgentEvent,
   AgentPort,
   CommandHandler,
@@ -33,7 +34,10 @@ export class AgentBridge implements AgentPort {
   private requestId = 0;
   private pending = new Map<string, PendingRequest>();
   private eventHandlers = new Set<(event: AgentEvent) => void>();
-  private connectionHandlers = new Set<(connected: boolean) => void>();
+  private connectionHandlers = new Set<
+    (connected: boolean, error?: AgentConnectionError) => void
+  >();
+  private connectionError: AgentConnectionError | undefined;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   private url = '';
   private token = '';
@@ -78,15 +82,26 @@ export class AgentBridge implements AgentPort {
       };
       const onError = (event: Event) => {
         this.isConnected = false;
-        this.notifyConnectionChange(false);
+        this.notifyConnectionChange(false, 'connection');
         reject(new Error(`WebSocket error: ${event}`));
       };
-      const onClose = () => {
+      const onClose = (event: CloseEvent) => {
         this.isConnected = false;
-        this.notifyConnectionChange(false);
+        const authRejected = event.code === 4001 || event.code === 4002;
+        let error: AgentConnectionError | undefined;
+        if (authRejected) {
+          this.url = '';
+          this.token = '';
+          this.clearStoredPairing();
+          error = 'auth';
+        } else if (this.url) {
+          error = 'connection';
+        }
+        this.notifyConnectionChange(false, error);
         // Attempt reconnect after 2 seconds
         if (this.url) {
           this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = null;
             void this.doConnect().catch(() => {});
           }, 2000);
         }
@@ -108,11 +123,7 @@ export class AgentBridge implements AgentPort {
       this.reconnectTimer = null;
     }
     // Forget pairing so reloads do not reconnect automatically.
-    try {
-      localStorage.removeItem(AGENT_STORAGE_KEY);
-    } catch {
-      // Storage unavailable (e.g. tests): ignore.
-    }
+    this.clearStoredPairing();
     this.url = '';
     this.token = '';
     if (this.ws) {
@@ -121,6 +132,14 @@ export class AgentBridge implements AgentPort {
     }
     this.isConnected = false;
     this.notifyConnectionChange(false);
+  }
+
+  private clearStoredPairing(): void {
+    try {
+      localStorage.removeItem(AGENT_STORAGE_KEY);
+    } catch {
+      // Storage unavailable (e.g. tests): ignore.
+    }
   }
 
   sendCommand<T = unknown>(
@@ -165,11 +184,13 @@ export class AgentBridge implements AgentPort {
     return () => this.eventHandlers.delete(handler);
   }
 
-  onConnectionChange(handler: (connected: boolean) => void): () => void {
+  onConnectionChange(
+    handler: (connected: boolean, error?: AgentConnectionError) => void,
+  ): () => void {
     this.connectionHandlers.add(handler);
     // Immediately report the current state so late subscribers (HMR,
     // resubscription) never miss the connection event.
-    handler(this.isConnected);
+    handler(this.isConnected, this.connectionError);
     return () => this.connectionHandlers.delete(handler);
   }
 
@@ -264,9 +285,13 @@ export class AgentBridge implements AgentPort {
     this.ws.send(JSON.stringify(message));
   }
 
-  private notifyConnectionChange(connected: boolean): void {
+  private notifyConnectionChange(
+    connected: boolean,
+    error?: AgentConnectionError,
+  ): void {
+    this.connectionError = connected ? undefined : error;
     for (const handler of this.connectionHandlers) {
-      handler(connected);
+      handler(connected, this.connectionError);
     }
   }
 

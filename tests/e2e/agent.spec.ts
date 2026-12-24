@@ -225,6 +225,46 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
     }
   });
 
+  test('invalid URL pairing reports an error and manual pairing recovers', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await page.addInitScript(() => {
+        const key = 'snapcad.preferences';
+        const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
+        localStorage.setItem(
+          key,
+          JSON.stringify({ introSeen: true, ...stored }),
+        );
+      });
+      await page.goto(`/?agent=ws://127.0.0.1:${bridge.port}&token=wrong`);
+
+      await expect(page.getByRole('alert')).toHaveText(
+        'Pairing rejected. Check the token.',
+      );
+      await expect(page.getByText('Agent Connection')).toBeVisible();
+
+      await page
+        .getByLabel('WebSocket URL')
+        .fill(`ws://127.0.0.1:${bridge.port}`);
+      await page.getByLabel('Token').fill(TOKEN);
+      await page.getByRole('button', { name: 'Connect', exact: true }).click();
+
+      await expect.poll(() => bridge.connected).toBe(true);
+      await expect(page.getByRole('alert')).toHaveCount(0);
+      await expect(
+        page.getByRole('button', { name: 'Disconnect' }),
+      ).toBeVisible();
+
+      await page.getByRole('button', { name: 'Disconnect' }).click();
+      await expect(page.locator('.agent-dot-disconnected')).toBeVisible();
+    } finally {
+      await bridge.stop();
+    }
+  });
+
   test('dot is gray without an agent connection', async ({ page }) => {
     await page.addInitScript(() => {
       const key = 'snapcad.preferences';

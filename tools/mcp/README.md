@@ -19,22 +19,24 @@ npm start
 node dist/index.js
 ```
 
-The server prints a pairing URL to stderr (port 5173 for `npm run dev`,
-4173 for `npm run preview`):
+The server prints a pairing URL to stderr. The generated URL always uses
+port 5173:
 
 ```
-http://localhost:5173/?agent=ws://localhost:8765&token=<token>
+http://localhost:5173/?agent=ws://127.0.0.1:8765&token=<token>
 ```
 
 Open this URL in the SnapCAD PWA. The PWA connects to the bridge
-and removes the params from the address bar. For an already open PWA,
-use the File menu → "Connect Agent..." and enter URL + token manually.
+and removes the params from the address bar. For `npm run preview`
+(default port 4173), replace `5173` with `4173` in the URL first. For an
+already open PWA, click "Agent" in the header and enter
+`ws://127.0.0.1:8765` and the token manually.
 
 The token rotates on every server start. While the server is running,
 fetch a fresh pairing URL at any time:
 
 ```bash
-curl -s http://localhost:8766/
+curl -s http://127.0.0.1:8766/
 ```
 
 Then configure your MCP client to run:
@@ -65,6 +67,21 @@ args = ["/absolute/path/to/snap-cad/tools/mcp/dist/index.js"]
 
 Use the absolute path to your `node` binary if `node` is not on Vibe's
 `PATH` (e.g. an nvm installation).
+
+## Pairing and security
+
+`127.0.0.1` is the loopback interface of your own computer. Port 8766
+belongs to the running SnapCAD Agent Bridge process; it is not an external
+service and does not listen on the local network.
+
+The HTTP endpoint returns the current pairing URL and token without
+additional authentication. Any local process can query the same endpoint.
+Together with the WebSocket Origin check, the token helps prevent
+cross-site WebSocket hijacking from websites. It does not protect against
+local malware or other local processes. Do not share pairing URLs or tokens.
+
+The PWA stores successful pairing credentials in `localStorage` for
+reconnection. Disconnecting or an authentication rejection removes them.
 
 ## Available Tools
 

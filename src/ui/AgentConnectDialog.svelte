@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
+  import type { AgentConnectionError } from '../core/commands/AgentPort';
   import Dialog from './Dialog.svelte';
 
   let {
@@ -7,6 +8,7 @@
     onclose,
     language,
     connected,
+    error,
     onconnect,
     ondisconnect,
   }: {
@@ -14,11 +16,13 @@
     onclose: () => void;
     language: Locale;
     connected: boolean;
+    error?: AgentConnectionError;
     onconnect: (url: string, token: string) => void;
     ondisconnect: () => void;
   } = $props();
 
   let url = $state('ws://localhost:8765');
+  let token = $state('');
 
   function tr(key: TranslationKey): string {
     void language;
@@ -26,9 +30,8 @@
   }
 
   function connect() {
-    if (!url.trim()) return;
-    onconnect(url.trim(), '');
-    onclose();
+    if (!url.trim() || !token.trim()) return;
+    onconnect(url.trim(), token.trim());
   }
 </script>
 
@@ -38,6 +41,22 @@
       {tr('agent.connectUrl')}
       <input bind:value={url} type="text" spellcheck="false" />
     </label>
+    <label>
+      {tr('agent.connectToken')}
+      <input
+        bind:value={token}
+        type="password"
+        autocomplete="off"
+        spellcheck="false"
+      />
+    </label>
+    {#if error}
+      <p class="agent-connect-error" role="alert">
+        {error === 'auth'
+          ? tr('agent.connectAuthFailed')
+          : tr('agent.connectFailed')}
+      </p>
+    {/if}
     <div class="agent-connect-buttons">
       {#if connected}
         <button
@@ -49,7 +68,9 @@
           {tr('agent.disconnect')}
         </button>
       {:else}
-        <button onclick={connect}>{tr('agent.connect')}</button>
+        <button onclick={connect} disabled={!url.trim() || !token.trim()}>
+          {tr('agent.connect')}
+        </button>
       {/if}
     </div>
   </div>
@@ -66,6 +87,11 @@
     display: flex;
     flex-direction: column;
     gap: var(--sl-space-4);
+    font-size: var(--sl-font-sm);
+  }
+  .agent-connect-error {
+    margin: 0;
+    color: var(--sl-danger, #e5484d);
     font-size: var(--sl-font-sm);
   }
   .agent-connect-buttons {

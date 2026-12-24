@@ -214,6 +214,9 @@
     "disconnect": "Trennen",
     "connectTitle": "Agent-Verbindung",
     "connectUrl": "WebSocket-URL",
+    "connectToken": "Token",
+    "connectAuthFailed": "Pairing abgelehnt. Token prüfen.",
+    "connectFailed": "Verbindung zur Agent-Bridge fehlgeschlagen.",
     "connect": "Verbinden"
   },
   "status": {

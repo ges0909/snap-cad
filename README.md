@@ -123,7 +123,8 @@ snapcad/
 SnapCAD's pure TypeScript core (`src/core/`) and Git-friendly `.snap` format
 enable collaborative drafting with coding agents. The agent creates and edits
 drawings **live** in the running PWA, including associative dimensions.
-Agent commands apply directly; the whole session is a single undo step.
+Agent commands apply directly: each command outside an explicit session is
+its own undo step, while an explicit session forms one collective undo step.
 
 - **MCP Server (implemented):** `tools/mcp/` exposes the headless command
   layer (`src/core/commands/`) as MCP tools and relays them to the running
@@ -136,8 +137,8 @@ Agent commands apply directly; the whole session is a single undo step.
 - **Provenance & Batch Selection (implemented):** Agent-created entities
   carry optional `provenance` / `batchId` fields; the File menu offers
   "Select last agent batch".
-- **Headless Visual Feedback (implemented):** `export_svg` and `render_png`
-  MCP tools for SVG output and PNG screenshots of the canvas.
+- **Headless Visual Feedback (implemented):** `render_png` MCP tool for PNG
+  screenshots of the canvas.
 - **Schema Validation & Auto-Repair (partially implemented):** The
   `validate_document` command reports open contours, duplicates and
   dangling references; automatic repair is planned.
@@ -149,15 +150,16 @@ Agent commands apply directly; the whole session is a single undo step.
 
 1. Build the MCP server: `cd tools/mcp && npm install && npm run build`
 2. Start the PWA: `npm run dev` (or `npm run build && npm run preview`)
-3. Restart Vibe so it launches the `snapcad` MCP server (configured in
-   `.vibe/config.toml`)
+3. Restart Vibe to load the `snapcad` MCP configuration from
+   `.vibe/config.toml`
 4. Fetch a fresh pairing URL — the token rotates on every server start:
-   `curl -s http://localhost:8766/`
-5. Open the URL in the PWA, or use File → "Connect Agent..." with URL +
-   token
+   `curl -s http://127.0.0.1:8766/`
+5. Open the URL in the PWA. For preview, replace port `5173` with `4173`
+   first. For manual pairing, click "Agent" in the header and enter
+   `ws://127.0.0.1:8765` and the token
 6. Ask the agent to draw, e.g. "Draw a rectangle at the origin, 60 × 40 mm" —
-   changes apply directly; end the session to release the lock
+   changes apply directly
 
 If `curl` in step 4 returns nothing, the MCP server has not started yet:
-Vibe launches it with the session or on the first agent tool call. Trigger
-a first call (e.g. "What is in the drawing?") and retry the `curl`.
+Vibe launches it on the first agent tool call. Trigger a first call
+(e.g. "What is in the drawing?") and retry the `curl`.

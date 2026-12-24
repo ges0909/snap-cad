@@ -62,6 +62,9 @@ export type CommandHandler = (
   params: Record<string, unknown>,
 ) => Promise<unknown>;
 
+/** Kind of connection failure reported to the UI. */
+export type AgentConnectionError = 'auth' | 'connection';
+
 export interface AgentPort {
   /** Current connection state. */
   readonly connected: boolean;
@@ -87,8 +90,10 @@ export interface AgentPort {
   /** Emit an event from the app to the agent. */
   emitEvent(event: AgentEvent): void;
 
-  /** Subscribe to connection state changes. */
-  onConnectionChange(handler: (connected: boolean) => void): () => void;
+  /** Subscribe to connection state changes and failures. */
+  onConnectionChange(
+    handler: (connected: boolean, error?: AgentConnectionError) => void,
+  ): () => void;
 }
 
 // ---------------------------------------------------------------------------

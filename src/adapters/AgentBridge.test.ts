@@ -42,6 +42,9 @@ class MockWebSocket {
   simulateOpen() {
     this.emit('open');
   }
+  simulateClose(code = 1006, reason = '') {
+    this.emit('close', { code, reason });
+  }
   simulateMessage(data: unknown) {
     this.emit('message', { data: JSON.stringify(data) });
   }
@@ -180,5 +183,61 @@ describe('AgentBridge protocol', () => {
     const states: boolean[] = [];
     bridge.onConnectionChange((c) => states.push(c));
     expect(states).toEqual([true]);
+  });
+
+  it('reports auth failures without reconnecting', async () => {
+    vi.useFakeTimers();
+    try {
+      const bridge = new AgentBridge();
+      const states: { connected: boolean; error?: string }[] = [];
+      bridge.onConnectionChange((connected, error) => {
+        states.push({ connected, error });
+      });
+      const promise = bridge.connect('ws://localhost:8765', 'wrong');
+      const ws = MockWebSocket.instances[0];
+      ws.simulateOpen();
+      await promise;
+      ws.simulateClose(4001, 'Invalid token');
+
+      expect(states[states.length - 1]).toEqual({
+        connected: false,
+        error: 'auth',
+      });
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(MockWebSocket.instances).toHaveLength(1);
+
+      const lateStates: { connected: boolean; error?: string }[] = [];
+      bridge.onConnectionChange((connected, error) => {
+        lateStates.push({ connected, error });
+      });
+      expect(lateStates).toEqual([{ connected: false, error: 'auth' }]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('reports connection failures and reconnects', async () => {
+    vi.useFakeTimers();
+    try {
+      const bridge = new AgentBridge();
+      const states: { connected: boolean; error?: string }[] = [];
+      bridge.onConnectionChange((connected, error) => {
+        states.push({ connected, error });
+      });
+      const promise = bridge.connect('ws://localhost:8765', 'token');
+      const ws = MockWebSocket.instances[0];
+      ws.simulateOpen();
+      await promise;
+      ws.simulateClose(1006);
+
+      expect(states[states.length - 1]).toEqual({
+        connected: false,
+        error: 'connection',
+      });
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(MockWebSocket.instances).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
