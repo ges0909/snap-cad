@@ -1,143 +1,929 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="de">
-<head>
-<meta charset="utf-8">
-<title>Snapline CAD – 2D-CAD mit Zeichenassistent</title>
-<meta name="claude:search" content="Snapline CAD ist ein kleines 2D-CAD-Zeichenprogramm im Browser, angelehnt an das Bedienkonzept von DraftBoard. Man zeichnet Linien, Kreise und Rechtecke, markiert und gruppiert Objekte; ein Zeichenassistent fängt Punkte und blendet Hilfslinien ein, die Statuszeile nimmt Maße per Tastatur an. Zeichnungen lassen sich speichern und öffnen. Hell und dunkel.">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<style>
-:root{--bg:#eef1f4;--panel:#e2e7ec;--fg:#1c2733;--mut:#5d6b79;--line:#1c2733;--sel:#c2410c;--as:#0b7a75;--guide:#0b7a75;--bd:#c3ccd5;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#14181d;--panel:#1d232a;--fg:#e4e9ee;--mut:#93a0ad;--line:#e4e9ee;--sel:#fb923c;--as:#4fd1c5;--guide:#4fd1c5;--bd:#2f3943}}
-:root[data-theme="dark"]{--bg:#14181d;--panel:#1d232a;--fg:#e4e9ee;--mut:#93a0ad;--line:#e4e9ee;--sel:#fb923c;--as:#4fd1c5;--guide:#4fd1c5;--bd:#2f3943}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--fg);font:14px/1.3 Bahnschrift,"DIN Alternate","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-#tb{display:flex;gap:4px;padding:6px;background:var(--panel);border-bottom:1px solid var(--bd);overflow-x:auto;flex:none}
-button{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:3px;padding:7px 10px;white-space:nowrap}
-button.on{background:var(--fg);color:var(--bg)}
-button:focus-visible,input:focus-visible{outline:2px solid var(--as);outline-offset:1px}
-#brand{align-self:center;padding:0 8px 0 4px;white-space:nowrap;letter-spacing:.02em}
-#hint{padding:5px 8px;color:var(--mut);border-bottom:1px solid var(--bd);flex:none;min-height:1.3em}
-#wrap{flex:1;min-height:0;position:relative}
-canvas{display:block;touch-action:none;cursor:crosshair}
-#st{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:6px 8px;background:var(--panel);border-top:1px solid var(--bd);flex:none}
-#st label{display:flex;gap:4px;align-items:center;color:var(--mut)}
-#st input{width:62px;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--bd);border-radius:3px;padding:4px}
-#pos{color:var(--mut);font-variant-numeric:tabular-nums}
-</style>
-</head>
-<body>
-<div id="tb"><b id="brand">Snapline CAD</b>
-<button data-t="line" class="on">Linie</button><button data-t="circ">Kreis</button><button data-t="rect">Rechteck</button><button data-t="sel">Markieren</button><button data-t="pan">Hand</button>
-<button id="undo">Zurück</button><button id="multi">Mehrfach</button><button id="grp">Gruppieren</button><button id="ung">Auflösen</button><button id="del">Löschen</button><button id="zi">+</button><button id="zo">−</button><button id="fit">Alles</button><button id="open">Öffnen</button><button id="save">Speichern</button><input type="file" id="file" accept=".snapline,.json,application/json" hidden>
-</div>
-<div id="hint"></div>
-<div id="wrap"><canvas id="cv"></canvas></div>
-<div id="st"><span id="pos">X 0 Y 0</span>
-<label><span id="l1">L</span><input id="f1" inputmode="decimal"></label>
-<label><span id="l2">W</span><input id="f2" inputmode="decimal"></label></div>
-<script>
-const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d');
-const N={e:'Endpunkt',m:'Mitte',c:'Mittelpunkt',q:'Quadrant',i:'Schnittpunkt'},R=12;
-let W=0,H=0,dpr=1,v={x:30,y:20,s:4},objs=[],hist=[],tool='line',pend=[],cur={x:0,y:0},snap=null,act=[],held='',sel=[],multi=false,box=null,mv=null,last=null,drag=null;
-const P=(x,y)=>({x,y});
-function rectLines(a,b){return[[a,P(b.x,a.y)],[P(b.x,a.y),b],[b,P(a.x,b.y)],[P(a.x,b.y),a]].map(s=>({t:'l',a:s[0],b:s[1]}))}
-objs=[{t:'g',items:rectLines(P(0,0),P(60,40))},{t:'c',c:P(30,20),r:10}];
-function resize(){const r=$('wrap').getBoundingClientRect();dpr=devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';draw()}
-const w2s=p=>P((p.x-v.x)*v.s+W/2,H/2-(p.y-v.y)*v.s),s2w=p=>P((p.x-W/2)/v.s+v.x,(H/2-p.y)/v.s+v.y);
-function inter(a,b){const d=(a.b.x-a.a.x)*(b.b.y-b.a.y)-(a.b.y-a.a.y)*(b.b.x-b.a.x);if(Math.abs(d)<1e-9)return null;
-const t=((b.a.x-a.a.x)*(b.b.y-b.a.y)-(b.a.y-a.a.y)*(b.b.x-b.a.x))/d,u=((b.a.x-a.a.x)*(a.b.y-a.a.y)-(b.a.y-a.a.y)*(a.b.x-a.a.x))/d;
-if(t<-1e-9||t>1+1e-9||u<-1e-9||u>1+1e-9)return null;return P(a.a.x+t*(a.b.x-a.a.x),a.a.y+t*(a.b.y-a.a.y))}
-const leaves=l=>l.flatMap(o=>o.t=='g'?leaves(o.items):[o]);
-function pts(){const a=[];leaves(objs).forEach(o=>{if(o.t=='l')a.push({p:o.a,k:'e'},{p:o.b,k:'e'},{p:P((o.a.x+o.b.x)/2,(o.a.y+o.b.y)/2),k:'m'});
-else{a.push({p:o.c,k:'c'});[[1,0],[0,1],[-1,0],[0,-1]].forEach(d=>a.push({p:P(o.c.x+d[0]*o.r,o.c.y+d[1]*o.r),k:'q'}))}});
-const L=leaves(objs).filter(o=>o.t=='l');for(let i=0;i<L.length;i++)for(let j=i+1;j<L.length;j++){const p=inter(L[i],L[j]);if(p)a.push({p,k:'i'})}return a}
-function calc(sp){const wp=s2w(sp);let best=null,bd=R;
-for(const c of pts()){if(held&&held!=c.k)continue;const q=w2s(c.p),d=Math.hypot(q.x-sp.x,q.y-sp.y);if(d<bd){bd=d;best={p:c.p,k:c.k,t:N[c.k]}}}
-if(best){if(!act.some(a=>a.x==best.p.x&&a.y==best.p.y)){act.push(best.p);if(act.length>8)act.shift()}return best}
-if(held=='n')return{p:wp,k:'n',t:''};
-const refs=pend.length?[pend[pend.length-1],...act]:act;let g=null,gd=R;
-for(const r of refs)for(const ang of[0,90,45,-45]){const a=ang*Math.PI/180,dx=Math.cos(a),dy=Math.sin(a),t=(wp.x-r.x)*dx+(wp.y-r.y)*dy,p=P(r.x+t*dx,r.y+t*dy),q=w2s(p),d=Math.hypot(q.x-sp.x,q.y-sp.y);if(d<gd){gd=d;g={p,k:'g',t:'Ausrichten auf',from:r,ang}}}
-return g||{p:wp,k:'n',t:''}}
-function snapshot(){hist.push(JSON.stringify(objs))}
-function add(list){snapshot();list.forEach(o=>objs.push(o));last=list.length==1?list[0]:null}
-function place(p){if(tool=='sel'||tool=='pan')return;pend.push(P(p.x,p.y));if(pend.length<2)return;const[a,b]=pend;pend=[];
-if(tool=='line')add([{t:'l',a,b}]);else if(tool=='circ')add([{t:'c',c:a,r:Math.hypot(b.x-a.x,b.y-a.y)}]);else if(tool=='rect')add([{t:'g',items:rectLines(a,b)}])}
-function dseg(p,a,b){const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)):0;return Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy)}
-const odist=(o,p)=>o.t=='g'?Math.min(...o.items.map(i=>odist(i,p))):o.t=='l'?dseg(p,o.a,o.b):Math.abs(Math.hypot(p.x-o.c.x,p.y-o.c.y)-o.r);
-function hit(sp){const wp=s2w(sp);let bi=-1,bd=10/v.s;objs.forEach((o,i)=>{const d=odist(o,wp);if(d<bd){bd=d;bi=i}});return bi}
-function bbox(o){if(o.t=='g'){const b=o.items.map(bbox);return{x0:Math.min(...b.map(q=>q.x0)),y0:Math.min(...b.map(q=>q.y0)),x1:Math.max(...b.map(q=>q.x1)),y1:Math.max(...b.map(q=>q.y1))}}
-if(o.t=='l')return{x0:Math.min(o.a.x,o.b.x),y0:Math.min(o.a.y,o.b.y),x1:Math.max(o.a.x,o.b.x),y1:Math.max(o.a.y,o.b.y)};return{x0:o.c.x-o.r,y0:o.c.y-o.r,x1:o.c.x+o.r,y1:o.c.y+o.r}}
-function mvo(o,dx,dy){if(o.t=='g')o.items.forEach(i=>mvo(i,dx,dy));else if(o.t=='l'){o.a=P(o.a.x+dx,o.a.y+dy);o.b=P(o.b.x+dx,o.b.y+dy)}else o.c=P(o.c.x+dx,o.c.y+dy)}
-function group(){if(sel.length<2)return;snapshot();const it=sel.slice().sort((a,b)=>a-b).map(i=>objs[i]);objs=objs.filter((_,i)=>!sel.includes(i));objs.push({t:'g',items:it});sel=[objs.length-1];last=null}
-function ungroup(){if(!sel.some(i=>objs[i].t=='g'))return;snapshot();const ns=[],out=[];objs.forEach((o,i)=>{if(sel.includes(i)&&o.t=='g'){o.items.forEach(x=>{ns.push(out.length);out.push(x)})}else{if(sel.includes(i))ns.push(out.length);out.push(o)}});objs=out;sel=ns;last=null}
-function draw(){const cs=getComputedStyle(document.documentElement),C=n=>cs.getPropertyValue(n).trim();
-cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);cx.lineWidth=1.5;
-const o0=w2s(P(0,0));cx.strokeStyle=C('--bd');cx.beginPath();cx.moveTo(o0.x-8,o0.y);cx.lineTo(o0.x+8,o0.y);cx.moveTo(o0.x,o0.y-8);cx.lineTo(o0.x,o0.y+8);cx.stroke();
-const dr=(o,h)=>{if(o.t=='g'){o.items.forEach(x=>dr(x,h));return}cx.strokeStyle=h?C('--sel'):C('--line');cx.lineWidth=h?2.5:1.5;cx.beginPath();if(o.t=='l'){const a=w2s(o.a),b=w2s(o.b);cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y)}else{const c=w2s(o.c);cx.arc(c.x,c.y,o.r*v.s,0,7)}cx.stroke()};
-objs.forEach((o,i)=>dr(o,sel.includes(i)));
-sel.forEach(i=>{const o=objs[i];if(o&&o.t=='g'){const b=bbox(o),p=w2s(P(b.x0,b.y1)),q=w2s(P(b.x1,b.y0));cx.strokeStyle=C('--sel');cx.lineWidth=1;cx.setLineDash([6,4]);cx.strokeRect(p.x-4,p.y-4,q.x-p.x+8,q.y-p.y+8);cx.setLineDash([])}});
-if(box){const p=w2s(box.a),q=w2s(box.b);cx.strokeStyle=C('--as');cx.lineWidth=1;cx.setLineDash([4,3]);cx.strokeRect(p.x,p.y,q.x-p.x,q.y-p.y);cx.setLineDash([])}
-cx.lineWidth=1.5;
-if(pend.length&&snap){const a=w2s(pend[0]),b=w2s(cur);cx.strokeStyle=C('--sel');cx.setLineDash([5,4]);cx.beginPath();
-if(tool=='line'){cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y)}else if(tool=='circ')cx.arc(a.x,a.y,Math.hypot(b.x-a.x,b.y-a.y),0,7);else cx.rect(a.x,a.y,b.x-a.x,b.y-a.y);cx.stroke();cx.setLineDash([])}
-if(snap&&snap.k=='g'){const r=w2s(snap.from),a=snap.ang*Math.PI/180,dx=Math.cos(a),dy=-Math.sin(a),L=W+H;cx.strokeStyle=C('--guide');cx.globalAlpha=.6;cx.setLineDash([2,4]);cx.beginPath();cx.moveTo(r.x-dx*L,r.y-dy*L);cx.lineTo(r.x+dx*L,r.y+dy*L);cx.stroke();cx.setLineDash([]);cx.globalAlpha=1}
-if(snap&&snap.k!='n'){const s=w2s(snap.p),k=snap.k;cx.strokeStyle=C('--as');cx.lineWidth=2;cx.beginPath();
-if(k=='e')cx.rect(s.x-5,s.y-5,10,10);else if(k=='m'){cx.moveTo(s.x,s.y-6);cx.lineTo(s.x+6,s.y+5);cx.lineTo(s.x-6,s.y+5);cx.closePath()}
-else if(k=='c')cx.arc(s.x,s.y,6,0,7);else if(k=='q'){cx.moveTo(s.x,s.y-6);cx.lineTo(s.x+6,s.y);cx.lineTo(s.x,s.y+6);cx.lineTo(s.x-6,s.y);cx.closePath()}
-else if(k=='i'){cx.moveTo(s.x-6,s.y-6);cx.lineTo(s.x+6,s.y+6);cx.moveTo(s.x+6,s.y-6);cx.lineTo(s.x-6,s.y+6)}else{cx.moveTo(s.x-5,s.y);cx.lineTo(s.x+5,s.y);cx.moveTo(s.x,s.y-5);cx.lineTo(s.x,s.y+5)}
-cx.stroke();cx.font='13px system-ui,sans-serif';const w=cx.measureText(snap.t).width+10,lx=Math.min(s.x+12,W-w-2),ly=Math.max(s.y-26,2);
-cx.fillStyle=C('--as');cx.fillRect(lx,ly,w,20);cx.fillStyle=C('--bg');cx.fillText(snap.t,lx+5,ly+14)}}
-const T={line:['L','W'],circ:['D',''],rect:['B','H'],sel:['',''],pan:['','']};
-const fmt=n=>(Math.round(n*100)/100).toString();
-function hint(){const h={line:pend.length?'Zweiten Punkt setzen, oder Länge und Winkel unten eingeben.':'Startpunkt der Linie setzen.',circ:pend.length?'Punkt auf dem Kreisumfang setzen oder Durchmesser D eingeben.':'Kreismittelpunkt setzen.',rect:pend.length?'Gegenüberliegende Ecke setzen oder B und H eingeben.':'Erste Ecke des Rechtecks setzen.',sel:'Antippen oder Rahmen aufziehen zum Markieren. Markierte Objekte lassen sich ziehen; Gruppieren fasst sie zusammen.',pan:'Zeichenfläche ziehen zum Verschieben.'};
-$('hint').textContent=h[tool]+(matchMedia('(hover:hover)').matches?'  Fangtasten halten: c e m q i n':'')}
-function upd(){$('pos').textContent='X '+fmt(cur.x)+'  Y '+fmt(cur.y);$('l1').textContent=T[tool][0];$('l2').textContent=T[tool][1];
-$('f1').style.visibility=T[tool][0]?'':'hidden';$('f2').style.visibility=T[tool][1]?'':'hidden';if(document.activeElement.tagName=='INPUT')return;
-let a=null,b=null;if(pend.length){const p=pend[0],dx=cur.x-p.x,dy=cur.y-p.y;
-if(tool=='line'){a=Math.hypot(dx,dy);b=Math.atan2(dy,dx)*180/Math.PI}else if(tool=='circ')a=2*Math.hypot(dx,dy);else if(tool=='rect'){a=Math.abs(dx);b=Math.abs(dy)}}
-else if(last&&last.t=='l'&&tool=='line'){const dx=last.b.x-last.a.x,dy=last.b.y-last.a.y;a=Math.hypot(dx,dy);b=Math.atan2(dy,dx)*180/Math.PI}
-else if(last&&last.t=='c'&&tool=='circ')a=last.r*2;
-$('f1').value=a==null?'':fmt(a);$('f2').value=b==null?'':fmt(b)}
-function enter(){const a=parseFloat($('f1').value.replace(',','.')),b=parseFloat($('f2').value.replace(',','.'));if(isNaN(a))return;
-if(pend.length){const p=pend[0];pend=[];
-if(tool=='line'){const w=(isNaN(b)?0:b)*Math.PI/180;add([{t:'l',a:p,b:P(p.x+a*Math.cos(w),p.y+a*Math.sin(w))}])}
-else if(tool=='circ')add([{t:'c',c:p,r:a/2}]);else if(tool=='rect'&&!isNaN(b))add([{t:'g',items:rectLines(p,P(p.x+a,p.y+b))}])}
-else if(last&&last.t=='l'&&tool=='line'&&!isNaN(b)){snapshot();const w=b*Math.PI/180;last.b=P(last.a.x+a*Math.cos(w),last.a.y+a*Math.sin(w))}
-else if(last&&last.t=='c'&&tool=='circ'){snapshot();last.r=a/2}
-document.activeElement.blur();hint();draw();upd()}
-const pos=e=>{const r=cv.getBoundingClientRect();return P(e.clientX-r.left,e.clientY-r.top)};
-cv.addEventListener('pointerdown',e=>{if(tool=='pan'||e.button==1){drag={x:e.clientX,y:e.clientY,vx:v.x,vy:v.y};cv.setPointerCapture(e.pointerId);return}
-const sp=pos(e);snap=calc(sp);cur=snap.p;
-if(tool=='sel'){const i=hit(sp),add=e.shiftKey||e.ctrlKey||multi;cv.setPointerCapture(e.pointerId);
-if(i>=0){if(add)sel=sel.includes(i)?sel.filter(x=>x!=i):[...sel,i];else if(!sel.includes(i))sel=[i];mv=sel.includes(i)?{w:s2w(sp),moved:false}:null}
-else{if(!add)sel=[];box={a:s2w(sp),b:s2w(sp)}}}
-else place(snap.p);hint();draw();upd()});
-cv.addEventListener('pointermove',e=>{if(drag){v.x=drag.vx-(e.clientX-drag.x)/v.s;v.y=drag.vy+(e.clientY-drag.y)/v.s;draw();return}
-if(mv){snap=null;const w=s2w(pos(e));if(!mv.moved){snapshot();mv.moved=true}sel.forEach(i=>mvo(objs[i],w.x-mv.w.x,w.y-mv.w.y));mv.w=w;cur=w}
-else{snap=calc(pos(e));cur=snap.p;if(box)box.b=s2w(pos(e))}
-draw();upd()});
-cv.addEventListener('pointerup',()=>{drag=null;mv=null;if(box){const x0=Math.min(box.a.x,box.b.x),x1=Math.max(box.a.x,box.b.x),y0=Math.min(box.a.y,box.b.y),y1=Math.max(box.a.y,box.b.y);
-if((x1-x0)*v.s>4||(y1-y0)*v.s>4)objs.forEach((o,i)=>{const b=bbox(o);if(b.x0>=x0&&b.x1<=x1&&b.y0>=y0&&b.y1<=y1&&!sel.includes(i))sel.push(i)});box=null;draw()}});
-cv.addEventListener('wheel',e=>{e.preventDefault();const sp=pos(e),w=s2w(sp),f=e.deltaY<0?1.15:1/1.15;v.s=Math.max(.2,Math.min(200,v.s*f));v.x=w.x-(sp.x-W/2)/v.s;v.y=w.y+(sp.y-H/2)/v.s;draw()},{passive:false});
-function zoom(f){v.s=Math.max(.2,Math.min(200,v.s*f));draw()}
-$('zi').onclick=()=>zoom(1.4);$('zo').onclick=()=>zoom(1/1.4);$('fit').onclick=()=>fitAll();
-$('undo').onclick=()=>{if(pend.length){pend=[]}else if(hist.length){objs=JSON.parse(hist.pop());last=null;sel=[]}hint();draw();upd()};
-$('del').onclick=()=>{if(sel.length){snapshot();objs=objs.filter((_,i)=>!sel.includes(i));sel=[];last=null;draw()}};
-$('grp').onclick=()=>{group();draw()};$('ung').onclick=()=>{ungroup();draw()};$('multi').onclick=()=>{multi=!multi;$('multi').classList.toggle('on',multi)};
-document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tool=b.dataset.t;pend=[];sel=[];document.querySelectorAll('[data-t]').forEach(x=>x.classList.toggle('on',x==b));hint();draw();upd()});
-['f1','f2'].forEach(i=>$(i).addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();enter()}}));
-addEventListener('keydown',e=>{if(e.target.tagName=='INPUT')return;if('cemqin'.includes(e.key)&&e.key.length==1&&!e.ctrlKey){held=e.key;if(snap){snap=calc(w2s(cur));draw()}}
-if(e.key=='Escape'){pend=[];hint();draw()}if(e.key=='Delete')$('del').click();if(e.ctrlKey&&e.key=='z')$('undo').click();if(e.ctrlKey&&e.key.toLowerCase()=='g'){e.preventDefault();e.shiftKey?$('ung').click():$('grp').click()}if(e.ctrlKey&&e.key.toLowerCase()=='s'){e.preventDefault();save()}if(e.ctrlKey&&e.key.toLowerCase()=='o'){e.preventDefault();$('open').click()}});
-addEventListener('keyup',()=>{held=''});addEventListener('resize',resize);
-matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
-function fitAll(){if(!objs.length)v={x:30,y:20,s:4};else{const b=objs.map(bbox),x0=Math.min(...b.map(q=>q.x0)),x1=Math.max(...b.map(q=>q.x1)),y0=Math.min(...b.map(q=>q.y0)),y1=Math.max(...b.map(q=>q.y1));v={x:(x0+x1)/2,y:(y0+y1)/2,s:Math.max(.2,Math.min(200,Math.min(W/((x1-x0)||1),H/((y1-y0)||1))*.85))}}draw()}
-function save(){const d=JSON.stringify({format:'snapline-cad',version:1,objects:objs});const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([d],{type:'application/json'}));a.download='zeichnung.snapline';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-const okP=p=>p&&isFinite(p.x)&&isFinite(p.y);
-const okO=o=>o&&(o.t=='l'?okP(o.a)&&okP(o.b):o.t=='c'?okP(o.c)&&isFinite(o.r):o.t=='g'&&Array.isArray(o.items)&&o.items.every(okO));
-function load(f){const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(d.format!='snapline-cad'||!Array.isArray(d.objects)||!d.objects.every(okO))throw 0;snapshot();objs=d.objects;sel=[];last=null;pend=[];act=[];fitAll();hint();upd()}catch(e){alert('Diese Datei konnte nicht geöffnet werden.')}};r.readAsText(f)}
-$('save').onclick=save;$('open').onclick=()=>$('file').click();$('file').onchange=e=>{if(e.target.files[0])load(e.target.files[0]);e.target.value=''};
-resize();hint();upd();
-</script>
-</body>
+  <head>
+    <meta charset="utf-8" />
+    <title>Snapline CAD – 2D-CAD mit Zeichenassistent</title>
+    <meta
+      name="claude:search"
+      content="Snapline CAD ist ein kleines 2D-CAD-Zeichenprogramm im Browser, angelehnt an das Bedienkonzept von DraftBoard. Man zeichnet Linien, Kreise und Rechtecke, markiert und gruppiert Objekte; ein Zeichenassistent fängt Punkte und blendet Hilfslinien ein, die Statuszeile nimmt Maße per Tastatur an. Zeichnungen lassen sich speichern und öffnen. Hell und dunkel."
+    />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <style>
+      :root {
+        --bg: #eef1f4;
+        --panel: #e2e7ec;
+        --fg: #1c2733;
+        --mut: #5d6b79;
+        --line: #1c2733;
+        --sel: #c2410c;
+        --as: #0b7a75;
+        --guide: #0b7a75;
+        --bd: #c3ccd5;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme='light']) {
+          --bg: #14181d;
+          --panel: #1d232a;
+          --fg: #e4e9ee;
+          --mut: #93a0ad;
+          --line: #e4e9ee;
+          --sel: #fb923c;
+          --as: #4fd1c5;
+          --guide: #4fd1c5;
+          --bd: #2f3943;
+        }
+      }
+      :root[data-theme='dark'] {
+        --bg: #14181d;
+        --panel: #1d232a;
+        --fg: #e4e9ee;
+        --mut: #93a0ad;
+        --line: #e4e9ee;
+        --sel: #fb923c;
+        --as: #4fd1c5;
+        --guide: #4fd1c5;
+        --bd: #2f3943;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          14px/1.3 Bahnschrift,
+          'DIN Alternate',
+          'Segoe UI',
+          system-ui,
+          sans-serif;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      #tb {
+        display: flex;
+        gap: 4px;
+        padding: 6px;
+        background: var(--panel);
+        border-bottom: 1px solid var(--bd);
+        overflow-x: auto;
+        flex: none;
+      }
+      button {
+        font: inherit;
+        color: var(--fg);
+        background: var(--bg);
+        border: 1px solid var(--bd);
+        border-radius: 3px;
+        padding: 7px 10px;
+        white-space: nowrap;
+      }
+      button.on {
+        background: var(--fg);
+        color: var(--bg);
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--as);
+        outline-offset: 1px;
+      }
+      #brand {
+        align-self: center;
+        padding: 0 8px 0 4px;
+        white-space: nowrap;
+        letter-spacing: 0.02em;
+      }
+      #hint {
+        padding: 5px 8px;
+        color: var(--mut);
+        border-bottom: 1px solid var(--bd);
+        flex: none;
+        min-height: 1.3em;
+      }
+      #wrap {
+        flex: 1;
+        min-height: 0;
+        position: relative;
+      }
+      canvas {
+        display: block;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      #st {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        align-items: center;
+        padding: 6px 8px;
+        background: var(--panel);
+        border-top: 1px solid var(--bd);
+        flex: none;
+      }
+      #st label {
+        display: flex;
+        gap: 4px;
+        align-items: center;
+        color: var(--mut);
+      }
+      #st input {
+        width: 62px;
+        font: inherit;
+        color: var(--fg);
+        background: var(--bg);
+        border: 1px solid var(--bd);
+        border-radius: 3px;
+        padding: 4px;
+      }
+      #pos {
+        color: var(--mut);
+        font-variant-numeric: tabular-nums;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="tb">
+      <b id="brand">Snapline CAD</b>
+      <button data-t="line" class="on">Linie</button
+      ><button data-t="circ">Kreis</button
+      ><button data-t="rect">Rechteck</button
+      ><button data-t="sel">Markieren</button><button data-t="pan">Hand</button>
+      <button id="undo">Zurück</button><button id="multi">Mehrfach</button
+      ><button id="grp">Gruppieren</button><button id="ung">Auflösen</button
+      ><button id="del">Löschen</button><button id="zi">+</button
+      ><button id="zo">−</button><button id="fit">Alles</button
+      ><button id="open">Öffnen</button><button id="save">Speichern</button
+      ><input
+        type="file"
+        id="file"
+        accept=".snapline,.json,application/json"
+        hidden
+      />
+    </div>
+    <div id="hint"></div>
+    <div id="wrap"><canvas id="cv"></canvas></div>
+    <div id="st">
+      <span id="pos">X 0 Y 0</span>
+      <label><span id="l1">L</span><input id="f1" inputmode="decimal" /></label>
+      <label><span id="l2">W</span><input id="f2" inputmode="decimal" /></label>
+    </div>
+    <script>
+      const $ = (i) => document.getElementById(i),
+        cv = $('cv'),
+        cx = cv.getContext('2d');
+      const N = {
+          e: 'Endpunkt',
+          m: 'Mitte',
+          c: 'Mittelpunkt',
+          q: 'Quadrant',
+          i: 'Schnittpunkt',
+        },
+        R = 12;
+      let W = 0,
+        H = 0,
+        dpr = 1,
+        v = { x: 30, y: 20, s: 4 },
+        objs = [],
+        hist = [],
+        tool = 'line',
+        pend = [],
+        cur = { x: 0, y: 0 },
+        snap = null,
+        act = [],
+        held = '',
+        sel = [],
+        multi = false,
+        box = null,
+        mv = null,
+        last = null,
+        drag = null;
+      const P = (x, y) => ({ x, y });
+      function rectLines(a, b) {
+        return [
+          [a, P(b.x, a.y)],
+          [P(b.x, a.y), b],
+          [b, P(a.x, b.y)],
+          [P(a.x, b.y), a],
+        ].map((s) => ({ t: 'l', a: s[0], b: s[1] }));
+      }
+      objs = [
+        { t: 'g', items: rectLines(P(0, 0), P(60, 40)) },
+        { t: 'c', c: P(30, 20), r: 10 },
+      ];
+      function resize() {
+        const r = $('wrap').getBoundingClientRect();
+        dpr = devicePixelRatio || 1;
+        W = r.width;
+        H = r.height;
+        cv.width = W * dpr;
+        cv.height = H * dpr;
+        cv.style.width = W + 'px';
+        cv.style.height = H + 'px';
+        draw();
+      }
+      const w2s = (p) =>
+          P((p.x - v.x) * v.s + W / 2, H / 2 - (p.y - v.y) * v.s),
+        s2w = (p) => P((p.x - W / 2) / v.s + v.x, (H / 2 - p.y) / v.s + v.y);
+      function inter(a, b) {
+        const d =
+          (a.b.x - a.a.x) * (b.b.y - b.a.y) - (a.b.y - a.a.y) * (b.b.x - b.a.x);
+        if (Math.abs(d) < 1e-9) return null;
+        const t =
+            ((b.a.x - a.a.x) * (b.b.y - b.a.y) -
+              (b.a.y - a.a.y) * (b.b.x - b.a.x)) /
+            d,
+          u =
+            ((b.a.x - a.a.x) * (a.b.y - a.a.y) -
+              (b.a.y - a.a.y) * (a.b.x - a.a.x)) /
+            d;
+        if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
+        return P(a.a.x + t * (a.b.x - a.a.x), a.a.y + t * (a.b.y - a.a.y));
+      }
+      const leaves = (l) =>
+        l.flatMap((o) => (o.t == 'g' ? leaves(o.items) : [o]));
+      function pts() {
+        const a = [];
+        leaves(objs).forEach((o) => {
+          if (o.t == 'l')
+            a.push(
+              { p: o.a, k: 'e' },
+              { p: o.b, k: 'e' },
+              { p: P((o.a.x + o.b.x) / 2, (o.a.y + o.b.y) / 2), k: 'm' },
+            );
+          else {
+            a.push({ p: o.c, k: 'c' });
+            [
+              [1, 0],
+              [0, 1],
+              [-1, 0],
+              [0, -1],
+            ].forEach((d) =>
+              a.push({ p: P(o.c.x + d[0] * o.r, o.c.y + d[1] * o.r), k: 'q' }),
+            );
+          }
+        });
+        const L = leaves(objs).filter((o) => o.t == 'l');
+        for (let i = 0; i < L.length; i++)
+          for (let j = i + 1; j < L.length; j++) {
+            const p = inter(L[i], L[j]);
+            if (p) a.push({ p, k: 'i' });
+          }
+        return a;
+      }
+      function calc(sp) {
+        const wp = s2w(sp);
+        let best = null,
+          bd = R;
+        for (const c of pts()) {
+          if (held && held != c.k) continue;
+          const q = w2s(c.p),
+            d = Math.hypot(q.x - sp.x, q.y - sp.y);
+          if (d < bd) {
+            bd = d;
+            best = { p: c.p, k: c.k, t: N[c.k] };
+          }
+        }
+        if (best) {
+          if (!act.some((a) => a.x == best.p.x && a.y == best.p.y)) {
+            act.push(best.p);
+            if (act.length > 8) act.shift();
+          }
+          return best;
+        }
+        if (held == 'n') return { p: wp, k: 'n', t: '' };
+        const refs = pend.length ? [pend[pend.length - 1], ...act] : act;
+        let g = null,
+          gd = R;
+        for (const r of refs)
+          for (const ang of [0, 90, 45, -45]) {
+            const a = (ang * Math.PI) / 180,
+              dx = Math.cos(a),
+              dy = Math.sin(a),
+              t = (wp.x - r.x) * dx + (wp.y - r.y) * dy,
+              p = P(r.x + t * dx, r.y + t * dy),
+              q = w2s(p),
+              d = Math.hypot(q.x - sp.x, q.y - sp.y);
+            if (d < gd) {
+              gd = d;
+              g = { p, k: 'g', t: 'Ausrichten auf', from: r, ang };
+            }
+          }
+        return g || { p: wp, k: 'n', t: '' };
+      }
+      function snapshot() {
+        hist.push(JSON.stringify(objs));
+      }
+      function add(list) {
+        snapshot();
+        list.forEach((o) => objs.push(o));
+        last = list.length == 1 ? list[0] : null;
+      }
+      function place(p) {
+        if (tool == 'sel' || tool == 'pan') return;
+        pend.push(P(p.x, p.y));
+        if (pend.length < 2) return;
+        const [a, b] = pend;
+        pend = [];
+        if (tool == 'line') add([{ t: 'l', a, b }]);
+        else if (tool == 'circ')
+          add([{ t: 'c', c: a, r: Math.hypot(b.x - a.x, b.y - a.y) }]);
+        else if (tool == 'rect') add([{ t: 'g', items: rectLines(a, b) }]);
+      }
+      function dseg(p, a, b) {
+        const dx = b.x - a.x,
+          dy = b.y - a.y,
+          l = dx * dx + dy * dy,
+          t = l
+            ? Math.max(
+                0,
+                Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l),
+              )
+            : 0;
+        return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+      }
+      const odist = (o, p) =>
+        o.t == 'g'
+          ? Math.min(...o.items.map((i) => odist(i, p)))
+          : o.t == 'l'
+            ? dseg(p, o.a, o.b)
+            : Math.abs(Math.hypot(p.x - o.c.x, p.y - o.c.y) - o.r);
+      function hit(sp) {
+        const wp = s2w(sp);
+        let bi = -1,
+          bd = 10 / v.s;
+        objs.forEach((o, i) => {
+          const d = odist(o, wp);
+          if (d < bd) {
+            bd = d;
+            bi = i;
+          }
+        });
+        return bi;
+      }
+      function bbox(o) {
+        if (o.t == 'g') {
+          const b = o.items.map(bbox);
+          return {
+            x0: Math.min(...b.map((q) => q.x0)),
+            y0: Math.min(...b.map((q) => q.y0)),
+            x1: Math.max(...b.map((q) => q.x1)),
+            y1: Math.max(...b.map((q) => q.y1)),
+          };
+        }
+        if (o.t == 'l')
+          return {
+            x0: Math.min(o.a.x, o.b.x),
+            y0: Math.min(o.a.y, o.b.y),
+            x1: Math.max(o.a.x, o.b.x),
+            y1: Math.max(o.a.y, o.b.y),
+          };
+        return {
+          x0: o.c.x - o.r,
+          y0: o.c.y - o.r,
+          x1: o.c.x + o.r,
+          y1: o.c.y + o.r,
+        };
+      }
+      function mvo(o, dx, dy) {
+        if (o.t == 'g') o.items.forEach((i) => mvo(i, dx, dy));
+        else if (o.t == 'l') {
+          o.a = P(o.a.x + dx, o.a.y + dy);
+          o.b = P(o.b.x + dx, o.b.y + dy);
+        } else o.c = P(o.c.x + dx, o.c.y + dy);
+      }
+      function group() {
+        if (sel.length < 2) return;
+        snapshot();
+        const it = sel
+          .slice()
+          .sort((a, b) => a - b)
+          .map((i) => objs[i]);
+        objs = objs.filter((_, i) => !sel.includes(i));
+        objs.push({ t: 'g', items: it });
+        sel = [objs.length - 1];
+        last = null;
+      }
+      function ungroup() {
+        if (!sel.some((i) => objs[i].t == 'g')) return;
+        snapshot();
+        const ns = [],
+          out = [];
+        objs.forEach((o, i) => {
+          if (sel.includes(i) && o.t == 'g') {
+            o.items.forEach((x) => {
+              ns.push(out.length);
+              out.push(x);
+            });
+          } else {
+            if (sel.includes(i)) ns.push(out.length);
+            out.push(o);
+          }
+        });
+        objs = out;
+        sel = ns;
+        last = null;
+      }
+      function draw() {
+        const cs = getComputedStyle(document.documentElement),
+          C = (n) => cs.getPropertyValue(n).trim();
+        cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cx.clearRect(0, 0, W, H);
+        cx.lineWidth = 1.5;
+        const o0 = w2s(P(0, 0));
+        cx.strokeStyle = C('--bd');
+        cx.beginPath();
+        cx.moveTo(o0.x - 8, o0.y);
+        cx.lineTo(o0.x + 8, o0.y);
+        cx.moveTo(o0.x, o0.y - 8);
+        cx.lineTo(o0.x, o0.y + 8);
+        cx.stroke();
+        const dr = (o, h) => {
+          if (o.t == 'g') {
+            o.items.forEach((x) => dr(x, h));
+            return;
+          }
+          cx.strokeStyle = h ? C('--sel') : C('--line');
+          cx.lineWidth = h ? 2.5 : 1.5;
+          cx.beginPath();
+          if (o.t == 'l') {
+            const a = w2s(o.a),
+              b = w2s(o.b);
+            cx.moveTo(a.x, a.y);
+            cx.lineTo(b.x, b.y);
+          } else {
+            const c = w2s(o.c);
+            cx.arc(c.x, c.y, o.r * v.s, 0, 7);
+          }
+          cx.stroke();
+        };
+        objs.forEach((o, i) => dr(o, sel.includes(i)));
+        sel.forEach((i) => {
+          const o = objs[i];
+          if (o && o.t == 'g') {
+            const b = bbox(o),
+              p = w2s(P(b.x0, b.y1)),
+              q = w2s(P(b.x1, b.y0));
+            cx.strokeStyle = C('--sel');
+            cx.lineWidth = 1;
+            cx.setLineDash([6, 4]);
+            cx.strokeRect(p.x - 4, p.y - 4, q.x - p.x + 8, q.y - p.y + 8);
+            cx.setLineDash([]);
+          }
+        });
+        if (box) {
+          const p = w2s(box.a),
+            q = w2s(box.b);
+          cx.strokeStyle = C('--as');
+          cx.lineWidth = 1;
+          cx.setLineDash([4, 3]);
+          cx.strokeRect(p.x, p.y, q.x - p.x, q.y - p.y);
+          cx.setLineDash([]);
+        }
+        cx.lineWidth = 1.5;
+        if (pend.length && snap) {
+          const a = w2s(pend[0]),
+            b = w2s(cur);
+          cx.strokeStyle = C('--sel');
+          cx.setLineDash([5, 4]);
+          cx.beginPath();
+          if (tool == 'line') {
+            cx.moveTo(a.x, a.y);
+            cx.lineTo(b.x, b.y);
+          } else if (tool == 'circ')
+            cx.arc(a.x, a.y, Math.hypot(b.x - a.x, b.y - a.y), 0, 7);
+          else cx.rect(a.x, a.y, b.x - a.x, b.y - a.y);
+          cx.stroke();
+          cx.setLineDash([]);
+        }
+        if (snap && snap.k == 'g') {
+          const r = w2s(snap.from),
+            a = (snap.ang * Math.PI) / 180,
+            dx = Math.cos(a),
+            dy = -Math.sin(a),
+            L = W + H;
+          cx.strokeStyle = C('--guide');
+          cx.globalAlpha = 0.6;
+          cx.setLineDash([2, 4]);
+          cx.beginPath();
+          cx.moveTo(r.x - dx * L, r.y - dy * L);
+          cx.lineTo(r.x + dx * L, r.y + dy * L);
+          cx.stroke();
+          cx.setLineDash([]);
+          cx.globalAlpha = 1;
+        }
+        if (snap && snap.k != 'n') {
+          const s = w2s(snap.p),
+            k = snap.k;
+          cx.strokeStyle = C('--as');
+          cx.lineWidth = 2;
+          cx.beginPath();
+          if (k == 'e') cx.rect(s.x - 5, s.y - 5, 10, 10);
+          else if (k == 'm') {
+            cx.moveTo(s.x, s.y - 6);
+            cx.lineTo(s.x + 6, s.y + 5);
+            cx.lineTo(s.x - 6, s.y + 5);
+            cx.closePath();
+          } else if (k == 'c') cx.arc(s.x, s.y, 6, 0, 7);
+          else if (k == 'q') {
+            cx.moveTo(s.x, s.y - 6);
+            cx.lineTo(s.x + 6, s.y);
+            cx.lineTo(s.x, s.y + 6);
+            cx.lineTo(s.x - 6, s.y);
+            cx.closePath();
+          } else if (k == 'i') {
+            cx.moveTo(s.x - 6, s.y - 6);
+            cx.lineTo(s.x + 6, s.y + 6);
+            cx.moveTo(s.x + 6, s.y - 6);
+            cx.lineTo(s.x - 6, s.y + 6);
+          } else {
+            cx.moveTo(s.x - 5, s.y);
+            cx.lineTo(s.x + 5, s.y);
+            cx.moveTo(s.x, s.y - 5);
+            cx.lineTo(s.x, s.y + 5);
+          }
+          cx.stroke();
+          cx.font = '13px system-ui,sans-serif';
+          const w = cx.measureText(snap.t).width + 10,
+            lx = Math.min(s.x + 12, W - w - 2),
+            ly = Math.max(s.y - 26, 2);
+          cx.fillStyle = C('--as');
+          cx.fillRect(lx, ly, w, 20);
+          cx.fillStyle = C('--bg');
+          cx.fillText(snap.t, lx + 5, ly + 14);
+        }
+      }
+      const T = {
+        line: ['L', 'W'],
+        circ: ['D', ''],
+        rect: ['B', 'H'],
+        sel: ['', ''],
+        pan: ['', ''],
+      };
+      const fmt = (n) => (Math.round(n * 100) / 100).toString();
+      function hint() {
+        const h = {
+          line: pend.length
+            ? 'Zweiten Punkt setzen, oder Länge und Winkel unten eingeben.'
+            : 'Startpunkt der Linie setzen.',
+          circ: pend.length
+            ? 'Punkt auf dem Kreisumfang setzen oder Durchmesser D eingeben.'
+            : 'Kreismittelpunkt setzen.',
+          rect: pend.length
+            ? 'Gegenüberliegende Ecke setzen oder B und H eingeben.'
+            : 'Erste Ecke des Rechtecks setzen.',
+          sel: 'Antippen oder Rahmen aufziehen zum Markieren. Markierte Objekte lassen sich ziehen; Gruppieren fasst sie zusammen.',
+          pan: 'Zeichenfläche ziehen zum Verschieben.',
+        };
+        $('hint').textContent =
+          h[tool] +
+          (matchMedia('(hover:hover)').matches
+            ? '  Fangtasten halten: c e m q i n'
+            : '');
+      }
+      function upd() {
+        $('pos').textContent = 'X ' + fmt(cur.x) + '  Y ' + fmt(cur.y);
+        $('l1').textContent = T[tool][0];
+        $('l2').textContent = T[tool][1];
+        $('f1').style.visibility = T[tool][0] ? '' : 'hidden';
+        $('f2').style.visibility = T[tool][1] ? '' : 'hidden';
+        if (document.activeElement.tagName == 'INPUT') return;
+        let a = null,
+          b = null;
+        if (pend.length) {
+          const p = pend[0],
+            dx = cur.x - p.x,
+            dy = cur.y - p.y;
+          if (tool == 'line') {
+            a = Math.hypot(dx, dy);
+            b = (Math.atan2(dy, dx) * 180) / Math.PI;
+          } else if (tool == 'circ') a = 2 * Math.hypot(dx, dy);
+          else if (tool == 'rect') {
+            a = Math.abs(dx);
+            b = Math.abs(dy);
+          }
+        } else if (last && last.t == 'l' && tool == 'line') {
+          const dx = last.b.x - last.a.x,
+            dy = last.b.y - last.a.y;
+          a = Math.hypot(dx, dy);
+          b = (Math.atan2(dy, dx) * 180) / Math.PI;
+        } else if (last && last.t == 'c' && tool == 'circ') a = last.r * 2;
+        $('f1').value = a == null ? '' : fmt(a);
+        $('f2').value = b == null ? '' : fmt(b);
+      }
+      function enter() {
+        const a = parseFloat($('f1').value.replace(',', '.')),
+          b = parseFloat($('f2').value.replace(',', '.'));
+        if (isNaN(a)) return;
+        if (pend.length) {
+          const p = pend[0];
+          pend = [];
+          if (tool == 'line') {
+            const w = ((isNaN(b) ? 0 : b) * Math.PI) / 180;
+            add([
+              {
+                t: 'l',
+                a: p,
+                b: P(p.x + a * Math.cos(w), p.y + a * Math.sin(w)),
+              },
+            ]);
+          } else if (tool == 'circ') add([{ t: 'c', c: p, r: a / 2 }]);
+          else if (tool == 'rect' && !isNaN(b))
+            add([{ t: 'g', items: rectLines(p, P(p.x + a, p.y + b)) }]);
+        } else if (last && last.t == 'l' && tool == 'line' && !isNaN(b)) {
+          snapshot();
+          const w = (b * Math.PI) / 180;
+          last.b = P(last.a.x + a * Math.cos(w), last.a.y + a * Math.sin(w));
+        } else if (last && last.t == 'c' && tool == 'circ') {
+          snapshot();
+          last.r = a / 2;
+        }
+        document.activeElement.blur();
+        hint();
+        draw();
+        upd();
+      }
+      const pos = (e) => {
+        const r = cv.getBoundingClientRect();
+        return P(e.clientX - r.left, e.clientY - r.top);
+      };
+      cv.addEventListener('pointerdown', (e) => {
+        if (tool == 'pan' || e.button == 1) {
+          drag = { x: e.clientX, y: e.clientY, vx: v.x, vy: v.y };
+          cv.setPointerCapture(e.pointerId);
+          return;
+        }
+        const sp = pos(e);
+        snap = calc(sp);
+        cur = snap.p;
+        if (tool == 'sel') {
+          const i = hit(sp),
+            add = e.shiftKey || e.ctrlKey || multi;
+          cv.setPointerCapture(e.pointerId);
+          if (i >= 0) {
+            if (add)
+              sel = sel.includes(i) ? sel.filter((x) => x != i) : [...sel, i];
+            else if (!sel.includes(i)) sel = [i];
+            mv = sel.includes(i) ? { w: s2w(sp), moved: false } : null;
+          } else {
+            if (!add) sel = [];
+            box = { a: s2w(sp), b: s2w(sp) };
+          }
+        } else place(snap.p);
+        hint();
+        draw();
+        upd();
+      });
+      cv.addEventListener('pointermove', (e) => {
+        if (drag) {
+          v.x = drag.vx - (e.clientX - drag.x) / v.s;
+          v.y = drag.vy + (e.clientY - drag.y) / v.s;
+          draw();
+          return;
+        }
+        if (mv) {
+          snap = null;
+          const w = s2w(pos(e));
+          if (!mv.moved) {
+            snapshot();
+            mv.moved = true;
+          }
+          sel.forEach((i) => mvo(objs[i], w.x - mv.w.x, w.y - mv.w.y));
+          mv.w = w;
+          cur = w;
+        } else {
+          snap = calc(pos(e));
+          cur = snap.p;
+          if (box) box.b = s2w(pos(e));
+        }
+        draw();
+        upd();
+      });
+      cv.addEventListener('pointerup', () => {
+        drag = null;
+        mv = null;
+        if (box) {
+          const x0 = Math.min(box.a.x, box.b.x),
+            x1 = Math.max(box.a.x, box.b.x),
+            y0 = Math.min(box.a.y, box.b.y),
+            y1 = Math.max(box.a.y, box.b.y);
+          if ((x1 - x0) * v.s > 4 || (y1 - y0) * v.s > 4)
+            objs.forEach((o, i) => {
+              const b = bbox(o);
+              if (
+                b.x0 >= x0 &&
+                b.x1 <= x1 &&
+                b.y0 >= y0 &&
+                b.y1 <= y1 &&
+                !sel.includes(i)
+              )
+                sel.push(i);
+            });
+          box = null;
+          draw();
+        }
+      });
+      cv.addEventListener(
+        'wheel',
+        (e) => {
+          e.preventDefault();
+          const sp = pos(e),
+            w = s2w(sp),
+            f = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+          v.s = Math.max(0.2, Math.min(200, v.s * f));
+          v.x = w.x - (sp.x - W / 2) / v.s;
+          v.y = w.y + (sp.y - H / 2) / v.s;
+          draw();
+        },
+        { passive: false },
+      );
+      function zoom(f) {
+        v.s = Math.max(0.2, Math.min(200, v.s * f));
+        draw();
+      }
+      $('zi').onclick = () => zoom(1.4);
+      $('zo').onclick = () => zoom(1 / 1.4);
+      $('fit').onclick = () => fitAll();
+      $('undo').onclick = () => {
+        if (pend.length) {
+          pend = [];
+        } else if (hist.length) {
+          objs = JSON.parse(hist.pop());
+          last = null;
+          sel = [];
+        }
+        hint();
+        draw();
+        upd();
+      };
+      $('del').onclick = () => {
+        if (sel.length) {
+          snapshot();
+          objs = objs.filter((_, i) => !sel.includes(i));
+          sel = [];
+          last = null;
+          draw();
+        }
+      };
+      $('grp').onclick = () => {
+        group();
+        draw();
+      };
+      $('ung').onclick = () => {
+        ungroup();
+        draw();
+      };
+      $('multi').onclick = () => {
+        multi = !multi;
+        $('multi').classList.toggle('on', multi);
+      };
+      document.querySelectorAll('[data-t]').forEach(
+        (b) =>
+          (b.onclick = () => {
+            tool = b.dataset.t;
+            pend = [];
+            sel = [];
+            document
+              .querySelectorAll('[data-t]')
+              .forEach((x) => x.classList.toggle('on', x == b));
+            hint();
+            draw();
+            upd();
+          }),
+      );
+      ['f1', 'f2'].forEach((i) =>
+        $(i).addEventListener('keydown', (e) => {
+          if (e.key == 'Enter') {
+            e.preventDefault();
+            enter();
+          }
+        }),
+      );
+      addEventListener('keydown', (e) => {
+        if (e.target.tagName == 'INPUT') return;
+        if ('cemqin'.includes(e.key) && e.key.length == 1 && !e.ctrlKey) {
+          held = e.key;
+          if (snap) {
+            snap = calc(w2s(cur));
+            draw();
+          }
+        }
+        if (e.key == 'Escape') {
+          pend = [];
+          hint();
+          draw();
+        }
+        if (e.key == 'Delete') $('del').click();
+        if (e.ctrlKey && e.key == 'z') $('undo').click();
+        if (e.ctrlKey && e.key.toLowerCase() == 'g') {
+          e.preventDefault();
+          e.shiftKey ? $('ung').click() : $('grp').click();
+        }
+        if (e.ctrlKey && e.key.toLowerCase() == 's') {
+          e.preventDefault();
+          save();
+        }
+        if (e.ctrlKey && e.key.toLowerCase() == 'o') {
+          e.preventDefault();
+          $('open').click();
+        }
+      });
+      addEventListener('keyup', () => {
+        held = '';
+      });
+      addEventListener('resize', resize);
+      matchMedia('(prefers-color-scheme:dark)').addEventListener(
+        'change',
+        draw,
+      );
+      function fitAll() {
+        if (!objs.length) v = { x: 30, y: 20, s: 4 };
+        else {
+          const b = objs.map(bbox),
+            x0 = Math.min(...b.map((q) => q.x0)),
+            x1 = Math.max(...b.map((q) => q.x1)),
+            y0 = Math.min(...b.map((q) => q.y0)),
+            y1 = Math.max(...b.map((q) => q.y1));
+          v = {
+            x: (x0 + x1) / 2,
+            y: (y0 + y1) / 2,
+            s: Math.max(
+              0.2,
+              Math.min(
+                200,
+                Math.min(W / (x1 - x0 || 1), H / (y1 - y0 || 1)) * 0.85,
+              ),
+            ),
+          };
+        }
+        draw();
+      }
+      function save() {
+        const d = JSON.stringify({
+          format: 'snapline-cad',
+          version: 1,
+          objects: objs,
+        });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(
+          new Blob([d], { type: 'application/json' }),
+        );
+        a.download = 'zeichnung.snapline';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+      const okP = (p) => p && isFinite(p.x) && isFinite(p.y);
+      const okO = (o) =>
+        o &&
+        (o.t == 'l'
+          ? okP(o.a) && okP(o.b)
+          : o.t == 'c'
+            ? okP(o.c) && isFinite(o.r)
+            : o.t == 'g' && Array.isArray(o.items) && o.items.every(okO));
+      function load(f) {
+        const r = new FileReader();
+        r.onload = () => {
+          try {
+            const d = JSON.parse(r.result);
+            if (
+              d.format != 'snapline-cad' ||
+              !Array.isArray(d.objects) ||
+              !d.objects.every(okO)
+            )
+              throw 0;
+            snapshot();
+            objs = d.objects;
+            sel = [];
+            last = null;
+            pend = [];
+            act = [];
+            fitAll();
+            hint();
+            upd();
+          } catch (e) {
+            alert('Diese Datei konnte nicht geöffnet werden.');
+          }
+        };
+        r.readAsText(f);
+      }
+      $('save').onclick = save;
+      $('open').onclick = () => $('file').click();
+      $('file').onchange = (e) => {
+        if (e.target.files[0]) load(e.target.files[0]);
+        e.target.value = '';
+      };
+      resize();
+      hint();
+      upd();
+    </script>
+  </body>
 </html>
