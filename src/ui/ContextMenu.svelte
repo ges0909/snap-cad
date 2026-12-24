@@ -22,52 +22,11 @@
     dimensionOption: (option: DimensionOption) => void;
   };
 
-  type CanvasToolEntry = {
-    tool: ActiveTool;
-    icon:
-      | 'line'
-      | 'polyline'
-      | 'rectangle'
-      | 'circle'
-      | 'arc'
-      | 'dimension'
-      | 'trim';
-    label: TranslationKey;
-  };
-
-  const CANVAS_TOOLS: CanvasToolEntry[] = [
-    { tool: 'line', icon: 'line', label: 'tools.line' },
-    { tool: 'polyline', icon: 'polyline', label: 'tools.polyline' },
-    { tool: 'rectangle', icon: 'rectangle', label: 'tools.rectangle' },
-    { tool: 'circle', icon: 'circle', label: 'tools.circle' },
-    { tool: 'arc', icon: 'arc', label: 'tools.arc' },
-    {
-      tool: 'dimensionLinear',
-      icon: 'dimension',
-      label: 'tools.dimensionLinear',
-    },
-    {
-      tool: 'dimensionAligned',
-      icon: 'dimension',
-      label: 'tools.dimensionAligned',
-    },
-    {
-      tool: 'dimensionRadial',
-      icon: 'dimension',
-      label: 'tools.dimensionRadial',
-    },
-    {
-      tool: 'dimensionAngular',
-      icon: 'dimension',
-      label: 'tools.dimensionAngular',
-    },
-    { tool: 'trim', icon: 'trim', label: 'tools.trim' },
-  ];
-
   let {
     menu,
     dimensionEntity = null,
     language,
+    activeTool,
     selectedEntityCount,
     canTransform,
     hasConstructions,
@@ -84,6 +43,7 @@
     };
     dimensionEntity?: GeometryEntityData | null;
     language: Locale;
+    activeTool: ActiveTool;
     selectedEntityCount: number;
     canTransform: boolean;
     hasConstructions: boolean;
@@ -195,16 +155,10 @@
       <ToolIcon name="delete" /><span>{tr('menu.deleteSelection')}</span>
     </button>
   {:else}
-    <button role="menuitem" onclick={() => actions.chooseTool('select')}>
-      <ToolIcon name="select" /><span>{tr('tools.select')}</span>
-    </button>
-    <span class="context-menu-divider"></span>
-    {#if menu.target === 'canvas'}
-      {#each CANVAS_TOOLS as entry (entry.tool)}
-        <button role="menuitem" onclick={() => actions.chooseTool(entry.tool)}>
-          <ToolIcon name={entry.icon} /><span>{tr(entry.label)}</span>
-        </button>
-      {/each}
+    {#if activeTool !== 'select'}
+      <button role="menuitem" onclick={() => actions.chooseTool('select')}>
+        <ToolIcon name="select" /><span>{tr('tools.select')}</span>
+      </button>
       <span class="context-menu-divider"></span>
     {/if}
     <button role="menuitem" onclick={actions.construction}>

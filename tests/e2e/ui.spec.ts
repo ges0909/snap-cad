@@ -134,6 +134,94 @@ test.describe('header menus', () => {
   });
 });
 
+test('canvas context menu leaves drawing tools to the rail', async ({
+  page,
+}) => {
+  const center = await openApp(page);
+  const openMenu = async () => {
+    await page.mouse.click(center.x, center.y, { button: 'right' });
+    return page.getByRole('menu');
+  };
+
+  let menu = await openMenu();
+  await expect(menu.getByRole('menuitem')).toHaveCount(3);
+  await expect(
+    menu.getByRole('menuitem', { name: 'Select', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    menu.getByRole('menuitem', { name: 'Line', exact: true }),
+  ).toHaveCount(0);
+
+  await page.mouse.click(center.x, center.y);
+  await page.keyboard.press('l');
+  menu = await openMenu();
+  const select = menu.getByRole('menuitem', { name: 'Select', exact: true });
+  await expect(select).toBeVisible();
+  await expect(
+    menu.getByRole('menuitem', { name: 'Line', exact: true }),
+  ).toHaveCount(0);
+
+  await select.click();
+  await expect(
+    page.locator('[data-group="select"] .group-tool'),
+  ).toHaveAttribute('aria-pressed', 'true');
+  menu = await openMenu();
+  await expect(
+    menu.getByRole('menuitem', { name: 'Select', exact: true }),
+  ).toHaveCount(0);
+});
+
+test('context menu stays inside a tall drawing area', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await page.addInitScript(() => {
+    const key = 'snapcad.preferences';
+    const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
+    localStorage.setItem(key, JSON.stringify({ ...stored, fontSize: 'large' }));
+  });
+  const center = await openApp(page);
+  const canvas = await page.locator('canvas.scene').boundingBox();
+  const br = {
+    x: canvas!.x + canvas!.width - 100,
+    y: canvas!.y + canvas!.height - 100,
+  };
+  const bl = { x: br.x - 200, y: br.y };
+  const tr = { x: br.x, y: br.y - 100 };
+  await page.keyboard.press('r');
+  await page.mouse.click(bl.x, bl.y);
+  await page.mouse.click(tr.x, tr.y);
+  await page.keyboard.press('v');
+  await page.mouse.click((bl.x + br.x) / 2, br.y);
+
+  const menu = page.getByRole('menu');
+  const area = page.locator('.drawing-area');
+  const expectInside = async () => {
+    await expect
+      .poll(async () => {
+        const menuBox = await menu.boundingBox();
+        const areaBox = await area.boundingBox();
+        return (
+          menuBox !== null &&
+          areaBox !== null &&
+          menuBox.x >= areaBox.x - 1 &&
+          menuBox.y >= areaBox.y - 1 &&
+          menuBox.x + menuBox.width <= areaBox.x + areaBox.width + 1 &&
+          menuBox.y + menuBox.height <= areaBox.y + areaBox.height + 1
+        );
+      })
+      .toBe(true);
+  };
+
+  await page.mouse.click(br.x, br.y, { button: 'right' });
+  await expect(menu).toBeVisible();
+  await expectInside();
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('l');
+  await page.mouse.click(br.x, br.y, { button: 'right' });
+  await expect(menu).toBeVisible();
+  await expectInside();
+});
+
 test('groups related tools and opens duplicate operations from the rail', async ({
   page,
 }) => {

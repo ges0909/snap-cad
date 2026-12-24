@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import {
     createDefaultLayer,
     createEmptyDocument,
@@ -400,13 +400,15 @@
     pathStep: 10,
     rotateToPath: false,
   });
-  let contextMenu = $state<{
+  type ContextMenuState = {
     x: number;
     y: number;
     target: 'canvas' | 'entity' | 'dimension' | 'dimensionSelected' | 'hatch';
     dimensionEntityId?: string;
     dimensionPoint?: { x: number; y: number };
-  } | null>(null);
+  };
+  type ContextMenuInput = Omit<ContextMenuState, 'x' | 'y'>;
+  let contextMenu = $state<ContextMenuState | null>(null);
   let drawing = $state<SnapCadDocument>(
     createEmptyDocument(
       {
@@ -437,10 +439,6 @@
   let isDirty = $state(false);
   const documentHistory = new DocumentHistory();
   let savedContent = '';
-  const CONTEXT_MENU_HEIGHT_ENTITY = 560;
-  const CONTEXT_MENU_HEIGHT_SELECTION = 900;
-  const CONTEXT_MENU_HEIGHT_CANVAS = 450;
-  const CONTEXT_MENU_HEIGHT_HATCH = 140;
   const DOUBLE_CLICK_MS = 350;
   const DOUBLE_CLICK_DISTANCE_PX = 6;
   const GRIP_HIT_RADIUS_PX = 8;
@@ -2058,11 +2056,34 @@
     );
   }
 
+  async function placeContextMenu(
+    event: MouseEvent,
+    menu: ContextMenuInput,
+  ): Promise<void> {
+    const area = sceneElement.closest<HTMLElement>('.drawing-area')!;
+    const bounds = area.getBoundingClientRect();
+    contextMenu = {
+      ...menu,
+      x: event.clientX - bounds.left,
+      y: event.clientY - bounds.top,
+    };
+    await tick();
+    const element = area.querySelector<HTMLElement>('.canvas-context-menu');
+    if (!contextMenu || !element) return;
+    contextMenu.x = Math.max(
+      4,
+      Math.min(contextMenu.x, bounds.width - element.offsetWidth - 4),
+    );
+    contextMenu.y = Math.max(
+      4,
+      Math.min(contextMenu.y, bounds.height - element.offsetHeight - 4),
+    );
+  }
+
   /** Opens the context menu for a single selected dimension or hatch. */
   function openTargetContextMenu(
     event: MouseEvent,
     target: 'dimensionSelected' | 'hatch',
-    height: number,
     dimensionId: string | null,
     hatchId: string | null,
   ): void {
@@ -2071,15 +2092,7 @@
     selectedPoints = [];
     selectedDimensionIds = dimensionId ? [dimensionId] : [];
     selectedHatchIds = hatchId ? [hatchId] : [];
-    const bounds = sceneElement.parentElement!.getBoundingClientRect();
-    contextMenu = {
-      x: Math.max(4, Math.min(event.clientX - bounds.left, bounds.width - 220)),
-      y: Math.max(
-        4,
-        Math.min(event.clientY - bounds.top, bounds.height - height),
-      ),
-      target,
-    };
+    void placeContextMenu(event, { target });
   }
 
   function showCanvasContextMenu(event: MouseEvent) {
@@ -2112,7 +2125,7 @@
           )
         : null);
     if (dimensionId) {
-      openTargetContextMenu(event, 'dimensionSelected', 120, dimensionId, null);
+      openTargetContextMenu(event, 'dimensionSelected', dimensionId, null);
       return;
     }
     const hatchId =
@@ -2124,29 +2137,10 @@
           )
         : null;
     if (hatchId) {
-      openTargetContextMenu(
-        event,
-        'hatch',
-        CONTEXT_MENU_HEIGHT_HATCH,
-        null,
-        hatchId,
-      );
+      openTargetContextMenu(event, 'hatch', null, hatchId);
       return;
     }
-    const bounds = sceneElement.parentElement!.getBoundingClientRect();
-    const menuHeight = hit
-      ? CONTEXT_MENU_HEIGHT_ENTITY
-      : selectedEntityIds.length > 0
-        ? CONTEXT_MENU_HEIGHT_SELECTION
-        : CONTEXT_MENU_HEIGHT_CANVAS;
-    contextMenu = {
-      x: Math.max(4, Math.min(event.clientX - bounds.left, bounds.width - 220)),
-      y: Math.max(
-        4,
-        Math.min(event.clientY - bounds.top, bounds.height - menuHeight),
-      ),
-      target: hit ? 'entity' : 'canvas',
-    };
+    void placeContextMenu(event, { target: hit ? 'entity' : 'canvas' });
   }
 
   function openKeyboardShortcuts() {
@@ -4178,21 +4172,11 @@
           ? drawing.entities.find((candidate) => candidate.id === hit.id)
           : undefined;
         if (entity) {
-          const menuBounds =
-            sceneElement.parentElement!.getBoundingClientRect();
-          contextMenu = {
-            x: Math.max(
-              4,
-              Math.min(event.clientX - menuBounds.left, menuBounds.width - 220),
-            ),
-            y: Math.max(
-              4,
-              Math.min(event.clientY - menuBounds.top, menuBounds.height - 170),
-            ),
+          void placeContextMenu(event, {
             target: 'dimension',
             dimensionEntityId: entity.id,
             dimensionPoint: { x: world.x, y: world.y },
-          };
+          });
         }
       }
     };
@@ -5054,6 +5038,7 @@
         menu={contextMenu}
         dimensionEntity={contextDimensionEntity}
         language={locale}
+        {activeTool}
         selectedEntityCount={selectedEntityIds.length}
         canTransform={canTransformSelection()}
         hasConstructions={contextHasConstructions}
