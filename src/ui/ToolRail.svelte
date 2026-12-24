@@ -297,17 +297,16 @@
     );
   }
 
+  // One rule: an entry is highlighted only while it is the running state.
+  // Operations are one-shot commands and never highlighted; the group button
+  // icon keeps showing the last used entry via currentEntry.
   function isEntryActive(group: RailGroup, entry: RailEntry): boolean {
-    if (entry.arcMode) {
-      return activeTool === 'arc' && entry.arcMode === arcMode;
-    }
-    if (entry.circleMode) {
-      return activeTool === 'circle' && entry.circleMode === circleMode;
-    }
-    if (entry.ellipseMode) {
-      return activeTool === 'ellipse' && entry.ellipseMode === ellipseMode;
-    }
-    return currentEntry(group).id === entry.id;
+    if (entry.operation) return false;
+    if (!isGroupActive(group)) return false;
+    if (entry.arcMode) return entry.arcMode === arcMode;
+    if (entry.circleMode) return entry.circleMode === circleMode;
+    if (entry.ellipseMode) return entry.ellipseMode === ellipseMode;
+    return entry.tool === activeTool;
   }
 
   function groupDisabled(group: RailGroup): boolean {
@@ -327,8 +326,7 @@
   function selectEntry(group: RailGroup, entry: RailEntry): void {
     if (groupDisabled(group)) return;
     openGroupId = null;
-    if (!entry.arcMode && !entry.circleMode && !entry.ellipseMode)
-      lastSelected[group.id] = entry.id;
+    if (entry.tool) lastSelected[group.id] = entry.id;
     if (entry.arcMode) {
       onArcModeChange(entry.arcMode);
       onSelect('arc');
@@ -368,11 +366,21 @@
       selectEntry(group, group.entries[0]!);
       return;
     }
-    if (openGroupId === group.id) {
-      openGroupId = null;
+    // Graphite guide, "Tool Subpalettes": clicking the displayed tool selects
+    // it directly; the corner arrow opens the subpalette.
+    if ((event.target as HTMLElement).closest('.subpalette-arrow')) {
+      if (openGroupId === group.id) {
+        openGroupId = null;
+        return;
+      }
+      void showSubpalette(group, event.currentTarget as HTMLElement);
       return;
     }
-    void showSubpalette(group, event.currentTarget as HTMLElement);
+    // Already the running state: re-clicking must not reset the operation
+    // (selectEntry -> chooseTool clears chains, dimension points, drags).
+    const entry = currentEntry(group);
+    if (isEntryActive(group, entry)) return;
+    selectEntry(group, entry);
   }
 
   function onMainKeydown(event: KeyboardEvent, group: RailGroup): void {
@@ -447,10 +455,6 @@
         title={entryLabel(currentEntry(group))}
         aria-label={entryLabel(currentEntry(group))}
         aria-pressed={isGroupActive(group)}
-        aria-haspopup={group.entries.length > 1 ? 'menu' : undefined}
-        aria-expanded={group.entries.length > 1
-          ? openGroupId === group.id
-          : undefined}
         data-tool={group.mainEntry?.id ?? currentEntry(group).id}
         disabled={groupDisabled(group)}
         onclick={(event) => toggleGroup(group, event)}
@@ -459,7 +463,7 @@
         <ToolIcon name={currentEntry(group).icon} />
         {#if group.entries.length > 1}
           <span class="subpalette-arrow" aria-hidden="true">
-            <ToolIcon name="chevronRight" />
+            <ToolIcon name="triangleDown" />
           </span>
         {/if}
       </button>
@@ -519,16 +523,19 @@
 
   .subpalette-arrow {
     position: absolute;
-    right: 2px;
-    bottom: 2px;
-    display: block;
-    width: 12px;
-    height: 12px;
+    right: 0;
+    bottom: 0;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
   }
 
   .subpalette-arrow :global(svg) {
-    width: 12px;
-    height: 12px;
+    width: var(--sl-triangle-size);
+    height: var(--sl-triangle-size);
+    /* Shared down-triangle, rotated to point right at the subpalette. */
+    transform: rotate(-90deg);
   }
 
   .subpalette {

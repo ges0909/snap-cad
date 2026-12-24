@@ -227,7 +227,7 @@ test('groups related tools and opens duplicate operations from the rail', async 
 }) => {
   const center = await openApp(page);
   const lineGroup = page.locator('[data-group="line"]');
-  await lineGroup.locator('.group-tool').click();
+  await lineGroup.locator('.subpalette-arrow').click();
   await page.getByRole('menuitem', { name: /Polyline/ }).click();
   await expect(lineGroup.locator('.group-tool')).toHaveAttribute(
     'data-tool',
@@ -236,7 +236,7 @@ test('groups related tools and opens duplicate operations from the rail', async 
 
   await drawAndSelectRectangle(page, center);
   const transformGroup = page.locator('[data-group="transform"]');
-  await transformGroup.locator('.group-tool').click();
+  await transformGroup.locator('.subpalette-arrow').click();
   await page
     .getByRole('menuitem', { name: 'Linear Duplicate', exact: true })
     .click();
@@ -254,7 +254,7 @@ test('offers Graphite arc methods in the rail instead of the canvas HUD', async 
   await page.keyboard.press('a');
   await expect(arcButton).toHaveAttribute('aria-pressed', 'false');
 
-  await arcButton.click();
+  await arcGroup.locator('.subpalette-arrow').click();
   const menu = page.getByRole('menu', { name: 'Arc', exact: true });
   await expect(menu.getByRole('menuitem')).toHaveCount(3);
   const center = menu.locator('[data-tool="arc-center"]');
@@ -275,7 +275,7 @@ test('offers Graphite arc methods in the rail instead of the canvas HUD', async 
   expect(await arcButton.locator('svg').first().innerHTML()).toBe(icons[1]!);
   await expect(page.locator('.context-hud')).toHaveCount(0);
 
-  await arcButton.click();
+  await arcGroup.locator('.subpalette-arrow').click();
   await expect(threePoint).toHaveClass(/active/);
   await expect(arcButton).toHaveAttribute('title', '3-Point Arc');
   await page.locator('[data-group="select"] .group-tool').click();
@@ -307,7 +307,7 @@ test('restores rail focus after Escape and entry selection', async ({
 test('closes rail subpalette when a hotkey changes tool', async ({ page }) => {
   await openApp(page);
   const lineGroup = page.locator('[data-group="line"]');
-  await lineGroup.locator('.group-tool').click();
+  await lineGroup.locator('.subpalette-arrow').click();
   await expect(lineGroup.locator('.subpalette')).toBeVisible();
 
   await page.keyboard.press('c');
@@ -326,7 +326,7 @@ test('keeps rail triangle static with subpalette state', async ({ page }) => {
   const before = await path.boundingBox();
   if (!before) throw new Error('rail arrow not visible');
 
-  await arcButton.click();
+  await arrow.click();
   await expect(arrow).toHaveCSS('transform', 'none');
   expect(await path.boundingBox()).toEqual(before);
 
@@ -335,13 +335,65 @@ test('keeps rail triangle static with subpalette state', async ({ page }) => {
   expect(await path.boundingBox()).toEqual(before);
 });
 
+test('rail group click activates the displayed tool, arrow opens the subpalette', async ({
+  page,
+}) => {
+  await openApp(page);
+  const lineGroup = page.locator('[data-group="line"]');
+  const button = lineGroup.locator('.group-tool');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await expect(lineGroup.locator('.subpalette')).toHaveCount(0);
+  await lineGroup.locator('.subpalette-arrow').click();
+  await expect(lineGroup.locator('.subpalette')).toBeVisible();
+  // The icon activates the displayed entry, not just the first one.
+  await page.getByRole('menuitem', { name: /Polyline/ }).click();
+  await page.keyboard.press('v');
+  await button.click();
+  await lineGroup.locator('.subpalette-arrow').click();
+  await expect(
+    lineGroup.locator('.subpalette-item[data-tool="polyline"]'),
+  ).toHaveClass(/active/);
+});
+
+test('rail submenu highlights only the running state', async ({ page }) => {
+  const center = await openApp(page);
+  // Inactive groups highlight nothing: not the first entry (line), not the
+  // current mode (arc).
+  for (const groupId of ['line', 'arc']) {
+    const group = page.locator(`[data-group="${groupId}"]`);
+    await group.locator('.subpalette-arrow').click();
+    await expect(group.locator('.subpalette')).toBeVisible();
+    await expect(group.locator('.subpalette-item.active')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+  }
+  // Same for the transform group once a selection enables it.
+  await drawAndSelectRectangle(page, center);
+  const transformGroup = page.locator('[data-group="transform"]');
+  await transformGroup.locator('.subpalette-arrow').click();
+  await expect(transformGroup.locator('.subpalette')).toBeVisible();
+  await expect(transformGroup.locator('.subpalette-item.active')).toHaveCount(
+    0,
+  );
+  await page.keyboard.press('Escape');
+  // Running tool: exactly that entry is highlighted, operations never.
+  await page.keyboard.press('m');
+  await transformGroup.locator('.subpalette-arrow').click();
+  await expect(transformGroup.locator('.subpalette-item.active')).toHaveCount(
+    1,
+  );
+  await expect(
+    transformGroup.locator('.subpalette-item[data-tool="move"]'),
+  ).toHaveClass(/active/);
+});
+
 test('allows Tab to leave canvas when arc mode has no HUD fields', async ({
   page,
 }) => {
   for (const mode of ['threePoint', 'tangent'] as const) {
     const origin = await openApp(page);
     const arcGroup = page.locator('[data-group="arc"]');
-    await arcGroup.locator('.group-tool').click();
+    await arcGroup.locator('.subpalette-arrow').click();
     await page.locator(`[data-tool="arc-${mode}"]`).click();
     await page.mouse.click(origin.x + 100, origin.y);
     await expect(page.locator('.hud-field input')).toHaveCount(0);

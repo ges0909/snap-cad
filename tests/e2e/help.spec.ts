@@ -73,7 +73,7 @@ test.describe('message line and pointer shape in the select tool', () => {
     const origin = await openApp(page);
     await drawAndSelectRectangle(page, origin);
     await expect(page.getByTitle('Rectangle (R)')).toBeVisible();
-    await page.locator('[data-group="transform"] > .group-tool').click();
+    await page.locator('[data-group="transform"] .subpalette-arrow').click();
     await expect(page.getByTitle('Rotate (Shift+R)')).toBeVisible();
   });
 });

@@ -70,7 +70,6 @@
     | 'deleteLayer'
     | 'chevronUp'
     | 'chevronDown'
-    | 'chevronRight'
     | 'triangleDown'
     | 'connect';
   let { name }: { name: IconName } = $props();
@@ -428,8 +427,6 @@
     <path d="m6 15 6-6 6 6" />
   {:else if name === 'chevronDown'}
     <path d="m6 9 6 6 6-6" />
-  {:else if name === 'chevronRight'}
-    <path d="M8 5 18 12 8 19Z" fill="currentColor" stroke="none" />
   {:else if name === 'triangleDown'}
     <path d="M5 8 19 8 12 18Z" fill="currentColor" stroke="none" />
   {:else if name === 'connect'}

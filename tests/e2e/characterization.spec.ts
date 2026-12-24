@@ -58,7 +58,7 @@ async function selectArcMode(
   mode: 'center' | 'threePoint' | 'tangent',
 ) {
   const group = page.locator('[data-group="arc"]');
-  await group.locator('.group-tool').click();
+  await group.locator('.subpalette-arrow').click();
   await page.locator(`[data-tool="arc-${mode}"]`).click();
 }
 
@@ -920,6 +920,23 @@ test.describe('gestures that start on pointer down', () => {
       expect(vertex.y).toBeCloseTo(expected[index]!.y);
     });
     expect(drawing.entities).toHaveLength(1);
+  });
+
+  test('a rail icon click on the running tool keeps the chain going', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await page.keyboard.press('p');
+    await page.mouse.click(origin.x - 100, origin.y);
+    await page.mouse.click(origin.x, origin.y - 100);
+    // Mid-chain click on the displayed tool icon must not reset the operation.
+    await page.locator('[data-group="line"] .group-tool').click();
+    await page.mouse.dblclick(origin.x + 100, origin.y);
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities).toHaveLength(1);
+    const [first] = drawing.entities;
+    if (first?.type !== 'polyline') throw new Error('expected a polyline');
+    expect(first.vertices).toHaveLength(3);
   });
 
   test('dragging marquee-selected points stretches the geometry', async ({
