@@ -101,6 +101,13 @@ snapcad/
 - **Header vs. status bar:** The status bar only shows state: message line, input fields (primary field accented, `Tab`/`Enter` as key caps), snap text (object snaps only, not `grid`), pointer position (`ΔX`/`ΔY` from the start point while an operation runs) and unit. Controls live in the header: grid, origin and snap toggles; zoom out/in, zoom readout (click or `Ctrl+0` = 100 %) and Zoom All; layer picker plus layer panel toggle. Clicking outside closes the layer panel and the header menus. Add new controls to the header, not the status bar. Concept: `docs/tasks/11-statusbar-konzept.md`.
 - Modifier rules: `Ctrl`/`Alt` means copy (exception: `Ctrl` alone toggles trim/relimit); `Shift`+click adds to the selection; `Shift`+drag on a grip moves the whole object. Every key-only action needs a visible second way (menu, context menu or button). Concept and audit: `docs/tasks/8-user-assistance.md`.
 
+### Smart Wall
+
+- `smartWall` draws a double line: a closed 4-vertex polyline marked with `wallThickness` (optional field on `PolylineEntityData`, validated in `serialization.ts`, scaled in `unitConversion.ts`); thickness 0 yields a plain line. One side lies on the dragged line; `Shift` (while a segment is active) or the ToolModesHud flip button switches the side.
+- On commit (`finishEntity` in `App.svelte` → `applySmartWall` in `src/core/entities/smartWall.ts`), same-layer marked walls resolve: the drawn wall trims flush at existing walls (it yields), collinear touching/overlapping walls merge into one entity (the existing id survives), and existing walls split at mid-wall axis crossings. Splits that would leave a piece shorter than the wall thickness are skipped (corner sliver artifact).
+- Merge checks accept a touch tolerance in world units (UI passes `6 / camera.scale`); perpendicular deviations are capped at half the wall thickness so flipped back-to-back walls never merge, and piece-to-piece merges stay exact so trimmed stubs never fuse back across an existing wall. On the first merge the existing wall keeps its line.
+- Drawing chains from the previous end point; double-click or `Esc` ends the chain. Resolution runs only on commit — later moves, grip edits and deletes do not re-trim (open, see `docs/tasks/12-smartwall-retrim.md`). Wall symbols cutting openings are not implemented.
+
 ### Layers, Dimensions & Storage
 
 - **Schema Authority:** See `src/core/storage/DocumentSchema.ts` for exact layer, entity (`line`, `circle`, `arc`, `rectangle`, `polyline`), and associative dimension (`linear`, `aligned`, `radial`, `angular`) shapes.
@@ -115,7 +122,7 @@ snapcad/
 
 ## 6. Current Status & Open Gaps
 
-- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim` (incl. Relimit mode)/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview) plus `dimensionAuto`, a guided dimension tool whose context menu offers measurement goals per object type instead of requiring the drafter to pick a dimension type, `move`/`copy`/`rotate`/`mirror`/`scale` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, Linear/Polar Duplicate, Copy by Path, Offset, dimension geometry (`entities/dimensions/`), dimension text override with tolerances, selection mask (type/layer/color), permanent construction lines, JSON + DXF storage (`BrowserStorage`), `en`/`de` i18n, undo/redo, grouping, and offline PWA asset caching.
+- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`rectangle`/`circle`/`arc`/`trim` (incl. Relimit mode)/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview) plus `dimensionAuto`, a guided dimension tool whose context menu offers measurement goals per object type instead of requiring the drafter to pick a dimension type, `move`/`copy`/`rotate`/`mirror`/`scale` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, Linear/Polar Duplicate, Copy by Path, Offset, dimension geometry (`entities/dimensions/`), dimension text override with tolerances, selection mask (type/layer/color), permanent construction lines, `smartWall` (thickness double line, `Shift` flip, chaining, same-layer auto-trim/merge on commit), JSON + DXF storage (`BrowserStorage`), `en`/`de` i18n, undo/redo, grouping, and offline PWA asset caching.
 - **Open / Backlog:**
   - Rectangle point-stretch.
   - Cross-app/system clipboard.
@@ -124,3 +131,4 @@ snapcad/
   - Visible move grip as an alternative to `Shift`+drag (undecided).
   - Auto-save / crash recovery for unsaved drawings (only a `beforeunload` warning today).
   - E2E runs in Chromium only; `App.svelte` has almost no unit coverage (see `docs/tasks/9-architecture-review-and-reorg.md`).
+  - Smart Wall: re-trim on later edits (move/grip/delete) and wall symbols cutting openings (see `docs/tasks/12-smartwall-retrim.md`).
