@@ -66,7 +66,7 @@ snapcad/
 ## 4. Engineering Rules
 
 - Keep changes minimal and scoped to the request. Reuse existing helpers and follow repository conventions; avoid new abstractions or dependencies unless justified.
-- Follow `/ponytail` when available (without cutting correctness, accessibility, data safety, or required checks).
+- At the start of every task, ensure the `caveman` and `ponytail` skills are loaded via the skill tool (unless their full instructions are already in context) and followed for the rest of the session, without cutting correctness, accessibility, data safety, or required checks.
 - For commit-message writing, follow `.agents/skills/conventional-commit-messages/SKILL.md`.
 - Terminology lives in `docs/GLOSSARY.md`: one term per concept, defined there before it appears in the UI. `glossary.test.ts` checks that glossary rows with a key match `de.json` and `en.json`.
 - Keep all `src/core/i18n/locales/*.json` keys in sync with `en.json` (a test enforces it for every file there). Add a language only with a reviewed translation: dictionary file, `LOCALES` entry and native name in `SettingsDialog.svelte`. All visible UI and `OverlayCanvas` snap labels must go through `t(...)`—never hardcode strings.
