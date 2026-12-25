@@ -1,0 +1,22 @@
+export const CANVAS_FONT_FAMILY = 'Inter, ui-sans-serif, system-ui, sans-serif';
+
+export interface CanvasTextStyle {
+  font: string;
+  scale: number;
+}
+
+export function getCanvasTextStyle(
+  canvas: HTMLCanvasElement,
+  sizeVariable: '--sl-font-xs' | '--sl-font-sm',
+  baseSize: number,
+): CanvasTextStyle {
+  const styles = canvas.ownerDocument?.defaultView?.getComputedStyle?.(canvas);
+  const parsedSize = Number.parseFloat(
+    styles?.getPropertyValue(sizeVariable) ?? '',
+  );
+  const fontSize =
+    Number.isFinite(parsedSize) && parsedSize > 0 ? parsedSize : baseSize;
+  const fontFamily =
+    styles?.getPropertyValue('--sl-font-ui')?.trim() || CANVAS_FONT_FAMILY;
+  return { font: `${fontSize}px ${fontFamily}`, scale: fontSize / baseSize };
+}

@@ -969,6 +969,16 @@ describe('dimension label hits', () => {
     ).toBeNull();
   });
 
+  it('scales the label hit area with the canvas font size', () => {
+    const besideDefaultLabel = { x: 4, y: 3.5 };
+    expect(
+      dimensionTextHitAt(doc.dimensions, doc, besideDefaultLabel, wpp),
+    ).toBeNull();
+    expect(
+      dimensionTextHitAt(doc.dimensions, doc, besideDefaultLabel, wpp, 2),
+    ).toBe('dim');
+  });
+
   it('skips locked layers', () => {
     const locked: SnapCadDocument = {
       ...doc,

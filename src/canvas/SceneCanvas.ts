@@ -21,6 +21,7 @@ import {
   type ResolvedTheme,
 } from '../core/theme/ThemeDefinition';
 import { ViewportCamera } from './ViewportCamera';
+import { getCanvasTextStyle, type CanvasTextStyle } from './textStyle';
 
 import { drawTerminators } from './dimensionTerminator';
 function lineDash(style: LineStyle, scale: number): number[] {
@@ -87,6 +88,10 @@ export class SceneCanvas {
   setTheme(theme: ResolvedTheme): void {
     this.theme = theme;
     this.render();
+  }
+
+  get dimensionTextScale(): number {
+    return getCanvasTextStyle(this.canvas, '--sl-font-sm', 12).scale;
   }
 
   /** Restricts hit-testing and selection to matching entities; rendering is unaffected. */
@@ -356,6 +361,11 @@ export class SceneCanvas {
         continue;
       this.drawEntity(context, entity, layer);
     }
+    const dimensionTextStyle = getCanvasTextStyle(
+      this.canvas,
+      '--sl-font-sm',
+      12,
+    );
     for (const dimension of document.dimensions) {
       const layer = layers.get(dimension.layerId);
       if (
@@ -375,6 +385,7 @@ export class SceneCanvas {
             ),
         Math.max(0.7, dimension.lineWidth ?? layer.lineWidth),
         dimension.lineStyle ?? layer.lineStyle,
+        dimensionTextStyle,
       );
     }
   }
@@ -629,6 +640,7 @@ export class SceneCanvas {
     color: string,
     lineWidth: number,
     style: LineStyle,
+    textStyle: CanvasTextStyle,
   ): void {
     if (geometry.segments.length === 0 && !geometry.arc) return;
     const toScreen = (point: { x: number; y: number }) =>
@@ -661,14 +673,20 @@ export class SceneCanvas {
     context.setLineDash([]);
     drawTerminators(context, geometry.terminators, toScreen);
     const text = toScreen(geometry.textPosition);
-    context.font = '12px Inter, ui-sans-serif, system-ui, sans-serif';
+    const scale = textStyle.scale;
+    context.font = textStyle.font;
     const width = context.measureText(geometry.text).width;
     context.textAlign = 'center';
     context.textBaseline = 'bottom';
     context.fillStyle = this.theme.tokens.dimensionTextBg;
-    context.fillRect(text.x - width / 2 - 4, text.y - 17, width + 8, 16);
+    context.fillRect(
+      text.x - width / 2 - 4 * scale,
+      text.y - 17 * scale,
+      width + 8 * scale,
+      16 * scale,
+    );
     context.fillStyle = color;
-    context.fillText(geometry.text, text.x, text.y - 3);
+    context.fillText(geometry.text, text.x, text.y - 3 * scale);
     context.restore();
   }
 

@@ -1661,6 +1661,8 @@
 
   // Redraws the overlay at the last pointer position (typed values, held keys).
   let refreshAssistant = () => {};
+  // Font changes also need a redraw when no pointer position is available.
+  let refreshCanvasText = () => {};
 
   // Index of the grip of the single selected entity under the screen point, or -1.
   function gripIndexAt(screenPoint: { x: number; y: number }): number {
@@ -1680,6 +1682,7 @@
       drawing,
       world,
       1 / scene.camera.scale,
+      scene.dimensionTextScale,
     );
   }
 
@@ -2997,6 +3000,14 @@
   $effect(() => {
     applyTheme(activeTheme);
   });
+  $effect(() => {
+    const size = fontSize;
+    untrack(() => {
+      scene?.render();
+      refreshCanvasText();
+    });
+    void size;
+  });
   // Screen readers pick the voice from the document language.
   $effect(() => {
     globalThis.document.documentElement.lang = locale;
@@ -3220,6 +3231,25 @@
 
     refreshAssistant = () => {
       if (lastPointerEvent) updateAssistant(lastPointerEvent, false, true);
+    };
+    refreshCanvasText = () => {
+      if (lastPointerEvent) {
+        refreshAssistant();
+      } else {
+        overlay.drawAssistant(
+          scene.camera,
+          [],
+          [],
+          null,
+          null,
+          null,
+          undefined,
+          null,
+          selectionGrips(),
+          -1,
+          selectedPointPositions(),
+        );
+      }
     };
     // keepHeldKeys: a redraw for a key press must not take Shift/Ctrl/Alt from the old pointer event.
     const updateAssistant = (

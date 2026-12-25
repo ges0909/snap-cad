@@ -19,9 +19,12 @@
   --sl-grid-minor: #46586a;
   --sl-button-height: 36px;
   --sl-menu-item-height: 28px;
-  --sl-menu-font-size: var(--sl-font-sm);
   --sl-triangle-size: 14px;
+  --sl-font-ui:
+    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+    'Segoe UI', sans-serif;
   --sl-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sl-font-xxs: 9px;
   --sl-font-xs: 11px;
   --sl-font-sm: 12px;
   --sl-font-md: 13px;
@@ -63,14 +66,7 @@ body,
   overflow: hidden;
 }
 body {
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    'Segoe UI',
-    sans-serif;
+  font-family: var(--sl-font-ui);
   background: var(--sl-bg-primary);
   color: var(--sl-text-primary);
 }
@@ -85,6 +81,17 @@ body {
     var(--sl-chrome-height);
   background: var(--sl-bg-primary);
   font-size: var(--sl-font-md);
+  --sl-menu-font-size: var(--sl-font-md);
+  --sl-keycap-font-family: var(--sl-font-mono);
+  --sl-keycap-font-size: var(--sl-font-xs);
+  --sl-status-font-size: var(--sl-font-sm);
+  --sl-status-meta-font-size: var(--sl-font-xs);
+  --sl-hud-label-font-size: var(--sl-font-xxs);
+  --sl-hud-input-font-family: var(--sl-font-mono);
+  --sl-dialog-font-size: var(--sl-font-sm);
+  --sl-dialog-heading-font-size: var(--sl-font-xl);
+  --sl-dialog-section-heading-font-size: var(--sl-font-md);
+  --sl-form-font-size: var(--sl-font-sm);
 }
 .workspace.layers-open {
   grid-template-columns:
@@ -92,6 +99,7 @@ body {
     var(--sl-layer-sidebar-width, clamp(240px, 30vw, 330px));
 }
 .workspace[data-font-size='compact'] {
+  --sl-font-xxs: 8px;
   --sl-font-xs: 10px;
   --sl-font-sm: 11px;
   --sl-font-md: 12px;
@@ -99,6 +107,7 @@ body {
   --sl-font-xl: 15px;
 }
 .workspace[data-font-size='large'] {
+  --sl-font-xxs: 10px;
   --sl-font-xs: 12px;
   --sl-font-sm: 13px;
   --sl-font-md: 14px;
@@ -300,7 +309,7 @@ body {
   flex-wrap: wrap;
   gap: 12px;
   min-width: 0;
-  font-size: var(--sl-font-sm);
+  font-size: var(--sl-dialog-font-size);
   color: var(--sl-text-primary);
 }
 .settings-row input,
@@ -327,7 +336,7 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: var(--sl-font-sm);
+  font-size: var(--sl-dialog-font-size);
 }
 @media (max-width: 480px) {
   .settings-row {
@@ -346,7 +355,7 @@ body {
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   row-gap: var(--sl-space-6);
-  font-size: var(--sl-font-sm);
+  font-size: var(--sl-dialog-font-size);
 }
 .shortcut-grid kbd {
   min-width: 42px;
@@ -410,7 +419,7 @@ body {
 .operation-error {
   margin: var(--sl-space-10) 0 0;
   color: #f0ad4e;
-  font-size: var(--sl-font-sm);
+  font-size: var(--sl-dialog-font-size);
 }
 .edit-objects-actions {
   display: flex;
@@ -812,8 +821,6 @@ canvas {
   border: 1px solid var(--sl-border-strong);
   border-radius: 3px;
   color: var(--sl-text-primary);
-  font: inherit;
-  font-size: var(--sl-font-xs);
 }
 .help-line .help-separator {
   margin: 0 var(--sl-space-6);
@@ -830,7 +837,7 @@ canvas {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--sl-font-xs);
+  font-size: var(--sl-status-meta-font-size);
 }
 .context-hud {
   position: absolute;
@@ -852,7 +859,7 @@ canvas {
   display: grid;
   gap: var(--sl-space-5);
   color: var(--sl-text-muted);
-  font-size: 9px;
+  font-size: var(--sl-hud-label-font-size);
 }
 .hud-modes {
   display: flex;
@@ -866,13 +873,13 @@ canvas {
 .hud-mode {
   height: 24px;
   padding: 0 var(--sl-space-8);
-  font-size: var(--sl-font-xs);
+  font-size: var(--sl-status-meta-font-size);
   white-space: nowrap;
 }
 .hud-field input {
   width: 82px;
   outline: none;
-  font-family: var(--sl-font-mono);
+  font-family: var(--sl-hud-input-font-family);
 }
 .hud-field input:focus {
   border-color: var(--sl-accent);
@@ -898,8 +905,6 @@ canvas {
   border: 1px solid var(--sl-border-strong);
   border-radius: 3px;
   color: var(--sl-text-primary);
-  font: inherit;
-  font-size: var(--sl-font-xs);
 }
 .control-divider {
   width: 1px;
@@ -917,7 +922,7 @@ canvas {
   border-top: 1px solid var(--sl-border);
   background: var(--sl-bg-secondary);
   color: var(--sl-text-muted);
-  font-size: var(--sl-font-sm);
+  font-size: var(--sl-status-font-size);
 }
 .status-prompt {
   flex: 1 1 0;
@@ -949,7 +954,7 @@ canvas {
 .snap-label {
   min-width: 9ch;
   color: var(--sl-accent);
-  font-size: var(--sl-font-xs);
+  font-size: var(--sl-status-meta-font-size);
   text-align: right;
   white-space: nowrap;
 }
@@ -973,11 +978,11 @@ canvas {
 }
 .units {
   color: var(--sl-text-primary);
-  font-size: var(--sl-font-sm);
+  font-size: var(--sl-status-font-size);
 }
 .status-message {
   color: #f0ad4e;
-  font-size: var(--sl-font-xs);
+  font-size: var(--sl-status-meta-font-size);
 }
 /* .workspace prefix: beats the zero-specificity :where() input defaults
    further down the stylesheet. */
@@ -1092,7 +1097,7 @@ canvas {
   background: var(--sl-input-bg);
   color: var(--sl-text-primary);
   font: inherit;
-  font-size: var(--sl-font-sm);
+  font-size: var(--sl-form-font-size);
 }
 .workspace :where(input[type='color']) {
   padding: var(--sl-space-2);
@@ -1109,15 +1114,15 @@ canvas {
   border-radius: 6px;
   background: var(--sl-input-bg);
   color: var(--sl-text-primary);
-  font-family: var(--sl-font-mono);
-  font-size: var(--sl-font-xs);
+  font-family: var(--sl-keycap-font-family);
+  font-size: var(--sl-keycap-font-size);
   text-align: center;
 }
 .workspace h2 {
-  font-size: var(--sl-font-xl);
+  font-size: var(--sl-dialog-heading-font-size);
 }
 .workspace h3 {
-  font-size: var(--sl-font-md);
+  font-size: var(--sl-dialog-section-heading-font-size);
 }
 .workspace .settings-dialog,
 .workspace .keyboard-dialog,
@@ -1285,6 +1290,6 @@ html.kb-focus .workspace select:focus {
 .hud-shortcut {
   padding: 0 var(--sl-space-2) var(--sl-space-7);
   color: var(--sl-text-muted);
-  font-size: 9px;
+  font-size: var(--sl-hud-label-font-size);
   white-space: nowrap;
 }

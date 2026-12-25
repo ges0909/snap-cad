@@ -99,12 +99,12 @@
     display: flex;
     flex-direction: column;
     gap: var(--sl-space-4);
-    font-size: var(--sl-font-sm);
+    font-size: var(--sl-dialog-font-size);
   }
   .agent-connect-error {
     margin: 0;
     color: var(--sl-danger, #e5484d);
-    font-size: var(--sl-font-sm);
+    font-size: var(--sl-dialog-font-size);
   }
   .agent-connect-buttons {
     display: flex;

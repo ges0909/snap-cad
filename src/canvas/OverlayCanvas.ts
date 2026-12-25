@@ -14,6 +14,7 @@ import {
   type ResolvedTheme,
 } from '../core/theme/ThemeDefinition';
 import type { ViewportCamera } from './ViewportCamera';
+import { getCanvasTextStyle } from './textStyle';
 
 import { drawTerminators } from './dimensionTerminator';
 interface ScreenSegment {
@@ -267,12 +268,20 @@ export class OverlayCanvas {
         }
         const x = cursor.x + 12;
         const y = cursor.y - 12;
+        const textStyle = getCanvasTextStyle(this.canvas, '--sl-font-xs', 11);
+        const scale = textStyle.scale;
         context.save();
-        context.font = '11px Inter, ui-sans-serif, system-ui, sans-serif';
+        context.font = textStyle.font;
         const textWidth = context.measureText(label).width;
         context.fillStyle = this.theme.tokens.overlayBg;
         context.beginPath();
-        context.roundRect(x, y - 17, textWidth + 16, 24, 5);
+        context.roundRect(
+          x,
+          y - 17 * scale,
+          textWidth + 16 * scale,
+          24 * scale,
+          5 * scale,
+        );
         context.fill();
         context.globalAlpha = 0.45;
         context.strokeStyle = this.theme.tokens.accent;
@@ -280,7 +289,7 @@ export class OverlayCanvas {
         context.stroke();
         context.globalAlpha = 1;
         context.fillStyle = this.theme.tokens.accentText;
-        context.fillText(label, x + 8, y - 1);
+        context.fillText(label, x + 8 * scale, y - scale);
         context.restore();
       }
     }
@@ -427,15 +436,22 @@ export class OverlayCanvas {
     context.setLineDash([]);
     drawTerminators(context, geometry.terminators, toScreen);
     const text = toScreen(geometry.textPosition);
+    const textStyle = getCanvasTextStyle(this.canvas, '--sl-font-sm', 12);
+    const scale = textStyle.scale;
     context.globalAlpha = 1;
-    context.font = '12px Inter, ui-sans-serif, system-ui, sans-serif';
+    context.font = textStyle.font;
     const width = context.measureText(geometry.text).width;
     context.textAlign = 'center';
     context.textBaseline = 'bottom';
     context.fillStyle = this.theme.tokens.dimensionTextBg;
-    context.fillRect(text.x - width / 2 - 4, text.y - 17, width + 8, 16);
+    context.fillRect(
+      text.x - width / 2 - 4 * scale,
+      text.y - 17 * scale,
+      width + 8 * scale,
+      16 * scale,
+    );
     context.fillStyle = this.theme.tokens.dimensionText;
-    context.fillText(geometry.text, text.x, text.y - 3);
+    context.fillText(geometry.text, text.x, text.y - 3 * scale);
     context.restore();
   }
 }
