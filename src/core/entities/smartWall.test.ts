@@ -121,17 +121,43 @@ describe('applySmartWall', () => {
     expect(update.additions).toHaveLength(1);
   });
 
-  it('does not merge back-to-back walls on opposite sides of the dragged line', () => {
+  it('does not merge back-to-back walls on opposite sides of the dragged line, even with loose tolerance', () => {
     const existing = wall('a', 0, 0, 10, 0, 2); // body above y=0
     const flipped = wall('b', 10, 0, 20, 0, 2);
     // Flip: mirror the offset to the other side of the dragged line.
     flipped.vertices = flipped.vertices.map((v, i) =>
       i < 2 ? v : { x: v.x, y: -v.y },
     );
-    const update = applySmartWall([existing], flipped, createId)!;
+    const update = applySmartWall([existing], flipped, createId, 6)!;
     expect(update.replacements).toHaveLength(0);
     expect(update.additions).toHaveLength(1);
     expect(update.additions[0]!.vertices).toEqual(flipped.vertices);
+  });
+
+  it('merges hand-drawn walls within the touch tolerance, but not with exact matching', () => {
+    const existing = wall('a', 0, 0, 100, 0, 5); // axis y=2.5, x in [0,100]
+    // Hand-drawn continuation: starts 1 unit past the end, 0.5 off the line,
+    // angled so the far end drifts 1.5 units off.
+    const drawn = wall('b', 101, 0.5, 201, 1.5, 5);
+    const strict = applySmartWall([existing], drawn, createId)!;
+    expect(strict.replacements).toHaveLength(0);
+    expect(strict.additions).toHaveLength(1);
+    // A 6-unit touch tolerance merges them onto the existing wall's line.
+    const loose = applySmartWall([existing], drawn, createId, 6)!;
+    expect(loose.replacements).toHaveLength(1);
+    expect(loose.replacements[0]!.id).toBe('a');
+    expect(loose.additions).toHaveLength(0);
+    expect(Math.max(...xs(loose.replacements[0]!))).toBeGreaterThan(200);
+  });
+
+  it('does not fuse trimmed stubs back across an existing wall, even with loose tolerance', () => {
+    const existing = wall('a', 0, 0, 20, 0, 2);
+    const drawn = wall('b', 10, -5, 10, 15, 2);
+    const update = applySmartWall([existing], drawn, createId, 6)!;
+    // Same resolution as with exact matching: the existing wall splits once,
+    // the drawn wall survives as two stubs plus the split-off piece.
+    expect(update.replacements).toHaveLength(1);
+    expect(update.additions).toHaveLength(3);
   });
 
   it('trims a new wall that ends inside an existing wall flush at its edge and splits the existing wall at the axis crossing', () => {

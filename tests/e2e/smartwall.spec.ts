@@ -63,3 +63,24 @@ test('chained L-corner trims flush without splitting off a sliver', async ({
   expect(Math.min(...xs(drawing))).toBeCloseTo(-60);
   expect(Math.max(...xs(drawing))).toBeCloseTo(100);
 });
+
+test('hand-drawn walls within the pixel tolerance merge', async ({ page }) => {
+  const origin = await openApp(page);
+  // Turn object snapping off so the clicks land where the mouse puts them.
+  const snapToggle = page.getByRole('button', { name: /snap/i }).first();
+  if ((await snapToggle.getAttribute('aria-pressed')) === 'true')
+    await snapToggle.click();
+  await selectSmartWall(page);
+  await page.mouse.click(origin.x - 150, origin.y);
+  await page.mouse.click(origin.x, origin.y);
+  await page.keyboard.press('Escape');
+  // Second wall starts at the same point but drifts one pixel off the row.
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.click(origin.x + 150, origin.y + 1);
+  await page.keyboard.press('Escape');
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(1);
+  expect(Math.min(...xs(drawing))).toBeCloseTo(-150);
+  expect(Math.max(...xs(drawing))).toBeGreaterThan(149);
+});

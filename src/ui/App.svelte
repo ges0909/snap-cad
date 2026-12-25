@@ -454,6 +454,8 @@
   const DOUBLE_CLICK_MS = 350;
   const DOUBLE_CLICK_DISTANCE_PX = 6;
   const GRIP_HIT_RADIUS_PX = 8;
+  /** Screen-space tolerance for merging hand-drawn walls (half the snap capture radius). */
+  const WALL_MERGE_TOLERANCE_PX = 6;
   const WAKE_DEBOUNCE_MS = 301;
   const assistant = new SnapEngine();
   const snapTypes: SnapType[] = [
@@ -2526,7 +2528,12 @@
     if (isSmartWall(entity)) {
       // Smart Wall: trim/merge against same-layer walls before adding.
       const entitiesBefore = drawing.entities;
-      const update = applySmartWall(drawing.entities, entity, createId);
+      const update = applySmartWall(
+        drawing.entities,
+        entity,
+        createId,
+        WALL_MERGE_TOLERANCE_PX / scene.camera.scale,
+      );
       if (update) {
         const replacements = new Map(
           update.replacements.map((replacement) => [

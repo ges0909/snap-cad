@@ -299,22 +299,32 @@ function trimAgainstWalls(
 }
 
 /**
- * Union of two collinear wall centerlines that touch or overlap, or null when
- * the walls are not mergeable (different line, thickness, or a gap between).
+ * Union of two nearly collinear wall centerlines that touch or overlap, or
+ * null when the walls are not mergeable. `tol` is the touch tolerance in
+ * world units: perpendicular deviations are additionally capped at half the
+ * wall thickness so back-to-back (flipped) walls never merge, and the angle
+ * is bounded by the deviation over the longer wall. Gaps up to `tol` are
+ * bridged. Piece-to-piece merges pass TOUCH_EPS so trimmed stubs never fuse
+ * back across an existing wall.
  */
 function mergeInterval(
   a: WallGeometry,
   b: WallGeometry,
+  tol: number,
 ): { start: Vector2; end: Vector2; offset: Vector2 } | null {
-  if (Math.abs(cross(a.dir, b.dir)) > TOUCH_EPS) return null;
-  if (Math.abs(a.thickness - b.thickness) > TOUCH_EPS) return null;
-  const rel = subtract(b.axisStart, a.axisStart);
-  if (Math.abs(cross(a.dir, rel)) > TOUCH_EPS) return null;
-  const t0 = dot(rel, a.dir),
+  const posTol = Math.min(tol, Math.min(a.thickness, b.thickness) / 2);
+  if (Math.abs(cross(a.dir, b.dir)) > posTol / Math.max(a.length, b.length))
+    return null;
+  if (Math.abs(cross(a.dir, subtract(b.axisStart, a.axisStart))) > posTol)
+    return null;
+  if (Math.abs(cross(a.dir, subtract(b.axisEnd, a.axisStart))) > posTol)
+    return null;
+  if (Math.abs(a.thickness - b.thickness) > posTol) return null;
+  const t0 = dot(subtract(b.axisStart, a.axisStart), a.dir),
     t1 = dot(subtract(b.axisEnd, a.axisStart), a.dir);
   const bLo = Math.min(t0, t1),
     bHi = Math.max(t0, t1);
-  if (Math.max(0, bLo) > Math.min(a.length, bHi) + TOUCH_EPS) return null;
+  if (Math.max(0, bLo) > Math.min(a.length, bHi) + tol) return null;
   const lo = Math.min(0, bLo),
     hi = Math.max(a.length, bHi);
   return {
@@ -328,12 +338,15 @@ function mergeInterval(
  * Smart Wall resolution when a wall is committed. Same-layer walls only:
  * the drawn wall is trimmed against existing walls (it yields), collinear
  * touching walls merge into one, and existing walls are split where the drawn
- * wall's centerline crosses theirs. Returns null when the entity is no wall.
+ * wall's centerline crosses theirs. `touchTolerance` (world units) relaxes
+ * the merge checks for hand-drawn imprecision; it defaults to exact matching.
+ * Returns null when the entity is no wall.
  */
 export function applySmartWall(
   entities: GeometryEntityData[],
   newWall: PolylineEntityData,
   createId: () => string,
+  touchTolerance: number = TOUCH_EPS,
 ): SmartWallUpdate | null {
   if (!isSmartWall(newWall)) return null;
   const walls = entities.filter(
@@ -371,7 +384,9 @@ export function applySmartWall(
         const ga = geometryOf(work[i]!),
           gb = geometryOf(work[j]!);
         if (!ga || !gb) continue;
-        const interval = mergeInterval(ga, gb);
+        // Strict: pieces of the same drawn wall only fuse when they meet
+        // exactly, so stubs trimmed at an existing wall never fuse back.
+        const interval = mergeInterval(ga, gb, TOUCH_EPS);
         if (!interval) continue;
         work[i] = {
           vertices: wallPolygon(interval.start, interval.end, interval.offset),
@@ -387,11 +402,16 @@ export function applySmartWall(
         const ga = geometryOf(work[i]!),
           gb = wallGeometry(wall);
         if (!ga || !gb) continue;
-        const interval = mergeInterval(ga, gb);
+        // On the first merge the existing wall keeps its line and the drawn
+        // piece straightens onto it; later merges extend the item's own line.
+        const first = work[i]!.source === null;
+        const interval = first
+          ? mergeInterval(gb, ga, touchTolerance)
+          : mergeInterval(ga, gb, touchTolerance);
         if (!interval) continue;
         work[i] = {
           vertices: wallPolygon(interval.start, interval.end, interval.offset),
-          thickness: work[i]!.thickness,
+          thickness: first ? gb.thickness : work[i]!.thickness,
           source: work[i]!.source ?? wall,
         };
         consumed.add(wall.id);
