@@ -1,6 +1,6 @@
 # SnapCAD (`snapcad`)
 
-**SnapCAD** is a fast, intuitive, zero-friction 2D CAD drafting application whose interaction model follows the product guides in [`docs/guides/`](docs/guides/), available in English and German. Built with **TypeScript**, **Svelte 5**, **HTML5 Canvas**, and **Vite PWA**, it combines predictive snapping (**Drafting Assistant**) with context-sensitive precision input, multi-layer organization, and associative dimensioning.
+**SnapCAD** is a fast, intuitive, zero-friction 2D CAD drafting application whose interaction model follows the [Graphite product guide](docs/guides/Graphite_v13SE_UG.md). Built with **TypeScript**, **Svelte 5**, **HTML5 Canvas**, and **Vite PWA**, it combines predictive snapping (**Drafting Assistant**) with context-sensitive precision input, multi-layer organization, and associative dimensioning.
 
 ---
 
@@ -14,7 +14,7 @@
 - **Associative Dimensioning:** Linear, aligned, radial/diameter, and angular dimensions that stay linked to your geometry and update automatically when entities move.
 - **Open & Portable File Formats:**
   - **Native Format (`.snap`):** Human-readable, Git-friendly JSON format preserving full layer states, custom settings, and dimension associativity.
-  - **CAD Interchange (`.dxf`):** Import and export ASCII DXF for lines, circles, arcs, polylines, and linear, aligned, radial and angular dimensions. Imported radial and angular dimensions attach to the matching circle, arc or lines.
+  - **CAD Interchange (`.dxf`):** Import and export ASCII DXF for lines, circles, arcs, polylines, ellipses, and linear, aligned, radial and angular dimensions. Imported radial and angular dimensions attach to the matching circle, arc or lines.
 - **Multi-Language Support (i18n):** Full localization in **English (`en`)** and **German (`de`)**, including all UI controls and live cursor snap tooltips.
 - **Portable Web App:** Runs in modern browsers and can be installed as a standalone PWA; storage uses the File System Access API where available and browser-based file pickers/downloads elsewhere.
 
@@ -95,7 +95,7 @@ The service worker precaches the app assets for offline use. Chrome and Edge off
 
 ```text
 snapcad/
-├── docs/guides/                # Product guides and reference manuals (English/German)
+├── docs/guides/                # Graphite_v13SE_UG.md (product reference); DBP* denylisted
 ├── public/                     # PWA icons and static assets
 ├── src/
 │   ├── core/                   # 100% pure TypeScript (no DOM, Svelte, or host-specific dependencies)
@@ -130,9 +130,10 @@ its own undo step, while an explicit session forms one collective undo step.
   PWA over a localhost WebSocket. See `tools/mcp/README.md` for setup and
   the Vibe (`.vibe/config.toml`) configuration.
 - **Session Lock & Direct Mode (implemented):** While an agent session
-  runs, user edits (including Undo/Redo) stay locked. Agent commands apply
-  directly to the drawing; the session is recorded once, so the whole
-  session is a single undo step.
+  runs, document edits (including New/Open, DXF Import, layer changes and
+  HUD/dialog commits) and Undo/Redo stay locked. Selection, zoom, pan, save
+  and export remain available. Agent commands apply directly to the drawing;
+  the session is recorded once, so the whole session is a single undo step.
 - **Provenance & Batch Selection (implemented):** Agent-created entities
   carry optional `provenance` / `batchId` fields; the File menu offers
   "Select last agent batch".

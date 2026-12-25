@@ -804,6 +804,7 @@
     drawingDefaultLayerStyle = { ...settings.defaultLayerStyle };
   }
   function updateDrawingSettings(changes: Partial<DrawingSettings>) {
+    if (isLocked(agentSession)) return;
     const next = normalizeDrawingSettings({ ...drawingSettings, ...changes });
     if (JSON.stringify(drawingSettings) === JSON.stringify(next)) return;
     recordChange();
@@ -831,6 +832,7 @@
     syncGridPattern();
   }
   function updateDocumentPrecision(precision: number) {
+    if (isLocked(agentSession)) return;
     if (!Number.isFinite(precision)) return;
     const next = Math.max(0, Math.min(12, Math.round(precision)));
     if (drawing.precision === next) return;
@@ -931,6 +933,8 @@
     editingLayerId = null;
   }
   function setActiveLayer(id: string, markDirty = true) {
+    // Selection-driven activation (markDirty=false) stays allowed while locked.
+    if (markDirty && isLocked(agentSession)) return;
     const target = drawing.layers.find((layer) => layer.id === id);
     if (
       id === drawing.activeLayerId ||
@@ -948,6 +952,7 @@
     if (markDirty) isDirty = true;
   }
   function addLayer() {
+    if (isLocked(agentSession)) return;
     const id = createId();
     const layer = {
       ...createDefaultLayer(id),
@@ -1033,6 +1038,7 @@
   }
 
   function bringSelectionToFront() {
+    if (isLocked(agentSession)) return;
     if (selectedEntityIds.length === 0 && selectedDimensionIds.length === 0)
       return;
     recordChange();
@@ -1047,6 +1053,7 @@
     scene.setDocument(drawing);
   }
   function sendSelectionToBack() {
+    if (isLocked(agentSession)) return;
     if (selectedEntityIds.length === 0 && selectedDimensionIds.length === 0)
       return;
     recordChange();
@@ -1058,6 +1065,7 @@
     scene.setDocument(drawing);
   }
   function moveLayer(id: string, offset: number) {
+    if (isLocked(agentSession)) return;
     const next = reorderLayer(drawing, id, offset);
     if (!next) return;
     recordChange();
@@ -1162,6 +1170,7 @@
     point: { x: number; y: number },
     angleRadians: number,
   ): void {
+    if (isLocked(agentSession)) return;
     recordChange();
     ensureConstructionLayer();
     const entity = constructionLineEntity(
@@ -1175,6 +1184,7 @@
     scene.setDocument(drawing);
   }
   function createConstructionAtCursor(): void {
+    if (isLocked(agentSession)) return;
     const point = { ...cursorPosition };
     recordChange();
     ensureConstructionLayer();
@@ -1192,6 +1202,7 @@
     scene.setDocument(drawing);
   }
   function deleteConstructions(): void {
+    if (isLocked(agentSession)) return;
     if (
       !drawing.entities.some(
         (entity) => entity.layerId === CONSTRUCTION_LAYER_ID,
@@ -1336,6 +1347,7 @@
     target: Point2D,
     copyMode = activeTool === 'copy',
   ) {
+    if (isLocked(agentSession)) return;
     if (!transformBasePoint || !canTransformSelection()) {
       clearTransformState();
       return;
@@ -1375,6 +1387,7 @@
     transform: (entity: GeometryEntityData) => GeometryEntityData,
     copyMode: boolean,
   ) {
+    if (isLocked(agentSession)) return;
     if (!canTransformSelection()) {
       clearTransformState();
       return;
@@ -1886,6 +1899,7 @@
   }
 
   function commitDimensionDistance(): void {
+    if (isLocked(agentSession)) return;
     const raw = hudValues.distance?.trim();
     if (!raw) return;
     const value = evaluateExpression(raw, drawing.units);
@@ -1927,6 +1941,7 @@
   }
 
   function pasteClipboard() {
+    if (isLocked(agentSession)) return;
     if (!clipboardEntities.length) return;
     const bounds = combinedBounds(clipboardEntities);
     if (!bounds) return;
@@ -1955,6 +1970,7 @@
   }
 
   function nudgeSelected(dx: number, dy: number) {
+    if (isLocked(agentSession)) return;
     if (!canTransformSelection()) return;
     const ids = new Set(selectedEntityIds);
     recordChange();
@@ -1964,6 +1980,7 @@
     scene.setDocument(drawing);
   }
   function groupSelected() {
+    if (isLocked(agentSession)) return;
     if (selectedEntityIds.length < 2) return;
     const ids = new Set(selectedEntityIds);
     const groupId = createId();
@@ -1975,6 +1992,7 @@
   }
 
   function ungroupSelected() {
+    if (isLocked(agentSession)) return;
     const ids = new Set(selectedEntityIds);
     if (
       !drawing.entities.some((entity) => ids.has(entity.id) && entity.groupId)
@@ -1988,6 +2006,7 @@
   }
 
   function applyDimensionText() {
+    if (isLocked(agentSession)) return;
     const id = selectedDimensionIds[0];
     if (!id || !drawing.dimensions.some((dimension) => dimension.id === id))
       return;
@@ -2030,6 +2049,7 @@
     );
   }
   function deleteSelected() {
+    if (isLocked(agentSession)) return;
     if (
       !selectedEntityIds.length &&
       !selectedDimensionIds.length &&
@@ -2186,6 +2206,7 @@
   }
 
   function applyEditObjects() {
+    if (isLocked(agentSession)) return;
     if (!selectedEntityIds.length) return;
     const ids = new Set(selectedEntityIds);
     const targetLayer = drawing.layers.find(
@@ -2231,6 +2252,7 @@
     spacing = 2,
     angleDeg = 45,
   ) {
+    if (isLocked(agentSession)) return;
     const boundaries = selectedBoundaryIds();
     if (boundaries.length === 0) {
       setStatusMessage(tr('statusMessage.selectClosedBoundaries'));
@@ -2265,6 +2287,7 @@
   }
   /** Fill command: converts a single selected hatch to solid, else fills the selection. */
   function fillCommand() {
+    if (isLocked(agentSession)) return;
     const editTarget = singleSelectedHatch();
     if (editTarget) {
       recordChange();
@@ -2302,6 +2325,7 @@
     spacing: number,
     angleDeg: number,
   ) {
+    if (isLocked(agentSession)) return;
     if (hatchEditId) {
       const pattern = getHatchPattern(patternId) ?? HATCH_PATTERNS[0]!;
       recordChange();
@@ -2354,6 +2378,7 @@
   }
 
   function applyOperation() {
+    if (isLocked(agentSession)) return;
     operationError = false;
     if (!canTransformSelection()) {
       operationOpen = false;
@@ -2522,6 +2547,7 @@
   }
 
   function finishEntity(entity: GeometryEntityData | null) {
+    if (isLocked(agentSession)) return;
     if (!entity) return;
     recordChange();
     let added: GeometryEntityData | null = entity;
@@ -2605,6 +2631,7 @@
 
   // Enter in select: apply typed sizes to the selected entity (one undo step).
   function commitEntityParameters() {
+    if (isLocked(agentSession)) return;
     const entity = parameterEntity();
     if (!entity) return;
     const values: EntityParameterValues = {};
@@ -2635,6 +2662,7 @@
   }
 
   function commitHud(copyModifier = false) {
+    if (isLocked(agentSession)) return;
     if (isDimensionTool(activeTool)) {
       commitDimensionDistance();
       return;
@@ -2770,6 +2798,7 @@
 
   // Ctrl/Alt+click with a drawing tool duplicates the last created entity at the clicked reference point.
   function copyLastEntity(target: { x: number; y: number }) {
+    if (isLocked(agentSession)) return;
     if (!lastCreatedEntity) return;
     const reference = entityReferencePoint(lastCreatedEntity);
     const copies = cloneEntities(
@@ -2798,6 +2827,7 @@
 
   // Esc removes only the last segment of the current line/polyline chain.
   function removeLastChainSegment() {
+    if (isLocked(agentSession)) return;
     if (!toolMachine.removeLastSegment()) return;
     syncToolPointCount();
     recordChange();
@@ -2838,6 +2868,7 @@
 
   // Delete/Backspace during a chain removes all segments of the current construction.
   function deleteChain() {
+    if (isLocked(agentSession)) return;
     if (chainEntityIds.length > 0) {
       recordChange();
       const entitiesBefore = drawing.entities;
@@ -2853,6 +2884,7 @@
   }
 
   function newDrawing() {
+    if (isLocked(agentSession)) return;
     if (!confirmDiscardChanges()) return;
     replaceDrawing(
       createEmptyDocument(
@@ -2908,9 +2940,13 @@
 
   function openDrawing() {
     return runFileAction(async () => {
+      if (isLocked(agentSession)) return;
       const result = await storage.openFile([
         { name: tr('files.snapDrawing'), extensions: ['snap', 'json'] },
       ]);
+      // Re-check after the await: the session may have locked while the
+      // picker was open, and the picked file must not replace the document.
+      if (isLocked(agentSession)) return;
       if (!result) return;
       const opened = parseDocument(result.content);
       if (!confirmDiscardChanges()) return;
@@ -2925,9 +2961,13 @@
 
   function importDrawingDxf() {
     return runFileAction(async () => {
+      if (isLocked(agentSession)) return;
       const result = await storage.openFile([
         { name: tr('files.dxfDrawing'), extensions: ['dxf'] },
       ]);
+      // Re-check after the await: the session may have locked while the
+      // picker was open, and the picked file must not be merged.
+      if (isLocked(agentSession)) return;
       if (!result) return;
       let dxfWarning = false;
       const imported = convertDocumentUnits(
@@ -3582,10 +3622,12 @@
     };
     const pointerDown = (event: PointerEvent) => {
       contextMenu = null;
-      // While agent session is locked, force select tool and block drawing.
-      if (isLocked(agentSession) && activeTool !== 'select') {
-        activeTool = 'select';
-        toolMachine.cancel();
+      // While agent session is locked, allow only pan and selection gestures.
+      if (isLocked(agentSession)) {
+        chooseTool('select');
+        constructionGestureStart = null;
+        selectDragMoving = false;
+        selectDragCandidate = false;
       }
       if (event.button !== 0 && event.button !== 1) return;
       if (event.button === 0) {
@@ -3650,6 +3692,12 @@
         x: event.clientX - bounds.left,
         y: event.clientY - bounds.top,
       };
+      if (isLocked(agentSession) && event.button === 0) {
+        pointerStartScreen = cursor;
+        pointerStartWorld =
+          currentSnap?.point ?? scene.camera.screenToWorld(cursor);
+        return;
+      }
       // On a grip of the selection, Ctrl+Shift+drag copies the object (Ctrl = copy everywhere).
       const onSelectionGrip =
         activeTool === 'select' && gripIndexAt(cursor) >= 0;
@@ -3838,7 +3886,7 @@
       }
     };
     const pointerMove = (event: PointerEvent) => {
-      // While locked, only update cursor position; skip drawing previews.
+      // While locked, allow pan and marquee selection but no edit previews.
       if (isLocked(agentSession)) {
         const bounds = sceneElement.getBoundingClientRect();
         const screen = {
@@ -3846,6 +3894,26 @@
           y: event.clientY - bounds.top,
         };
         cursorPosition = scene.camera.screenToWorld(screen);
+        if (activePointer === event.pointerId) {
+          const dx = event.clientX - lastX;
+          const dy = event.clientY - lastY;
+          if (Math.hypot(dx, dy) > 2) moved = true;
+          lastX = event.clientX;
+          lastY = event.clientY;
+          if (panGesture && moved) {
+            scene.panBy(dx, dy);
+            syncGridPattern();
+            updateAssistant(event);
+          } else if (
+            moved &&
+            activeTool === 'select' &&
+            !selectDragMoving &&
+            pointerStartScreen
+          ) {
+            updateAssistant(event);
+            overlay.drawSelectionRect(pointerStartScreen, screen);
+          }
+        }
         return;
       }
       const positioningPoint =
@@ -3923,6 +3991,7 @@
     // Steps that a click (pointer up without a pan) finishes, per tool.
     type ScreenPoint = { x: number; y: number };
     const addActiveDimension = (world: Vector2) => {
+      if (isLocked(agentSession)) return;
       const dimension = buildActiveDimension(
         dimensionBuildInput(world, createId()),
       );
@@ -4031,6 +4100,7 @@
       hit: GeometryEntityData,
       replacement: readonly GeometryEntityData[],
     ) => {
+      if (isLocked(agentSession)) return;
       recordChange();
       const entitiesBefore = drawing.entities;
       drawing.entities = drawing.entities.flatMap((entity) =>
@@ -4083,6 +4153,7 @@
       screen: ScreenPoint,
       world: Vector2,
     ) => {
+      if (isLocked(agentSession)) return;
       const hit = scene.selectAt(screen);
       selectedEntityIds = scene.getSelectedIds();
       const trimEntities = trimCandidates();
@@ -4261,8 +4332,22 @@
     };
     const pointerUp = (event: PointerEvent) => {
       if (activePointer !== event.pointerId) return;
-      // While locked, only handle pan end; skip all editing logic.
-      if (isLocked(agentSession) && !panGesture) return;
+      if (isLocked(agentSession) && !panGesture) {
+        chooseTool('select');
+        constructionGestureStart = null;
+        selectDragMoving = false;
+        selectDragCandidate = false;
+        updateAssistant(event);
+        const bounds = sceneElement.getBoundingClientRect();
+        const screen = {
+          x: event.clientX - bounds.left,
+          y: event.clientY - bounds.top,
+        };
+        const world = currentSnap?.point ?? scene.camera.screenToWorld(screen);
+        finishSelectClick(event, screen, world);
+        endPointerGesture();
+        return;
+      }
       if (!panGesture) {
         updateAssistant(event);
         const bounds = sceneElement.getBoundingClientRect();
@@ -4366,9 +4451,14 @@
     // keep already-applied geometry, record history, drop pending transforms.
     const pointerCancel = (event: PointerEvent) => {
       if (activePointer !== event.pointerId) return;
-      if (gripDrag && serializeDocument(drawing) !== gripDrag.originalContent)
+      if (
+        !isLocked(agentSession) &&
+        gripDrag &&
+        serializeDocument(drawing) !== gripDrag.originalContent
+      )
         recordChangeWithContent(gripDrag.originalContent);
       if (
+        !isLocked(agentSession) &&
         pointsDrag &&
         serializeDocument(drawing) !== pointsDrag.originalContent
       )
@@ -4631,17 +4721,21 @@
           return;
         }
         if (gripDrag) {
-          // restore the pre-drag geometry without a history entry
+          // Restore pre-drag geometry without history when editing is allowed.
           const drag = gripDrag;
-          drawing.entities = drawing.entities.map((entity) =>
-            entity.id === drag.entityId ? drag.entity : entity,
-          );
-          scene.setDocument(drawing);
+          if (!isLocked(agentSession)) {
+            drawing.entities = drawing.entities.map((entity) =>
+              entity.id === drag.entityId ? drag.entity : entity,
+            );
+            scene.setDocument(drawing);
+          }
           gripDrag = null;
         }
         if (pointsDrag) {
-          drawing = parseDocument(pointsDrag.originalContent);
-          scene.setDocument(drawing);
+          if (!isLocked(agentSession)) {
+            drawing = parseDocument(pointsDrag.originalContent);
+            scene.setDocument(drawing);
+          }
           pointsDrag = null;
           selectedPoints = [];
         }

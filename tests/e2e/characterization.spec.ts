@@ -1,11 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
-import { drawAndSelectRectangle, openApp, type Point } from './helpers';
+import {
+  drawAndSelectRectangle,
+  fileMenu,
+  openApp,
+  type Point,
+} from './helpers';
 
 // Characterization tests: they pin today's observable behaviour of App.svelte
-// (via the saved .snap file) before it is split up
-// (docs/tasks/9-architecture-review-and-reorg.md, phase 4).
+// (via the saved .snap file) before it is split up.
 
 test.beforeEach(async ({ page }) => {
   // Without the File System Access API, saving falls back to a download and
@@ -22,11 +26,6 @@ async function savedDrawing(page: Page): Promise<SnapCadDocument> {
     page.keyboard.press('Control+s'),
   ]);
   return JSON.parse(readFileSync((await download.path())!, 'utf8'));
-}
-
-async function fileMenu(page: Page, item: string) {
-  await page.getByRole('button', { name: 'File', exact: true }).click();
-  await page.getByRole('menuitem', { name: item, exact: true }).click();
 }
 
 async function openFile(

@@ -45,6 +45,9 @@ function trueColorToHex(value: number): string | null {
     ? `#${value.toString(16).padStart(6, '0')}`
     : null;
 }
+function parseTrueColor(value: string): string | null {
+  return value === '' ? null : trueColorToHex(Number(value));
+}
 function dxfLineStyle(style: LayerData['lineStyle']): string {
   return style === 'dashed'
     ? 'DASHED'
@@ -76,7 +79,7 @@ export function exportDxf(
     '9',
     '$ACADVER',
     '1',
-    'AC1015',
+    'AC1018',
     '9',
     '$INSUNITS',
     '70',
@@ -108,7 +111,7 @@ export function exportDxf(
       '6',
       dxfLineStyle(layer.lineStyle),
     );
-    if (trueColor !== null) lines.push('42', String(trueColor));
+    if (trueColor !== null) lines.push('420', String(trueColor));
   }
   lines.push('0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES');
   if (document.hatches && document.hatches.length > 0)
@@ -762,7 +765,8 @@ function parseLayers(pairs: Pair[]): LayerData[] {
       continue;
     let name: string | undefined;
     let lineStyle: LayerData['lineStyle'] | undefined;
-    let color: string | undefined;
+    let trueColor: string | undefined;
+    let legacyColor: string | undefined;
     for (
       let cursor = i + 1;
       cursor < pairs.length && pairs[cursor]!.code !== 0;
@@ -772,10 +776,15 @@ function parseLayers(pairs: Pair[]): LayerData[] {
       if (pair.code === 2 && name === undefined) name = pair.value;
       else if (pair.code === 6)
         lineStyle = fromDxfLineStyle(pair.value.toUpperCase());
+      // Group 420 is the R2004 truecolor; group 42 is accepted as a legacy
+      // fallback from older SnapCAD exports. A valid 420 always wins.
+      else if (pair.code === 420)
+        trueColor = parseTrueColor(pair.value) ?? trueColor;
       else if (pair.code === 42)
-        color = trueColorToHex(Number(pair.value)) ?? undefined;
+        legacyColor = parseTrueColor(pair.value) ?? legacyColor;
     }
     if (!name) continue;
+    const color = trueColor ?? legacyColor;
     layers.push({
       ...createDefaultLayer(`layer-${layers.length}`),
       name,

@@ -1,7 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { WebSocketServer, WebSocket } from 'ws';
+import { createEmptyDocument } from '../../src/core/layers/LayerManager';
+import { exportDxf } from '../../src/core/storage/dxf';
+import { serializeDocument } from '../../src/core/storage/serialization';
+import { canvasCenter, fileMenu } from './helpers';
 
-// E2E for the agent drawing flow (docs/tasks/10-agent-drawing.md): the test
+// E2E for the agent drawing flow: the test
 // acts as the MCP bridge — a WebSocket server the PWA connects to via the
 // pairing URL. Modifying commands apply directly without a persistent
 // session; only an explicit agent.beginSession keeps the session banner.
@@ -105,6 +109,21 @@ async function documentInfo(
     entityCount: number;
     dimensionCount: number;
   };
+}
+
+function replacementDocument() {
+  const document = createEmptyDocument({
+    geometry: 'Replacement',
+    dimensions: 'Dimensions',
+  });
+  document.entities.push({
+    id: 'replacement-line',
+    type: 'line',
+    layerId: 'layer-0',
+    start: { x: 0, y: 0 },
+    end: { x: 25, y: 0 },
+  });
+  return document;
 }
 
 test.describe('agent drawing flow (direct commands, short-lived sessions)', () => {
@@ -290,4 +309,231 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
     await page.getByRole('button', { name: 'Connect Agent' }).click();
     await expect(page.getByText('Agent Connection')).toBeVisible();
   });
+
+  test('explicit session blocks file and layer edits', async ({ page }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      // Force the <input type="file"> fallback so a picker is observable.
+      await page.addInitScript(() => {
+        delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+        delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+      });
+      await openAppWithAgent(page, bridge);
+      // Accept confirms so an unguarded New would actually clear the document.
+      page.on('dialog', (dialog) => dialog.accept());
+
+      await bridge.send('entity.addLine', {
+        start: { x: 0, y: 0 },
+        end: { x: 100, y: 0 },
+      });
+      const snapshot = () => bridge.send('query.getDocumentInfo');
+      const before = await snapshot();
+      expect(before).toMatchObject({ entityCount: 1 });
+
+      await bridge.send('agent.beginSession');
+      await expect(page.locator('.agent-dot-active')).toBeVisible();
+
+      await fileMenu(page, 'New');
+      await page.keyboard.press('Escape');
+      expect(await snapshot()).toEqual(before);
+
+      const [openChooser] = await Promise.all([
+        page.waitForEvent('filechooser', { timeout: 800 }).catch(() => null),
+        fileMenu(page, 'Open...'),
+      ]);
+      expect(openChooser).toBeNull();
+      expect(await snapshot()).toEqual(before);
+
+      await page.getByRole('button', { name: 'Layers', exact: true }).click();
+      const firstRow = page.locator('.layer-row').first();
+      await firstRow.hover();
+      await firstRow.locator('.layer-move-down').click();
+      expect(await snapshot()).toEqual(before);
+
+      await page
+        .getByRole('button', { name: 'New Layer', exact: true })
+        .click();
+      expect(await snapshot()).toEqual(before);
+      await page.keyboard.press('Escape');
+
+      const [importChooser] = await Promise.all([
+        page.waitForEvent('filechooser', { timeout: 800 }).catch(() => null),
+        fileMenu(page, 'Import DXF...'),
+      ]);
+      expect(importChooser).toBeNull();
+      expect(await snapshot()).toEqual(before);
+
+      await bridge.send('agent.endSession');
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  test('explicit session blocks the grouping shortcut', async ({ page }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      await bridge.send('entity.addLine', {
+        start: { x: 0, y: 0 },
+        end: { x: 100, y: 0 },
+      });
+      await bridge.send('entity.addLine', {
+        start: { x: 0, y: 20 },
+        end: { x: 100, y: 20 },
+      });
+      await page.keyboard.press('Control+a');
+
+      const snapshot = () => bridge.send('query.listEntities');
+      const before = await snapshot();
+      await bridge.send('agent.beginSession');
+      await page.keyboard.press('Control+g');
+      expect(await snapshot()).toEqual(before);
+
+      // Control: the same selection and shortcut work after unlocking.
+      await bridge.send('agent.endSession');
+      await page.keyboard.press('Control+g');
+      const grouped = (await snapshot()) as {
+        entities: { groupId?: string }[];
+      };
+      expect(grouped.entities).toHaveLength(2);
+      expect(grouped.entities.every((entity) => Boolean(entity.groupId))).toBe(
+        true,
+      );
+      expect(
+        new Set(grouped.entities.map((entity) => entity.groupId)).size,
+      ).toBe(1);
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  test('explicit session allows pan and marquee selection without edits', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      await bridge.send('entity.addLine', {
+        start: { x: 0, y: 0 },
+        end: { x: 100, y: 0 },
+      });
+      const origin = await canvasCenter(page);
+      const before = await bridge.send('query.getDocumentInfo');
+      await bridge.send('agent.beginSession');
+
+      const beforeSelection = await bridge.send('render.png');
+      await page.mouse.move(origin.x - 20, origin.y - 20);
+      await page.mouse.down();
+      await page.mouse.move(origin.x + 120, origin.y + 20, { steps: 5 });
+      await page.mouse.up();
+      await expect(page.locator('.hud-field input').first()).toBeVisible();
+      expect(await bridge.send('render.png')).not.toEqual(beforeSelection);
+      expect(await bridge.send('query.getDocumentInfo')).toEqual(before);
+
+      const beforePan = await bridge.send('render.png');
+      await page.mouse.move(origin.x + 200, origin.y + 150);
+      await page.mouse.down({ button: 'middle' });
+      await page.mouse.move(origin.x + 240, origin.y + 180, { steps: 5 });
+      await page.mouse.up({ button: 'middle' });
+      expect(await bridge.send('render.png')).not.toEqual(beforePan);
+      expect(await bridge.send('query.getDocumentInfo')).toEqual(before);
+
+      await bridge.send('agent.endSession');
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  test('locked pointer release clears an in-flight grip drag', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      await bridge.send('entity.addLine', {
+        start: { x: 0, y: 0 },
+        end: { x: 100, y: 0 },
+      });
+      await page.keyboard.press('Control+a');
+      const origin = await canvasCenter(page);
+      const listed = (await bridge.send('query.listEntities')) as {
+        entities: { id: string }[];
+      };
+      const entityId = listed.entities[0]!.id;
+      const beforeDrag = await bridge.send('query.getEntity', { entityId });
+
+      await page.mouse.move(origin.x + 100, origin.y);
+      await page.mouse.down();
+      await page.mouse.move(origin.x + 120, origin.y + 20, { steps: 5 });
+      expect(await bridge.send('query.getEntity', { entityId })).not.toEqual(
+        beforeDrag,
+      );
+
+      await bridge.send('agent.beginSession');
+      await page.mouse.up();
+      await bridge.send('agent.endSession');
+      const beforeClick = await bridge.send('query.getDocumentInfo');
+      await page.mouse.click(origin.x - 200, origin.y - 200);
+      expect(await bridge.send('query.getDocumentInfo')).toEqual(beforeClick);
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  for (const action of ['Open...', 'Import DXF...'] as const) {
+    test(`explicit session blocks ${action} after the picker opens`, async ({
+      page,
+    }) => {
+      const bridge = new TestBridge();
+      await bridge.start();
+      try {
+        await page.addInitScript(() => {
+          delete (window as { showOpenFilePicker?: unknown })
+            .showOpenFilePicker;
+          delete (window as { showSaveFilePicker?: unknown })
+            .showSaveFilePicker;
+        });
+        await openAppWithAgent(page, bridge);
+        page.on('dialog', (dialog) => dialog.accept());
+        await bridge.send('entity.addLine', {
+          start: { x: 0, y: 0 },
+          end: { x: 100, y: 0 },
+        });
+        const before = await bridge.send('query.getDocumentInfo');
+
+        const chooserPromise = page.waitForEvent('filechooser');
+        await fileMenu(page, action);
+        const chooser = await chooserPromise;
+        await bridge.send('agent.beginSession');
+        await expect(page.locator('.agent-dot-active')).toBeVisible();
+
+        const replacement = replacementDocument();
+        await chooser.setFiles({
+          name: action === 'Open...' ? 'replacement.snap' : 'replacement.dxf',
+          mimeType: 'application/octet-stream',
+          buffer: Buffer.from(
+            action === 'Open...'
+              ? serializeDocument(replacement)
+              : exportDxf(replacement),
+          ),
+        });
+        await expect(page.locator('input[type="file"]')).toHaveCount(0);
+        await page.evaluate(
+          () =>
+            new Promise<void>((resolve) =>
+              requestAnimationFrame(() => resolve()),
+            ),
+        );
+        expect(await bridge.send('query.getDocumentInfo')).toEqual(before);
+
+        await bridge.send('agent.endSession');
+      } finally {
+        await bridge.stop();
+      }
+    });
+  }
 });

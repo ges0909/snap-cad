@@ -55,6 +55,39 @@ function entitiesDxf(entityLines: string[]): string {
   ].join('\n');
 }
 
+// Wraps LAYER table entries in a minimal DXF file with explicit mm units.
+function layerDxf(layerLines: string[]): string {
+  return [
+    '0',
+    'SECTION',
+    '2',
+    'HEADER',
+    '9',
+    '$INSUNITS',
+    '70',
+    '4',
+    '0',
+    'ENDSEC',
+    '0',
+    'SECTION',
+    '2',
+    'TABLES',
+    '0',
+    'TABLE',
+    '2',
+    'LAYER',
+    '70',
+    '1',
+    ...layerLines,
+    '0',
+    'ENDTAB',
+    '0',
+    'ENDSEC',
+    '0',
+    'EOF',
+  ].join('\n');
+}
+
 const layer: SnapCadDocument['layers'][number] = {
   id: 'layer-0',
   name: 'Layer 0',
@@ -789,6 +822,103 @@ describe('DXF units', () => {
       ].join('\n');
       expect(() => importDxf(dxf)).toThrow('Unsupported DXF $INSUNITS');
     }
+  });
+});
+
+describe('DXF truecolor', () => {
+  // #123456 = 0x123456 = 1193046, #0000ff = 255.
+  it('exports R2004 layer truecolor as group 420, never as group 42', () => {
+    const dxf = exportDxf(linearDocument([]));
+    expect(dxf).toContain('$ACADVER\n1\nAC1018\n');
+    expect(dxf).toContain('\n420\n1193046\n');
+    expect(dxf).not.toMatch(/\n42\n/);
+  });
+
+  it('round trips the layer color through export and import', () => {
+    const imported = importDxf(exportDxf(linearDocument([])));
+    expect(imported.layers[0]).toMatchObject({
+      name: 'Layer 0',
+      color: '#123456',
+    });
+  });
+
+  it('imports legacy group 42 truecolor from older SnapCAD files', () => {
+    const imported = importDxf(
+      layerDxf([
+        '0',
+        'LAYER',
+        '2',
+        'Legacy',
+        '70',
+        '0',
+        '62',
+        '7',
+        '42',
+        '255',
+      ]),
+    );
+    expect(imported.layers[0]).toMatchObject({
+      name: 'Legacy',
+      color: '#0000ff',
+    });
+  });
+
+  it('prefers group 420 over group 42 regardless of order', () => {
+    for (const colorGroups of [
+      ['42', '255', '420', '1193046'],
+      ['420', '1193046', '42', '255'],
+    ]) {
+      const imported = importDxf(
+        layerDxf([
+          '0',
+          'LAYER',
+          '2',
+          'Both',
+          '70',
+          '0',
+          '62',
+          '7',
+          ...colorGroups,
+        ]),
+      );
+      expect(imported.layers[0]).toMatchObject({
+        name: 'Both',
+        color: '#123456',
+      });
+    }
+  });
+
+  it('falls back when truecolor values are invalid or blank', () => {
+    for (const invalid of ['99999999', '']) {
+      const imported = importDxf(
+        layerDxf([
+          '0',
+          'LAYER',
+          '2',
+          'Invalid420',
+          '70',
+          '0',
+          '62',
+          '7',
+          '420',
+          invalid,
+          '42',
+          '255',
+        ]),
+      );
+      expect(imported.layers[0]).toMatchObject({
+        name: 'Invalid420',
+        color: '#0000ff',
+      });
+    }
+
+    const imported = importDxf(
+      layerDxf(['0', 'LAYER', '2', 'Blank42', '70', '0', '62', '7', '42', '']),
+    );
+    expect(imported.layers[0]).toMatchObject({
+      name: 'Blank42',
+      color: '#e2e8f0',
+    });
   });
 });
 

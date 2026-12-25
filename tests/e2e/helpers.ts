@@ -24,6 +24,11 @@ export async function openApp(page: Page): Promise<Point> {
   return canvasCenter(page);
 }
 
+export async function fileMenu(page: Page, item: string): Promise<void> {
+  await page.getByRole('button', { name: 'File', exact: true }).click();
+  await page.getByRole('menuitem', { name: item, exact: true }).click();
+}
+
 /**
  * Draws a rectangle with two clicks at multiples of the 10 px grid around the
  * origin, then switches to the select tool and selects it with a click on an edge.
