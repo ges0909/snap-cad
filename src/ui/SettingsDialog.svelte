@@ -45,6 +45,13 @@
     code,
     name: LANGUAGE_NAMES[code],
   }));
+  const LIGHT_THEME_IDS = new Set([
+    'atomicLight',
+    'light',
+    'githubLight',
+    'solarizedLight',
+    'oneLight',
+  ]);
 
   // Reading the language prop keeps translations reactive to locale changes,
   // same pattern as App.svelte's tr().
@@ -52,6 +59,22 @@
     void language;
     return t(key);
   }
+
+  function compareThemes(a: ResolvedTheme, b: ResolvedTheme): number {
+    return tr(`theme.${a.id}` as TranslationKey).localeCompare(
+      tr(`theme.${b.id}` as TranslationKey),
+      language,
+    );
+  }
+
+  let lightThemes = $derived.by(() =>
+    themes.filter((theme) => LIGHT_THEME_IDS.has(theme.id)).sort(compareThemes),
+  );
+  let darkThemes = $derived.by(() =>
+    themes
+      .filter((theme) => !LIGHT_THEME_IDS.has(theme.id))
+      .sort(compareThemes),
+  );
 </script>
 
 <Dialog
@@ -148,9 +171,16 @@
         aria-label={tr('theme.selector')}
         onchange={(event) => onThemeChange(event.currentTarget.value)}
       >
-        {#each themes as theme (theme.id)}<option value={theme.id}>
-            {tr(`theme.${theme.id}` as TranslationKey)}
-          </option>{/each}
+        <optgroup label={tr('theme.lightGroup')}>
+          {#each lightThemes as theme (theme.id)}<option value={theme.id}>
+              {tr(`theme.${theme.id}` as TranslationKey)}
+            </option>{/each}
+        </optgroup>
+        <optgroup label={tr('theme.darkGroup')}>
+          {#each darkThemes as theme (theme.id)}<option value={theme.id}>
+              {tr(`theme.${theme.id}` as TranslationKey)}
+            </option>{/each}
+        </optgroup>
       </select>
     </label>
   </section>

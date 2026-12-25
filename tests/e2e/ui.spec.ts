@@ -408,6 +408,57 @@ test('allows Tab to leave canvas when arc mode has no HUD fields', async ({
   }
 });
 
+test.describe('theme settings', () => {
+  test('groups and sorts themes by localized name', async ({ page }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: 'File', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Options...' }).click();
+
+    const theme = page.getByRole('combobox', { name: 'Theme', exact: true });
+    const groups = theme.locator('optgroup');
+    await expect(groups).toHaveCount(2);
+    await expect(groups.nth(0)).toHaveAttribute('label', 'Light');
+    await expect(groups.nth(0).locator('option')).toHaveText([
+      'Atomic Light',
+      'GitHub Light',
+      'One Light',
+      'SnapCAD Light',
+      'Solarized Light',
+    ]);
+    await expect(groups.nth(1)).toHaveAttribute('label', 'Dark');
+    await expect(groups.nth(1).locator('option')).toHaveText([
+      'Atomic Dark',
+      'Dracula',
+      'Monokai',
+      'Nord',
+      'One Dark',
+      'SnapCAD Dark',
+    ]);
+
+    await page.getByRole('combobox', { name: 'Language' }).selectOption('de');
+    const germanGroups = page
+      .getByRole('combobox', { name: 'Design', exact: true })
+      .locator('optgroup');
+    await expect(germanGroups.nth(0)).toHaveAttribute('label', 'Hell');
+    await expect(germanGroups.nth(0).locator('option')).toHaveText([
+      'Atomic Light',
+      'GitHub Light',
+      'One Light',
+      'SnapCAD Light',
+      'Solarized Light',
+    ]);
+    await expect(germanGroups.nth(1)).toHaveAttribute('label', 'Dunkel');
+    await expect(germanGroups.nth(1).locator('option')).toHaveText([
+      'Atomic Dark',
+      'Dracula',
+      'Monokai',
+      'Nord',
+      'One Dark',
+      'SnapCAD Dark',
+    ]);
+  });
+});
+
 test.describe('language', () => {
   test('switches to German and sets the document language', async ({
     page,

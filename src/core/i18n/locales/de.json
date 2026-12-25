@@ -229,15 +229,19 @@
   },
   "theme": {
     "selector": "Design",
-    "light": "Hell",
-    "dark": "Dunkel",
+    "light": "SnapCAD Light",
+    "dark": "SnapCAD Dark",
+    "lightGroup": "Hell",
+    "darkGroup": "Dunkel",
     "monokai": "Monokai",
     "dracula": "Dracula",
     "nord": "Nord",
     "oneDark": "One Dark",
     "githubLight": "GitHub Light",
     "solarizedLight": "Solarized Light",
-    "oneLight": "One Light"
+    "oneLight": "One Light",
+    "atomicLight": "Atomic Light",
+    "atomicDark": "Atomic Dark"
   },
   "settings": {
     "title": "Einstellungen",

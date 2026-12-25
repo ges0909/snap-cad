@@ -7,7 +7,7 @@ import {
 } from './ThemeDefinition';
 
 describe('built-in themes', () => {
-  it('provides light, dark and monokai with complete tokens', () => {
+  it('provides built-in themes with complete tokens', () => {
     expect(BUILT_IN_THEMES.map((theme) => theme.id)).toEqual([
       'light',
       'dark',
@@ -18,10 +18,20 @@ describe('built-in themes', () => {
       'githubLight',
       'solarizedLight',
       'oneLight',
+      'atomicLight',
+      'atomicDark',
     ]);
     for (const theme of BUILT_IN_THEMES) {
       expect(Object.keys(theme.tokens).length).toBeGreaterThan(20);
     }
+    expect(getBuiltInTheme('atomicLight')?.tokens).toMatchObject({
+      canvasBackground: '#f4ede5',
+      accent: '#005496',
+    });
+    expect(getBuiltInTheme('atomicDark')?.tokens).toMatchObject({
+      canvasBackground: '#0e1417',
+      accent: '#5a9ffa',
+    });
   });
 });
 
