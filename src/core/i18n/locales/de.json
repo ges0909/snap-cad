@@ -36,7 +36,8 @@
     "dxfExportIncomplete": "DXF-Export: einige Elemente wurden übersprungen (von DXF nicht unterstützt).",
     "dxfImportIncomplete": "DXF-Import: einige Elemente wurden übersprungen oder konnten nicht gelesen werden.",
     "pickTangentObject": "Objekt wählen, das den Kreis tangieren soll",
-    "noTangentCircle": "Kein Tangentialkreis mit diesen Objekten und Durchmesser möglich"
+    "noTangentCircle": "Kein Tangentialkreis mit diesen Objekten und Durchmesser möglich",
+    "wallAbsorbed": "Wand liegt vollständig innerhalb einer bestehenden Wand - nichts hinzugefügt"
   },
   "dimensionMenu": {
     "radius": "Radius bemaßen",
@@ -71,6 +72,7 @@
     "midPointLine": "Mittelpunkt-Linie",
     "constructionLine": "Konstruktionslinie",
     "smartWall": "Smart Wall",
+    "smartWallFlip": "Seite flippen",
     "parallelLine": "Parallele Linie",
     "rectangle": "Rechteck",
     "circle": "Kreis",
@@ -281,7 +283,8 @@
       "delete": "Delete",
       "enter": "Enter",
       "dblClick": "Doppelklick",
-      "tab": "Tab"
+      "tab": "Tab",
+      "shift": "Shift"
     },
     "action": {
       "select": "auswählen",
@@ -329,6 +332,7 @@
       "pickLineToDuplicate": "Linie zum Duplizieren anklicken",
       "setParallelPosition": "Position für Parallele klicken",
       "enterThickness": "Dicke eingeben",
+      "flipWall": "Seite wechseln",
       "pickCircle": "Kreis oder Bogen wählen",
       "firstPoint": "ersten Punkt setzen",
       "secondPoint": "zweiten Punkt setzen",

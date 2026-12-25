@@ -1,0 +1,236 @@
+import { describe, expect, it } from 'vitest';
+import type { PolylineEntityData } from '../storage/DocumentSchema';
+import { applySmartWall, isSmartWall } from './smartWall';
+
+let idCounter = 0;
+const createId = () => `new-${++idCounter}`;
+
+/**
+ * Builds a canonical wall: dragged line (x1,y1)-(x2,y2), body offset to the
+ * left of the drag direction by `thickness`.
+ */
+function wall(
+  id: string,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  thickness = 2,
+  layerId = 'L1',
+): PolylineEntityData {
+  const dx = x2 - x1,
+    dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  const ox = (-dy / len) * thickness,
+    oy = (dx / len) * thickness;
+  return {
+    id,
+    layerId,
+    type: 'polyline',
+    closed: true,
+    wallThickness: thickness,
+    vertices: [
+      { x: x1, y: y1 },
+      { x: x2, y: y2 },
+      { x: x2 + ox, y: y2 + oy },
+      { x: x1 + ox, y: y1 + oy },
+    ],
+  };
+}
+
+const xs = (entity: PolylineEntityData) => entity.vertices.map((v) => v.x);
+const ys = (entity: PolylineEntityData) => entity.vertices.map((v) => v.y);
+
+describe('applySmartWall', () => {
+  it('returns null for entities that are no smart wall', () => {
+    const plain: PolylineEntityData = {
+      id: 'p',
+      layerId: 'L1',
+      type: 'polyline',
+      closed: true,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 2 },
+        { x: 0, y: 2 },
+      ],
+    };
+    expect(isSmartWall(plain)).toBe(false);
+    expect(applySmartWall([], plain, createId)).toBeNull();
+  });
+
+  it('adds the drawn wall unchanged when no other walls exist', () => {
+    const drawn = wall('w1', 0, 0, 10, 0);
+    const update = applySmartWall([], drawn, createId)!;
+    expect(update.replacements).toHaveLength(0);
+    expect(update.removedIds).toHaveLength(0);
+    expect(update.additions).toHaveLength(1);
+    expect(update.additions[0]!.id).toBe('w1');
+    expect(update.additions[0]!.vertices).toEqual(drawn.vertices);
+    expect(update.primary?.id).toBe('w1');
+  });
+
+  it('merges collinear walls that touch into one wall keeping the existing id', () => {
+    const existing = wall('a', 0, 0, 10, 0);
+    const drawn = wall('b', 10, 0, 20, 0);
+    const update = applySmartWall([existing], drawn, createId)!;
+    expect(update.additions).toHaveLength(0);
+    expect(update.removedIds).toHaveLength(0);
+    expect(update.replacements).toHaveLength(1);
+    const merged = update.replacements[0]!;
+    expect(merged.id).toBe('a');
+    expect(Math.min(...xs(merged))).toBeCloseTo(0);
+    expect(Math.max(...xs(merged))).toBeCloseTo(20);
+    expect(update.primary?.id).toBe('a');
+  });
+
+  it('merges collinear walls that overlap', () => {
+    const existing = wall('a', 0, 0, 10, 0);
+    const drawn = wall('b', 5, 0, 15, 0);
+    const update = applySmartWall([existing], drawn, createId)!;
+    expect(update.replacements).toHaveLength(1);
+    const merged = update.replacements[0]!;
+    expect(merged.id).toBe('a');
+    expect(Math.min(...xs(merged))).toBeCloseTo(0);
+    expect(Math.max(...xs(merged))).toBeCloseTo(15);
+  });
+
+  it('does not merge collinear walls with a gap', () => {
+    const existing = wall('a', 0, 0, 10, 0);
+    const drawn = wall('b', 12, 0, 20, 0);
+    const update = applySmartWall([existing], drawn, createId)!;
+    expect(update.replacements).toHaveLength(0);
+    expect(update.additions).toHaveLength(1);
+    expect(update.additions[0]!.vertices).toEqual(drawn.vertices);
+  });
+
+  it('ignores walls on other layers', () => {
+    const existing = wall('a', 0, 0, 10, 0, 2, 'L2');
+    const drawn = wall('b', 10, 0, 20, 0, 2, 'L1');
+    const update = applySmartWall([existing], drawn, createId)!;
+    expect(update.replacements).toHaveLength(0);
+    expect(update.additions).toHaveLength(1);
+    expect(update.additions[0]!.vertices).toEqual(drawn.vertices);
+  });
+
+  it('does not merge walls of different thickness', () => {
+    const existing = wall('a', 0, 0, 10, 0, 2);
+    const drawn = wall('b', 10, 0, 20, 0, 4);
+    const update = applySmartWall([existing], drawn, createId)!;
+    expect(update.replacements).toHaveLength(0);
+    expect(update.additions).toHaveLength(1);
+  });
+
+  it('does not merge back-to-back walls on opposite sides of the dragged line', () => {
+    const existing = wall('a', 0, 0, 10, 0, 2); // body above y=0
+    const flipped = wall('b', 10, 0, 20, 0, 2);
+    // Flip: mirror the offset to the other side of the dragged line.
+    flipped.vertices = flipped.vertices.map((v, i) =>
+      i < 2 ? v : { x: v.x, y: -v.y },
+    );
+    const update = applySmartWall([existing], flipped, createId)!;
+    expect(update.replacements).toHaveLength(0);
+    expect(update.additions).toHaveLength(1);
+    expect(update.additions[0]!.vertices).toEqual(flipped.vertices);
+  });
+
+  it('trims a new wall that ends inside an existing wall flush at its edge and splits the existing wall at the axis crossing', () => {
+    // Existing horizontal wall: body y in [0,2], centerline y=1.
+    const existing = wall('a', 0, 0, 20, 0);
+    // New vertical wall starting on the existing centerline (10,1), body x in [8,10].
+    const drawn = wall('b', 10, 1, 10, 11);
+    const update = applySmartWall([existing], drawn, createId)!;
+
+    // The drawn wall loses its part inside the existing wall (y in [1,2]).
+    const drawnPiece = update.additions.find((e) => e.id === 'b')!;
+    expect(Math.min(...ys(drawnPiece))).toBeCloseTo(2);
+    expect(Math.max(...ys(drawnPiece))).toBeCloseTo(11);
+
+    // The existing wall is split at the axis crossing x=9 (centerline of the drawn wall).
+    const kept = update.replacements.find((e) => e.id === 'a')!;
+    const splitOff = update.additions.find((e) => e.id !== 'b')!;
+    const all = [kept, splitOff];
+    expect(Math.min(...all.flatMap(xs))).toBeCloseTo(0);
+    expect(Math.max(...all.flatMap(xs))).toBeCloseTo(20);
+    // The larger piece keeps the original id.
+    expect(Math.max(...xs(kept)) - Math.min(...xs(kept))).toBeGreaterThan(
+      Math.max(...xs(splitOff)) - Math.min(...xs(splitOff)),
+    );
+    // Both pieces together cover the original wall exactly, split at x=9.
+    const boundary = all.flatMap(xs).sort((p, q) => p - q);
+    expect(boundary[0]).toBeCloseTo(0);
+    expect(boundary[boundary.length - 1]).toBeCloseTo(20);
+    expect(boundary.some((x) => Math.abs(x - 9) < 1e-9)).toBe(true);
+  });
+
+  it('splits a crossing new wall into stubs flush at the existing wall and splits the existing wall at the crossing', () => {
+    const existing = wall('a', 0, 0, 20, 0); // body y in [0,2], centerline y=1
+    const drawn = wall('b', 10, -5, 10, 15); // body x in [8,10], centerline x=9
+    const update = applySmartWall([existing], drawn, createId)!;
+
+    // The drawn wall survives as two stubs flush at the existing wall's edges.
+    const drawnStubs = update.additions.filter(
+      (e) => Math.min(...xs(e)) >= 8 - 1e-9 && Math.max(...xs(e)) <= 10 + 1e-9,
+    );
+    expect(drawnStubs).toHaveLength(2);
+    const lowStub = drawnStubs.find((e) => Math.min(...ys(e)) < 0)!;
+    const highStub = drawnStubs.find((e) => Math.max(...ys(e)) > 2)!;
+    expect(Math.max(...ys(lowStub))).toBeCloseTo(0);
+    expect(Math.min(...ys(highStub))).toBeCloseTo(2);
+
+    // Existing wall split at x=9 into two pieces covering [0,20].
+    const kept = update.replacements.find((e) => e.id === 'a')!;
+    const pieces = [
+      kept,
+      ...update.additions.filter((e) => !drawnStubs.includes(e)),
+    ];
+    expect(pieces).toHaveLength(2);
+    expect(Math.min(...pieces.flatMap(xs))).toBeCloseTo(0);
+    expect(Math.max(...pieces.flatMap(xs))).toBeCloseTo(20);
+  });
+
+  it('leaves the existing wall whole at an L-corner instead of splitting off a sliver', () => {
+    const existing = wall('a', 0, 0, 100, 0, 5); // body y in [0,5], axis y=2.5
+    const drawn = wall('b', 100, 0, 100, 100, 5); // chained corner, body x in [95,100]
+    const update = applySmartWall([existing], drawn, createId)!;
+    // The drawn wall is trimmed flush at the existing wall's edge (y=5)...
+    expect(update.additions).toHaveLength(1);
+    const stub = update.additions[0]!;
+    expect(Math.min(...ys(stub))).toBeCloseTo(5);
+    expect(Math.max(...ys(stub))).toBeCloseTo(100);
+    // ...and the existing wall is not split at the axis crossing (x=97.5),
+    // which would leave a 2.5-wide sliver at the corner.
+    expect(update.replacements).toHaveLength(0);
+    expect(update.removedIds).toHaveLength(0);
+  });
+
+  it('absorbs a new wall that lies entirely inside an existing wall', () => {
+    const existing = wall('a', 0, 0, 20, 0, 10); // body y in [0,10]
+    const drawn = wall('b', 5, 2, 15, 2, 2); // body y in [2,4], fully inside
+    const update = applySmartWall([existing], drawn, createId)!;
+    expect(update.additions).toHaveLength(0);
+    expect(update.replacements).toHaveLength(0);
+    expect(update.removedIds).toHaveLength(0);
+    expect(update.primary).toBeNull();
+  });
+
+  it('leaves plain polylines untouched', () => {
+    const plain: PolylineEntityData = {
+      id: 'p',
+      layerId: 'L1',
+      type: 'polyline',
+      closed: true,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 20, y: 0 },
+        { x: 20, y: 2 },
+        { x: 0, y: 2 },
+      ],
+    };
+    const drawn = wall('b', 10, -5, 10, 15);
+    const update = applySmartWall([plain], drawn, createId)!;
+    expect(update.replacements).toHaveLength(0);
+    expect(update.additions).toHaveLength(1);
+    expect(update.additions[0]!.vertices).toEqual(drawn.vertices);
+  });
+});

@@ -179,14 +179,8 @@ export class DrawingToolMachine {
   setWallFlip(flip: boolean): void {
     this.wallFlip = flip;
   }
-  toggleWallFlip(): void {
-    this.wallFlip = !this.wallFlip;
-  }
   setWallThickness(thickness: number): void {
     this.wallThickness = thickness;
-  }
-  get wallFlipState(): boolean {
-    return this.wallFlip;
   }
   get wallThicknessValue(): number {
     return this.wallThickness;
@@ -297,7 +291,8 @@ export class DrawingToolMachine {
         return null;
       }
       const thickness = this.wallThickness;
-      this.cancel();
+      // Chain: the next wall starts at this wall's end point.
+      this.points = [{ ...end }];
       if (thickness <= 0) {
         // Thickness 0: single line (tip from the guide).
         return {
@@ -326,6 +321,7 @@ export class DrawingToolMachine {
           { x: start.x + ox, y: start.y + oy },
         ],
         closed: true,
+        wallThickness: thickness,
       };
     }
     const entity = this.build(this.points, this.activeTool, layerId, id);
@@ -456,8 +452,11 @@ export class DrawingToolMachine {
                   { x: anchor.x + ox, y: anchor.y + oy },
                 ],
                 closed: true,
+                wallThickness: thickness,
               };
             }
+            // Chain: the next wall starts at the committed end point.
+            this.points = [{ ...end }];
           }
         } else {
           result = { id, layerId, type: 'line', start: toPoint(anchor), end };
@@ -600,7 +599,6 @@ export class DrawingToolMachine {
       result &&
       (this.activeTool === 'line' ||
         this.activeTool === 'constructionLine' ||
-        this.activeTool === 'smartWall' ||
         this.activeTool === 'midPointLine' ||
         this.activeTool === 'rectangle' ||
         this.activeTool === 'circle' ||

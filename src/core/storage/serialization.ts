@@ -181,7 +181,11 @@ export function validateDocument(
         Array.isArray(value.vertices) &&
         value.vertices.length >= 2 &&
         value.vertices.every(isPoint) &&
-        typeof value.closed === 'boolean';
+        typeof value.closed === 'boolean' &&
+        (value.wallThickness === undefined ||
+          (typeof value.wallThickness === 'number' &&
+            Number.isFinite(value.wallThickness) &&
+            value.wallThickness > 0));
     else if (value.type === 'ellipse')
       validGeometry =
         isPoint(value.center) &&

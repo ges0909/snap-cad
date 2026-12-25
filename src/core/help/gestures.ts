@@ -16,7 +16,8 @@ export type HelpGesture =
   | 'type'
   | 'delete'
   | 'enter'
-  | 'tab';
+  | 'tab'
+  | 'shift';
 /** What is under the pointer in the select tool. */
 export type HoverContext =
   'empty' | 'object' | 'selectedObject' | 'grip' | 'dimension';
@@ -377,6 +378,7 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   smartWallNext: [
     click('help.action.setNext'),
     type('help.action.enterLengthAngle'),
+    { modifiers: [], gesture: 'shift', action: 'help.action.flipWall' },
   ],
 };
 
@@ -469,7 +471,10 @@ export function toolReferenceItems(): {
   for (const step of HELP_STEPS) {
     for (const item of STEP_ITEMS[step]) {
       // Tab (radius/diameter) is already listed under input fields.
-      const special = item.modifiers.length > 0 || item.gesture === 'dblClick';
+      const special =
+        item.modifiers.length > 0 ||
+        item.gesture === 'dblClick' ||
+        item.gesture === 'shift';
       const key = `${STEP_TOOL[step]}|${item.modifiers.join('+')}|${item.gesture}|${item.action}`;
       if (!special || seen.has(key)) continue;
       seen.add(key);
@@ -512,7 +517,12 @@ export function modifierKeys(item: HelpItem): string[] {
 
 /** Gestures that are keys and therefore shown as a key cap. */
 export function isKeyGesture(gesture: HelpGesture): boolean {
-  return gesture === 'delete' || gesture === 'enter' || gesture === 'tab';
+  return (
+    gesture === 'delete' ||
+    gesture === 'enter' ||
+    gesture === 'tab' ||
+    gesture === 'shift'
+  );
 }
 
 /**

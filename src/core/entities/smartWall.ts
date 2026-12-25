@@ -1,0 +1,470 @@
+import type {
+  GeometryEntityData,
+  Point2D,
+  PolylineEntityData,
+} from '../storage/DocumentSchema';
+import {
+  add,
+  cross,
+  distance,
+  dot,
+  scale,
+  segmentIntersection,
+  subtract,
+  type Vector2,
+} from '../math/Vector2';
+
+const EPS = 1e-9;
+/** Walls that meet within this gap count as touching (merge or split). */
+const TOUCH_EPS = 1e-6;
+
+const asVec = (p: Point2D): Vector2 => ({ x: p.x, y: p.y });
+const toPoint = (v: Vector2): Point2D => ({ x: v.x, y: v.y });
+
+/** A polyline created by the smartWall tool carries its thickness as marker. */
+export function isSmartWall(
+  entity: GeometryEntityData,
+): entity is PolylineEntityData {
+  return entity.type === 'polyline' && entity.wallThickness !== undefined;
+}
+
+export interface SmartWallUpdate {
+  /** New entities to append (surviving pieces of the drawn wall, split-off pieces). */
+  additions: PolylineEntityData[];
+  /** Existing entities to replace in place (same id): merged walls, largest split pieces. */
+  replacements: PolylineEntityData[];
+  /** Ids of existing walls absorbed by a merge whose id did not survive. */
+  removedIds: string[];
+  /** Entity representing the just-drawn wall, or null when fully absorbed. */
+  primary: PolylineEntityData | null;
+}
+
+interface WallGeometry {
+  axisStart: Vector2;
+  axisEnd: Vector2;
+  dir: Vector2;
+  offset: Vector2;
+  length: number;
+  thickness: number;
+}
+
+/**
+ * Centerline and offset of a canonical wall rectangle (4 vertices, one pair of
+ * opposite sides spaced by the wall thickness). Returns null for walls whose
+ * vertices were edited away from the canonical shape; those still act as
+ * cutters but are never merged or split themselves.
+ */
+function geometryFromVertices(
+  vertices: Vector2[],
+  thickness: number,
+): WallGeometry | null {
+  if (vertices.length !== 4) return null;
+  for (let i = 0; i < 4; i++) {
+    const s = vertices[i]!,
+      e = vertices[(i + 1) % 4]!,
+      e2 = vertices[(i + 2) % 4]!,
+      s2 = vertices[(i + 3) % 4]!;
+    const offset = subtract(e2, e);
+    if (Math.abs(Math.hypot(offset.x, offset.y) - thickness) > TOUCH_EPS)
+      continue;
+    const dirVec = subtract(e, s);
+    const len = Math.hypot(dirVec.x, dirVec.y);
+    if (len <= EPS) continue;
+    if (distance(s2, add(s, offset)) > TOUCH_EPS) continue;
+    if (Math.abs(dot(dirVec, offset)) > TOUCH_EPS * len * thickness) continue;
+    return {
+      axisStart: add(s, scale(offset, 0.5)),
+      axisEnd: add(e, scale(offset, 0.5)),
+      dir: scale(dirVec, 1 / len),
+      offset,
+      length: len,
+      thickness,
+    };
+  }
+  return null;
+}
+
+function wallGeometry(wall: PolylineEntityData): WallGeometry | null {
+  return geometryFromVertices(wall.vertices.map(asVec), wall.wallThickness!);
+}
+
+/** Canonical wall rectangle around a centerline segment (same vertex order as the tool). */
+function wallPolygon(
+  axisStart: Vector2,
+  axisEnd: Vector2,
+  offset: Vector2,
+): Vector2[] {
+  const half = scale(offset, 0.5);
+  return [
+    subtract(axisStart, half),
+    subtract(axisEnd, half),
+    add(axisEnd, half),
+    add(axisStart, half),
+  ];
+}
+
+function polygonArea(vertices: Vector2[]): number {
+  let sum = 0;
+  for (let i = 0; i < vertices.length; i++) {
+    const p = vertices[i]!,
+      q = vertices[(i + 1) % vertices.length]!;
+    sum += cross(p, q);
+  }
+  return Math.abs(sum) / 2;
+}
+
+function polygonCentroid(vertices: Vector2[]): Vector2 {
+  let area = 0,
+    cx = 0,
+    cy = 0;
+  for (let i = 0; i < vertices.length; i++) {
+    const p = vertices[i]!,
+      q = vertices[(i + 1) % vertices.length]!;
+    const f = cross(p, q);
+    area += f;
+    cx += (p.x + q.x) * f;
+    cy += (p.y + q.y) * f;
+  }
+  if (Math.abs(area) <= EPS) {
+    const n = vertices.length;
+    return {
+      x: vertices.reduce((sum, v) => sum + v.x, 0) / n,
+      y: vertices.reduce((sum, v) => sum + v.y, 0) / n,
+    };
+  }
+  return { x: cx / (3 * area), y: cy / (3 * area) };
+}
+
+function pointInPolygon(point: Vector2, vertices: Vector2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
+    const a = vertices[i]!,
+      b = vertices[j]!;
+    if (
+      a.y > point.y !== b.y > point.y &&
+      point.x < ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x
+    )
+      inside = !inside;
+  }
+  return inside;
+}
+
+function bboxOf(vertices: Vector2[]) {
+  return vertices.reduce(
+    (box, v) => ({
+      minX: Math.min(box.minX, v.x),
+      minY: Math.min(box.minY, v.y),
+      maxX: Math.max(box.maxX, v.x),
+      maxY: Math.max(box.maxY, v.y),
+    }),
+    { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity },
+  );
+}
+
+function bboxesOverlap(a: Vector2[], b: Vector2[]): boolean {
+  const boxA = bboxOf(a),
+    boxB = bboxOf(b);
+  return (
+    boxA.minX <= boxB.maxX + TOUCH_EPS &&
+    boxB.minX <= boxA.maxX + TOUCH_EPS &&
+    boxA.minY <= boxB.maxY + TOUCH_EPS &&
+    boxB.minY <= boxA.maxY + TOUCH_EPS
+  );
+}
+
+function pointOnPolygonBoundary(p: Vector2, polygon: Vector2[]): boolean {
+  for (let i = 0; i < polygon.length; i++) {
+    const a = polygon[i]!,
+      b = polygon[(i + 1) % polygon.length]!;
+    const ab = subtract(b, a);
+    const denominator = dot(ab, ab);
+    const t =
+      denominator <= EPS
+        ? 0
+        : Math.max(0, Math.min(1, dot(subtract(p, a), ab) / denominator));
+    if (distance(p, add(a, scale(ab, t))) <= TOUCH_EPS) return true;
+  }
+  return false;
+}
+
+function pointStrictlyInside(p: Vector2, polygon: Vector2[]): boolean {
+  return !pointOnPolygonBoundary(p, polygon) && pointInPolygon(p, polygon);
+}
+
+/**
+ * True when the segment passes through the polygon's interior. Mere boundary
+ * touches (a shared point or collinear edge) do not count, so walls that only
+ * meet at a corner are never cut apart.
+ */
+function segmentCrossesInterior(
+  a: Vector2,
+  b: Vector2,
+  polygon: Vector2[],
+): boolean {
+  if (pointStrictlyInside(a, polygon) || pointStrictlyInside(b, polygon))
+    return true;
+  const hits: Vector2[] = [];
+  for (let i = 0; i < polygon.length; i++) {
+    const hit = segmentIntersection(
+      a,
+      b,
+      polygon[i]!,
+      polygon[(i + 1) % polygon.length]!,
+    );
+    if (hit && !hits.some((h) => distance(h, hit) <= TOUCH_EPS)) hits.push(hit);
+  }
+  return hits.length >= 2;
+}
+
+/** Sutherland-Hodgman clip of a convex polygon against one half-plane. */
+function clipHalfPlane(
+  vertices: Vector2[],
+  linePoint: Vector2,
+  lineDir: Vector2,
+  sign: 1 | -1,
+): Vector2[] {
+  const side = (v: Vector2) => sign * cross(lineDir, subtract(v, linePoint));
+  const result: Vector2[] = [];
+  for (let i = 0; i < vertices.length; i++) {
+    const current = vertices[i]!,
+      next = vertices[(i + 1) % vertices.length]!;
+    const sCurrent = side(current),
+      sNext = side(next);
+    if (sCurrent >= -EPS) result.push(current);
+    if ((sCurrent > EPS && sNext < -EPS) || (sCurrent < -EPS && sNext > EPS)) {
+      const t = sCurrent / (sCurrent - sNext);
+      result.push(add(current, scale(subtract(next, current), t)));
+    }
+  }
+  return result;
+}
+
+/** Splits a convex polygon by an infinite line; returns [vertices] when the line misses. */
+function splitByLine(
+  vertices: Vector2[],
+  linePoint: Vector2,
+  lineDir: Vector2,
+): Vector2[][] {
+  const sides = vertices.map((v) => cross(lineDir, subtract(v, linePoint)));
+  if (sides.every((s) => s >= -EPS) || sides.every((s) => s <= EPS))
+    return [vertices];
+  const a = clipHalfPlane(vertices, linePoint, lineDir, 1);
+  const b = clipHalfPlane(vertices, linePoint, lineDir, -1);
+  if (a.length < 3 || b.length < 3) return [vertices];
+  if (polygonArea(a) <= EPS || polygonArea(b) <= EPS) return [vertices];
+  return [a, b];
+}
+
+/**
+ * Phase A: cuts the drawn wall along the edges of existing walls that touch it
+ * and drops every piece lying inside an existing wall (the new wall yields).
+ */
+function trimAgainstWalls(
+  newVertices: Vector2[],
+  wallPolygons: Vector2[][],
+): Vector2[][] {
+  let pieces: Vector2[][] = [newVertices];
+  for (const wall of wallPolygons) {
+    const next: Vector2[][] = [];
+    for (const piece of pieces) {
+      if (!bboxesOverlap(piece, wall)) {
+        next.push(piece);
+        continue;
+      }
+      let current = [piece];
+      for (let i = 0; i < wall.length; i++) {
+        const a = wall[i]!,
+          b = wall[(i + 1) % wall.length]!;
+        const dir = subtract(b, a);
+        if (Math.hypot(dir.x, dir.y) <= EPS) continue;
+        current = current.flatMap((p) =>
+          segmentCrossesInterior(a, b, p) ? splitByLine(p, a, dir) : [p],
+        );
+      }
+      next.push(...current);
+    }
+    pieces = next;
+  }
+  const box = bboxOf(newVertices);
+  const extent = Math.max(
+    1,
+    Math.hypot(box.maxX - box.minX, box.maxY - box.minY),
+  );
+  const areaEps = 1e-9 * extent * extent;
+  return pieces.filter((piece) => {
+    if (polygonArea(piece) <= areaEps) return false;
+    const centroid = polygonCentroid(piece);
+    return !wallPolygons.some((wall) => pointInPolygon(centroid, wall));
+  });
+}
+
+/**
+ * Union of two collinear wall centerlines that touch or overlap, or null when
+ * the walls are not mergeable (different line, thickness, or a gap between).
+ */
+function mergeInterval(
+  a: WallGeometry,
+  b: WallGeometry,
+): { start: Vector2; end: Vector2; offset: Vector2 } | null {
+  if (Math.abs(cross(a.dir, b.dir)) > TOUCH_EPS) return null;
+  if (Math.abs(a.thickness - b.thickness) > TOUCH_EPS) return null;
+  const rel = subtract(b.axisStart, a.axisStart);
+  if (Math.abs(cross(a.dir, rel)) > TOUCH_EPS) return null;
+  const t0 = dot(rel, a.dir),
+    t1 = dot(subtract(b.axisEnd, a.axisStart), a.dir);
+  const bLo = Math.min(t0, t1),
+    bHi = Math.max(t0, t1);
+  if (Math.max(0, bLo) > Math.min(a.length, bHi) + TOUCH_EPS) return null;
+  const lo = Math.min(0, bLo),
+    hi = Math.max(a.length, bHi);
+  return {
+    start: add(a.axisStart, scale(a.dir, lo)),
+    end: add(a.axisStart, scale(a.dir, hi)),
+    offset: a.offset,
+  };
+}
+
+/**
+ * Smart Wall resolution when a wall is committed. Same-layer walls only:
+ * the drawn wall is trimmed against existing walls (it yields), collinear
+ * touching walls merge into one, and existing walls are split where the drawn
+ * wall's centerline crosses theirs. Returns null when the entity is no wall.
+ */
+export function applySmartWall(
+  entities: GeometryEntityData[],
+  newWall: PolylineEntityData,
+  createId: () => string,
+): SmartWallUpdate | null {
+  if (!isSmartWall(newWall)) return null;
+  const walls = entities.filter(
+    (e): e is PolylineEntityData =>
+      isSmartWall(e) && e.layerId === newWall.layerId && e.id !== newWall.id,
+  );
+  const wallPolygons = walls.map((w) => w.vertices.map(asVec));
+
+  const pieces = trimAgainstWalls(newWall.vertices.map(asVec), wallPolygons);
+  if (pieces.length === 0) {
+    return { additions: [], replacements: [], removedIds: [], primary: null };
+  }
+
+  // Phase B: merge collinear touching walls. Work items are the surviving
+  // pieces of the drawn wall; an item carries the id and style of the first
+  // existing wall it absorbed.
+  interface WorkItem {
+    vertices: Vector2[];
+    thickness: number;
+    source: PolylineEntityData | null;
+  }
+  const work: WorkItem[] = pieces.map((vertices) => ({
+    vertices,
+    thickness: newWall.wallThickness!,
+    source: null,
+  }));
+  const consumed = new Set<string>();
+  const geometryOf = (item: WorkItem) =>
+    geometryFromVertices(item.vertices, item.thickness);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (let i = 0; i < work.length && !changed; i++) {
+      for (let j = i + 1; j < work.length && !changed; j++) {
+        const ga = geometryOf(work[i]!),
+          gb = geometryOf(work[j]!);
+        if (!ga || !gb) continue;
+        const interval = mergeInterval(ga, gb);
+        if (!interval) continue;
+        work[i] = {
+          vertices: wallPolygon(interval.start, interval.end, interval.offset),
+          thickness: work[i]!.thickness,
+          source: work[i]!.source ?? work[j]!.source,
+        };
+        work.splice(j, 1);
+        changed = true;
+      }
+      if (changed) break;
+      for (const wall of walls) {
+        if (consumed.has(wall.id)) continue;
+        const ga = geometryOf(work[i]!),
+          gb = wallGeometry(wall);
+        if (!ga || !gb) continue;
+        const interval = mergeInterval(ga, gb);
+        if (!interval) continue;
+        work[i] = {
+          vertices: wallPolygon(interval.start, interval.end, interval.offset),
+          thickness: work[i]!.thickness,
+          source: work[i]!.source ?? wall,
+        };
+        consumed.add(wall.id);
+        changed = true;
+        break;
+      }
+    }
+  }
+
+  const carriedIds = new Set(
+    work.map((item) => item.source?.id).filter((id): id is string => !!id),
+  );
+  const removedIds = walls
+    .filter((wall) => consumed.has(wall.id) && !carriedIds.has(wall.id))
+    .map((wall) => wall.id);
+
+  const replacements: PolylineEntityData[] = [];
+  const additions: PolylineEntityData[] = [];
+  const unassigned: WorkItem[] = [];
+  for (const item of work) {
+    if (item.source) {
+      replacements.push({
+        ...item.source,
+        vertices: item.vertices.map(toPoint),
+        wallThickness: item.thickness,
+      });
+    } else {
+      unassigned.push(item);
+    }
+  }
+  // The largest surviving piece keeps the drawn wall's id, the rest get fresh ones.
+  unassigned.sort((a, b) => polygonArea(b.vertices) - polygonArea(a.vertices));
+  unassigned.forEach((item, index) => {
+    additions.push({
+      ...newWall,
+      id: index === 0 ? newWall.id : createId(),
+      vertices: item.vertices.map(toPoint),
+      wallThickness: item.thickness,
+    });
+  });
+
+  // Phase C: split existing walls where the drawn wall's centerline crosses theirs.
+  const drawn = wallGeometry(newWall);
+  if (drawn) {
+    for (const wall of walls) {
+      if (consumed.has(wall.id)) continue;
+      const gv = wallGeometry(wall);
+      if (!gv) continue;
+      const p = segmentIntersection(
+        drawn.axisStart,
+        drawn.axisEnd,
+        gv.axisStart,
+        gv.axisEnd,
+      );
+      if (!p) continue;
+      const t = dot(subtract(p, gv.axisStart), gv.dir);
+      if (t <= TOUCH_EPS || t >= gv.length - TOUCH_EPS) continue;
+      // No split that leaves a sliver shorter than the wall is thick: at
+      // corners the axis crossing always sits within one thickness of the
+      // wall end, and the sliver plus its seam lines show as an artifact.
+      if (Math.min(t, gv.length - t) < gv.thickness) continue;
+      const first = wallPolygon(gv.axisStart, p, gv.offset);
+      const second = wallPolygon(p, gv.axisEnd, gv.offset);
+      const [keep, other] =
+        t >= gv.length - t ? [first, second] : [second, first];
+      replacements.push({ ...wall, vertices: keep.map(toPoint) });
+      additions.push({ ...wall, id: createId(), vertices: other.map(toPoint) });
+    }
+  }
+
+  const primary =
+    additions.find((entity) => entity.id === newWall.id) ??
+    replacements.find((entity) => consumed.has(entity.id)) ??
+    null;
+  return { additions, replacements, removedIds, primary };
+}

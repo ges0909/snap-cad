@@ -19,6 +19,7 @@
     HATCH_PATTERNS,
   } from '../core/entities/hatch';
   import { pointsInArea, selectedLayerId } from '../core/entities/selection';
+  import { applySmartWall, isSmartWall } from '../core/entities/smartWall';
   import { mergeImportedDocument } from '../core/storage/importMerge';
   import type { HatchEntityData } from '../core/storage/DocumentSchema';
   import type {
@@ -252,6 +253,7 @@
   let dimTolUpperDraft = $state('');
   let dimTolLowerDraft = $state('');
   let trimRelimit = $state(false);
+  let wallFlip = $state(false);
   let pointsDrag = $state<{
     groups: {
       entity: GeometryEntityData;
@@ -2519,16 +2521,39 @@
 
   function finishEntity(entity: GeometryEntityData | null) {
     if (!entity) return;
-    lastCreatedEntity = entity;
     recordChange();
-    const existing = drawing.entities.some(
-      (candidate) => candidate.id === entity.id,
-    );
-    drawing.entities = existing
-      ? drawing.entities.map((candidate) =>
-          candidate.id === entity.id ? entity : candidate,
-        )
-      : [...drawing.entities, entity];
+    let added: GeometryEntityData | null = entity;
+    if (isSmartWall(entity)) {
+      // Smart Wall: trim/merge against same-layer walls before adding.
+      const entitiesBefore = drawing.entities;
+      const update = applySmartWall(drawing.entities, entity, createId);
+      if (update) {
+        const replacements = new Map(
+          update.replacements.map((replacement) => [
+            replacement.id,
+            replacement,
+          ]),
+        );
+        drawing.entities = drawing.entities
+          .filter((candidate) => !update.removedIds.includes(candidate.id))
+          .map((candidate) => replacements.get(candidate.id) ?? candidate)
+          .concat(update.additions);
+        pruneOrphanedHatches();
+        pruneOrphanedDimensions(entitiesBefore);
+        added = update.primary;
+        if (!added) setStatusMessage(tr('statusMessage.wallAbsorbed'));
+      }
+    } else {
+      const existing = drawing.entities.some(
+        (candidate) => candidate.id === entity.id,
+      );
+      drawing.entities = existing
+        ? drawing.entities.map((candidate) =>
+            candidate.id === entity.id ? entity : candidate,
+          )
+        : [...drawing.entities, entity];
+    }
+    lastCreatedEntity = added;
     scene.setDocument(drawing);
     if (toolMachine.isActive && activeTool === 'polyline') {
       chainEntityIds = [entity.id];
@@ -2555,6 +2580,13 @@
     }
     operationActive = toolMachine.isActive;
     hudValues = {};
+  }
+
+  /** Flips the smart wall to the other side of the dragged line (Shift key or HUD button). */
+  function toggleWallFlip() {
+    wallFlip = !wallFlip;
+    toolMachine.setWallFlip(wallFlip);
+    refreshAssistant();
   }
 
   // Fields whose typed value Enter could not evaluate; typing again clears the mark.
@@ -3561,7 +3593,7 @@
         lastPointerDown = { time: now, x: event.clientX, y: event.clientY };
         if (
           isDoubleClick &&
-          activeTool === 'polyline' &&
+          (activeTool === 'polyline' || activeTool === 'smartWall') &&
           toolMachine.isActive
         ) {
           endChainOnDoubleClick();
@@ -4468,8 +4500,7 @@
         toolMachine.isActive
       ) {
         event.preventDefault();
-        toolMachine.toggleWallFlip();
-        if (lastPointerEvent) updateAssistant(lastPointerEvent, false);
+        toggleWallFlip();
         return;
       }
       if (!textEntry && (event.ctrlKey || event.metaKey)) {
@@ -5096,13 +5127,15 @@
         onapply={applyDimensionText}
       />
     {/if}
-    {#if isDimensionTool(activeTool) || activeTool === 'trim'}
+    {#if isDimensionTool(activeTool) || activeTool === 'trim' || activeTool === 'smartWall'}
       <ToolModesHud
         language={locale}
         {activeTool}
         isDimensionTool={isDimensionTool(activeTool)}
         bind:dimensionRadialMode
         bind:trimRelimit
+        {wallFlip}
+        onToggleWallFlip={toggleWallFlip}
         onChooseTool={chooseTool}
       />
     {/if}

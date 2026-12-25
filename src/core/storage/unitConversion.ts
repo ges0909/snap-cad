@@ -72,6 +72,9 @@ export function convertDocumentUnits(
         return {
           ...scaleLineWidth(entity),
           vertices: entity.vertices.map(point),
+          ...(entity.wallThickness === undefined
+            ? {}
+            : { wallThickness: entity.wallThickness * factor }),
         };
       case 'ellipse':
         return {

@@ -78,6 +78,9 @@ export interface PolylineEntityData extends BaseEntityData {
   type: 'polyline';
   vertices: Point2D[];
   closed: boolean;
+  /** Smart Wall marker: wall thickness in document units. Only set on walls
+   *  created with the smartWall tool; plain polylines leave it undefined. */
+  wallThickness?: number;
 }
 
 export interface EllipseEntityData extends BaseEntityData {

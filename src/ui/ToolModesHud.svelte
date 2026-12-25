@@ -8,6 +8,8 @@
     isDimensionTool,
     dimensionRadialMode = $bindable(),
     trimRelimit = $bindable(),
+    wallFlip,
+    onToggleWallFlip,
     onChooseTool,
   }: {
     language: Locale;
@@ -15,6 +17,8 @@
     isDimensionTool: boolean;
     dimensionRadialMode: 'radius' | 'diameter';
     trimRelimit: boolean;
+    wallFlip: boolean;
+    onToggleWallFlip: () => void;
     onChooseTool: (tool: ActiveTool) => void;
   } = $props();
 
@@ -79,6 +83,17 @@
           onclick={() => (trimRelimit = true)}
         >
           {tr('tools.relimit')}
+        </button>
+      </div>
+    {/if}
+    {#if activeTool === 'smartWall'}
+      <div class="hud-modes">
+        <button
+          class={wallFlip ? 'hud-mode active' : 'hud-mode'}
+          aria-pressed={wallFlip}
+          onclick={onToggleWallFlip}
+        >
+          {tr('tools.smartWallFlip')}
         </button>
       </div>
     {/if}

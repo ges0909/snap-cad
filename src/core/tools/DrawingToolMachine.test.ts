@@ -454,9 +454,58 @@ describe('Graphite arc modes', () => {
       layerId: 'layer-0',
       type: 'polyline',
       closed: true,
+      wallThickness: 5,
     });
     expect(result?.type === 'polyline' && result.vertices).toHaveLength(4);
-    expect(machine.isActive).toBe(false);
+    // Chaining: the tool stays active with the wall's end as the next start.
+    expect(machine.isActive).toBe(true);
+    expect(machine.pointCount).toBe(1);
+    expect(machine.activeAnchor).toEqual({ x: 10, y: 0 });
+  });
+
+  it('chains smart walls from the previous end point', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('smartWall');
+    machine.setWallThickness(2);
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'sw-1');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'sw-1');
+    const second = machine.click({ x: 10, y: 10 }, 'layer-0', 'sw-2');
+    expect(second).toMatchObject({
+      id: 'sw-2',
+      type: 'polyline',
+      wallThickness: 2,
+    });
+    if (second?.type === 'polyline') {
+      // Second wall starts where the first one ended.
+      expect(second.vertices[0]).toEqual({ x: 10, y: 0 });
+      expect(second.vertices[1]).toEqual({ x: 10, y: 10 });
+    }
+    expect(machine.activeAnchor).toEqual({ x: 10, y: 10 });
+  });
+
+  it('chains smart walls committed with exact input', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('smartWall');
+    machine.setWallThickness(2);
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'sw-1');
+    const first = machine.commitExact(
+      { length: 10, angle: 0 },
+      'layer-0',
+      'sw-1',
+    );
+    expect(first).toMatchObject({ type: 'polyline', wallThickness: 2 });
+    expect(machine.isActive).toBe(true);
+    const second = machine.commitExact(
+      { length: 5, angle: 90 },
+      'layer-0',
+      'sw-2',
+    );
+    expect(second).toMatchObject({ type: 'polyline' });
+    if (second?.type === 'polyline') {
+      expect(second.vertices[0]).toEqual({ x: 10, y: 0 });
+      expect(second.vertices[1].x).toBeCloseTo(10);
+      expect(second.vertices[1].y).toBeCloseTo(5);
+    }
   });
 
   it('commits exact length and angle for mid-point line', () => {

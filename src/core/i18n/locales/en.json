@@ -36,7 +36,8 @@
     "dxfExportIncomplete": "DXF export: some elements were skipped (not supported by DXF).",
     "dxfImportIncomplete": "DXF import: some elements were skipped or could not be read.",
     "pickTangentObject": "Pick an object to be tangent to the circle",
-    "noTangentCircle": "No tangent circle possible for these objects and diameter"
+    "noTangentCircle": "No tangent circle possible for these objects and diameter",
+    "wallAbsorbed": "Wall lies entirely within an existing wall - nothing added"
   },
   "dimensionMenu": {
     "radius": "Dimension radius",
@@ -71,6 +72,7 @@
     "midPointLine": "Mid-Point Line",
     "constructionLine": "Construction Line",
     "smartWall": "Smart Wall",
+    "smartWallFlip": "Flip side",
     "parallelLine": "Parallel Line",
     "rectangle": "Rectangle",
     "circle": "Circle",
@@ -281,7 +283,8 @@
       "delete": "Delete",
       "enter": "Enter",
       "dblClick": "Double-click",
-      "tab": "Tab"
+      "tab": "Tab",
+      "shift": "Shift"
     },
     "action": {
       "select": "select",
@@ -329,6 +332,7 @@
       "pickLineToDuplicate": "click a line to duplicate",
       "setParallelPosition": "click to set parallel position",
       "enterThickness": "enter thickness",
+      "flipWall": "flip wall side",
       "pickCircle": "choose circle or arc",
       "firstPoint": "set first point",
       "secondPoint": "set second point",
