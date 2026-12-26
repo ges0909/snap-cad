@@ -236,7 +236,90 @@ describe('entity geometry', () => {
       width: 2,
       height: 1,
     };
-    expect(entityPoints(rectangle)).toEqual([]);
+    expect(entityPoints(rectangle)).toEqual([
+      { index: 0, point: { x: 0, y: 0 } },
+      { index: 1, point: { x: 2, y: 0 } },
+      { index: 2, point: { x: 2, y: 1 } },
+      { index: 3, point: { x: 0, y: 1 } },
+    ]);
+  });
+
+  it('exposes rectangle corner points in grip order, with and without rotation', () => {
+    for (const rotation of [undefined, Math.PI / 3]) {
+      const rectangle = {
+        ...base,
+        type: 'rectangle' as const,
+        origin: { x: 1, y: 2 },
+        width: 4,
+        height: 2,
+        rotation,
+      };
+      const points = entityPoints(rectangle);
+      expect(points.map((entry) => entry.index)).toEqual([0, 1, 2, 3]);
+      expect(points.map((entry) => entry.point)).toEqual(
+        entityGrips(rectangle),
+      );
+    }
+  });
+
+  it('moves a single rectangle corner exactly like applyGrip', () => {
+    const rectangle = {
+      ...base,
+      type: 'rectangle' as const,
+      origin: { x: 1, y: 2 },
+      width: 4,
+      height: 2,
+      rotation: Math.PI / 2,
+    };
+    const corner = entityPoints(rectangle)[2]!.point;
+    const delta = { x: -4, y: 6 };
+    const target = { x: corner.x + delta.x, y: corner.y + delta.y };
+    const moved = moveEntityPoints(rectangle, [2], delta);
+    expect(moved).toEqual(applyGrip(rectangle, 2, target));
+    if (moved?.type !== 'rectangle') throw new Error('expected rectangle');
+    // The opposite corner stays fixed and the rotation is preserved.
+    const before = entityGrips(rectangle);
+    const after = entityGrips(moved);
+    expect(after[0]!.x).toBeCloseTo(before[0]!.x);
+    expect(after[0]!.y).toBeCloseTo(before[0]!.y);
+    expect(moved.rotation).toBeCloseTo(Math.PI / 2);
+    expect(moved.id).toBe(rectangle.id);
+    expect(moved.layerId).toBe(rectangle.layerId);
+  });
+
+  it('translates the whole rectangle when all four corners are selected', () => {
+    const rectangle = {
+      ...base,
+      type: 'rectangle' as const,
+      origin: { x: 1, y: 2 },
+      width: 4,
+      height: 2,
+      rotation: 0.3,
+    };
+    const moved = moveEntityPoints(rectangle, [0, 1, 2, 3], { x: 5, y: -3 });
+    expect(moved).toMatchObject({
+      origin: { x: 6, y: -1 },
+      width: 4,
+      height: 2,
+      rotation: 0.3,
+    });
+  });
+
+  it('rejects unsupported rectangle point sets and degenerate results', () => {
+    const rectangle = {
+      ...base,
+      type: 'rectangle' as const,
+      origin: { x: 0, y: 0 },
+      width: 2,
+      height: 1,
+    };
+    expect(moveEntityPoints(rectangle, [0, 1], { x: 1, y: 1 })).toBeNull();
+    expect(moveEntityPoints(rectangle, [0, 1, 2], { x: 1, y: 1 })).toBeNull();
+    expect(moveEntityPoints(rectangle, [], { x: 1, y: 1 })).toBeNull();
+    expect(moveEntityPoints(rectangle, [4], { x: 1, y: 1 })).toBeNull();
+    expect(moveEntityPoints(rectangle, [-1], { x: 1, y: 1 })).toBeNull();
+    // Dragging a corner onto the opposite one would collapse the rectangle.
+    expect(moveEntityPoints(rectangle, [2], { x: -2, y: -1 })).toBeNull();
   });
 
   it('determines the reference point for Ctrl+click duplication', () => {

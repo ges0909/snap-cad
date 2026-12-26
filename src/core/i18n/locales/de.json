@@ -60,7 +60,8 @@
     "divideSmartWall": "Smart Walls können nicht geteilt werden.",
     "divideUnsupported": "Gleichmäßig teilen unterstützt nur Linien, offene Polylinien und Bögen.",
     "divideDegenerate": "Gleichmäßig teilen braucht Geometrie mit Länge oder Winkel über null.",
-    "divideDone": "Auswahl in gleich große Teile geteilt."
+    "divideDone": "Auswahl in gleich große Teile geteilt.",
+    "pointsUnsupported": "Nicht unterstützte Punktauswahl — eine Rechteckecke oder alle vier Ecken ziehen."
   },
   "dimensionMenu": {
     "radius": "Radius bemaßen",

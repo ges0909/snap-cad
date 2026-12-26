@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SnapType } from '../../assistant/SnapTypes';
 import type { GeometryEntityData } from '../../storage/DocumentSchema';
 import { makeDimensionAnchor, resolveAnchor } from '.';
-import { translateEntity } from '../geometry';
+import { applyGrip, moveEntityPoints, translateEntity } from '../geometry';
 
 // Characterization tests for associativity: an anchor made from a snapped point
 // resolves to that point, and follows the object when it moves.
@@ -144,5 +144,27 @@ describe('dimension anchors', () => {
         entities,
       ),
     ).toEqual(fallbackPoint);
+  });
+
+  it('rectangle corner anchors follow a point-drag exactly like a grip edit', () => {
+    const rect = entities.find((entity) => entity.id === 'rect')!;
+    if (rect.type !== 'rectangle') throw new Error('expected rectangle');
+    const point = { x: 46, y: 2 }; // corner index 2 of the 6x2 rectangle
+    const anchor = makeDimensionAnchor(
+      point,
+      { type: 'endpoint', point, entityIds: ['rect'], screenDistance: 0 },
+      entities,
+    );
+    expect(anchor.anchorType).toBe('corner');
+    expect(anchor.cornerIndex).toBe(2);
+    const delta = { x: 3, y: 4 };
+    const target = { x: point.x + delta.x, y: point.y + delta.y };
+    const viaPoints = moveEntityPoints(rect, [2], delta);
+    expect(viaPoints).toEqual(applyGrip(rect, 2, target));
+    if (!viaPoints) throw new Error('expected update');
+    // Same entity id, so the anchor resolves to the dragged corner.
+    const resolved = resolveAnchor(anchor, [viaPoints]);
+    expect(resolved.x).toBeCloseTo(target.x, 9);
+    expect(resolved.y).toBeCloseTo(target.y, 9);
   });
 });

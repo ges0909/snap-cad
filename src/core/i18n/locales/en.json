@@ -60,7 +60,8 @@
     "divideSmartWall": "Smart Walls cannot be divided.",
     "divideUnsupported": "Divide supports lines, open polylines and arcs only.",
     "divideDegenerate": "Divide needs geometry with a length or angle above zero.",
-    "divideDone": "Selection divided into equal parts."
+    "divideDone": "Selection divided into equal parts.",
+    "pointsUnsupported": "Unsupported point selection — drag one rectangle corner or all four."
   },
   "dimensionMenu": {
     "radius": "Dimension radius",

@@ -55,18 +55,18 @@ This document reconciles the SnapCAD backlog with `guides/Graphite_v13SE_UG.md`.
 
 ## Selection and control points
 
-| Graphite section                         | Operation                                                      | SnapCAD status                                                                            | 2D scope       | Proposed priority |
-| ---------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------- | ----------------- |
-| Ch. 9, Selection Tool                    | Click, Shift/Ctrl-click, marquee, deselect and group expansion | Implemented                                                                               | Core 2D        | Done              |
-| Ch. 9, Select by Line Tool               | Dedicated line-crossing selection                              | Partial: crossing marquee exists, but no dedicated tool                                   | Core 2D        | P2                |
-| Ch. 9, Tracer Tool                       | Trace a connected boundary through intersections               | Missing                                                                                   | Core 2D        | P2                |
-| Ch. 9, Select by Polygon Tool            | Arbitrary polygon selection                                    | Missing: only rectangular marquee exists                                                  | Core 2D        | P2                |
-| Ch. 9, Eye Dropper Tool                  | Copy properties between entities                               | Missing                                                                                   | Core 2D        | P2                |
-| Ch. 9, Select All and Selection Mask     | Select all and filter by type/layer/color                      | Implemented                                                                               | Core 2D        | Done              |
-| Ch. 9, Show Points and Selectable Points | Toggle visible points and fence-select hidden points           | Partial: grips and marquee point collection exist; global point display modes are missing | Core 2D        | P2                |
-| Ch. 10, Move Tool                        | Visible move grip as an alternative to Shift+drag              | Not planned (undecided)                                                                   | Scope decision | Decision          |
-| Ch. 9/10, Selecting Points and Sizing    | Rectangle corner point-stretch                                 | Missing: `entityPoints()` returns no rectangle points                                     | Core 2D        | P1                |
-| Ch. 10, Sizing Objects with Tools        | Exact point sizing with Selection and Move tools               | Partial: grips and HUD editing exist; the complete Graphite workflow is not covered       | Core 2D        | P2                |
+| Graphite section                         | Operation                                                      | SnapCAD status                                                                                                                                | 2D scope       | Proposed priority |
+| ---------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ----------------- |
+| Ch. 9, Selection Tool                    | Click, Shift/Ctrl-click, marquee, deselect and group expansion | Implemented                                                                                                                                   | Core 2D        | Done              |
+| Ch. 9, Select by Line Tool               | Dedicated line-crossing selection                              | Partial: crossing marquee exists, but no dedicated tool                                                                                       | Core 2D        | P2                |
+| Ch. 9, Tracer Tool                       | Trace a connected boundary through intersections               | Missing                                                                                                                                       | Core 2D        | P2                |
+| Ch. 9, Select by Polygon Tool            | Arbitrary polygon selection                                    | Missing: only rectangular marquee exists                                                                                                      | Core 2D        | P2                |
+| Ch. 9, Eye Dropper Tool                  | Copy properties between entities                               | Missing                                                                                                                                       | Core 2D        | P2                |
+| Ch. 9, Select All and Selection Mask     | Select all and filter by type/layer/color                      | Implemented                                                                                                                                   | Core 2D        | Done              |
+| Ch. 9, Show Points and Selectable Points | Toggle visible points and fence-select hidden points           | Partial: grips and marquee point collection exist; global point display modes are missing                                                     | Core 2D        | P2                |
+| Ch. 10, Move Tool                        | Visible move grip as an alternative to Shift+drag              | Not planned (undecided)                                                                                                                       | Scope decision | Decision          |
+| Ch. 9/10, Selecting Points and Sizing    | Rectangle corner point-stretch                                 | Implemented: marquee selects rectangle corners; dragging one corner resizes like the grip, all four translate; two/three corners are rejected | Core 2D        | Done              |
+| Ch. 10, Sizing Objects with Tools        | Exact point sizing with Selection and Move tools               | Partial: rectangle corner point-stretch and HUD editing exist; numeric Move-tool point sizing and further point variants are missing          | Core 2D        | P2                |
 
 ## Editing, transformation and arrange
 
@@ -164,12 +164,11 @@ These are candidates, not an approved sequence:
 
 1. **AutoSave/crash recovery:** protects against data loss.
 2. **Smart Wall later-edit resolution:** fixes geometry correctness after move/grip/delete.
-3. **Rectangle point-stretch:** completes the existing control-point selection model.
 
 ## Verification notes
 
 - Status was checked against `DocumentSchema.ts`, `ToolTypes.ts`, `ToolRail.svelte`, `App.svelte`, `src/core/entities`, `src/core/commands` and `src/core/storage`, not only against `AGENTS.md`.
 - All existing `AGENTS.md` backlog items are represented above. Newly tracked gaps include text, splines, selection variants, tear-off palettes, general Stretch, entity locks, dimension variants, arrowheads and DXF layer properties.
 - Hatch status distinguishes supported associative updates (`hatchLoops()` in `src/core/entities/hatch.ts`) from missing boundary types and the four-pattern starter library.
-- Rectangle point-stretch is verified by `entityPoints()` returning `[]` for rectangles in `src/core/entities/geometry.ts:152-171`.
+- Rectangle point-stretch is implemented: `entityPoints()` returns the four rectangle corners in `src/core/entities/geometry.ts`, and `moveEntityPoints()` resizes a single corner via `applyGrip()`, translates all four and rejects two/three corners.
 - Priorities are analytical proposals. Scope decisions and implementation order still require product approval.

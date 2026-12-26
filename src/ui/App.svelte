@@ -4072,8 +4072,21 @@
           group.indices.push(selected.index);
           byEntity.set(selected.entityId, group);
         }
+        const groups = [...byEntity.values()];
+        // Reject unsupported point sets (e.g. two or three rectangle corners)
+        // before any geometry changes; a zero delta only validates the set.
+        if (
+          groups.some(
+            (group) =>
+              moveEntityPoints(group.entity, group.indices, { x: 0, y: 0 }) ===
+              null,
+          )
+        ) {
+          setStatusMessage(tr('statusMessage.pointsUnsupported'));
+          return true;
+        }
         pointsDrag = {
-          groups: [...byEntity.values()],
+          groups,
           start: currentSnap?.point ?? scene.camera.screenToWorld(cursor),
           originalContent: serializeDocument(drawing),
         };
@@ -4363,23 +4376,17 @@
         x: cursorPosition.x - pointDrag.start.x,
         y: cursorPosition.y - pointDrag.start.y,
       };
-      let changed = false;
-      const next = drawing.entities.map((entity) => {
-        const group = pointDrag.groups.find(
-          (candidate) => candidate.entity.id === entity.id,
-        );
-        if (!group) return entity;
+      const updates = new Map<string, GeometryEntityData>();
+      for (const group of pointDrag.groups) {
         const updated = moveEntityPoints(group.entity, group.indices, delta);
-        if (updated) {
-          changed = true;
-          return updated;
-        }
-        return entity;
-      });
-      if (changed) {
-        drawing.entities = next;
-        scene.setDocument(drawing);
+        // Atomic: an unsupported or degenerate point set moves nothing at all.
+        if (!updated) return;
+        updates.set(updated.id, updated);
       }
+      drawing.entities = drawing.entities.map(
+        (entity) => updates.get(entity.id) ?? entity,
+      );
+      scene.setDocument(drawing);
     };
     const pointerMove = (event: PointerEvent) => {
       // While locked, allow pan and marquee selection but no edit previews.

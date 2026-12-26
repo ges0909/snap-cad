@@ -142,4 +142,44 @@ describe('pointsInArea', () => {
       ),
     ).toEqual([{ entityId: 'a', index: 0 }]);
   });
+
+  it('collects rectangle corners like other control points', () => {
+    const rectangle: GeometryEntityData = {
+      id: 'rect',
+      type: 'rectangle',
+      layerId: 'open',
+      origin: { x: 0, y: 0 },
+      width: 10,
+      height: 10,
+    };
+    const layers = [
+      layer('open'),
+      layer('hidden', false),
+      layer('locked', true, true),
+    ];
+    // A fence around one corner collects only that point.
+    expect(
+      pointsInArea([rectangle], layers, { x: 9, y: 9 }, { x: 11, y: 11 }),
+    ).toEqual([{ entityId: 'rect', index: 2 }]);
+    // A fence around the whole rectangle collects all four corners.
+    expect(
+      pointsInArea([rectangle], layers, { x: -1, y: -1 }, { x: 11, y: 11 }),
+    ).toEqual([
+      { entityId: 'rect', index: 0 },
+      { entityId: 'rect', index: 1 },
+      { entityId: 'rect', index: 2 },
+      { entityId: 'rect', index: 3 },
+    ]);
+    // Hidden or locked layers stay excluded.
+    const hidden = { ...rectangle, layerId: 'hidden' };
+    const locked = { ...rectangle, layerId: 'locked' };
+    expect(
+      pointsInArea(
+        [hidden, locked],
+        layers,
+        { x: -1, y: -1 },
+        { x: 11, y: 11 },
+      ),
+    ).toEqual([]);
+  });
 });

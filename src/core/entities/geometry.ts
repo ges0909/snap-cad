@@ -148,7 +148,7 @@ export function pointOnCircle(
   return add(point(center), fromAngle(radians, radius));
 }
 
-/** Position-based control points selectable via marquee (rectangle corners stay grip-only). */
+/** Position-based control points selectable via marquee; indices match entityGrips(). */
 export function entityPoints(
   entity: GeometryEntityData,
 ): { index: number; point: Vector2 }[] {
@@ -162,6 +162,13 @@ export function entityPoints(
       index,
       point: point(vertex),
     }));
+  if (entity.type === 'rectangle')
+    return rectangleCorners(
+      entity.origin,
+      entity.width,
+      entity.height,
+      entity.rotation,
+    ).map((corner, index) => ({ index, point: corner }));
   if (
     entity.type === 'circle' ||
     entity.type === 'arc' ||
@@ -214,6 +221,22 @@ export function moveEntityPoints(
     indices[0] === 0
   ) {
     return { ...entity, center: move(entity.center) };
+  }
+  if (entity.type === 'rectangle') {
+    const unique = [...new Set(indices)];
+    if (unique.length === 0 || unique.some((index) => index < 0 || index > 3))
+      return null;
+    // All four corners translate the whole rectangle; a single corner resizes
+    // around the opposite one exactly like applyGrip(); two or three are unsupported.
+    if (unique.length === 4) return { ...entity, origin: move(entity.origin) };
+    if (unique.length > 1) return null;
+    const corners = rectangleCorners(
+      entity.origin,
+      entity.width,
+      entity.height,
+      entity.rotation,
+    );
+    return applyGrip(entity, unique[0]!, add(corners[unique[0]!]!, delta));
   }
   return null;
 }
