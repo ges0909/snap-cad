@@ -192,6 +192,74 @@ export function unionSources(
 }
 
 /**
+ * True when deleting the given walls lets the source regrow: all carriers
+ * survive, the carriers leave a gap along the source axis (the source was
+ * trimmed), and the deleted walls cover one gap completely. Gaps still
+ * covered by surviving walls keep the current geometry — re-resolution trims
+ * against those walls again. Detection is geometric (axis projection plus a
+ * deterministic 3x3 sample grid over the gap strip), so no extra provenance
+ * is needed.
+ */
+export function sourceRegrowsAfterDelete(
+  source: WallSource,
+  carriers: readonly PolylineEntityData[],
+  deletedWalls: readonly PolylineEntityData[],
+): boolean {
+  const axisStart = asVec(source.axisStart);
+  const dirVec = subtract(asVec(source.axisEnd), axisStart);
+  const length = Math.hypot(dirVec.x, dirVec.y);
+  if (length <= EPS) return false;
+  const dir = scale(dirVec, 1 / length);
+  const offset = asVec(source.offset);
+  if (Math.hypot(offset.x, offset.y) <= EPS) return false;
+
+  // Covered intervals along the source axis (carrier vertex projections).
+  const covered: [number, number][] = [];
+  for (const carrier of carriers) {
+    let lo = Infinity,
+      hi = -Infinity;
+    for (const vertex of carrier.vertices) {
+      const t = dot(subtract(asVec(vertex), axisStart), dir);
+      if (t < lo) lo = t;
+      if (t > hi) hi = t;
+    }
+    covered.push([lo, hi]);
+  }
+  covered.sort((a, b) => a[0] - b[0]);
+  const gaps: [number, number][] = [];
+  let cursor = 0;
+  for (const [lo, hi] of covered) {
+    if (lo > cursor + TOUCH_EPS) gaps.push([cursor, Math.min(lo, length)]);
+    if (hi > cursor) cursor = hi;
+  }
+  if (cursor < length - TOUCH_EPS) gaps.push([cursor, length]);
+  if (gaps.length === 0 || deletedWalls.length === 0) return false;
+
+  const deletedPolygons = deletedWalls.map((wall) => wall.vertices.map(asVec));
+  const isCoveredByDeleted = (p: Vector2) =>
+    deletedPolygons.some(
+      (polygon) =>
+        pointInPolygon(p, polygon) || pointOnPolygonBoundary(p, polygon),
+    );
+  // A gap closes when the deleted walls cover its whole strip (corners, edge
+  // midpoints and center of the full-width gap rectangle).
+  return gaps.some(([lo, hi]) => {
+    if (hi - lo <= TOUCH_EPS) return false;
+    for (let i = 0; i <= 2; i++) {
+      const t = lo + ((hi - lo) * i) / 2;
+      for (let j = 0; j <= 2; j++) {
+        const p = add(
+          add(axisStart, scale(dir, t)),
+          scale(offset, (j - 1) * 0.5),
+        );
+        if (!isCoveredByDeleted(p)) return false;
+      }
+    }
+    return true;
+  });
+}
+
+/**
  * Transforms source walls with a point map. The offset is a free vector and
  * uses `mapVector` (default: unchanged, correct for translations).
  */

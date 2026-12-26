@@ -202,3 +202,165 @@ test('grip-dragging a single wall vertex is rejected with a message and leaves t
   expect(spans[0]!.minX).toBeCloseTo(-100, 0);
   expect(spans[0]!.maxX).toBeCloseTo(100, 0);
 });
+
+/** Selects both stubs of the crossing vertical wall (body sits right of the drag line). */
+async function selectCrossingWallStubs(
+  page: Page,
+  origin: { x: number; y: number },
+) {
+  await page.keyboard.press('v');
+  await page.mouse.click(origin.x + 2, origin.y - 40);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(origin.x + 2, origin.y + 40);
+  await page.keyboard.up('Shift');
+}
+
+test('deleting the crossed wall regrows the trimmed neighbor without a gap, one undo restores all', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await disableSnap(page);
+  await drawCrossingWalls(page, origin);
+  expect((await savedDrawing(page)).entities).toHaveLength(4);
+
+  // Select both pieces of the horizontal (crossed) wall, then delete them.
+  await page.keyboard.press('v');
+  await page.mouse.click(origin.x - 50, origin.y - 2);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(origin.x + 50, origin.y - 2);
+  await page.keyboard.up('Shift');
+  await page.keyboard.press('Delete');
+
+  // The vertical wall regrows to its full source: one wall, no gap.
+  let drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(1);
+  const spans = wallSpans(drawing);
+  expect(spans[0]!.minX).toBeCloseTo(0, 0);
+  expect(spans[0]!.maxX).toBeCloseTo(5, 0);
+  expect(spans[0]!.minY).toBeCloseTo(-80, 0);
+  expect(spans[0]!.maxY).toBeCloseTo(80, 0);
+
+  // Exactly one undo step restores the whole prior state (4 entities).
+  await page.keyboard.press('Control+z');
+  drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(4);
+});
+
+test('rotating a trimmed wall away regrows the full source, one undo restores all', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await disableSnap(page);
+  await drawCrossingWalls(page, origin);
+  await selectCrossingWallStubs(page, origin);
+
+  // Rotate 180° around world (300, 0): base click, then direction click.
+  await page.keyboard.press('Shift+R');
+  await page.mouse.click(origin.x + 300, origin.y);
+  await page.mouse.click(origin.x + 200, origin.y);
+
+  let drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(2);
+  const spans = wallSpans(drawing);
+  // The crossed wall re-merges into one piece.
+  const horizontal = spans.find((s) => s.maxX - s.minX > 150)!;
+  expect(horizontal.minX).toBeCloseTo(-100, 0);
+  expect(horizontal.maxX).toBeCloseTo(100, 0);
+  // The rotated wall regrows to its full source at the new position.
+  const vertical = spans.find((s) => s !== horizontal)!;
+  expect(vertical.minX).toBeCloseTo(595, 0);
+  expect(vertical.maxX).toBeCloseTo(600, 0);
+  expect(vertical.minY).toBeCloseTo(-80, 0);
+  expect(vertical.maxY).toBeCloseTo(80, 0);
+
+  await page.keyboard.press('Control+z');
+  drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(4);
+});
+
+test('mirroring a trimmed wall away regrows the full source with flipped offset and unchanged thickness', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await disableSnap(page);
+  await drawCrossingWalls(page, origin);
+  await selectCrossingWallStubs(page, origin);
+
+  // Mirror across the vertical line x=300 (two axis clicks).
+  await page.keyboard.press('Shift+M');
+  await page.mouse.click(origin.x + 300, origin.y - 100);
+  await page.mouse.click(origin.x + 300, origin.y + 100);
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(2);
+  const spans = wallSpans(drawing);
+  const horizontal = spans.find((s) => s.maxX - s.minX > 150)!;
+  expect(horizontal.minX).toBeCloseTo(-100, 0);
+  expect(horizontal.maxX).toBeCloseTo(100, 0);
+  const vertical = spans.find((s) => s !== horizontal)!;
+  expect(vertical.minX).toBeCloseTo(595, 0);
+  expect(vertical.maxX).toBeCloseTo(600, 0);
+  expect(vertical.minY).toBeCloseTo(-80, 0);
+  expect(vertical.maxY).toBeCloseTo(80, 0);
+  // Thickness unchanged, offset flipped to the other side of the axis.
+  const wall = drawing.entities.find(
+    (e) =>
+      e.type === 'polyline' &&
+      e.wallThickness !== undefined &&
+      Math.min(...e.vertices.map((v) => v.x)) > 500,
+  )!;
+  if (wall.type === 'polyline') {
+    expect(wall.wallThickness).toBeCloseTo(5, 0);
+    expect(wall.wallSources?.[0]!.offset.x).toBeCloseTo(-5, 0);
+  }
+});
+
+test('Ctrl+rotate copies the wall: originals stay, copies resolve like new walls, one undo removes them', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await disableSnap(page);
+  await drawCrossingWalls(page, origin);
+  await selectCrossingWallStubs(page, origin);
+
+  // Rotate 180° around world (300, 0) with Ctrl held: copy mode.
+  await page.keyboard.press('Shift+R');
+  await page.mouse.click(origin.x + 300, origin.y);
+  await page.keyboard.down('Control');
+  await page.mouse.click(origin.x + 200, origin.y);
+  await page.keyboard.up('Control');
+
+  let drawing = await savedDrawing(page);
+  // 4 original walls untouched + the copies resolved like new walls: at this
+  // zoom the 6 px merge tolerance bridges the thickness-sized gap between the
+  // two collinear copies, so they fuse into one wall (draw-commit semantics).
+  expect(drawing.entities).toHaveLength(5);
+  const spans = wallSpans(drawing);
+  // Originals keep their positions (crossing still resolved): two horizontal
+  // pieces and two vertical stubs at the old location.
+  expect(
+    spans.filter((s) => s.minY >= 0 && s.maxY <= 5 && s.maxX - s.minX > 50),
+  ).toHaveLength(2);
+  expect(
+    spans.filter((s) => s.minX >= 0 && s.maxX <= 5 && s.minX < 500),
+  ).toHaveLength(2);
+  // The fused copy sits at the rotated position, full source height.
+  const copies = spans.filter((s) => s.minX > 500);
+  expect(copies).toHaveLength(1);
+  expect(copies[0]!.minX).toBeCloseTo(595, 0);
+  expect(copies[0]!.maxX).toBeCloseTo(600, 0);
+  expect(copies[0]!.minY).toBeCloseTo(-80, 0);
+  expect(copies[0]!.maxY).toBeCloseTo(80, 0);
+  const copy = drawing.entities.find(
+    (e) =>
+      e.type === 'polyline' && Math.min(...e.vertices.map((v) => v.x)) > 500,
+  )!;
+  if (copy.type === 'polyline') {
+    // Both copies keep their own fresh sources through the merge.
+    expect(copy.wallSources).toHaveLength(2);
+  }
+
+  await page.keyboard.press('Control+z');
+  drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(4);
+});

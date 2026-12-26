@@ -14,8 +14,8 @@ import {
 } from '../entities/geometry';
 import { convertDocumentUnits } from '../storage/unitConversion';
 import { parseDocument, serializeDocument } from '../storage/serialization';
-import { applySmartWallEdit } from './smartWallEdit';
-import { move, remove } from './edit';
+import { applySmartWallEdit, applySmartWallInsert } from './smartWallEdit';
+import { mirror, move, remove, rotate } from './edit';
 
 let idCounter = 0;
 const createId = () => `new-${++idCounter}`;
@@ -138,6 +138,22 @@ function removeEntities(doc: SnapCadDocument, entityIds: string[]) {
     doc,
     { kind: 'delete', entityIds },
     createId,
+  );
+  if (!outcome.ok) throw new Error(outcome.error.message);
+  return outcome.document;
+}
+
+function transformEntities(
+  doc: SnapCadDocument,
+  entityIds: string[],
+  transform: (entity: GeometryEntityData) => GeometryEntityData,
+  touchTolerance?: number,
+) {
+  const outcome = applySmartWallEdit(
+    doc,
+    { kind: 'transform', entityIds, transform },
+    createId,
+    touchTolerance,
   );
   if (!outcome.ok) throw new Error(outcome.error.message);
   return outcome.document;
@@ -411,6 +427,72 @@ describe('applySmartWallEdit translate', () => {
 });
 
 describe('applySmartWallEdit delete', () => {
+  it('deleting the crossed wall regrows the trimmed neighbor to its full source', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    doc = drawWall(doc, wall('b', 10, -5, 10, 15));
+    expect(walls(doc)).toHaveLength(4);
+    // Delete both carriers of the crossed horizontal wall 'a'.
+    const result = removeEntities(doc, carrierIds(doc, 'a'));
+    const remaining = walls(result);
+    // B regrows to its full source: one wall, no gap where A was.
+    expect(remaining).toHaveLength(1);
+    const vertical = remaining[0]!;
+    expect(Math.min(...xs(vertical))).toBeCloseTo(8);
+    expect(Math.max(...xs(vertical))).toBeCloseTo(10);
+    expect(Math.min(...ys(vertical))).toBeCloseTo(-5);
+    expect(Math.max(...ys(vertical))).toBeCloseTo(15);
+    expect(vertical.wallSources?.map((source) => source.id)).toEqual(['b']);
+  });
+
+  it('partially deleting a fragment regrows no intentionally deleted parts', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    doc = drawWall(doc, wall('b', 10, -5, 10, 15));
+    const bIds = carrierIds(doc, 'b');
+    expect(bIds).toHaveLength(2);
+    // Delete only the lower stub of B: intentional partial delete.
+    const lower = walls(doc).find(
+      (entity) => bIds.includes(entity.id) && Math.min(...ys(entity)) < 0,
+    )!;
+    const result = removeEntities(doc, [lower.id]);
+    const remaining = walls(result);
+    // No wall regrows into the deleted lower region (y -5..0 at x 8..10).
+    expect(
+      remaining.some(
+        (entity) =>
+          Math.min(...ys(entity)) < -1 &&
+          Math.max(...xs(entity)) > 7 &&
+          Math.min(...xs(entity)) < 11,
+      ),
+    ).toBe(false);
+    // The surviving stub keeps its current geometry with fresh provenance.
+    const stub = remaining.find(
+      (entity) => Math.min(...ys(entity)) > 1 && Math.max(...ys(entity)) > 10,
+    )!;
+    expect(Math.min(...ys(stub))).toBeCloseTo(2);
+    expect(Math.max(...ys(stub))).toBeCloseTo(15);
+    expect(stub.wallSources?.[0]!.id).toBe(stub.id);
+  });
+
+  it('multi-delete is deterministic and atomic regardless of id order', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    doc = drawWall(doc, wall('b', 10, -5, 10, 15));
+    const all = walls(doc).map((entity) => entity.id);
+    expect(all).toHaveLength(4);
+    const first = removeEntities(doc, all);
+    const second = removeEntities(doc, [...all].reverse());
+    expect(walls(first)).toHaveLength(0);
+    expect(JSON.stringify(second)).toBe(JSON.stringify(first));
+    // Deleting both crossing walls at once leaves nothing behind.
+    const both = removeEntities(doc, [
+      ...carrierIds(doc, 'a'),
+      ...carrierIds(doc, 'b'),
+    ]);
+    expect(walls(both)).toHaveLength(0);
+  });
+
   it('deleting a crossing wall closes the remaining neighbor pieces', () => {
     let doc = makeDoc([]);
     doc = drawWall(doc, wall('a', 0, 0, 20, 0));
@@ -592,6 +674,282 @@ describe('applySmartWallEdit replace (grip edit)', () => {
   });
 });
 
+describe('applySmartWallEdit transform (rotate/mirror)', () => {
+  const geometry = (d: SnapCadDocument) =>
+    walls(d)
+      .map((entity) => ({
+        xs: spanX(entity).map((v) => Math.round(v * 1e6) / 1e6),
+        ys: [Math.min(...ys(entity)), Math.max(...ys(entity))].map(
+          (v) => Math.round(v * 1e6) / 1e6,
+        ),
+      }))
+      .sort((p, q) => p.xs[0]! - q.xs[0]! || p.ys[0]! - q.ys[0]!);
+
+  it('rotating a wall into another resolves trim/split like the draw commit', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    doc = drawWall(doc, wall('b', 0, 5, 40, 5));
+    expect(walls(doc)).toHaveLength(2);
+    // Rotate b 90° around (10,1): it becomes vertical at x=5 crossing a.
+    const base = { x: 10, y: 1 };
+    const rotated = transformEntities(doc, ['b'], (entity) =>
+      rotateEntity(entity, base, Math.PI / 2),
+    );
+    // Same outcome as drawing the wall at the target position directly.
+    let committed = makeDoc([]);
+    committed = drawWall(committed, wall('a', 0, 0, 20, 0));
+    committed = drawWall(committed, wall('b', 6, -9, 6, 31));
+    expect(geometry(rotated)).toEqual(geometry(committed));
+    expect(walls(rotated)).toHaveLength(4);
+  });
+
+  it('rotating a trimmed wall away regrows the full source, keeping id, style and group', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    const styled: PolylineEntityData = {
+      ...wall('b', 10, -5, 10, 15),
+      color: '#ff0000',
+      lineWidth: 3,
+      groupId: 'g1',
+    };
+    doc = drawWall(doc, styled);
+    expect(walls(doc)).toHaveLength(4);
+    // Rotate both B carriers 180° around (60,5): B lands at x 110..112.
+    const base = { x: 60, y: 5 };
+    const rotated = transformEntities(doc, carrierIds(doc, 'b'), (entity) =>
+      rotateEntity(entity, base, Math.PI),
+    );
+    const result = walls(rotated);
+    expect(result).toHaveLength(2);
+    // The crossed wall re-merges into one piece keeping the larger fragment's id.
+    const horizontal = result.find(
+      (entity) => spanX(entity)[1]! - spanX(entity)[0]! > 15,
+    )!;
+    expect(horizontal.id).toBe('a');
+    expect(spanX(horizontal)[0]).toBeCloseTo(0);
+    expect(spanX(horizontal)[1]).toBeCloseTo(20);
+    // The rotated wall regrows to its full source at the new position.
+    const vertical = result.find((entity) => entity !== horizontal)!;
+    expect(Math.min(...xs(vertical))).toBeCloseTo(110);
+    expect(Math.max(...xs(vertical))).toBeCloseTo(112);
+    expect(Math.min(...ys(vertical))).toBeCloseTo(-5);
+    expect(Math.max(...ys(vertical))).toBeCloseTo(15);
+    expect(vertical.wallThickness).toBe(2);
+    expect(vertical.color).toBe('#ff0000');
+    expect(vertical.lineWidth).toBe(3);
+    expect(vertical.groupId).toBe('g1');
+    expect(vertical.wallSources?.map((source) => source.id)).toEqual(['b']);
+    const source = vertical.wallSources![0]!;
+    expect(source.axisStart.x).toBeCloseTo(111);
+    expect(source.axisStart.y).toBeCloseTo(15);
+    expect(source.axisEnd.x).toBeCloseTo(111);
+    expect(source.axisEnd.y).toBeCloseTo(-5);
+  });
+
+  it('mirroring a trimmed wall away regrows the full source with flipped offset and unchanged thickness', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    doc = drawWall(doc, wall('b', 10, -5, 10, 15));
+    // Mirror both B carriers across the vertical line x=60.
+    const mirrored = transformEntities(doc, carrierIds(doc, 'b'), (entity) =>
+      mirrorEntity(entity, { x: 60, y: 0 }, { x: 60, y: 10 }),
+    );
+    const result = walls(mirrored);
+    expect(result).toHaveLength(2);
+    const horizontal = result.find(
+      (entity) => spanX(entity)[1]! - spanX(entity)[0]! > 15,
+    )!;
+    expect(spanX(horizontal)[0]).toBeCloseTo(0);
+    expect(spanX(horizontal)[1]).toBeCloseTo(20);
+    const vertical = result.find((entity) => entity !== horizontal)!;
+    expect(Math.min(...xs(vertical))).toBeCloseTo(110);
+    expect(Math.max(...xs(vertical))).toBeCloseTo(112);
+    expect(Math.min(...ys(vertical))).toBeCloseTo(-5);
+    expect(Math.max(...ys(vertical))).toBeCloseTo(15);
+    // Thickness unchanged, offset flipped to the other side of the axis.
+    expect(vertical.wallThickness).toBe(2);
+    const source = vertical.wallSources![0]!;
+    expect(source.id).toBe('b');
+    expect(Math.hypot(source.offset.x, source.offset.y)).toBeCloseTo(2);
+    expect(source.offset.x).toBeCloseTo(2);
+    expect(source.offset.y).toBeCloseTo(0);
+  });
+
+  it('transforming a single fragment breaks the source apart without guessed regrow', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    doc = drawWall(doc, wall('b', 10, -5, 10, 15));
+    const upper = walls(doc).find(
+      (entity) =>
+        carrierIds(doc, 'b').includes(entity.id) && Math.min(...ys(entity)) > 1,
+    )!;
+    // Rotate only the upper stub 180° around (60,5).
+    const base = { x: 60, y: 5 };
+    const rotated = transformEntities(doc, [upper.id], (entity) =>
+      rotateEntity(entity, base, Math.PI),
+    );
+    const result = walls(rotated);
+    // The transformed fragment keeps its current extent (no full-source regrow).
+    const moved = result.find((entity) => entity.id === upper.id)!;
+    expect(Math.min(...xs(moved))).toBeCloseTo(110);
+    expect(Math.max(...xs(moved))).toBeCloseTo(112);
+    expect(Math.min(...ys(moved))).toBeCloseTo(-5);
+    expect(Math.max(...ys(moved))).toBeCloseTo(8);
+    expect(moved.wallSources?.[0]!.id).toBe(moved.id);
+    // The remaining stub keeps its geometry with fresh provenance.
+    const remaining = result.find(
+      (entity) =>
+        entity.id !== upper.id &&
+        entity.id !== 'a' &&
+        Math.max(...xs(entity)) < 11 &&
+        Math.min(...xs(entity)) > 7,
+    )!;
+    expect(Math.min(...ys(remaining))).toBeCloseTo(-5);
+    expect(Math.max(...ys(remaining))).toBeCloseTo(0);
+    expect(remaining.wallSources?.[0]!.id).toBe(remaining.id);
+  });
+
+  it('transforms mixed selections of walls and plain entities exactly once', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    const line: GeometryEntityData = {
+      id: 'l1',
+      layerId: 'L1',
+      type: 'line',
+      start: { x: 0, y: 30 },
+      end: { x: 10, y: 30 },
+    };
+    doc = { ...doc, entities: [...doc.entities, line] };
+    const rotated = transformEntities(doc, ['a', 'l1'], (entity) =>
+      rotateEntity(entity, { x: 0, y: 0 }, Math.PI / 2),
+    );
+    expect(rotated.entities).toHaveLength(2);
+    // The plain line is transformed exactly once.
+    const movedLine = rotated.entities.find((entity) => entity.id === 'l1')!;
+    expect(movedLine.type).toBe('line');
+    if (movedLine.type === 'line') {
+      expect(movedLine.start.x).toBeCloseTo(-30);
+      expect(movedLine.start.y).toBeCloseTo(0);
+      expect(movedLine.end.x).toBeCloseTo(-30);
+      expect(movedLine.end.y).toBeCloseTo(10);
+    }
+    // The wall regrows as the transformed full source.
+    const movedWall = walls(rotated)[0]!;
+    expect(Math.min(...xs(movedWall))).toBeCloseTo(-2);
+    expect(Math.max(...xs(movedWall))).toBeCloseTo(0);
+    expect(Math.min(...ys(movedWall))).toBeCloseTo(0);
+    expect(Math.max(...ys(movedWall))).toBeCloseTo(20);
+    expect(movedWall.wallSources?.[0]!.id).toBe('a');
+  });
+
+  it('keeps dimensions and hatches consistent through a transform', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    const withRefs: SnapCadDocument = {
+      ...doc,
+      dimensions: [
+        {
+          id: 'd1',
+          type: 'dimension_aligned',
+          layerId: 'L1',
+          anchor1: {
+            entityId: 'a',
+            anchorType: 'endpoint_start',
+            fallbackPoint: { x: 0, y: 0 },
+          },
+          anchor2: {
+            entityId: 'a',
+            anchorType: 'endpoint_end',
+            fallbackPoint: { x: 20, y: 0 },
+          },
+          offsetDistance: 5,
+        },
+      ],
+      hatches: [
+        {
+          id: 'h1',
+          type: 'hatch',
+          kind: 'solid',
+          pattern: 'solid',
+          spacing: 1,
+          angle: 0,
+          layerId: 'L1',
+          boundaries: ['a'],
+        },
+      ],
+    };
+    const rotated = transformEntities(withRefs, ['a'], (entity) =>
+      rotateEntity(entity, { x: 0, y: 0 }, Math.PI / 2),
+    );
+    // The wall keeps its id, so dimension anchors and hatch boundaries hold.
+    expect(walls(rotated).map((entity) => entity.id)).toEqual(['a']);
+    expect(rotated.dimensions).toHaveLength(1);
+    expect(rotated.dimensions[0]!.id).toBe('d1');
+    expect(rotated.hatches?.map((hatch) => hatch.id)).toEqual(['h1']);
+  });
+});
+
+describe('applySmartWallInsert (copy mode)', () => {
+  it('resolves inserted walls like draw commits', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    // Fresh copy of a crossing wall, like the UI copy mode builds it.
+    const copy = wall('copy1', 10, -5, 10, 15);
+    const outcome = applySmartWallInsert(doc, [copy], createId);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    // The copy yields like a freshly drawn wall: a splits, the copy trims.
+    expect(walls(outcome.document)).toHaveLength(4);
+    expect(
+      walls(outcome.document).filter((entity) =>
+        (entity.wallSources ?? []).some((source) => source.id === 'a'),
+      ),
+    ).toHaveLength(2);
+    expect(
+      walls(outcome.document).filter((entity) =>
+        (entity.wallSources ?? []).some((source) => source.id === 'copy1'),
+      ),
+    ).toHaveLength(2);
+  });
+
+  it('merges collinear inserted walls like the draw commit', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 10, 0));
+    const outcome = applySmartWallInsert(
+      doc,
+      [wall('copy1', 10, 0, 20, 0)],
+      createId,
+    );
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    const result = walls(outcome.document);
+    expect(result).toHaveLength(1);
+    expect(result[0]!.id).toBe('a');
+    expect(spanX(result[0]!)[0]).toBeCloseTo(0);
+    expect(spanX(result[0]!)[1]).toBeCloseTo(20);
+    expect(result[0]!.wallSources?.map((source) => source.id).sort()).toEqual([
+      'a',
+      'copy1',
+    ]);
+  });
+
+  it('appends non-wall entities unchanged', () => {
+    const doc = makeDoc([]);
+    const line: GeometryEntityData = {
+      id: 'l1',
+      layerId: 'L1',
+      type: 'line',
+      start: { x: 0, y: 0 },
+      end: { x: 5, y: 5 },
+    };
+    const outcome = applySmartWallInsert(doc, [line], createId);
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    expect(outcome.document.entities).toEqual([line]);
+    expect(outcome.changedIds).toEqual(['l1']);
+  });
+});
+
 describe('provenance through storage and transforms', () => {
   it('round-trips wallSources through .snap serialization', () => {
     let doc = makeDoc([]);
@@ -721,6 +1079,64 @@ describe('agent path parity', () => {
       createId,
     );
     const viaCommand = remove(doc, { entityIds: bIds }, createId);
+    expect(direct.ok).toBe(true);
+    expect(viaCommand.ok).toBe(true);
+    if (direct.ok && viaCommand.ok) {
+      expect(viaCommand.document.entities).toEqual(direct.document.entities);
+    }
+  });
+
+  it('commands.rotate resolves exactly like applySmartWallEdit', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    doc = drawWall(doc, wall('b', 10, -5, 10, 15));
+    const bIds = carrierIds(doc, 'b');
+    const base = { x: 60, y: 5 };
+    const direct = applySmartWallEdit(
+      doc,
+      {
+        kind: 'transform',
+        entityIds: bIds,
+        transform: (entity) => rotateEntity(entity, base, Math.PI),
+      },
+      createId,
+    );
+    const viaCommand = rotate(
+      doc,
+      { entityIds: bIds, basePoint: base, angleRadians: Math.PI },
+      createId,
+    );
+    expect(direct.ok).toBe(true);
+    expect(viaCommand.ok).toBe(true);
+    if (direct.ok && viaCommand.ok) {
+      expect(viaCommand.document.entities).toEqual(direct.document.entities);
+    }
+  });
+
+  it('commands.mirror resolves exactly like applySmartWallEdit', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    doc = drawWall(doc, wall('b', 10, -5, 10, 15));
+    const bIds = carrierIds(doc, 'b');
+    const direct = applySmartWallEdit(
+      doc,
+      {
+        kind: 'transform',
+        entityIds: bIds,
+        transform: (entity) =>
+          mirrorEntity(entity, { x: 60, y: 0 }, { x: 60, y: 10 }),
+      },
+      createId,
+    );
+    const viaCommand = mirror(
+      doc,
+      {
+        entityIds: bIds,
+        axisPoint1: { x: 60, y: 0 },
+        axisPoint2: { x: 60, y: 10 },
+      },
+      createId,
+    );
     expect(direct.ok).toBe(true);
     expect(viaCommand.ok).toBe(true);
     if (direct.ok && viaCommand.ok) {

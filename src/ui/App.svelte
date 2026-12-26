@@ -1596,9 +1596,13 @@
   }
 
   // Shared commit for rotate/mirror/scale: replace in place or append clones (fresh IDs, remapped groups).
+  // Rotate/mirror re-resolve smart walls through the shared core path (same as
+  // the agent commands, with the camera-based touch tolerance); copies resolve
+  // like newly inserted walls. Scale keeps its documented limit (no resolution).
   function applyEntityTransform(
     transform: (entity: GeometryEntityData) => GeometryEntityData,
     copyMode: boolean,
+    resolveWalls = false,
   ) {
     if (isLocked(agentSession)) return;
     if (!canTransformSelection()) {
@@ -1607,19 +1611,60 @@
     }
     const ids = new Set(selectedEntityIds);
     const selected = drawing.entities.filter((entity) => ids.has(entity.id));
-    recordChange();
+    const touchTolerance = WALL_MERGE_TOLERANCE_PX / scene.camera.scale;
     if (copyMode) {
+      // Clones get fresh ids and fresh sources from their current geometry.
       const copies = cloneEntities(selected, { x: 0, y: 0 }, createId).map(
         transform,
       );
-      drawing.entities = [...drawing.entities, ...copies];
-      selectedEntityIds = copies.map((entity) => entity.id);
+      if (resolveWalls) {
+        const outcome = commands.applySmartWallInsert(
+          drawing,
+          copies,
+          createId,
+          touchTolerance,
+        );
+        if (!outcome.ok) {
+          setStatusMessage(tr('statusMessage.invalidInput'));
+          clearTransformState();
+          return;
+        }
+        recordChange();
+        drawing = outcome.document;
+        selectedEntityIds = copies
+          .map((entity) => entity.id)
+          .filter((id) => drawing.entities.some((entity) => entity.id === id));
+      } else {
+        recordChange();
+        drawing.entities = [...drawing.entities, ...copies];
+        selectedEntityIds = copies.map((entity) => entity.id);
+      }
       selectedDimensionIds = [];
       selectedHatchIds = [];
       selectedPoints = [];
       scene.setDocument(drawing);
       scene.setSelectedIds(selectedEntityIds);
+    } else if (resolveWalls) {
+      const outcome = commands.applySmartWallEdit(
+        drawing,
+        { kind: 'transform', entityIds: [...ids], transform },
+        createId,
+        touchTolerance,
+      );
+      if (!outcome.ok) {
+        setStatusMessage(tr('statusMessage.invalidInput'));
+        clearTransformState();
+        return;
+      }
+      recordChange();
+      drawing = outcome.document;
+      scene.setDocument(drawing);
+      // Resolution may retire merged or absorbed entity ids.
+      const existingIds = new Set(drawing.entities.map((entity) => entity.id));
+      selectedEntityIds = selectedEntityIds.filter((id) => existingIds.has(id));
+      scene.setSelectedIds(selectedEntityIds);
     } else {
+      recordChange();
       drawing.entities = drawing.entities.map((entity) =>
         ids.has(entity.id) ? transform(entity) : entity,
       );
@@ -1645,6 +1690,7 @@
       applyEntityTransform(
         (entity) => rotateEntity(entity, base, radians),
         copyModifier,
+        true,
       );
     } else if (activeTool === 'mirror') {
       if (Math.hypot(target.x - base.x, target.y - base.y) < 1e-10) {
@@ -1654,6 +1700,7 @@
       applyEntityTransform(
         (entity) => mirrorEntity(entity, base, target),
         copyModifier,
+        true,
       );
     } else {
       clearTransformState();
@@ -3388,6 +3435,7 @@
       applyEntityTransform(
         (entity) => rotateEntity(entity, transformBasePoint!, radians),
         copyModifier,
+        true,
       );
       return;
     }

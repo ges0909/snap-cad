@@ -154,6 +154,7 @@ export function copy(
 export function rotate(
   document: SnapCadDocument,
   params: RotateParams,
+  generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
   if (
     !checkFinitePoint(params.basePoint) ||
@@ -168,22 +169,38 @@ export function rotate(
   const result = getEntities(document, params.entityIds);
   if (!result.ok) return result.error;
 
-  const idSet = new Set(params.entityIds);
-  const rotated = document.entities.map((e) =>
-    idSet.has(e.id)
-      ? rotateEntity(e, params.basePoint, params.angleRadians)
-      : e,
+  // Smart walls re-resolve against their same-layer neighbors through the
+  // shared core path (agent path uses the exact touch tolerance; the UI
+  // passes its camera-based tolerance).
+  const outcome = applySmartWallEdit(
+    document,
+    {
+      kind: 'transform',
+      entityIds: params.entityIds,
+      transform: (entity) =>
+        rotateEntity(entity, params.basePoint, params.angleRadians),
+    },
+    generateId,
   );
+  if (!outcome.ok) {
+    return fail(
+      document,
+      outcome.error.code,
+      outcome.error.message,
+      outcome.error.entityId,
+    );
+  }
   return {
     ok: true,
-    document: { ...document, entities: rotated },
-    changedIds: params.entityIds,
+    document: outcome.document,
+    changedIds: outcome.changedIds,
   };
 }
 
 export function mirror(
   document: SnapCadDocument,
   params: MirrorParams,
+  generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
   if (
     !checkFinitePoint(params.axisPoint1) ||
@@ -194,14 +211,28 @@ export function mirror(
   const result = getEntities(document, params.entityIds);
   if (!result.ok) return result.error;
 
-  const idSet = new Set(params.entityIds);
-  const mirrored = document.entities.map((e) =>
-    idSet.has(e.id) ? mirrorEntity(e, params.axisPoint1, params.axisPoint2) : e,
+  const outcome = applySmartWallEdit(
+    document,
+    {
+      kind: 'transform',
+      entityIds: params.entityIds,
+      transform: (entity) =>
+        mirrorEntity(entity, params.axisPoint1, params.axisPoint2),
+    },
+    generateId,
   );
+  if (!outcome.ok) {
+    return fail(
+      document,
+      outcome.error.code,
+      outcome.error.message,
+      outcome.error.entityId,
+    );
+  }
   return {
     ok: true,
-    document: { ...document, entities: mirrored },
-    changedIds: params.entityIds,
+    document: outcome.document,
+    changedIds: outcome.changedIds,
   };
 }
 

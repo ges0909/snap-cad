@@ -15,6 +15,7 @@ import {
   DEFAULT_WALL_TOUCH_TOLERANCE,
   isCanonicalSmartWall,
   isSmartWall,
+  sourceRegrowsAfterDelete,
   sourcesOf,
   wallSourceFromGeometry,
   wallSourceFromWall,
@@ -30,16 +31,24 @@ import { defaultIdGenerator } from './types';
  *
  * Resolution model: every wall fragment carries its canonical source walls
  * (`wallSources`). Sources shared by all their carriers being edited together
- * regrow to their full geometry (a trimmed wall moved away becomes whole
- * again); sources whose carriers are only partially edited or deleted break
- * apart and their fragments become independent walls with their current
- * geometry. The affected layer is then re-resolved with the same
+ * regrow to their full geometry (a trimmed wall moved, rotated or mirrored
+ * away becomes whole again); sources whose carriers are only partially edited
+ * or deleted break apart and their fragments become independent walls with
+ * their current geometry. On delete, surviving sources whose gap the deleted
+ * walls covered completely regrow to their full source geometry before
+ * re-resolution. The affected layer is then re-resolved with the same
  * trim/merge/split rules as the draw commit: unedited walls keep priority,
  * edited walls yield like the previously drawn wall.
  */
 export type SmartWallEdit =
   | { kind: 'translate'; entityIds: string[]; delta: Point2D }
   | { kind: 'delete'; entityIds: string[] }
+  | {
+      kind: 'transform';
+      entityIds: string[];
+      /** Whole-entity transform (rotate/mirror); keeps wallSources in sync. */
+      transform: (entity: GeometryEntityData) => GeometryEntityData;
+    }
   | {
       kind: 'replace';
       replacements: { entityId: string; entity: GeometryEntityData }[];
@@ -120,6 +129,32 @@ function translateSource(source: WallSource, delta: Point2D): WallSource {
   };
 }
 
+/**
+ * Transforms a source wall through the entity transform. Rotate/mirror keep
+ * wallSources in sync via transformWallSources, so the transformed source
+ * reads back from a synthetic wall — no duplicated transform math. Returns
+ * null when the transform drops provenance; callers then treat the source as
+ * broken (fragments keep their current geometry).
+ */
+function transformSource(
+  source: WallSource,
+  thickness: number,
+  transform: (entity: GeometryEntityData) => GeometryEntityData,
+): WallSource | null {
+  const synthetic: PolylineEntityData = {
+    id: source.id,
+    layerId: '',
+    type: 'polyline',
+    closed: true,
+    wallThickness: thickness,
+    vertices: wallVerticesFromSource(source),
+    wallSources: [source],
+  };
+  const transformed = transform(synthetic);
+  if (transformed.type !== 'polyline') return null;
+  return transformed.wallSources?.[0] ?? null;
+}
+
 export function applySmartWallEdit(
   document: SnapCadDocument,
   edit: SmartWallEdit,
@@ -142,6 +177,7 @@ export function applySmartWallEdit(
 
   const deletedIds = new Set(edit.kind === 'delete' ? edit.entityIds : []);
   const movedIds = new Set(edit.kind === 'translate' ? edit.entityIds : []);
+  const transformIds = new Set(edit.kind === 'transform' ? edit.entityIds : []);
   const replaced = new Map(
     edit.kind === 'replace'
       ? edit.replacements.map((replacement) => [
@@ -150,7 +186,7 @@ export function applySmartWallEdit(
         ])
       : [],
   );
-  const editedIds = new Set([...movedIds, ...replaced.keys()]);
+  const editedIds = new Set([...movedIds, ...transformIds, ...replaced.keys()]);
   const delta = edit.kind === 'translate' ? edit.delta : { x: 0, y: 0 };
 
   // Replace (grip/point drag) validation: a wall edit needs one unambiguous
@@ -268,32 +304,71 @@ export function applySmartWallEdit(
     const inputs: WallInput[] = [];
     const usedInputIds = new Set<string>();
     // Non-canonical walls stay cutters only: never merged, split or trimmed
-    // themselves. Moved cutters act at their new position.
+    // themselves. Edited cutters act at their new position.
     for (const wall of layerWalls) {
       if (isCanonicalSmartWall(wall)) continue;
       if (movedIds.has(wall.id)) {
         const moved = translateEntity(wall, delta) as PolylineEntityData;
         placed.push({ ...moved, wallSources: undefined });
+      } else if (transformIds.has(wall.id) && edit.kind === 'transform') {
+        const transformed = edit.transform(wall) as PolylineEntityData;
+        placed.push({ ...transformed, wallSources: undefined });
       } else {
         placed.push({ ...wall, wallSources: undefined });
       }
     }
 
     // Regrown inputs: sources whose carriers are all edited together regrow
-    // to their full geometry (translate kind only).
+    // to their full (transformed) geometry. On delete, surviving sources
+    // whose gap the deleted walls covered completely regrow as well.
     const regrownCarrierIds = new Set<string>();
-    if (edit.kind === 'translate') {
+    if (
+      edit.kind === 'translate' ||
+      edit.kind === 'transform' ||
+      edit.kind === 'delete'
+    ) {
+      const editIds =
+        edit.kind === 'translate'
+          ? movedIds
+          : edit.kind === 'transform'
+            ? transformIds
+            : null;
+      const deletedWalls = allLayerWalls.filter((wall) =>
+        deletedIds.has(wall.id),
+      );
       for (const [sourceId, walls] of carriers) {
         if (retired.has(sourceId)) continue;
-        if (walls.length === 0 || !walls.every((wall) => movedIds.has(wall.id)))
-          continue;
-        const source = sourcesOf(walls[0]!).find((s) => s.id === sourceId)!;
-        const movedSource = translateSource(source, delta);
+        if (walls.length === 0) continue;
         // Representative for id/style: largest current fragment, then id.
         const representative = [...walls].sort((a, b) => {
           const area = polygonArea(b.vertices) - polygonArea(a.vertices);
           return area !== 0 ? area : a.id < b.id ? -1 : 1;
         })[0]!;
+        let regrownSource: WallSource | null = null;
+        if (editIds) {
+          // Translate/transform: all carriers edited together.
+          if (!walls.every((wall) => editIds.has(wall.id))) continue;
+          const source = sourcesOf(walls[0]!).find((s) => s.id === sourceId)!;
+          regrownSource =
+            edit.kind === 'translate'
+              ? translateSource(source, delta)
+              : edit.kind === 'transform'
+                ? transformSource(
+                    source,
+                    representative.wallThickness!,
+                    edit.transform,
+                  )
+                : null;
+        } else {
+          // Delete: all carriers survive, none edited, all canonical, and the
+          // deleted walls covered one of the source's trim gaps completely.
+          if (walls.some((wall) => deletedIds.has(wall.id))) continue;
+          if (walls.some((wall) => !isCanonicalSmartWall(wall))) continue;
+          const source = sourcesOf(walls[0]!).find((s) => s.id === sourceId)!;
+          if (!sourceRegrowsAfterDelete(source, walls, deletedWalls)) continue;
+          regrownSource = source;
+        }
+        if (!regrownSource) continue;
         for (const wall of walls) regrownCarrierIds.add(wall.id);
         const id = usedInputIds.has(representative.id)
           ? createId()
@@ -303,8 +378,8 @@ export function applySmartWallEdit(
           wall: {
             ...representative,
             id,
-            vertices: wallVerticesFromSource(movedSource),
-            wallSources: [movedSource],
+            vertices: wallVerticesFromSource(regrownSource),
+            wallSources: [regrownSource],
           },
           edited: true,
         });
@@ -313,6 +388,8 @@ export function applySmartWallEdit(
 
     for (const wall of layerWalls) {
       if (!isCanonicalSmartWall(wall)) continue;
+      // Fully regrown walls are represented by their regrown inputs.
+      if (regrownCarrierIds.has(wall.id)) continue;
       const wallSources = sourcesOf(wall);
       if (editedIds.has(wall.id)) {
         if (edit.kind === 'replace') {
@@ -327,9 +404,13 @@ export function applySmartWallEdit(
             wall: { ...updated, wallSources: [source] },
             edited: true,
           });
-        } else if (!regrownCarrierIds.has(wall.id)) {
-          // Partial move: the wall breaks away with its current geometry.
-          const moved = translateEntity(wall, delta) as PolylineEntityData;
+        } else {
+          // Partial edit: the wall breaks away with its current geometry.
+          const moved = (
+            edit.kind === 'transform'
+              ? edit.transform(wall)
+              : translateEntity(wall, delta)
+          ) as PolylineEntityData;
           const source = wallSourceFromWall(moved);
           inputs.push({
             wall: {
@@ -339,7 +420,6 @@ export function applySmartWallEdit(
             edited: true,
           });
         }
-        // Fully regrown walls are represented by their regrown inputs.
       } else {
         // Unedited wall: current geometry; fresh provenance when its source
         // broke apart, otherwise the shared source travels along.
@@ -391,6 +471,8 @@ export function applySmartWallEdit(
     }
     if (movedIds.has(entity.id)) {
       nextEntities.push(translateEntity(entity, delta));
+    } else if (transformIds.has(entity.id) && edit.kind === 'transform') {
+      nextEntities.push(edit.transform(entity));
     } else if (replaced.has(entity.id)) {
       nextEntities.push(replaced.get(entity.id)!);
     } else {
@@ -412,6 +494,93 @@ export function applySmartWallEdit(
   const changedIds = [
     ...new Set([
       ...targetIds,
+      ...[...beforeIds].filter((id) => !afterIds.has(id)),
+      ...[...afterIds].filter((id) => !beforeIds.has(id)),
+    ]),
+  ];
+
+  return {
+    ok: true,
+    document: {
+      ...document,
+      entities: nextEntities,
+      dimensions,
+      ...(document.hatches ? { hatches } : {}),
+    },
+    changedIds,
+  };
+}
+
+/**
+ * Inserts entities like draw commits: smart walls resolve against the
+ * same-layer walls (they yield like a freshly drawn wall, sequentially in
+ * array order), other entities are appended unchanged. Used by the UI copy
+ * mode for rotate/mirror so copies get fresh ids/sources and resolve like
+ * newly inserted walls while the originals stay untouched. One call is one
+ * atomic operation. Pure TypeScript: no DOM, no host globals.
+ */
+export function applySmartWallInsert(
+  document: SnapCadDocument,
+  entities: GeometryEntityData[],
+  createId: IdGenerator = defaultIdGenerator,
+  touchTolerance: number = DEFAULT_WALL_TOUCH_TOLERANCE,
+): SmartWallEditOutcome {
+  for (const entity of entities) {
+    const layer = document.layers.find((l) => l.id === entity.layerId);
+    if (layer?.locked)
+      return fail(
+        'LAYER_LOCKED',
+        `Layer is locked: ${entity.layerId}`,
+        entity.id,
+      );
+    if (layer && !layer.visible)
+      return fail(
+        'LAYER_HIDDEN',
+        `Layer is hidden: ${entity.layerId}`,
+        entity.id,
+      );
+  }
+
+  const entitiesBefore = document.entities;
+  let nextEntities = [...document.entities];
+  for (const entity of entities) {
+    if (!isSmartWall(entity)) {
+      nextEntities.push(entity);
+      continue;
+    }
+    const update = applySmartWall(
+      nextEntities,
+      entity,
+      createId,
+      touchTolerance,
+    );
+    if (!update) {
+      nextEntities.push(entity);
+      continue;
+    }
+    const replacements = new Map(
+      update.replacements.map((replacement) => [replacement.id, replacement]),
+    );
+    nextEntities = nextEntities
+      .filter((candidate) => !update.removedIds.includes(candidate.id))
+      .map((candidate) => replacements.get(candidate.id) ?? candidate)
+      .concat(update.additions);
+  }
+
+  const dimensions = dimensionsWithTargets(
+    document.dimensions,
+    nextEntities,
+    entitiesBefore,
+  );
+  const hatches = document.hatches
+    ? hatchesWithBoundaries(document.hatches, nextEntities)
+    : undefined;
+
+  const beforeIds = new Set(document.entities.map((entity) => entity.id));
+  const afterIds = new Set(nextEntities.map((entity) => entity.id));
+  const changedIds = [
+    ...new Set([
+      ...entities.map((entity) => entity.id),
       ...[...beforeIds].filter((id) => !afterIds.has(id)),
       ...[...afterIds].filter((id) => !beforeIds.has(id)),
     ]),
