@@ -19,7 +19,11 @@
     HATCH_PATTERNS,
   } from '../core/entities/hatch';
   import { pointsInArea, selectedLayerId } from '../core/entities/selection';
-  import { applySmartWall, isSmartWall } from '../core/entities/smartWall';
+  import {
+    applySmartWall,
+    isSmartWall,
+    refreshWallProvenance,
+  } from '../core/entities/smartWall';
   import { mergeImportedDocument } from '../core/storage/importMerge';
   import type { HatchEntityData } from '../core/storage/DocumentSchema';
   import type {
@@ -1555,8 +1559,8 @@
     }
     const ids = new Set(selectedEntityIds);
     const selected = drawing.entities.filter((entity) => ids.has(entity.id));
-    recordChange();
     if (copyMode) {
+      recordChange();
       const copies = cloneEntities(selected, delta, createId);
       drawing.entities = [...drawing.entities, ...copies];
       selectedEntityIds = copies.map((entity) => entity.id);
@@ -1566,12 +1570,28 @@
       scene.setDocument(drawing);
       scene.setSelectedIds(selectedEntityIds);
     } else {
-      drawing.entities = drawing.entities.map((entity) =>
-        ids.has(entity.id) ? translateEntity(entity, delta) : entity,
+      // Moves re-resolve smart walls through the shared core path (same as
+      // the agent move command); unedited neighbors keep their priority.
+      const outcome = commands.applySmartWallEdit(
+        drawing,
+        { kind: 'translate', entityIds: [...ids], delta },
+        createId,
+        WALL_MERGE_TOLERANCE_PX / scene.camera.scale,
       );
+      if (!outcome.ok) {
+        setStatusMessage(tr('statusMessage.invalidInput'));
+        clearTransformState();
+        return;
+      }
+      recordChange();
+      drawing = outcome.document;
       scene.setDocument(drawing);
     }
     syncSelectionFromScene();
+    // Resolution may retire merged or absorbed entity ids.
+    const existingIds = new Set(drawing.entities.map((entity) => entity.id));
+    selectedEntityIds = selectedEntityIds.filter((id) => existingIds.has(id));
+    scene.setSelectedIds(selectedEntityIds);
     clearTransformState();
   }
 
@@ -2412,10 +2432,21 @@
     if (isLocked(agentSession)) return;
     if (!canTransformSelection()) return;
     const ids = new Set(selectedEntityIds);
-    recordChange();
-    drawing.entities = drawing.entities.map((entity) =>
-      ids.has(entity.id) ? translateEntity(entity, { x: dx, y: dy }) : entity,
+    const outcome = commands.applySmartWallEdit(
+      drawing,
+      { kind: 'translate', entityIds: [...ids], delta: { x: dx, y: dy } },
+      createId,
+      WALL_MERGE_TOLERANCE_PX / scene.camera.scale,
     );
+    if (!outcome.ok) {
+      setStatusMessage(tr('statusMessage.invalidInput'));
+      return;
+    }
+    recordChange();
+    drawing = outcome.document;
+    const existingIds = new Set(drawing.entities.map((entity) => entity.id));
+    selectedEntityIds = selectedEntityIds.filter((id) => existingIds.has(id));
+    scene.setSelectedIds(selectedEntityIds);
     scene.setDocument(drawing);
   }
   function groupSelected() {
@@ -2496,11 +2527,21 @@
     )
       return;
     const ids = new Set(selectedEntityIds);
+    // Deleting walls re-resolves the remaining same-layer walls (shared core
+    // path, same as the agent delete command); dimensions and hatches are
+    // pruned or frozen inside the outcome.
+    const outcome = commands.applySmartWallEdit(
+      drawing,
+      { kind: 'delete', entityIds: [...ids] },
+      createId,
+      WALL_MERGE_TOLERANCE_PX / scene.camera.scale,
+    );
+    if (!outcome.ok) {
+      setStatusMessage(tr('statusMessage.invalidInput'));
+      return;
+    }
     recordChange();
-    const entitiesBefore = drawing.entities;
-    drawing.entities = drawing.entities.filter((entity) => !ids.has(entity.id));
-    pruneOrphanedHatches();
-    pruneOrphanedDimensions(entitiesBefore);
+    drawing = outcome.document;
     if (selectedDimensionIds.length) {
       const dimensionIds = new Set(selectedDimensionIds);
       drawing.dimensions = drawing.dimensions.filter(
@@ -4519,6 +4560,43 @@
       );
       scene.setDocument(drawing);
     };
+    /**
+     * Commits a finished grip/point drag that involved smart walls: the whole
+     * operation (edited wall plus all affected neighbors) re-resolves through
+     * the shared core path as one undo step. Rejected wall edits restore the
+     * pre-drag document. Returns nothing; callers only invoke this when the
+     * drag actually involved a smart wall.
+     */
+    const commitWallDrag = (
+      originalContent: string,
+      replacements: { entityId: string; entity: GeometryEntityData }[],
+    ) => {
+      if (serializeDocument(drawing) === originalContent) return;
+      const preDocument = parseDocument(originalContent);
+      const outcome = commands.applySmartWallEdit(
+        preDocument,
+        { kind: 'replace', replacements },
+        createId,
+        WALL_MERGE_TOLERANCE_PX / scene.camera.scale,
+      );
+      if (outcome.ok) {
+        recordChangeWithContent(originalContent);
+        drawing = outcome.document;
+      } else {
+        drawing = preDocument;
+        setStatusMessage(
+          tr(
+            outcome.error.code === 'WALL_AMBIGUOUS_SOURCE'
+              ? 'statusMessage.wallEditAmbiguous'
+              : 'statusMessage.wallEditNonCanonical',
+          ),
+        );
+      }
+      scene.setDocument(drawing);
+      const existingIds = new Set(drawing.entities.map((entity) => entity.id));
+      selectedEntityIds = selectedEntityIds.filter((id) => existingIds.has(id));
+      scene.setSelectedIds(selectedEntityIds);
+    };
     const pointerMove = (event: PointerEvent) => {
       // While locked, allow pan and marquee selection but no edit previews.
       if (isLocked(agentSession)) {
@@ -4735,17 +4813,20 @@
       replacement: readonly GeometryEntityData[],
     ) => {
       if (isLocked(agentSession)) return;
+      // Split/extend results start their own logical walls (fresh provenance
+      // from the new geometry) instead of carrying stale sources.
+      const refreshed = replacement.map(refreshWallProvenance);
       recordChange();
       const entitiesBefore = drawing.entities;
       drawing.entities = drawing.entities.flatMap((entity) =>
-        entity.id === hit.id ? replacement : [entity],
+        entity.id === hit.id ? refreshed : [entity],
       );
       const original = entitiesBefore.find((entity) => entity.id === hit.id);
-      if (original && replacement.length > 1) {
+      if (original && refreshed.length > 1) {
         drawing.dimensions = remapDimensionsForSplit(
           drawing.dimensions,
           original,
-          replacement,
+          refreshed,
         );
       }
       pruneOrphanedHatches();
@@ -5199,7 +5280,7 @@
           8 / scene.camera.scale,
           createId,
           relimit ? 'relimit' : 'trim',
-        );
+        )?.map(refreshWallProvenance);
         if (trimmed) {
           recordChange();
           const entitiesBefore = drawing.entities;
@@ -5403,15 +5484,36 @@
           return;
         }
         if (gripDrag) {
-          if (serializeDocument(drawing) !== gripDrag.originalContent) {
-            recordChangeWithContent(gripDrag.originalContent);
-          }
+          const drag = gripDrag;
           gripDrag = null;
-        } else if (pointsDrag) {
-          if (serializeDocument(drawing) !== pointsDrag.originalContent) {
-            recordChangeWithContent(pointsDrag.originalContent);
+          if (isSmartWall(drag.entity)) {
+            const current = drawing.entities.find(
+              (candidate) => candidate.id === drag.entityId,
+            );
+            if (current) {
+              commitWallDrag(drag.originalContent, [
+                { entityId: drag.entityId, entity: current },
+              ]);
+            }
+          } else if (serializeDocument(drawing) !== drag.originalContent) {
+            recordChangeWithContent(drag.originalContent);
           }
+        } else if (pointsDrag) {
+          const drag = pointsDrag;
           pointsDrag = null;
+          if (drag.groups.some((group) => isSmartWall(group.entity))) {
+            const replacements = drag.groups.flatMap((group) => {
+              const current = drawing.entities.find(
+                (candidate) => candidate.id === group.entity.id,
+              );
+              return current
+                ? [{ entityId: group.entity.id, entity: current }]
+                : [];
+            });
+            commitWallDrag(drag.originalContent, replacements);
+          } else if (serializeDocument(drawing) !== drag.originalContent) {
+            recordChangeWithContent(drag.originalContent);
+          }
         } else if (selectDragMoving && transformBasePoint) {
           transformSelectedTo(world, event.ctrlKey || event.altKey);
           selectDragMoving = false;
@@ -5485,18 +5587,40 @@
     // keep already-applied geometry, record history, drop pending transforms.
     const pointerCancel = (event: PointerEvent) => {
       if (activePointer !== event.pointerId) return;
-      if (
-        !isLocked(agentSession) &&
-        gripDrag &&
-        serializeDocument(drawing) !== gripDrag.originalContent
-      )
-        recordChangeWithContent(gripDrag.originalContent);
-      if (
-        !isLocked(agentSession) &&
-        pointsDrag &&
-        serializeDocument(drawing) !== pointsDrag.originalContent
-      )
-        recordChangeWithContent(pointsDrag.originalContent);
+      // Cancel keeps the already-applied geometry like the existing grip/point
+      // drag; wall drags commit through the resolution path so no stale
+      // source data remains.
+      if (!isLocked(agentSession) && gripDrag) {
+        const drag = gripDrag;
+        if (isSmartWall(drag.entity)) {
+          const current = drawing.entities.find(
+            (candidate) => candidate.id === drag.entityId,
+          );
+          if (current) {
+            commitWallDrag(drag.originalContent, [
+              { entityId: drag.entityId, entity: current },
+            ]);
+          }
+        } else if (serializeDocument(drawing) !== drag.originalContent) {
+          recordChangeWithContent(drag.originalContent);
+        }
+      }
+      if (!isLocked(agentSession) && pointsDrag) {
+        const drag = pointsDrag;
+        if (drag.groups.some((group) => isSmartWall(group.entity))) {
+          const replacements = drag.groups.flatMap((group) => {
+            const current = drawing.entities.find(
+              (candidate) => candidate.id === group.entity.id,
+            );
+            return current
+              ? [{ entityId: group.entity.id, entity: current }]
+              : [];
+          });
+          commitWallDrag(drag.originalContent, replacements);
+        } else if (serializeDocument(drawing) !== drag.originalContent) {
+          recordChangeWithContent(drag.originalContent);
+        }
+      }
       gripDrag = null;
       pointsDrag = null;
       if (transformBasePoint) clearTransformState();

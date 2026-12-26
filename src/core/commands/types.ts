@@ -19,7 +19,9 @@ export type CommandErrorCode =
   | 'INVALID_REFERENCE'
   | 'LIMIT_EXCEEDED'
   | 'NON_FINITE_NUMBER'
-  | 'DUPLICATE_REQUEST_ID';
+  | 'DUPLICATE_REQUEST_ID'
+  | 'WALL_AMBIGUOUS_SOURCE'
+  | 'WALL_NON_CANONICAL';
 
 export interface CommandError {
   code: CommandErrorCode;

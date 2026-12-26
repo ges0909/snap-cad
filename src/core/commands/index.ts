@@ -4,6 +4,7 @@
 export * from './types';
 export * from './create';
 export * from './edit';
+export * from './smartWallEdit';
 export * from './dimensions';
 export * from './query';
 export * from './validate';

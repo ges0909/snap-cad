@@ -21,6 +21,7 @@ import {
   rotateEntity,
   translateEntity,
 } from './geometry';
+import { refreshWallProvenance } from './smartWall';
 
 /** Position and tangent angle at `distance` along a line or polyline path (closing segment only when closed). */
 export function pointAtDistanceOnPath(
@@ -95,7 +96,7 @@ export function offsetEntity(
       const length = Math.hypot(dx, dy);
       return length <= EPSILON ? null : { x: -dy / length, y: dx / length };
     };
-    return {
+    return refreshWallProvenance({
       ...entity,
       vertices: entity.vertices.map((vertex, i) => {
         const normals: Vector2[] = [];
@@ -130,7 +131,7 @@ export function offsetEntity(
             : miterOffset;
         return add(point(vertex), scale(miter, offset));
       }),
-    };
+    });
   }
   if (entity.type === 'circle' || entity.type === 'arc') {
     const radius = entity.radius + distance;

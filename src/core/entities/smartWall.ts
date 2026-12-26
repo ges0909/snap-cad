@@ -2,6 +2,7 @@ import type {
   GeometryEntityData,
   Point2D,
   PolylineEntityData,
+  WallSource,
 } from '../storage/DocumentSchema';
 import {
   add,
@@ -17,6 +18,8 @@ import {
 const EPS = 1e-9;
 /** Walls that meet within this gap count as touching (merge or split). */
 const TOUCH_EPS = 1e-6;
+/** Default touch tolerance for resolutions without a UI camera (agent path). */
+export const DEFAULT_WALL_TOUCH_TOLERANCE = TOUCH_EPS;
 
 const asVec = (p: Point2D): Vector2 => ({ x: p.x, y: p.y });
 const toPoint = (v: Vector2): Point2D => ({ x: v.x, y: v.y });
@@ -101,6 +104,108 @@ function wallPolygon(
     add(axisEnd, half),
     add(axisStart, half),
   ];
+}
+
+/** True when the wall vertices still form the canonical wall rectangle. */
+export function isCanonicalSmartWall(wall: PolylineEntityData): boolean {
+  return wallGeometry(wall) !== null;
+}
+
+/** Canonical source wall for arbitrary wall geometry; null when non-canonical. */
+export function wallSourceFromGeometry(
+  vertices: Point2D[],
+  thickness: number,
+  id: string,
+): WallSource | null {
+  const geometry = geometryFromVertices(vertices.map(asVec), thickness);
+  if (!geometry) return null;
+  return {
+    id,
+    axisStart: toPoint(geometry.axisStart),
+    axisEnd: toPoint(geometry.axisEnd),
+    offset: toPoint(geometry.offset),
+  };
+}
+
+/** Canonical source wall of a wall entity (source id = entity id). */
+export function wallSourceFromWall(
+  wall: PolylineEntityData,
+): WallSource | null {
+  return wallSourceFromGeometry(wall.vertices, wall.wallThickness!, wall.id);
+}
+
+/**
+ * Source walls of a wall entity. Legacy walls without provenance initialize
+ * from their current canonical geometry; non-canonical walls have none.
+ */
+export function sourcesOf(wall: PolylineEntityData): WallSource[] {
+  if (wall.wallSources && wall.wallSources.length > 0) return wall.wallSources;
+  const source = wallSourceFromWall(wall);
+  return source ? [source] : [];
+}
+
+/** Canonical wall polygon vertices for a source wall. */
+export function wallVerticesFromSource(source: WallSource): Point2D[] {
+  return wallPolygon(
+    asVec(source.axisStart),
+    asVec(source.axisEnd),
+    asVec(source.offset),
+  ).map(toPoint);
+}
+
+/**
+ * Initializes missing provenance on canonical smart walls from their current
+ * geometry. Non-canonical walls carry no provenance (cutter only, as before).
+ */
+export function ensureWallSources(
+  entities: readonly GeometryEntityData[],
+): GeometryEntityData[] {
+  return entities.map((entity) => {
+    if (!isSmartWall(entity)) return entity;
+    if (entity.wallSources && entity.wallSources.length > 0) return entity;
+    const source = wallSourceFromWall(entity);
+    return source ? { ...entity, wallSources: [source] } : entity;
+  });
+}
+
+/**
+ * Fresh provenance from the entity's current geometry under its own id
+ * (clones, trim/split/offset results). Non-canonical walls lose provenance.
+ */
+export function refreshWallProvenance(
+  entity: GeometryEntityData,
+): GeometryEntityData {
+  if (!isSmartWall(entity)) return entity;
+  const source = wallSourceFromWall(entity);
+  return source
+    ? { ...entity, wallSources: [source] }
+    : { ...entity, wallSources: undefined };
+}
+
+/** Union of source lists, deduplicated by source id (first entry wins). */
+export function unionSources(
+  a: readonly WallSource[],
+  b: readonly WallSource[],
+): WallSource[] {
+  const seen = new Set(a.map((source) => source.id));
+  return [...a, ...b.filter((source) => !seen.has(source.id))];
+}
+
+/**
+ * Transforms source walls with a point map. The offset is a free vector and
+ * uses `mapVector` (default: unchanged, correct for translations).
+ */
+export function transformWallSources(
+  sources: readonly WallSource[],
+  mapPoint: (p: Point2D) => Point2D,
+  mapVector: (v: Point2D) => Point2D = (v) => v,
+): WallSource[] {
+  return sources.map((source) => ({
+    ...source,
+    axisStart: mapPoint(source.axisStart),
+    axisEnd: mapPoint(source.axisEnd),
+    offset: mapVector(source.offset),
+  }));
 }
 
 function polygonArea(vertices: Vector2[]): number {
@@ -349,6 +454,12 @@ export function applySmartWall(
   touchTolerance: number = TOUCH_EPS,
 ): SmartWallUpdate | null {
   if (!isSmartWall(newWall)) return null;
+  // Initialize provenance on the drawn wall so every output fragment can
+  // carry its source (legacy callers may pass walls without wallSources).
+  if (!newWall.wallSources || newWall.wallSources.length === 0) {
+    const source = wallSourceFromWall(newWall);
+    if (source) newWall = { ...newWall, wallSources: [source] };
+  }
   const walls = entities.filter(
     (e): e is PolylineEntityData =>
       isSmartWall(e) && e.layerId === newWall.layerId && e.id !== newWall.id,
@@ -367,11 +478,13 @@ export function applySmartWall(
     vertices: Vector2[];
     thickness: number;
     source: PolylineEntityData | null;
+    sources: WallSource[];
   }
   const work: WorkItem[] = pieces.map((vertices) => ({
     vertices,
     thickness: newWall.wallThickness!,
     source: null,
+    sources: sourcesOf(newWall),
   }));
   const consumed = new Set<string>();
   const geometryOf = (item: WorkItem) =>
@@ -392,6 +505,7 @@ export function applySmartWall(
           vertices: wallPolygon(interval.start, interval.end, interval.offset),
           thickness: work[i]!.thickness,
           source: work[i]!.source ?? work[j]!.source,
+          sources: unionSources(work[i]!.sources, work[j]!.sources),
         };
         work.splice(j, 1);
         changed = true;
@@ -413,6 +527,7 @@ export function applySmartWall(
           vertices: wallPolygon(interval.start, interval.end, interval.offset),
           thickness: first ? gb.thickness : work[i]!.thickness,
           source: work[i]!.source ?? wall,
+          sources: unionSources(work[i]!.sources, sourcesOf(wall)),
         };
         consumed.add(wall.id);
         changed = true;
@@ -437,6 +552,7 @@ export function applySmartWall(
         ...item.source,
         vertices: item.vertices.map(toPoint),
         wallThickness: item.thickness,
+        wallSources: item.sources.length > 0 ? item.sources : undefined,
       });
     } else {
       unassigned.push(item);
@@ -450,6 +566,7 @@ export function applySmartWall(
       id: index === 0 ? newWall.id : createId(),
       vertices: item.vertices.map(toPoint),
       wallThickness: item.thickness,
+      wallSources: item.sources.length > 0 ? item.sources : undefined,
     });
   });
 
@@ -477,8 +594,18 @@ export function applySmartWall(
       const second = wallPolygon(p, gv.axisEnd, gv.offset);
       const [keep, other] =
         t >= gv.length - t ? [first, second] : [second, first];
-      replacements.push({ ...wall, vertices: keep.map(toPoint) });
-      additions.push({ ...wall, id: createId(), vertices: other.map(toPoint) });
+      const splitSources = sourcesOf(wall);
+      replacements.push({
+        ...wall,
+        vertices: keep.map(toPoint),
+        wallSources: splitSources,
+      });
+      additions.push({
+        ...wall,
+        id: createId(),
+        vertices: other.map(toPoint),
+        wallSources: splitSources,
+      });
     }
   }
 

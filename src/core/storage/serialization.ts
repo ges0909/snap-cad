@@ -130,6 +130,20 @@ export function validateDocument(
         item.lineWidth > 0)) &&
     (item.lineStyle === undefined ||
       ['solid', 'dashed', 'center', 'hidden'].includes(String(item.lineStyle)));
+  const validWallSources = (item: Record<string, unknown>): boolean =>
+    item.wallSources === undefined ||
+    (Array.isArray(item.wallSources) &&
+      item.wallSources.length > 0 &&
+      item.wallSources.every(
+        (source: unknown) =>
+          isRecord(source) &&
+          typeof source.id === 'string' &&
+          source.id.length > 0 &&
+          isPoint(source.axisStart) &&
+          isPoint(source.axisEnd) &&
+          isPoint(source.offset) &&
+          (source.offset.x !== 0 || source.offset.y !== 0),
+      ));
   const entityIds = new Set<string>();
   for (const value of document.entities as unknown[]) {
     if (
@@ -185,7 +199,9 @@ export function validateDocument(
         (value.wallThickness === undefined ||
           (typeof value.wallThickness === 'number' &&
             Number.isFinite(value.wallThickness) &&
-            value.wallThickness > 0));
+            value.wallThickness > 0)) &&
+        validWallSources(value) &&
+        (value.wallSources === undefined || value.wallThickness !== undefined);
     else if (value.type === 'ellipse')
       validGeometry =
         isPoint(value.center) &&

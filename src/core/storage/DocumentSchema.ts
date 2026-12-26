@@ -74,6 +74,24 @@ export interface RectangleEntityData extends BaseEntityData {
   rotation?: number; // radians
 }
 
+/**
+ * Canonical source wall of a smart wall fragment. Fragments created by
+ * trimming or splitting share the source `id` of the wall they were drawn
+ * as; a merged wall carries one entry per absorbed source wall. The visible
+ * vertices of a fragment are the resolution outcome of its sources against
+ * the neighboring walls, so the full source geometry survives later edits.
+ */
+export interface WallSource {
+  /** Logical identity: id of the entity the wall was originally drawn as. */
+  id: string;
+  /** Centerline start of the source wall. */
+  axisStart: Point2D;
+  /** Centerline end of the source wall. */
+  axisEnd: Point2D;
+  /** Side-to-side offset vector; its length equals the wall thickness. */
+  offset: Point2D;
+}
+
 export interface PolylineEntityData extends BaseEntityData {
   type: 'polyline';
   vertices: Point2D[];
@@ -81,6 +99,10 @@ export interface PolylineEntityData extends BaseEntityData {
   /** Smart Wall marker: wall thickness in document units. Only set on walls
    *  created with the smartWall tool; plain polylines leave it undefined. */
   wallThickness?: number;
+  /** Canonical source walls this fragment derives from (smart walls only).
+   *  Missing in older files; initialized from the current canonical
+   *  geometry on the next resolution. */
+  wallSources?: WallSource[];
 }
 
 export interface EllipseEntityData extends BaseEntityData {

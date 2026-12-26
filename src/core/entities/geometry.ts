@@ -10,6 +10,7 @@ import {
   subtract,
   type Vector2,
 } from '../math/Vector2';
+import { refreshWallProvenance, transformWallSources } from './smartWall';
 
 export interface Bounds {
   minX: number;
@@ -410,7 +411,15 @@ export function translateEntity(
     return { ...entity, id, groupId, center: move(entity.center) };
   if (entity.type === 'rectangle')
     return { ...entity, id, groupId, origin: move(entity.origin) };
-  return { ...entity, id, groupId, vertices: entity.vertices.map(move) };
+  return {
+    ...entity,
+    id,
+    groupId,
+    vertices: entity.vertices.map(move),
+    ...(entity.wallSources
+      ? { wallSources: transformWallSources(entity.wallSources, move) }
+      : {}),
+  };
 }
 
 export function cloneEntities(
@@ -430,10 +439,12 @@ export function cloneEntities(
         groups.set(entity.groupId!, groupId);
       }
     }
-    return {
+    // Clones start their own logical wall: fresh provenance from the cloned
+    // geometry instead of the original's shared sources.
+    return refreshWallProvenance({
       ...translateEntity(entity, delta, createId(), groupId),
       layerId: resolveLayerId(entity.layerId),
-    };
+    });
   });
 }
 
@@ -471,7 +482,19 @@ export function rotateEntity(
       rotation: (entity.rotation ?? 0) + radians,
     };
   }
-  return { ...entity, vertices: entity.vertices.map(turn) };
+  return {
+    ...entity,
+    vertices: entity.vertices.map(turn),
+    ...(entity.wallSources
+      ? {
+          wallSources: transformWallSources(
+            entity.wallSources,
+            (p) => turn(p),
+            (v) => rotate(v, radians),
+          ),
+        }
+      : {}),
+  };
 }
 
 /** Mirrors the entity across the line through `axisStart`/`axisEnd`. */
@@ -518,7 +541,21 @@ export function mirrorEntity(
       rotation: rotPrime,
     };
   }
-  return { ...entity, vertices: entity.vertices.map(mirror) };
+  const mirrorVector = (v: Point2D): Vector2 =>
+    subtract(mirror(add(axisStart, v)), mirror(axisStart));
+  return {
+    ...entity,
+    vertices: entity.vertices.map(mirror),
+    ...(entity.wallSources
+      ? {
+          wallSources: transformWallSources(
+            entity.wallSources,
+            (p) => mirror(p),
+            mirrorVector,
+          ),
+        }
+      : {}),
+  };
 }
 
 /** Scales the entity relative to `anchor` by `factor`; returns null for non-positive or non-finite factors. */
@@ -559,7 +596,13 @@ export function scaleEntity(
       height: entity.height * factor,
     };
   }
-  return { ...entity, vertices: entity.vertices.map(resize) };
+  // Scaling the vertices without the wall thickness leaves the canonical
+  // wall shape; provenance is dropped and the wall stays a cutter only.
+  return {
+    ...entity,
+    vertices: entity.vertices.map(resize),
+    wallSources: undefined,
+  };
 }
 
 export function marqueeMatches(

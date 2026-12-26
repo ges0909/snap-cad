@@ -75,6 +75,16 @@ export function convertDocumentUnits(
           ...(entity.wallThickness === undefined
             ? {}
             : { wallThickness: entity.wallThickness * factor }),
+          ...(entity.wallSources
+            ? {
+                wallSources: entity.wallSources.map((source) => ({
+                  ...source,
+                  axisStart: point(source.axisStart),
+                  axisEnd: point(source.axisEnd),
+                  offset: point(source.offset),
+                })),
+              }
+            : {}),
         };
       case 'ellipse':
         return {

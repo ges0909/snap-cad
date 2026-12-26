@@ -7,7 +7,6 @@ import {
   mirrorEntity,
   rotateEntity,
   scaleEntity,
-  translateEntity,
 } from '../entities/geometry';
 import {
   linearDuplicateEntities,
@@ -16,6 +15,7 @@ import {
 } from '../entities/duplicate';
 import { reassignToLayer } from '../layers/LayerManager';
 import { hatchesWithBoundaries } from '../entities/integrity';
+import { applySmartWallEdit } from './smartWallEdit';
 import type {
   CommandFailure,
   CommandOutcome,
@@ -97,6 +97,7 @@ function checkFinitePoint(p: { x: number; y: number }): boolean {
 export function move(
   document: SnapCadDocument,
   params: MoveParams,
+  generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
   if (!checkFinitePoint(params.delta)) {
     return fail(document, 'NON_FINITE_NUMBER', 'Delta must be finite');
@@ -104,14 +105,29 @@ export function move(
   const result = getEntities(document, params.entityIds);
   if (!result.ok) return result.error;
 
-  const idSet = new Set(params.entityIds);
-  const moved = document.entities.map((e) =>
-    idSet.has(e.id) ? translateEntity(e, params.delta) : e,
+  // Smart walls re-resolve against their same-layer neighbors (agent path uses
+  // the exact touch tolerance; the UI passes its camera-based tolerance).
+  const outcome = applySmartWallEdit(
+    document,
+    {
+      kind: 'translate',
+      entityIds: params.entityIds,
+      delta: params.delta,
+    },
+    generateId,
   );
+  if (!outcome.ok) {
+    return fail(
+      document,
+      outcome.error.code,
+      outcome.error.message,
+      outcome.error.entityId,
+    );
+  }
   return {
     ok: true,
-    document: { ...document, entities: moved },
-    changedIds: params.entityIds,
+    document: outcome.document,
+    changedIds: outcome.changedIds,
   };
 }
 
@@ -272,6 +288,7 @@ export function offset(
 export function remove(
   document: SnapCadDocument,
   params: DeleteParams,
+  generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
   const entityIds = new Set(params.entityIds ?? []);
   const dimensionIds = new Set(params.dimensionIds ?? []);
@@ -319,22 +336,37 @@ export function remove(
     }
   }
 
-  const entities = document.entities.filter((e) => !entityIds.has(e.id));
-  const remainingHatches = (document.hatches ?? []).filter(
+  // Entity deletion re-resolves remaining smart walls on the affected layers.
+  const outcome = applySmartWallEdit(
+    document,
+    { kind: 'delete', entityIds: [...entityIds] },
+    generateId,
+  );
+  if (!outcome.ok) {
+    return fail(
+      document,
+      outcome.error.code,
+      outcome.error.message,
+      outcome.error.entityId,
+    );
+  }
+  const next = outcome.document;
+  const remainingHatches = (next.hatches ?? []).filter(
     (h) => !hatchIds.has(h.id),
   );
   return {
     ok: true,
     document: {
-      ...document,
-      entities,
-      dimensions: document.dimensions.filter((d) => !dimensionIds.has(d.id)),
+      ...next,
+      dimensions: next.dimensions.filter((d) => !dimensionIds.has(d.id)),
       // Deleting boundary entities orphans their hatches; prune them like the app does.
-      ...(document.hatches
-        ? { hatches: hatchesWithBoundaries(remainingHatches, entities) }
+      ...(next.hatches
+        ? { hatches: hatchesWithBoundaries(remainingHatches, next.entities) }
         : {}),
     },
-    changedIds: [...entityIds, ...dimensionIds, ...hatchIds],
+    changedIds: [
+      ...new Set([...outcome.changedIds, ...dimensionIds, ...hatchIds]),
+    ],
   };
 }
 
