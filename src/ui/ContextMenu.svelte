@@ -19,6 +19,7 @@
     fill: () => void;
     hatch: () => void;
     operation: (kind: 'linear' | 'polar' | 'offset' | 'path') => void;
+    divide: () => void;
     dimensionOption: (option: DimensionOption) => void;
   };
 
@@ -233,6 +234,9 @@
       </button>
       <button role="menuitem" disabled={!canUngroup} onclick={actions.ungroup}>
         <ToolIcon name="group" /><span>{tr('menu.ungroup')}</span>
+      </button>
+      <button role="menuitem" disabled={!canTransform} onclick={actions.divide}>
+        <ToolIcon name="divide" /><span>{tr('menu.divide')}</span>
       </button>
       <button role="menuitem" onclick={actions.delete}>
         <ToolIcon name="delete" /><span>{tr('menu.deleteSelection')}</span>

@@ -55,7 +55,12 @@
     "dxfImportIncomplete": "DXF import: some elements were skipped or could not be read.",
     "pickTangentObject": "Pick an object to be tangent to the circle",
     "noTangentCircle": "No tangent circle possible for these objects and diameter",
-    "wallAbsorbed": "Wall lies entirely within an existing wall - nothing added"
+    "wallAbsorbed": "Wall lies entirely within an existing wall - nothing added",
+    "divideClosedPolyline": "Closed polylines cannot be divided.",
+    "divideSmartWall": "Smart Walls cannot be divided.",
+    "divideUnsupported": "Divide supports lines, open polylines and arcs only.",
+    "divideDegenerate": "Divide needs geometry with a length or angle above zero.",
+    "divideDone": "Selection divided into equal parts."
   },
   "dimensionMenu": {
     "radius": "Dimension radius",
@@ -155,6 +160,12 @@
     "rotateToPath": "Rotate copies along path",
     "invalid": "Invalid values or path."
   },
+  "divide": {
+    "title": "Divide into equal parts",
+    "count": "Number of parts",
+    "ok": "OK",
+    "invalidCount": "Enter a whole number of at least 2."
+  },
   "hud": {
     "length": "Length",
     "angle": "Angle",
@@ -229,6 +240,7 @@
     "sendToBack": "Send backward",
     "fill": "Fill",
     "hatch": "Hatch…",
+    "divide": "Divide into equal parts…",
     "fit": "Zoom All",
     "intro": "Getting started"
   },

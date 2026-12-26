@@ -26,6 +26,7 @@
     | 'dimension'
     | 'trim'
     | 'split'
+    | 'divide'
     | 'extend'
     | 'fillet'
     | 'chamfer'
@@ -215,6 +216,8 @@
     />
   {:else if name === 'split'}
     <path d="M3 12h7m4 0h7" /><path d="M12 3v18" stroke-dasharray="3 3" />
+  {:else if name === 'divide'}
+    <path d="M3 12h18" /><path d="M9 8v8M15 8v8" />
   {:else if name === 'extend'}
     <path d="M3 12h13m-3-3 3 3-3 3M19 4v16" />
   {:else if name === 'fillet'}

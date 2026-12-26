@@ -108,6 +108,7 @@
     splitEntityAtPoint,
     trimEntityAtPoint,
   } from '../core/tools/trim';
+  import { applyDivide, type DivideRejection } from '../core/tools/divide';
   import {
     chamferSideSegment,
     defaultChamferDistance,
@@ -214,6 +215,7 @@
   import OperationDialog, {
     type OperationValues,
   } from './OperationDialog.svelte';
+  import DivideDialog from './DivideDialog.svelte';
   import SelectionMaskDialog from './SelectionMaskDialog.svelte';
   import DimensionTextHud from './DimensionTextHud.svelte';
   import ToolModesHud from './ToolModesHud.svelte';
@@ -430,6 +432,9 @@
   let keyboardOpen = $state(false);
   let editOpen = $state(false);
   let operationOpen = $state(false);
+  let divideOpen = $state(false);
+  let divideCount = $state(2);
+  let divideError = $state(false);
   let hatchOpen = $state(false);
   let hatchEditId = $state<string | null>(null);
   let agentConnectOpen = $state(false);
@@ -2804,6 +2809,62 @@
     scene.setSelectedIds(selectedEntityIds);
     syncSelectionFromScene();
     operationOpen = false;
+  }
+
+  function openDivideDialog() {
+    if (isLocked(agentSession)) return;
+    if (!canTransformSelection()) return;
+    contextMenu = null;
+    divideError = false;
+    divideCount = 2;
+    divideOpen = true;
+  }
+
+  const divideRejectionKeys: Record<DivideRejection, TranslationKey> = {
+    invalidCount: 'divide.invalidCount',
+    closedPolyline: 'statusMessage.divideClosedPolyline',
+    smartWall: 'statusMessage.divideSmartWall',
+    unsupported: 'statusMessage.divideUnsupported',
+    degenerate: 'statusMessage.divideDegenerate',
+  };
+
+  function applyDivideCommand() {
+    if (isLocked(agentSession)) return;
+    divideError = false;
+    if (!Number.isInteger(divideCount) || divideCount < 2) {
+      divideError = true;
+      return;
+    }
+    const outcome = applyDivide(
+      drawing,
+      selectedEntityIds,
+      divideCount,
+      createId,
+    );
+    if (!outcome.ok) {
+      // Rejected selections leave document and revision untouched.
+      divideOpen = false;
+      setStatusMessage(tr(divideRejectionKeys[outcome.reason]));
+      return;
+    }
+    // One history entry for the whole command.
+    recordChange();
+    drawing.entities = outcome.document.entities;
+    drawing.dimensions = outcome.document.dimensions;
+    drawing.hatches = outcome.document.hatches;
+    // Select the fragments so the division points show through the existing
+    // grip and point-selection mechanisms.
+    selectedEntityIds = outcome.fragmentIds;
+    selectedDimensionIds = [];
+    selectedHatchIds = [];
+    selectedPoints = [];
+    scene.setDocument(drawing);
+    scene.setSelectedIds(selectedEntityIds);
+    syncSelectionFromScene();
+    divideOpen = false;
+    // Equal parts can render pixel-identical to the original (collinear
+    // fragments), so confirm the command in the message line.
+    setStatusMessage(tr('statusMessage.divideDone'));
   }
 
   function setLanguage(next: Locale) {
@@ -5337,6 +5398,7 @@
           },
         ],
         [operationOpen, () => (operationOpen = false), applyOperation],
+        [divideOpen, () => (divideOpen = false), applyDivideCommand],
         [selectionMaskOpen, () => (selectionMaskOpen = false)],
         [agentConnectOpen, () => (agentConnectOpen = false)],
       ];
@@ -5965,6 +6027,7 @@
       dimensionAutoStage = 'place';
     },
     operation: (kind: OperationKind) => openOperationDialog(kind),
+    divide: () => openDivideDialog(),
   };
   let contextHasConstructions = $derived(
     drawing.entities.some((entity) => entity.layerId === CONSTRUCTION_LAYER_ID),
@@ -6175,6 +6238,14 @@
     {entityLabel}
     onapply={applyOperation}
     bind:values={operationValues}
+  />
+  <DivideDialog
+    open={divideOpen}
+    onclose={() => (divideOpen = false)}
+    language={locale}
+    bind:count={divideCount}
+    error={divideError}
+    onapply={applyDivideCommand}
   />
   <SelectionMaskDialog
     open={selectionMaskOpen}

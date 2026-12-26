@@ -55,7 +55,12 @@
     "dxfImportIncomplete": "DXF-Import: einige Elemente wurden übersprungen oder konnten nicht gelesen werden.",
     "pickTangentObject": "Objekt wählen, das den Kreis tangieren soll",
     "noTangentCircle": "Kein Tangentialkreis mit diesen Objekten und Durchmesser möglich",
-    "wallAbsorbed": "Wand liegt vollständig innerhalb einer bestehenden Wand - nichts hinzugefügt"
+    "wallAbsorbed": "Wand liegt vollständig innerhalb einer bestehenden Wand - nichts hinzugefügt",
+    "divideClosedPolyline": "Geschlossene Polylinien können nicht geteilt werden.",
+    "divideSmartWall": "Smart Walls können nicht geteilt werden.",
+    "divideUnsupported": "Gleichmäßig teilen unterstützt nur Linien, offene Polylinien und Bögen.",
+    "divideDegenerate": "Gleichmäßig teilen braucht Geometrie mit Länge oder Winkel über null.",
+    "divideDone": "Auswahl in gleich große Teile geteilt."
   },
   "dimensionMenu": {
     "radius": "Radius bemaßen",
@@ -155,6 +160,12 @@
     "rotateToPath": "Kopien entlang des Pfads drehen",
     "invalid": "Ungültige Werte oder Pfad."
   },
+  "divide": {
+    "title": "Gleichmäßig teilen",
+    "count": "Anzahl der Teile",
+    "ok": "OK",
+    "invalidCount": "Ganze Zahl ab 2 eingeben."
+  },
   "hud": {
     "length": "Länge",
     "angle": "Winkel",
@@ -229,6 +240,7 @@
     "sendToBack": "Nach hinten",
     "fill": "Füllen",
     "hatch": "Schraffieren…",
+    "divide": "Gleichmäßig teilen…",
     "fit": "Zoom Alles",
     "intro": "Erste Schritte"
   },
