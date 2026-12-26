@@ -109,15 +109,22 @@ function anchorCandidates(
   anchor: DimensionAnchorRef,
   fragment: GeometryEntityData,
 ): DimensionAnchorRef[] {
-  // A dissolved rectangle's corner or vertex lives on as a line endpoint.
-  if (
-    (anchor.anchorType === 'corner' || anchor.anchorType === 'vertex') &&
-    fragment.type === 'line'
-  )
-    return [
-      { ...anchor, entityId: fragment.id, anchorType: 'endpoint_start' },
-      { ...anchor, entityId: fragment.id, anchorType: 'endpoint_end' },
-    ];
+  // A dissolved rectangle's corner or vertex lives on as a line endpoint or
+  // a polyline vertex of the fragments.
+  if (anchor.anchorType === 'corner' || anchor.anchorType === 'vertex') {
+    if (fragment.type === 'line')
+      return [
+        { ...anchor, entityId: fragment.id, anchorType: 'endpoint_start' },
+        { ...anchor, entityId: fragment.id, anchorType: 'endpoint_end' },
+      ];
+    if (fragment.type === 'polyline')
+      return fragment.vertices.map((_, vertexIndex) => ({
+        ...anchor,
+        entityId: fragment.id,
+        anchorType: 'vertex',
+        vertexIndex,
+      }));
+  }
   if (!supportsAnchor(fragment, anchor.anchorType)) return [];
   const base = { ...anchor, entityId: fragment.id };
   if (anchor.anchorType === 'midpoint' && fragment.type === 'polyline') {
@@ -211,7 +218,8 @@ function radialFragment(
   fragments: readonly GeometryEntityData[],
   leaderAngle: number,
 ): GeometryEntityData | null {
-  if (original.type !== 'arc') return null;
+  // Arcs keep their sweep; a divided circle becomes arcs starting at angle 0.
+  if (original.type !== 'arc' && original.type !== 'circle') return null;
   return (
     fragments.find(
       (fragment) =>

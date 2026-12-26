@@ -1,9 +1,12 @@
 import type {
   ArcEntityData,
+  BaseEntityData,
+  CircleEntityData,
   GeometryEntityData,
   LineEntityData,
   Point2D,
   PolylineEntityData,
+  RectangleEntityData,
   SnapCadDocument,
 } from '../storage/DocumentSchema';
 import {
@@ -11,15 +14,12 @@ import {
   hatchesWithBoundaries,
   remapDimensionsForSplit,
 } from '../entities/integrity';
+import { rectangleCorners } from '../entities/geometry';
 import { distance, EPSILON } from '../math/Vector2';
 
 /** Why a divide request was rejected; the UI maps each reason to a localized message. */
 export type DivideRejection =
-  | 'invalidCount'
-  | 'closedPolyline'
-  | 'smartWall'
-  | 'unsupported'
-  | 'degenerate';
+  'invalidCount' | 'smartWall' | 'unsupported' | 'degenerate' | 'hatchBoundary';
 
 export type DividePlan =
   | {
@@ -75,16 +75,15 @@ function divideArc(
 }
 
 /**
- * N open polyline chains of equal total arc length across the whole chain.
- * Existing vertices stay in place; division points are inserted, and a
- * division point landing on a vertex snaps to that vertex exactly.
+ * Point chains of `count` fragments with equal total arc length along an open
+ * point chain. Existing vertices stay in place; division points are inserted,
+ * and a division point landing on a vertex snaps to that vertex exactly.
+ * Returns null for degenerate chains.
  */
-function dividePolyline(
-  target: PolylineEntityData,
+function divideChainPoints(
+  vertices: readonly Point2D[],
   count: number,
-  createId: () => string,
-): PolylineEntityData[] | null {
-  const vertices = target.vertices;
+): Point2D[][] | null {
   if (vertices.length < 2) return null;
   const cumulative: number[] = [0];
   for (let index = 1; index < vertices.length; index++) {
@@ -111,7 +110,7 @@ function dividePolyline(
     return lerpPoint(vertices[segment]!, vertices[segment + 1]!, t);
   };
 
-  const fragments: PolylineEntityData[] = [];
+  const fragments: Point2D[][] = [];
   for (let part = 0; part < count; part++) {
     const from = (total * part) / count;
     const to = (total * (part + 1)) / count;
@@ -125,14 +124,132 @@ function dividePolyline(
     }
     const end = pointAtLength(to);
     if (distance(chain[chain.length - 1]!, end) > snap) chain.push(end);
-    fragments.push({
-      ...target,
-      id: createId(),
-      vertices: chain,
-      closed: false,
-    });
+    fragments.push(chain);
   }
   return fragments;
+}
+
+/**
+ * N open polyline chains of equal total arc length across the whole chain.
+ * Existing vertices stay in place; division points are inserted, and a
+ * division point landing on a vertex snaps to that vertex exactly.
+ */
+function dividePolyline(
+  target: PolylineEntityData,
+  count: number,
+  createId: () => string,
+): PolylineEntityData[] | null {
+  const chains = divideChainPoints(target.vertices, count);
+  if (!chains) return null;
+  return chains.map((chain) => ({
+    ...target,
+    id: createId(),
+    vertices: chain,
+    closed: false,
+  }));
+}
+
+/**
+ * N open polyline fragments of equal total arc length around a closed chain,
+ * including the edge from the last vertex back to the first. Fragments stay
+ * polylines with closed=false, even when they hold only two points.
+ */
+function divideClosedPolyline(
+  target: PolylineEntityData,
+  count: number,
+  createId: () => string,
+): PolylineEntityData[] | null {
+  let vertices = target.vertices;
+  // A repeated copy of the first vertex at the end must not create a
+  // zero-length closing edge or duplicate points.
+  if (
+    vertices.length > 1 &&
+    distance(vertices[0]!, vertices[vertices.length - 1]!) <= EPSILON
+  ) {
+    vertices = vertices.slice(0, -1);
+  }
+  const distinct = vertices.filter(
+    (vertex, index) =>
+      vertices.findIndex((other) => distance(vertex, other) <= EPSILON) ===
+      index,
+  );
+  if (distinct.length < 3) return null;
+  // Append the first vertex so the closing edge takes part in the length.
+  const chains = divideChainPoints([...vertices, vertices[0]!], count);
+  if (!chains) return null;
+  return chains.map((chain) => ({
+    ...target,
+    id: createId(),
+    vertices: chain,
+    closed: false,
+  }));
+}
+
+/** Common entity properties carried over when the fragment type changes. */
+function copyBase(target: GeometryEntityData, id: string): BaseEntityData {
+  const base: BaseEntityData = { id, layerId: target.layerId };
+  if (target.groupId !== undefined) base.groupId = target.groupId;
+  if (target.color !== undefined) base.color = target.color;
+  if (target.lineWidth !== undefined) base.lineWidth = target.lineWidth;
+  if (target.lineStyle !== undefined) base.lineStyle = target.lineStyle;
+  if (target.provenance !== undefined) base.provenance = target.provenance;
+  if (target.batchId !== undefined) base.batchId = target.batchId;
+  return base;
+}
+
+/**
+ * N arc fragments of equal sweep 2π/N, starting deterministically at angle 0
+ * counter-clockwise. The last arc ends at 2π so no fragment collapses to a
+ * zero sweep through angle normalization; neighbouring arcs share their
+ * boundary angles exactly.
+ */
+function divideCircle(
+  target: CircleEntityData,
+  count: number,
+  createId: () => string,
+): ArcEntityData[] | null {
+  if (target.radius <= EPSILON) return null;
+  const TAU = Math.PI * 2;
+  const sweep = TAU / count;
+  return Array.from({ length: count }, (_, index) => ({
+    ...copyBase(target, createId()),
+    type: 'arc' as const,
+    center: { ...target.center },
+    radius: target.radius,
+    startAngle: sweep * index,
+    endAngle: index === count - 1 ? TAU : sweep * (index + 1),
+    counterClockwise: true,
+  }));
+}
+
+/**
+ * N fragments of equal arc length along the rectangle perimeter, starting at
+ * the first corner of rectangleCorners() and including the closing side.
+ * Rotation is preserved because the corners already carry it. A fragment
+ * lying on one side becomes a line; a fragment spanning corners becomes an
+ * open polyline holding the original corner points. Only common base
+ * properties carry over, never rectangle-specific fields.
+ */
+function divideRectangle(
+  target: RectangleEntityData,
+  count: number,
+  createId: () => string,
+): GeometryEntityData[] | null {
+  if (target.width <= EPSILON || target.height <= EPSILON) return null;
+  const corners = rectangleCorners(
+    target.origin,
+    target.width,
+    target.height,
+    target.rotation,
+  );
+  const chains = divideChainPoints([...corners, corners[0]!], count);
+  if (!chains) return null;
+  return chains.map((chain): GeometryEntityData => {
+    const base = copyBase(target, createId());
+    return chain.length === 2
+      ? { ...base, type: 'line', start: chain[0]!, end: chain[1]! }
+      : { ...base, type: 'polyline', vertices: chain, closed: false };
+  });
 }
 
 /**
@@ -162,9 +279,14 @@ export function planDivide(
       fragments = divideLine(entity, count, createId);
     } else if (entity.type === 'arc') {
       fragments = divideArc(entity, count, createId);
+    } else if (entity.type === 'circle') {
+      fragments = divideCircle(entity, count, createId);
+    } else if (entity.type === 'rectangle') {
+      fragments = divideRectangle(entity, count, createId);
     } else if (entity.type === 'polyline') {
-      if (entity.closed) return { ok: false, reason: 'closedPolyline' };
-      fragments = dividePolyline(entity, count, createId);
+      fragments = entity.closed
+        ? divideClosedPolyline(entity, count, createId)
+        : dividePolyline(entity, count, createId);
     } else {
       return { ok: false, reason: 'unsupported' };
     }
@@ -196,6 +318,14 @@ export function applyDivide(
   const selected = document.entities.filter((entity) => ids.has(entity.id));
   const plan = planDivide(selected, count, createId);
   if (!plan.ok) return plan;
+  // Hatch boundaries must stay single closed entities; dividing one would
+  // silently invalidate its hatch, so reject the whole selection instead of
+  // letting the hatch be pruned away.
+  const boundaryIds = new Set(
+    (document.hatches ?? []).flatMap((hatch) => hatch.boundaries),
+  );
+  if (selected.some((entity) => boundaryIds.has(entity.id)))
+    return { ok: false, reason: 'hatchBoundary' };
   const entitiesBefore = document.entities;
   const replacementById = new Map(
     plan.parts.map((part) => [part.original.id, part.fragments]),

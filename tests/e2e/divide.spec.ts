@@ -142,12 +142,15 @@ test('an unsupported type is rejected with a localized message', async ({
   page,
 }) => {
   const origin = await openApp(page);
-  await page.keyboard.press('r');
-  await page.mouse.click(origin.x - 60, origin.y + 40);
-  await page.mouse.click(origin.x + 60, origin.y - 40);
+  // Ellipse via the tool rail subpalette (no hotkey): center, then the
+  // bounding-rectangle corner.
+  await page.locator('[data-group="ellipse"] .subpalette-arrow').click();
+  await page.locator('[data-tool="ellipse-center2Point"]').click();
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.click(origin.x + 80, origin.y + 50);
   await page.keyboard.press('v');
-  // Select the rectangle on its left edge, then right-click the same edge.
-  const edge = { x: origin.x - 60, y: origin.y };
+  // Select the ellipse on its rightmost point, then right-click the same spot.
+  const edge = { x: origin.x + 80, y: origin.y };
   await page.mouse.click(edge.x, edge.y);
 
   const dialog = await openDivideDialog(page, edge);
@@ -155,9 +158,211 @@ test('an unsupported type is rejected with a localized message', async ({
   await dialog.getByRole('button', { name: 'OK' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('.status-message')).toHaveText(
-    'Divide supports lines, open polylines and arcs only.',
+    'Divide supports lines, polylines, arcs, rectangles and circles. Ellipses cannot be divided.',
   );
   const drawing = await savedDrawing(page);
   expect(drawing.entities).toHaveLength(1);
-  expect(drawing.entities[0]!.type).toBe('rectangle');
+  expect(drawing.entities[0]!.type).toBe('ellipse');
+});
+
+test('selection -> Divide… splits a rectangle along its perimeter', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await page.keyboard.press('r');
+  await page.mouse.click(origin.x - 60, origin.y + 40);
+  await page.mouse.click(origin.x + 60, origin.y - 40);
+  await page.keyboard.press('v');
+  const edge = { x: origin.x - 60, y: origin.y };
+  await page.mouse.click(edge.x, edge.y);
+
+  const before = await savedDrawing(page);
+  const original = before.entities[0]!;
+  if (original.type !== 'rectangle') throw new Error('expected a rectangle');
+  const perimeter = 2 * (original.width + original.height);
+
+  const dialog = await openDivideDialog(page, edge);
+  await dialog.getByRole('spinbutton').fill('4');
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.status-message')).toHaveText(
+    'Selection divided into equal parts.',
+  );
+
+  const divided = await savedDrawing(page);
+  expect(divided.entities).toHaveLength(4);
+  for (const entity of divided.entities) {
+    expect(['line', 'polyline']).toContain(entity.type);
+  }
+  // Equal arc lengths along the perimeter, covering it exactly once.
+  const lengths = divided.entities.map((entity) =>
+    entity.type === 'line'
+      ? Math.hypot(entity.end.x - entity.start.x, entity.end.y - entity.start.y)
+      : entity.type === 'polyline'
+        ? entity.vertices.reduce(
+            (sum, vertex, index) =>
+              index === 0
+                ? 0
+                : sum +
+                  Math.hypot(
+                    vertex.x - entity.vertices[index - 1]!.x,
+                    vertex.y - entity.vertices[index - 1]!.y,
+                  ),
+            0,
+          )
+        : Number.NaN,
+  );
+  for (const length of lengths) expect(length).toBeCloseTo(perimeter / 4, 6);
+  expect(lengths.reduce((sum, length) => sum + length, 0)).toBeCloseTo(
+    perimeter,
+    6,
+  );
+  // Contiguous fragments in order.
+  const ends = divided.entities.map((entity) =>
+    entity.type === 'line'
+      ? { start: entity.start, end: entity.end }
+      : entity.type === 'polyline'
+        ? {
+            start: entity.vertices[0]!,
+            end: entity.vertices[entity.vertices.length - 1]!,
+          }
+        : { start: { x: NaN, y: NaN }, end: { x: NaN, y: NaN } },
+  );
+  for (let index = 0; index < ends.length; index++) {
+    const next = ends[(index + 1) % ends.length]!;
+    expect(ends[index]!.end.x).toBeCloseTo(next.start.x, 6);
+    expect(ends[index]!.end.y).toBeCloseTo(next.start.y, 6);
+  }
+
+  // Exactly one undo step restores the rectangle; redo re-applies.
+  await page.keyboard.press('Control+z');
+  const undone = await savedDrawing(page);
+  expect(undone.entities).toHaveLength(1);
+  expect(undone.entities[0]!.type).toBe('rectangle');
+  await page.keyboard.press('Control+Shift+z');
+  expect((await savedDrawing(page)).entities).toHaveLength(4);
+});
+
+test('selection -> Divide… splits a circle into equal arcs', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await page.keyboard.press('c');
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.click(origin.x + 100, origin.y);
+  await page.keyboard.press('v');
+  const edge = { x: origin.x + 100, y: origin.y };
+  await page.mouse.click(edge.x, edge.y);
+
+  const before = await savedDrawing(page);
+  const original = before.entities[0]!;
+  if (original.type !== 'circle') throw new Error('expected a circle');
+
+  const dialog = await openDivideDialog(page, edge);
+  await dialog.getByRole('spinbutton').fill('2');
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await expect(dialog).toBeHidden();
+
+  const divided = await savedDrawing(page);
+  expect(divided.entities).toHaveLength(2);
+  const TAU = Math.PI * 2;
+  const norm = (value: number) => ((value % TAU) + TAU) % TAU;
+  let covered = 0;
+  for (const entity of divided.entities) {
+    if (entity.type !== 'arc') throw new Error('expected arc fragments');
+    expect(entity.center).toEqual(original.center);
+    expect(entity.radius).toBeCloseTo(original.radius, 6);
+    expect(entity.counterClockwise).toBe(true);
+    const sweep = norm(entity.endAngle - entity.startAngle);
+    expect(sweep).toBeCloseTo(Math.PI, 6);
+    expect(sweep).toBeGreaterThan(0);
+    covered += sweep;
+  }
+  expect(covered).toBeCloseTo(TAU, 6);
+
+  // Exactly one undo step restores the circle; redo re-applies.
+  await page.keyboard.press('Control+z');
+  const undone = await savedDrawing(page);
+  expect(undone.entities).toHaveLength(1);
+  expect(undone.entities[0]!.type).toBe('circle');
+  await page.keyboard.press('Control+Shift+z');
+  expect((await savedDrawing(page)).entities).toHaveLength(2);
+});
+
+test('selection -> Divide… splits a closed polyline along its perimeter', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  // Parallelogram via the tool rail subpalette: three corners make a closed
+  // four-vertex polyline.
+  await page.locator('[data-group="polygon"] .subpalette-arrow').click();
+  await page.locator('[data-tool="parallelogram"]').click();
+  const a = { x: origin.x - 100, y: origin.y + 60 };
+  const b = { x: origin.x + 100, y: origin.y + 60 };
+  const c = { x: origin.x + 140, y: origin.y - 60 };
+  await page.mouse.click(a.x, a.y);
+  await page.mouse.click(b.x, b.y);
+  await page.mouse.click(c.x, c.y);
+  await page.keyboard.press('v');
+  const edge = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  await page.mouse.click(edge.x, edge.y);
+
+  const before = await savedDrawing(page);
+  const original = before.entities[0]!;
+  if (original.type !== 'polyline' || !original.closed)
+    throw new Error('expected a closed polyline');
+  const perimeter = original.vertices.reduce(
+    (sum, vertex, index) =>
+      sum +
+      Math.hypot(
+        vertex.x - original.vertices[(index + 1) % original.vertices.length]!.x,
+        vertex.y - original.vertices[(index + 1) % original.vertices.length]!.y,
+      ),
+    0,
+  );
+
+  const dialog = await openDivideDialog(page, edge);
+  await dialog.getByRole('spinbutton').fill('2');
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await expect(dialog).toBeHidden();
+
+  const divided = await savedDrawing(page);
+  expect(divided.entities).toHaveLength(2);
+  let total = 0;
+  for (const entity of divided.entities) {
+    if (entity.type !== 'polyline') throw new Error('expected polylines');
+    expect(entity.closed).toBe(false);
+    total += entity.vertices.reduce(
+      (sum, vertex, index) =>
+        index === 0
+          ? 0
+          : sum +
+            Math.hypot(
+              vertex.x - entity.vertices[index - 1]!.x,
+              vertex.y - entity.vertices[index - 1]!.y,
+            ),
+      0,
+    );
+  }
+  expect(total).toBeCloseTo(perimeter, 6);
+  // Contiguous: the second fragment starts where the first ends, and the
+  // last one ends back at the original first vertex.
+  const first = divided.entities[0]!;
+  const second = divided.entities[1]!;
+  if (first.type !== 'polyline' || second.type !== 'polyline')
+    throw new Error('expected polylines');
+  const firstEnd = first.vertices[first.vertices.length - 1]!;
+  expect(second.vertices[0]!.x).toBeCloseTo(firstEnd.x, 6);
+  expect(second.vertices[0]!.y).toBeCloseTo(firstEnd.y, 6);
+  const lastEnd = second.vertices[second.vertices.length - 1]!;
+  expect(lastEnd.x).toBeCloseTo(original.vertices[0]!.x, 6);
+  expect(lastEnd.y).toBeCloseTo(original.vertices[0]!.y, 6);
+
+  // Exactly one undo step restores the closed polyline; redo re-applies.
+  await page.keyboard.press('Control+z');
+  const undone = await savedDrawing(page);
+  expect(undone.entities).toHaveLength(1);
+  expect(undone.entities[0]!.type).toBe('polyline');
+  await page.keyboard.press('Control+Shift+z');
+  expect((await savedDrawing(page)).entities).toHaveLength(2);
 });

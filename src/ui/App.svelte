@@ -3035,10 +3035,10 @@
 
   const divideRejectionKeys: Record<DivideRejection, TranslationKey> = {
     invalidCount: 'divide.invalidCount',
-    closedPolyline: 'statusMessage.divideClosedPolyline',
     smartWall: 'statusMessage.divideSmartWall',
     unsupported: 'statusMessage.divideUnsupported',
     degenerate: 'statusMessage.divideDegenerate',
+    hatchBoundary: 'statusMessage.divideHatchBoundary',
   };
 
   function applyDivideCommand() {
