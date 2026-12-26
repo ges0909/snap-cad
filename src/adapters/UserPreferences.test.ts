@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  AUTOSAVE_DEFAULT_INTERVAL_MINUTES,
+  AUTOSAVE_MAX_INTERVAL_MINUTES,
+  AUTOSAVE_MIN_INTERVAL_MINUTES,
+  autoSaveSettings,
   browserLocale,
+  clampAutoSaveInterval,
   loadUserPreferences,
   saveUserPreferences,
   type UserPreferences,
@@ -126,6 +131,66 @@ describe('UserPreferences', () => {
       }),
     );
     expect(loadUserPreferences()).toEqual({});
+  });
+
+  it('round-trips AutoSave settings and drops invalid values', () => {
+    stubLocalStorage();
+    saveUserPreferences({ autoSaveEnabled: true, autoSaveIntervalMinutes: 5 });
+    expect(loadUserPreferences()).toEqual({
+      autoSaveEnabled: true,
+      autoSaveIntervalMinutes: 5,
+    });
+    store.set(
+      'snapcad.preferences',
+      JSON.stringify({
+        autoSaveEnabled: 'yes',
+        autoSaveIntervalMinutes: 0,
+      }),
+    );
+    expect(loadUserPreferences()).toEqual({});
+    for (const interval of [0, -1, 61, 2.5, '15', null]) {
+      store.set(
+        'snapcad.preferences',
+        JSON.stringify({ autoSaveIntervalMinutes: interval }),
+      );
+      expect(loadUserPreferences()).toEqual({});
+    }
+    for (const interval of [1, 15, 60]) {
+      store.set(
+        'snapcad.preferences',
+        JSON.stringify({ autoSaveIntervalMinutes: interval }),
+      );
+      expect(loadUserPreferences()).toEqual({
+        autoSaveIntervalMinutes: interval,
+      });
+    }
+  });
+
+  it('applies Graphite-compatible AutoSave defaults', () => {
+    expect(AUTOSAVE_DEFAULT_INTERVAL_MINUTES).toBe(15);
+    expect(AUTOSAVE_MIN_INTERVAL_MINUTES).toBe(1);
+    expect(AUTOSAVE_MAX_INTERVAL_MINUTES).toBe(60);
+    expect(autoSaveSettings({})).toEqual({
+      enabled: false,
+      intervalMinutes: 15,
+    });
+    expect(
+      autoSaveSettings({ autoSaveEnabled: true, autoSaveIntervalMinutes: 30 }),
+    ).toEqual({ enabled: true, intervalMinutes: 30 });
+    expect(autoSaveSettings({ autoSaveEnabled: false })).toEqual({
+      enabled: false,
+      intervalMinutes: 15,
+    });
+  });
+
+  it('clamps the AutoSave interval into 1..60 minutes', () => {
+    expect(clampAutoSaveInterval(0)).toBe(1);
+    expect(clampAutoSaveInterval(-5)).toBe(1);
+    expect(clampAutoSaveInterval(61)).toBe(60);
+    expect(clampAutoSaveInterval(1000)).toBe(60);
+    expect(clampAutoSaveInterval(15)).toBe(15);
+    expect(clampAutoSaveInterval(7.6)).toBe(8);
+    expect(clampAutoSaveInterval(Number.NaN)).toBe(15);
   });
 });
 

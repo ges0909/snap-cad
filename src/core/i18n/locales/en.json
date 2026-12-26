@@ -26,6 +26,10 @@
     "imported": "DXF imported",
     "exported": "DXF exported",
     "discardChanges": "Discard unsaved changes?",
+    "autoSaveFailed": "AutoSave could not write the recovery copy — the drawing is unchanged.",
+    "recovered": "Recovery copy restored — the drawing is unsaved.",
+    "recoveryUnavailable": "Recovery storage is not available in this browser.",
+    "recoveryInvalid": "The recovery data could not be read.",
     "activeLayerUnavailable": "The active layer is locked or hidden. Choose a visible, unlocked layer.",
     "invalidInput": "Invalid input — check the expression and units.",
     "parallelLines": "Parallel lines have no angle to dimension.",
@@ -290,7 +294,18 @@
     "fontSizeCompact": "Compact",
     "fontSizeStandard": "Standard",
     "fontSizeLarge": "Large",
-    "theme": "Theme"
+    "theme": "Theme",
+    "autoSave": "AutoSave",
+    "autoSaveEnabled": "Enable AutoSave",
+    "autoSaveInterval": "Interval (minutes)"
+  },
+  "recovery": {
+    "title": "Recovery",
+    "found": "An automatic backup from an earlier session exists:",
+    "restore": "Restore",
+    "discard": "Discard",
+    "discardConfirm": "Delete the stored recovery copy?",
+    "corruptWarning": "The stored recovery data is damaged or has an unsupported version and cannot be restored. It is not overwritten or deleted automatically."
   },
   "drawingSettings": {
     "title": "Drawing",

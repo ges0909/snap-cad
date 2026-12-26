@@ -131,6 +131,12 @@
     isCornerBridge,
   } from '../core/tools/cornerConnector';
   import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
+  import {
+    parseRecoveryEnvelope,
+    type RecoveryEnvelope,
+    type RecoveryStorage,
+  } from '../core/storage/recovery';
+  import { AutoSaveController } from '../core/storage/autoSave';
   import { convertDocumentUnits } from '../core/storage/unitConversion';
   import {
     parseDocument,
@@ -164,6 +170,8 @@
     browserLocale,
     loadUserPreferences,
     saveUserPreferences,
+    autoSaveSettings,
+    clampAutoSaveInterval,
   } from '../adapters/UserPreferences';
   import SettingsDialog from './SettingsDialog.svelte';
   import DrawingSettingsDialog from './DrawingSettingsDialog.svelte';
@@ -219,6 +227,7 @@
   import SelectionMaskDialog from './SelectionMaskDialog.svelte';
   import DimensionTextHud from './DimensionTextHud.svelte';
   import ToolModesHud from './ToolModesHud.svelte';
+  import RecoveryDialog from './RecoveryDialog.svelte';
   import './App.css';
 
   import type {
@@ -228,7 +237,12 @@
   let {
     storage,
     agentBridge,
-  }: { storage: FileStorageProvider; agentBridge: AgentPort } = $props();
+    recovery,
+  }: {
+    storage: FileStorageProvider;
+    agentBridge: AgentPort;
+    recovery: RecoveryStorage;
+  } = $props();
   const initialPreferences = loadUserPreferences();
   const initialDrawingSettings = normalizeDrawingSettings(initialPreferences);
   setLocale(initialPreferences.language ?? browserLocale());
@@ -367,6 +381,10 @@
     agentBridge.setCommandHandler(async (method, params) => {
       return handleAgentCommand(method, params);
     });
+  });
+  // Offer a stored recovery copy at startup, regardless of the AutoSave setting.
+  onMount(() => {
+    void checkRecoveryAtStartup();
   });
   // End the session on silence timeout; the lock releases directly.
   $effect(() => {
@@ -581,6 +599,109 @@
   function recordChange() {
     if (isLocked(agentSession)) return;
     recordChangeWithContent(serializeDocument(drawing));
+  }
+  // ---------------------------------------------------------------------------
+  // AutoSave & recovery (Graphite 15-4 adapted to the browser: the recovery
+  // copy lives in IndexedDB, the original .snap file is never touched)
+  // ---------------------------------------------------------------------------
+  const initialAutoSave = autoSaveSettings(initialPreferences);
+  let autoSaveEnabled = $state(initialAutoSave.enabled);
+  let autoSaveIntervalMinutes = $state(initialAutoSave.intervalMinutes);
+  let recoveryDialogOpen = $state(false);
+  let pendingRecovery = $state<RecoveryEnvelope | null>(null);
+  let recoveryCorrupt = $state(false);
+  let recoveryDataExists = $state(false);
+
+  const autoSave = new AutoSaveController(
+    untrack(() => recovery),
+    {
+      isDirty: () => isDirty,
+      serialize: () => serializeDocument(drawing),
+      currentName: () => currentName,
+      onWritten: () => {
+        recoveryDataExists = true;
+      },
+      onWriteError: () => setStatusMessage(tr('statusMessage.autoSaveFailed')),
+    },
+  );
+
+  // The timer restarts on every settings change and stops on disable/unmount.
+  $effect(() => {
+    if (autoSaveEnabled) autoSave.start(autoSaveIntervalMinutes);
+    else autoSave.stop();
+    return () => autoSave.stop();
+  });
+
+  /** Clears the stored recovery copy; keeps it (and warns) when storage fails. */
+  async function clearRecoveryData(): Promise<boolean> {
+    try {
+      await recovery.clear();
+    } catch {
+      setStatusMessage(tr('statusMessage.autoSaveFailed'));
+      return false;
+    }
+    recoveryDataExists = false;
+    autoSave.markClean(serializeDocument(drawing));
+    autoSave.unblock();
+    return true;
+  }
+
+  /** Startup check: offer a stored recovery copy, warn on damaged data. */
+  async function checkRecoveryAtStartup(): Promise<void> {
+    let raw: string | null;
+    try {
+      raw = await recovery.read();
+    } catch {
+      setStatusMessage(tr('statusMessage.recoveryUnavailable'));
+      return;
+    }
+    if (raw === null) return;
+    recoveryDataExists = true;
+    try {
+      pendingRecovery = parseRecoveryEnvelope(raw);
+    } catch {
+      // Damaged or unsupported data: warn, keep it, never overwrite silently.
+      recoveryCorrupt = true;
+      autoSave.block();
+    }
+    recoveryDialogOpen = true;
+  }
+
+  function restoreRecovery(): void {
+    const envelope = pendingRecovery;
+    if (!envelope) return;
+    let restored: SnapCadDocument;
+    try {
+      restored = parseDocument(envelope.content);
+    } catch {
+      setStatusMessage(tr('statusMessage.recoveryInvalid'));
+      return;
+    }
+    // Never replace an already edited document without confirmation.
+    if (isDirty && !globalThis.confirm(tr('statusMessage.discardChanges')))
+      return;
+    replaceDrawing(restored, true);
+    // The recovered state was never written to a file: keep it dirty and
+    // without a path so no automatic overwrite can happen.
+    savedContent = '';
+    isDirty = true;
+    currentPath = undefined;
+    currentName = envelope.currentName;
+    autoSave.markClean(serializeDocument(drawing));
+    autoSave.unblock();
+    pendingRecovery = null;
+    recoveryDialogOpen = false;
+    setStatusMessage(tr('statusMessage.recovered'));
+  }
+
+  function discardRecovery(): void {
+    if (!globalThis.confirm(tr('recovery.discardConfirm'))) return;
+    void clearRecoveryData().then((cleared) => {
+      if (!cleared) return;
+      pendingRecovery = null;
+      recoveryCorrupt = false;
+      recoveryDialogOpen = false;
+    });
   }
   // ---------------------------------------------------------------------------
   // Agent session lock & direct mode
@@ -951,7 +1072,11 @@
     syncHistoryButtons();
   }
   function confirmDiscardChanges() {
-    return !isDirty || globalThis.confirm(tr('statusMessage.discardChanges'));
+    if (isDirty) return globalThis.confirm(tr('statusMessage.discardChanges'));
+    // New/Open also retires a stored recovery copy: ask before deleting it.
+    if (recoveryDataExists)
+      return globalThis.confirm(tr('recovery.discardConfirm'));
+    return true;
   }
   function updateLayer(id: string, changes: Partial<LayerData>) {
     if (isLocked(agentSession)) return;
@@ -3367,6 +3492,7 @@
     );
     currentPath = undefined;
     currentName = undefined;
+    if (recoveryDataExists) void clearRecoveryData();
     clearStatusMessage();
     fileMenuOpen = false;
   }
@@ -3400,6 +3526,8 @@
           // Edits made while the write was in flight are not on disk yet.
           isDirty = serializeDocument(drawing) !== content;
           setStatusMessage(tr('statusMessage.saved'));
+          // A confirmed save without newer edits retires the recovery copy.
+          if (!isDirty && recoveryDataExists) void clearRecoveryData();
         } else {
           setStatusMessage(tr('statusMessage.downloadStarted'));
         }
@@ -3422,6 +3550,7 @@
       currentPath = result.path;
       currentName = result.name;
       replaceDrawing(opened, true);
+      if (recoveryDataExists) void clearRecoveryData();
       scene.fitToContent();
       syncViewportReadout();
       setStatusMessage(tr('statusMessage.opened'));
@@ -3590,6 +3719,8 @@
       snapFilter,
       baseAngles: baseAnglesInput,
       additionalAngles: additionalAnglesInput,
+      autoSaveEnabled,
+      autoSaveIntervalMinutes,
     };
   }
 
@@ -5395,6 +5526,8 @@
       const dialogGates: [boolean, () => void, (() => void)?][] = [
         [settingsOpen, () => (settingsOpen = false)],
         [drawingSettingsOpen, () => (drawingSettingsOpen = false)],
+        // Esc only closes the recovery offer; the recovery data stays.
+        [recoveryDialogOpen, () => (recoveryDialogOpen = false)],
         [keyboardOpen, () => (keyboardOpen = false)],
         [editOpen, () => (editOpen = false)],
         [
@@ -6273,11 +6406,16 @@
     language={locale}
     {fontSize}
     {defaultLayerStyle}
+    {autoSaveEnabled}
+    {autoSaveIntervalMinutes}
     onDefaultLayerStyleChange={(value) => (defaultLayerStyle = value)}
     onClose={() => (settingsOpen = false)}
     onThemeChange={setTheme}
     onLanguageChange={setLanguage}
     onFontSizeChange={(value) => (fontSize = value)}
+    onAutoSaveEnabledChange={(value) => (autoSaveEnabled = value)}
+    onAutoSaveIntervalChange={(value) =>
+      (autoSaveIntervalMinutes = clampAutoSaveInterval(value))}
   />
   <DrawingSettingsDialog
     open={drawingSettingsOpen}
@@ -6290,5 +6428,14 @@
     onUnitsChange={updateDocumentUnits}
     onPrecisionChange={updateDocumentPrecision}
     onSettingsChange={updateDrawingSettings}
+  />
+  <RecoveryDialog
+    open={recoveryDialogOpen}
+    language={locale}
+    recovery={pendingRecovery}
+    corrupt={recoveryCorrupt}
+    onRestore={restoreRecovery}
+    onDiscard={discardRecovery}
+    onClose={() => (recoveryDialogOpen = false)}
   />
 </main>

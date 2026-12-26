@@ -16,11 +16,15 @@
     language,
     fontSize,
     defaultLayerStyle,
+    autoSaveEnabled,
+    autoSaveIntervalMinutes,
     onClose,
     onThemeChange,
     onLanguageChange,
     onFontSizeChange,
     onDefaultLayerStyleChange,
+    onAutoSaveEnabledChange,
+    onAutoSaveIntervalChange,
   }: {
     open: boolean;
     themes: readonly ResolvedTheme[];
@@ -28,11 +32,15 @@
     language: Locale;
     fontSize: FontSizeSetting;
     defaultLayerStyle: LayerStyleData;
+    autoSaveEnabled: boolean;
+    autoSaveIntervalMinutes: number;
     onClose: () => void;
     onThemeChange: (id: string) => void;
     onLanguageChange: (language: Locale) => void;
     onFontSizeChange: (value: FontSizeSetting) => void;
     onDefaultLayerStyleChange: (value: LayerStyleData) => void;
+    onAutoSaveEnabledChange: (value: boolean) => void;
+    onAutoSaveIntervalChange: (value: number) => void;
   } = $props();
 
   // Language names stay in their own language so they are readable from any locale.
@@ -159,6 +167,34 @@
             {tr(`layers.styles.${style}` as TranslationKey)}
           </option>{/each}
       </select>
+    </label>
+  </section>
+
+  <section class="settings-section">
+    <h3>{tr('settings.autoSave')}</h3>
+    <label class="settings-row">
+      {tr('settings.autoSaveEnabled')}
+      <input
+        type="checkbox"
+        checked={autoSaveEnabled}
+        aria-label={tr('settings.autoSaveEnabled')}
+        onchange={(event) =>
+          onAutoSaveEnabledChange(event.currentTarget.checked)}
+      />
+    </label>
+    <label class="settings-row">
+      {tr('settings.autoSaveInterval')}
+      <input
+        type="number"
+        min="1"
+        max="60"
+        step="1"
+        value={autoSaveIntervalMinutes}
+        disabled={!autoSaveEnabled}
+        aria-label={tr('settings.autoSaveInterval')}
+        onchange={(event) =>
+          onAutoSaveIntervalChange(Number(event.currentTarget.value))}
+      />
     </label>
   </section>
 

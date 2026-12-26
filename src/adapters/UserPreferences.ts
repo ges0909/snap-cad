@@ -13,6 +13,12 @@ export function browserLocale(): Locale {
 
 export type FontSizeSetting = 'compact' | 'standard' | 'large';
 
+// Graphite-compatible AutoSave defaults (Graphite v13SE guide, 15-4):
+// off by default, 15 minutes interval, allowed range 1 to 60 minutes.
+export const AUTOSAVE_DEFAULT_INTERVAL_MINUTES = 15;
+export const AUTOSAVE_MIN_INTERVAL_MINUTES = 1;
+export const AUTOSAVE_MAX_INTERVAL_MINUTES = 60;
+
 export interface UserPreferences {
   themeId?: string;
   language?: Locale;
@@ -29,6 +35,8 @@ export interface UserPreferences {
   snapFilter?: SnapFilter;
   baseAngles?: string;
   additionalAngles?: string;
+  autoSaveEnabled?: boolean;
+  autoSaveIntervalMinutes?: number;
 }
 
 const STORAGE_KEY = 'snapcad.preferences';
@@ -107,6 +115,8 @@ export function loadUserPreferences(): UserPreferences {
       snapFilter,
       baseAngles,
       additionalAngles,
+      autoSaveEnabled,
+      autoSaveIntervalMinutes,
     } = data as Record<string, unknown>;
     const parsedFilter = parseSnapFilter(snapFilter);
     const parsedLayerStyle = parseLayerStyle(defaultLayerStyle);
@@ -150,10 +160,42 @@ export function loadUserPreferences(): UserPreferences {
       ...(parsedFilter ? { snapFilter: parsedFilter } : {}),
       ...(typeof baseAngles === 'string' ? { baseAngles } : {}),
       ...(typeof additionalAngles === 'string' ? { additionalAngles } : {}),
+      ...(typeof autoSaveEnabled === 'boolean' ? { autoSaveEnabled } : {}),
+      ...(typeof autoSaveIntervalMinutes === 'number' &&
+      Number.isInteger(autoSaveIntervalMinutes) &&
+      autoSaveIntervalMinutes >= AUTOSAVE_MIN_INTERVAL_MINUTES &&
+      autoSaveIntervalMinutes <= AUTOSAVE_MAX_INTERVAL_MINUTES
+        ? { autoSaveIntervalMinutes }
+        : {}),
     };
   } catch {
     return {};
   }
+}
+
+export interface AutoSaveSettings {
+  enabled: boolean;
+  intervalMinutes: number;
+}
+
+/** AutoSave settings with Graphite-compatible defaults applied. */
+export function autoSaveSettings(
+  preferences: UserPreferences,
+): AutoSaveSettings {
+  return {
+    enabled: preferences.autoSaveEnabled ?? false,
+    intervalMinutes:
+      preferences.autoSaveIntervalMinutes ?? AUTOSAVE_DEFAULT_INTERVAL_MINUTES,
+  };
+}
+
+/** Clamps a raw interval input into the allowed 1..60 minute range. */
+export function clampAutoSaveInterval(value: number): number {
+  if (!Number.isFinite(value)) return AUTOSAVE_DEFAULT_INTERVAL_MINUTES;
+  return Math.min(
+    AUTOSAVE_MAX_INTERVAL_MINUTES,
+    Math.max(AUTOSAVE_MIN_INTERVAL_MINUTES, Math.round(value)),
+  );
 }
 
 export function saveUserPreferences(preferences: UserPreferences): boolean {

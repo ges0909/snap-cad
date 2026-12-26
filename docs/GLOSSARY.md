@@ -96,12 +96,15 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 
 ## Einstellungen
 
-| Deutsch   | Englisch  | Schlüssel                   | Bedeutung                                                                                         |
-| --------- | --------- | --------------------------- | ------------------------------------------------------------------------------------------------- |
-| Zeichnung | Drawing   | `menu.drawingSettings`      | Einstellungen, die mit der Datei gespeichert werden (Einheiten, Raster, Fang, Verschiebeschritt). |
-| Optionen  | Options   | `menu.applicationSettings`  | Einstellungen der App für alle Zeichnungen (Sprache, Schrift, Design).                            |
-| Einheiten | Units     | `drawingSettings.units`     | mm, cm, m oder Zoll. Alle Zahlen und Eingaben gelten in dieser Einheit.                           |
-| Präzision | Precision | `drawingSettings.precision` | Anzahl der Nachkommastellen in Anzeige und Maßen.                                                 |
+| Deutsch           | Englisch      | Schlüssel                   | Bedeutung                                                                                                                                                                                                                                                            |
+| ----------------- | ------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Zeichnung         | Drawing       | `menu.drawingSettings`      | Einstellungen, die mit der Datei gespeichert werden (Einheiten, Raster, Fang, Verschiebeschritt).                                                                                                                                                                    |
+| Optionen          | Options       | `menu.applicationSettings`  | Einstellungen der App für alle Zeichnungen (Sprache, Schrift, Design).                                                                                                                                                                                               |
+| Einheiten         | Units         | `drawingSettings.units`     | mm, cm, m oder Zoll. Alle Zahlen und Eingaben gelten in dieser Einheit.                                                                                                                                                                                              |
+| Präzision         | Precision     | `drawingSettings.precision` | Anzahl der Nachkommastellen in Anzeige und Maßen.                                                                                                                                                                                                                    |
+| AutoSave          | AutoSave      | `settings.autoSave`         | Optionaler Schalter in den Optionen: schreibt im eingestellten Intervall (1–60 Minuten, Standard 15, standardmäßig aus) eine Sicherungskopie in den browser-eigenen Speicher (IndexedDB). Ersetzt nicht das manuelle Speichern und überschreibt nie die .snap-Datei. |
+| Sicherungskopie   | Recovery copy | —                           | Von AutoSave geschriebener Stand der Zeichnung im IndexedDB. Beim Start bietet ein Dialog das Wiederherstellen oder Verwerfen an.                                                                                                                                    |
+| Wiederherstellung | Recovery      | `recovery.title`            | Dialog beim Start, der eine vorhandene Sicherungskopie mit Name und Zeitstempel zum Wiederherstellen oder Verwerfen anbietet. Esc und Klick außerhalb verwerfen nichts.                                                                                              |
 
 ## Agent
 

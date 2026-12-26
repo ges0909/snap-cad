@@ -2,9 +2,11 @@ import { mount } from 'svelte';
 import { registerSW } from 'virtual:pwa-register';
 import App from './ui/App.svelte';
 import { BrowserStorage } from './adapters/BrowserStorage';
+import { IndexedDbRecoveryStorage } from './adapters/IndexedDbRecoveryStorage';
 import { AGENT_STORAGE_KEY, AgentBridge } from './adapters/AgentBridge';
 
 const storage = new BrowserStorage();
+const recoveryStorage = new IndexedDbRecoveryStorage();
 const agentBridge = new AgentBridge();
 
 // Check URL for agent pairing params: ?agent=ws://localhost:PORT&token=...
@@ -41,5 +43,5 @@ if (agentUrl) {
 registerSW({ immediate: true });
 mount(App, {
   target: document.getElementById('app')!,
-  props: { storage, agentBridge },
+  props: { storage, agentBridge, recovery: recoveryStorage },
 });
