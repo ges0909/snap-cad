@@ -36,7 +36,7 @@ class Parser {
 
   constructor(
     private readonly input: string,
-    private readonly units: UnitSystem,
+    private readonly units: UnitSystem | null,
   ) {}
 
   parseExpression(): number {
@@ -104,6 +104,8 @@ class Parser {
     this.skipWhitespace();
     for (const unit of UNIT_SUFFIXES) {
       if (!this.input.startsWith(unit, this.pos)) continue;
+      const units = this.units;
+      if (units === null) throw new Error('unit suffix in angle');
       this.pos += unit.length;
       let mm = value * MM_PER_UNIT[unit];
       if (unit === "'") {
@@ -118,7 +120,7 @@ class Parser {
       }
       // Unitless literals are already in document units; unit literals are
       // converted via millimeters into the document unit.
-      return mm / MM_PER_UNIT[this.units];
+      return mm / MM_PER_UNIT[units];
     }
     return value;
   }
@@ -146,10 +148,7 @@ class Parser {
   }
 }
 
-export function evaluateExpression(
-  input: string,
-  units: UnitSystem,
-): number | null {
+function evaluate(input: string, units: UnitSystem | null): number | null {
   if (input.trim() === '') return null;
   const parser = new Parser(input, units);
   try {
@@ -159,4 +158,16 @@ export function evaluateExpression(
   } catch {
     return null;
   }
+}
+
+export function evaluateExpression(
+  input: string,
+  units: UnitSystem,
+): number | null {
+  return evaluate(input, units);
+}
+
+/** Evaluates a degree value or formula; length unit suffixes are not allowed. */
+export function evaluateAngleExpression(input: string): number | null {
+  return evaluate(input, null);
 }

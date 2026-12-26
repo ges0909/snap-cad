@@ -113,7 +113,7 @@ function cornerArc(
  * the line body, so the endpoint farther from the corner defines the side.
  * Returns null for degenerate lines and picks without a clear side.
  */
-function pickedSide(
+export function pickedSide(
   line: LineEntityData,
   pick: Vector2,
   corner: Vector2,
@@ -141,7 +141,7 @@ function pickedSide(
  * it); the other endpoint stays. Ids, layers and styles are preserved.
  * Returns the updated line and the previous position of the moved endpoint.
  */
-function trimToPoint(
+export function trimToPoint(
   line: LineEntityData,
   corner: Vector2,
   direction: Vector2,

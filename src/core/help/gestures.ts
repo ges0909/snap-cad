@@ -88,6 +88,8 @@ export type HelpStep =
   | 'filletSecond'
   | 'chamferFirst'
   | 'chamferSecond'
+  | 'angularChamferFirst'
+  | 'angularChamferSecond'
   | 'moveBase'
   | 'moveTarget'
   | 'copyBase'
@@ -328,6 +330,11 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     type('help.action.enterDistance'),
   ],
   chamferSecond: [click('help.action.pickSecondLine')],
+  angularChamferFirst: [
+    click('help.action.pickFirstLine'),
+    type('help.action.enterDistanceAngle'),
+  ],
+  angularChamferSecond: [click('help.action.pickSecondLine')],
   moveBase: [
     click('help.action.setBase'),
     {
@@ -448,6 +455,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   filletSecond: 'tools.fillet',
   chamferFirst: 'tools.chamfer',
   chamferSecond: 'tools.chamfer',
+  angularChamferFirst: 'tools.chamferAngular',
+  angularChamferSecond: 'tools.chamferAngular',
   moveBase: 'tools.move',
   moveTarget: 'tools.move',
   copyBase: 'tools.copy',

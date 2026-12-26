@@ -49,6 +49,7 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 | Verlängern                      | Extend                      | `tools.extend`                  | Ein offenes Ende bis zur nächsten Begrenzung in Verlängerungsrichtung verlängern.                                                                                                |
 | Abrundung und Fase              | Fillet and Chamfer          | `toolGroups.filletChamfer`      | Werkzeuggruppe für gerundete und gerade Eckenverbindungen.                                                                                                                       |
 | Fase                            | Chamfer                     | `tools.chamfer`                 | Eckenverbindung zweier Linien: beide werden am Schnittpunkt auf den eingestellten Abstand gekürzt oder verlängert, eine gerade Linie verbindet die neuen Enden.                  |
+| Winkelfase                      | Angular Chamfer             | `tools.chamferAngular`          | Gerade Eckenverbindung zweier unabhängiger Linien. Abstand und Winkel beziehen sich auf die zweite ausgewählte Linie.                                                            |
 | Abrundung                       | Fillet                      | `tools.fillet`                  | Eckenverbindung zweier Linien: beide werden an den Tangentenpunkten gekürzt oder verlängert, ein tangentialer Kreisbogen mit dem eingestellten Radius verbindet die neuen Enden. |
 
 ## Hilfe beim Zeichnen

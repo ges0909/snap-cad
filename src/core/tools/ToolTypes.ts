@@ -15,6 +15,7 @@ export type ActiveTool =
   | 'extend'
   | 'fillet'
   | 'chamfer'
+  | 'chamferAngular'
   | DimensionTool
   | 'move'
   | 'copy'

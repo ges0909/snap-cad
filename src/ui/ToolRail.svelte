@@ -41,6 +41,7 @@
     | 'extend'
     | 'fillet'
     | 'chamfer'
+    | 'chamferAngular'
     | 'move'
     | 'copy'
     | 'rotate'
@@ -197,7 +198,11 @@
     {
       id: 'filletChamfer',
       label: 'toolGroups.filletChamfer',
-      entries: [toolEntry('fillet', 'fillet'), toolEntry('chamfer', 'chamfer')],
+      entries: [
+        toolEntry('fillet', 'fillet'),
+        toolEntry('chamfer', 'chamfer'),
+        toolEntry('chamferAngular', 'chamferAngular'),
+      ],
     },
     {
       id: 'trim',

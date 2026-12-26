@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateExpression } from './expression';
+import { evaluateAngleExpression, evaluateExpression } from './expression';
 
 describe('evaluateExpression', () => {
   it('evaluates arithmetic with precedence, parentheses and colon division', () => {
@@ -74,6 +74,20 @@ describe('evaluateExpression', () => {
     expect(evaluateExpression('sqrt(-1)', 'mm')).toBeNull();
     expect(evaluateExpression('1 2', 'mm')).toBeNull();
     expect(evaluateExpression('(1+2', 'mm')).toBeNull();
+  });
+});
+
+describe('evaluateAngleExpression', () => {
+  it('evaluates numeric degrees and formulas without document units', () => {
+    expect(evaluateAngleExpression('30')).toBe(30);
+    expect(evaluateAngleExpression('45/3+15')).toBe(30);
+    expect(evaluateAngleExpression('atan(1)')).toBeCloseTo(45, 12);
+  });
+
+  it('rejects length unit suffixes', () => {
+    expect(evaluateAngleExpression('30mm')).toBeNull();
+    expect(evaluateAngleExpression('1in')).toBeNull();
+    expect(evaluateAngleExpression("45'")).toBeNull();
   });
 });
 

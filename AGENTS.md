@@ -116,6 +116,15 @@ snapcad/
 - Parallel/coincident sides and invalid distances are reported localized without touching document or revision.
 - Chamfering two plain lines at a corner that already carries a treatment replaces it: a previous chamfer line or fillet arc bridging the two corner-side endpoints (`cornerEnds` of the outcome) is removed in the same undo step via `cornerConnector` (`src/core/tools/cornerConnector.ts`, shared with fillet); connectors on locked layers are left untouched. Rectangle/polyline chamfers do not replace connectors.
 
+### Angular Chamfer (2 Lines)
+
+- `src/core/tools/angularChamfer.ts`: `angularChamferLinePair` handles two independent lines; `DEFAULT_ANGULAR_CHAMFER_ANGLE` is 45 degrees and the distance default reuses `defaultChamferDistance` (0.25 inch in document units). Pure function; the UI resolves picks, values and messages.
+- First click picks the first line, second click the second. Picks choose the corner sides like the 2-entity chamfer; a pick exactly on the intersection takes the line-body side. `distance` runs from the corner to the chamfer point on the SECOND line, and `angle` is the angle between the chamfer and that second line, so pick order is significant. Angles are entered in degrees.
+- Both lines are trimmed or extended to the computed points, including intersections outside the finite segments. The straight chamfer line joins the active layer; existing ids, layers and style overrides stay intact. One undo step restores the whole prior state.
+- HUD fields are `distance` and `angle`. Distance accepts the standard formulas and unit suffixes; angle accepts numeric degree values and formulas, not length suffixes. Invalid values, impossible corner angles, parallel lines and degenerate geometry are reported localized without changing document or revision.
+- Existing corner connectors are replaced through `cornerConnector` like the 2-entity chamfer. Dimensions stay attached through the preserved line ids and orphaned targets are pruned; smart-wall and hatch-boundary guards match chamfer. The tool is locked while `agent_running`; tool changes, `Esc`, Undo/Redo and unit changes reset transient state.
+- Only two independent lines are supported. Rectangle sides, polyline segments, curves, mixed targets, Shift=Corner and Ctrl/Option=No trim are not implemented.
+
 ### Fillet (2-Entity)
 
 - `src/core/tools/fillet.ts`: `filletLinePair` (two independent lines), `planFillet` (lines, rectangle sides, polyline segments) and `defaultFilletRadius` (Graphite default 0.25 inch in document units). Pure functions; the UI resolves picks, radius and messages.
@@ -156,7 +165,7 @@ snapcad/
 
 ## 6. Current Status & Open Gaps
 
-- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`midPointLine`/`constructionLine`/`parallelLine`/`rectangle`/`parallelogram`/`circle`/`arc`/`ellipse`/`polygonInscribed`/`polygonCircumscribed`/`trim` (incl. Relimit mode)/`split`/`extend`/`fillet` (2-entity, Graphite 10-2: lines, rectangle corners, polyline vertices)/`chamfer` (2-entity, Graphite 10-2: lines, rectangle corners, polyline vertices)/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview) plus `dimensionAuto`, a guided dimension tool whose context menu offers measurement goals per object type instead of requiring the drafter to pick a dimension type, `move`/`copy`/`rotate`/`mirror`/`scale` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, Linear/Polar Duplicate, Copy by Path, Offset, dimension geometry (`entities/dimensions/`), dimension text override with tolerances, selection mask (type/layer/color), permanent construction lines, `smartWall` (thickness double line, `Shift` flip, chaining, same-layer auto-trim/merge on commit), JSON + DXF storage (`BrowserStorage`), `en`/`de` i18n, undo/redo, grouping, and offline PWA asset caching.
+- **Implemented:** Core math/entities/layers/spatial index, `SnapEngine` + construction guides, dual-layer canvas + themes, `select`/`line`/`polyline`/`midPointLine`/`constructionLine`/`parallelLine`/`rectangle`/`parallelogram`/`circle`/`arc`/`ellipse`/`polygonInscribed`/`polygonCircumscribed`/`trim` (incl. Relimit mode)/`split`/`extend`/`fillet` (2-entity, Graphite 10-2: lines, rectangle corners, polyline vertices)/`chamfer` (2-entity, Graphite 10-2: lines, rectangle corners, polyline vertices)/`chamferAngular` (Graphite 10-3: two independent lines, distance and angle on the second pick)/all 4 dimension tools (`dimensionLinear` auto H/V, `dimensionAligned`, `dimensionRadial` R/Ø, `dimensionAngular` with live preview) plus `dimensionAuto`, a guided dimension tool whose context menu offers measurement goals per object type instead of requiring the drafter to pick a dimension type, `move`/`copy`/`rotate`/`mirror`/`scale` + direct drag + `Ctrl`/`Alt` copy + `Shift` select + `X`/`Y` HUD + nudge + in-app `Ctrl+X/C/V`, Linear/Polar Duplicate, Copy by Path, Offset, dimension geometry (`entities/dimensions/`), dimension text override with tolerances, selection mask (type/layer/color), permanent construction lines, `smartWall` (thickness double line, `Shift` flip, chaining, same-layer auto-trim/merge on commit), JSON + DXF storage (`BrowserStorage`), `en`/`de` i18n, undo/redo, grouping, and offline PWA asset caching.
 - **Open / Backlog:**
   - Rectangle point-stretch.
   - Cross-app/system clipboard.
@@ -166,5 +175,5 @@ snapcad/
   - Auto-save / crash recovery for unsaved drawings (only a `beforeunload` warning today).
   - E2E runs in Chromium only; `App.svelte` has almost no unit coverage.
   - Smart Wall: re-trim on later edits (move/grip/delete) and wall symbols cutting openings.
-  - Chamfer: curves as inputs, mixed polyline combinations (polyline+line etc.), Shift=Corner, Ctrl=No trim, angular chamfer, tool-shaped smart pointer with hot spot (Graphite feedback).
+  - Chamfer: curves as inputs, mixed polyline combinations (polyline+line etc.), Shift=Corner, Ctrl=No trim, tool-shaped smart pointer with hot spot (Graphite feedback).
   - Fillet: curves as inputs, mixed combinations (polyline+line, different polylines), 3-entity fillet, Shift=Corner, Ctrl=No trim.

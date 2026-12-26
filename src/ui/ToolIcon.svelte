@@ -29,6 +29,7 @@
     | 'extend'
     | 'fillet'
     | 'chamfer'
+    | 'chamferAngular'
     | 'move'
     | 'copy'
     | 'rotate'
@@ -220,6 +221,8 @@
     <path d="M4 20V10a6 6 0 0 1 6-6h10" />
   {:else if name === 'chamfer'}
     <path d="M4 20V10l6-6h10" />
+  {:else if name === 'chamferAngular'}
+    <path d="M4 20V10l14-4h2" /><path d="M14 7a5 5 0 0 1 4-1" />
   {:else if name === 'move'}
     <path
       d="M12 3v18m-3-3 3 3 3-3M9 6l3-3 3 3M3 12h18m-3-3 3 3-3 3M6 9l-3 3 3 3"

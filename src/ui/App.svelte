@@ -27,6 +27,7 @@
     DimensionAnchorRef,
     DrawingSettings,
     GeometryEntityData,
+    LineEntityData,
     LayerData,
     LayerStyleData,
     Point2D,
@@ -116,6 +117,10 @@
     type ChamferTarget,
   } from '../core/tools/chamfer';
   import {
+    DEFAULT_ANGULAR_CHAMFER_ANGLE,
+    angularChamferLinePair,
+  } from '../core/tools/angularChamfer';
+  import {
     defaultFilletRadius,
     planFillet,
     type FilletTarget,
@@ -138,7 +143,10 @@
     type Locale,
     type TranslationKey,
   } from '../core/i18n';
-  import { evaluateExpression } from '../core/math/expression';
+  import {
+    evaluateAngleExpression,
+    evaluateExpression,
+  } from '../core/math/expression';
   import {
     CONSTRUCTION_LAYER_ID,
     constructionLineEntity,
@@ -279,6 +287,13 @@
     pick: Vector2;
   } | null>(null);
   let chamferDistance = $state<number | null>(null);
+  let angularChamferFirst = $state<{
+    key: string;
+    entityId: string;
+    pick: Vector2;
+  } | null>(null);
+  let angularChamferDistance = $state<number | null>(null);
+  let angularChamferAngle = $state<number | null>(null);
   let filletFirst = $state<{
     key: string;
     entityId: string;
@@ -824,6 +839,9 @@
     selectionMaskActive = false;
     chamferFirst = null;
     chamferDistance = null;
+    angularChamferFirst = null;
+    angularChamferDistance = null;
+    angularChamferAngle = null;
     filletFirst = null;
     filletRadius = null;
     scene.setSelectionFilter(null);
@@ -1141,6 +1159,9 @@
     parallelSourceLine = null;
     chamferFirst = null;
     chamferDistance = null;
+    angularChamferFirst = null;
+    angularChamferDistance = null;
+    angularChamferAngle = null;
     filletFirst = null;
     filletRadius = null;
     if (isDrawingTool(tool)) toolMachine.setTool(tool as DrawingTool);
@@ -1551,6 +1572,7 @@
     if (activeTool === 'mirror') return [];
     if (activeTool === 'fillet') return ['radius'];
     if (activeTool === 'chamfer') return ['distance'];
+    if (activeTool === 'chamferAngular') return ['distance', 'angle'];
     if (activeTool === 'move' || activeTool === 'copy')
       return transformBasePoint ? ['x', 'y'] : [];
     if (activeTool === 'rotate') return transformBasePoint ? ['angle'] : [];
@@ -1582,6 +1604,10 @@
       return filletRadius ?? defaultFilletRadius(drawing.units);
     if (activeTool === 'chamfer' && field === 'distance')
       return chamferDistance ?? defaultChamferDistance(drawing.units);
+    if (activeTool === 'chamferAngular' && field === 'distance')
+      return angularChamferDistance ?? defaultChamferDistance(drawing.units);
+    if (activeTool === 'chamferAngular' && field === 'angle')
+      return angularChamferAngle ?? DEFAULT_ANGULAR_CHAMFER_ANGLE;
     if (activeTool === 'select') {
       const entity = parameterEntity();
       return entity
@@ -1661,6 +1687,10 @@
       return filletFirst ? 'filletSecond' : 'filletFirst';
     if (activeTool === 'chamfer')
       return chamferFirst ? 'chamferSecond' : 'chamferFirst';
+    if (activeTool === 'chamferAngular')
+      return angularChamferFirst
+        ? 'angularChamferSecond'
+        : 'angularChamferFirst';
     if (activeTool === 'parallelLine')
       return parallelSourceLine === null ? 'parallelFirst' : 'parallelSecond';
     if (isDrawingTool(activeTool)) return drawingHelpStep();
@@ -1834,6 +1864,41 @@
     const hover = chamferTargetAtCursor(screen);
     if (hover && hover.key !== chamferFirst?.key)
       sides.push(chamferSideSegment(hover.target));
+    return sides.length > 0 ? sides : null;
+  }
+
+  function resolveAngularChamferTarget(
+    entityId: string,
+  ): LineEntityData | null {
+    const entity = drawing.entities.find(
+      (candidate) => candidate.id === entityId,
+    );
+    return entity?.type === 'line' ? entity : null;
+  }
+
+  function angularChamferTargetAtCursor(screen: {
+    x: number;
+    y: number;
+  }): { target: LineEntityData; key: string } | null {
+    return preferredTarget<LineEntityData>(
+      screen,
+      (hit) => (hit.type === 'line' ? { target: hit, key: hit.id } : null),
+      angularChamferFirst?.key ?? null,
+    );
+  }
+
+  function angularChamferHighlightPreview(screen: {
+    x: number;
+    y: number;
+  }): readonly GeometryEntityData[] | null {
+    const sides: GeometryEntityData[] = [];
+    if (angularChamferFirst) {
+      const first = resolveAngularChamferTarget(angularChamferFirst.entityId);
+      if (first) sides.push(first);
+    }
+    const hover = angularChamferTargetAtCursor(screen);
+    if (hover && hover.key !== angularChamferFirst?.key)
+      sides.push(hover.target);
     return sides.length > 0 ? sides : null;
   }
 
@@ -2891,6 +2956,45 @@
     return value;
   }
 
+  function resolveAngularChamferValues(): {
+    distance: number;
+    angle: number;
+  } | null {
+    const distanceRaw = hudValues.distance?.trim();
+    let distance =
+      angularChamferDistance ?? defaultChamferDistance(drawing.units);
+    if (distanceRaw) {
+      const value = evaluateExpression(distanceRaw, drawing.units);
+      if (value === null || !Number.isFinite(value)) {
+        rejectHudField('distance');
+        return null;
+      }
+      distance = value;
+    }
+    if (distance <= 0) {
+      rejectedHudFields = [...rejectedHudFields, 'distance'];
+      setStatusMessage(tr('statusMessage.chamferInvalidDistance'));
+      return null;
+    }
+
+    const angleRaw = hudValues.angle?.trim();
+    let angle = angularChamferAngle ?? DEFAULT_ANGULAR_CHAMFER_ANGLE;
+    if (angleRaw) {
+      const value = evaluateAngleExpression(angleRaw);
+      if (value === null || !Number.isFinite(value)) {
+        rejectHudField('angle');
+        return null;
+      }
+      angle = value;
+    }
+    if (angle <= 0 || angle >= 180) {
+      rejectedHudFields = [...rejectedHudFields, 'angle'];
+      setStatusMessage(tr('statusMessage.angularChamferInvalidAngle'));
+      return null;
+    }
+    return { distance, angle };
+  }
+
   // Effective fillet radius: HUD draft, stored value or Graphite default.
   // Reports invalid input and returns null without touching the document.
   function resolveFilletRadius(): number | null {
@@ -2962,6 +3066,14 @@
       const value = resolveChamferDistance();
       if (value === null) return;
       if (hudValues.distance?.trim()) chamferDistance = value;
+      hudValues = {};
+      return;
+    }
+    if (activeTool === 'chamferAngular') {
+      const values = resolveAngularChamferValues();
+      if (values === null) return;
+      if (hudValues.distance?.trim()) angularChamferDistance = values.distance;
+      if (hudValues.angle?.trim()) angularChamferAngle = values.angle;
       hudValues = {};
       return;
     }
@@ -3718,20 +3830,26 @@
               ? splitExtendPreview(cursor, cursorPosition)
               : activeTool === 'chamfer' && !panGesture
                 ? chamferHighlightPreview(cursor)
-                : activeTool === 'fillet' && !panGesture
-                  ? filletHighlightPreview(cursor)
-                  : null;
+                : activeTool === 'chamferAngular' && !panGesture
+                  ? angularChamferHighlightPreview(cursor)
+                  : activeTool === 'fillet' && !panGesture
+                    ? filletHighlightPreview(cursor)
+                    : null;
       // Strong pick feedback for the corner tools: thick highlight plus a
       // marker dot at the first pick point.
       const pickFeedback =
-        (activeTool === 'chamfer' || activeTool === 'fillet') &&
+        (activeTool === 'chamfer' ||
+          activeTool === 'chamferAngular' ||
+          activeTool === 'fillet') &&
         preview &&
         !panGesture
           ? {
               marker:
                 activeTool === 'chamfer'
                   ? (chamferFirst?.pick ?? null)
-                  : (filletFirst?.pick ?? null),
+                  : activeTool === 'chamferAngular'
+                    ? (angularChamferFirst?.pick ?? null)
+                    : (filletFirst?.pick ?? null),
             }
           : undefined;
       const activeDimension = isDimensionTool(activeTool)
@@ -3971,6 +4089,7 @@
         activeTool === 'extend' ||
         activeTool === 'fillet' ||
         activeTool === 'chamfer' ||
+        activeTool === 'chamferAngular' ||
         isDimensionTool(activeTool);
       const activeLayer = drawing.layers.find(
         (layer) => layer.id === drawing.activeLayerId,
@@ -4613,6 +4732,96 @@
       hudValues = {};
       clearStatusMessage();
     };
+    const angularChamferAt = (screen: ScreenPoint, world: Vector2) => {
+      if (isLocked(agentSession)) return;
+      const hover = angularChamferTargetAtCursor(screen);
+      if (!hover) {
+        setStatusMessage(tr('statusMessage.angularChamferNeedsLines'));
+        return;
+      }
+      const { target, key } = hover;
+      const first = angularChamferFirst;
+      if (!first || first.key === key) {
+        angularChamferFirst = {
+          key,
+          entityId: target.id,
+          pick: { ...world },
+        };
+        return;
+      }
+      const firstTarget = resolveAngularChamferTarget(first.entityId);
+      if (!firstTarget) {
+        angularChamferFirst = null;
+        setStatusMessage(tr('statusMessage.angularChamferNeedsLines'));
+        return;
+      }
+      const sides = [firstTarget, target];
+      if (sides.some((side) => isSmartWall(side))) {
+        setStatusMessage(tr('statusMessage.chamferSmartWall'));
+        return;
+      }
+      const hatchBoundaries = new Set(
+        (drawing.hatches ?? []).flatMap((hatch) => hatch.boundaries),
+      );
+      if (sides.some((side) => hatchBoundaries.has(side.id))) {
+        setStatusMessage(tr('statusMessage.chamferHatchBoundary'));
+        return;
+      }
+      const values = resolveAngularChamferValues();
+      if (values === null) return;
+      const outcome = angularChamferLinePair(
+        firstTarget,
+        first.pick,
+        target,
+        world,
+        values.distance,
+        values.angle,
+        drawing.activeLayerId,
+        createId,
+      );
+      if (!outcome.ok) {
+        const reasonKeys = {
+          parallel: 'statusMessage.chamferParallel',
+          invalidDistance: 'statusMessage.chamferInvalidDistance',
+          invalidAngle: 'statusMessage.angularChamferInvalidAngle',
+          degenerate: 'statusMessage.angularChamferDegenerate',
+        } as const;
+        setStatusMessage(tr(reasonKeys[outcome.reason]));
+        return;
+      }
+      const connector = cornerConnector(
+        drawing.entities,
+        outcome.cornerEnds[0],
+        outcome.cornerEnds[1],
+        [firstTarget.id, target.id],
+      );
+      const connectorLayer = connector
+        ? drawing.layers.find((layer) => layer.id === connector.layerId)
+        : undefined;
+      const replacedId =
+        connector && !connectorLayer?.locked ? connector.id : null;
+      recordChange();
+      const entitiesBefore = drawing.entities;
+      const updated = new Map([
+        [outcome.first.id, outcome.first],
+        [outcome.second.id, outcome.second],
+      ]);
+      drawing.entities = [
+        ...drawing.entities
+          .filter((entity) => entity.id !== replacedId)
+          .map((entity) => updated.get(entity.id) ?? entity),
+        outcome.chamfer,
+      ];
+      pruneOrphanedHatches();
+      pruneOrphanedDimensions(entitiesBefore);
+      scene.clearSelection();
+      selectedEntityIds = [];
+      scene.setDocument(drawing);
+      assistant.clearWakePoints();
+      angularChamferFirst = null;
+      hudValues = {};
+      clearStatusMessage();
+    };
     const filletAt = (screen: ScreenPoint, world: Vector2) => {
       if (isLocked(agentSession)) return;
       const hover = filletTargetAtCursor(screen);
@@ -5050,6 +5259,8 @@
           filletAt(screen, world);
         } else if (!moved && activeTool === 'chamfer') {
           chamferAt(screen, world);
+        } else if (!moved && activeTool === 'chamferAngular') {
+          angularChamferAt(screen, world);
         } else if (
           !moved &&
           (activeTool === 'dimensionLinear' ||
@@ -5377,7 +5588,8 @@
           dimensionAutoTool !== null ||
           dimensionAutoFirstLineId !== null ||
           filletFirst !== null ||
-          chamferFirst !== null;
+          chamferFirst !== null ||
+          angularChamferFirst !== null;
         assistant.reset();
         if (
           cancelling &&
@@ -5403,6 +5615,7 @@
           dimensionAutoIntent = null;
           filletFirst = null;
           chamferFirst = null;
+          angularChamferFirst = null;
           constructionGuidesSuppressed = false;
           guideSuppressionPosition = null;
         } else {
@@ -5437,7 +5650,8 @@
           isDrawingTool(activeTool) ||
           selectionEditable() ||
           activeTool === 'fillet' ||
-          activeTool === 'chamfer') &&
+          activeTool === 'chamfer' ||
+          activeTool === 'chamferAngular') &&
         event.key === 'Tab' &&
         (!formControl || hudInput)
       ) {
@@ -5458,6 +5672,7 @@
           selectionEditable() ||
           activeTool === 'fillet' ||
           activeTool === 'chamfer' ||
+          activeTool === 'chamferAngular' ||
           (isDimensionTool(activeTool) && dimensionDistanceReady())) &&
         event.key === 'Enter' &&
         (!formControl || hudInput)
@@ -5475,6 +5690,7 @@
           selectionEditable() ||
           activeTool === 'fillet' ||
           activeTool === 'chamfer' ||
+          activeTool === 'chamferAngular' ||
           (isDimensionTool(activeTool) && dimensionDistanceReady())) &&
         /^[0-9.,+-]$/.test(event.key) &&
         !textEntry
