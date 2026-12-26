@@ -5,6 +5,7 @@ import {
   drawAndSelectRectangle,
   fileMenu,
   openApp,
+  selectRailTool,
   type Point,
 } from './helpers';
 
@@ -503,7 +504,7 @@ test.describe('split and extend tools', () => {
       { x: origin.x, y: origin.y + 100 },
     );
 
-    await page.locator('[data-group="split"] .group-tool').click();
+    await selectRailTool(page, 'trim', 'split');
     await page.mouse.click(origin.x, origin.y);
     const drawing = await savedDrawing(page);
     expect(drawing.entities).toHaveLength(3);
@@ -536,7 +537,7 @@ test.describe('split and extend tools', () => {
       { x: origin.x + 50, y: origin.y + 50 },
     );
 
-    await page.locator('[data-group="extend"] .group-tool').click();
+    await selectRailTool(page, 'trim', 'extend');
     await page.mouse.click(origin.x, origin.y);
     const drawing = await savedDrawing(page);
     const target = drawing.entities.find(
@@ -585,7 +586,7 @@ test.describe('split and extend tools', () => {
     await page.mouse.click(origin.x, origin.y - 50);
     await page.mouse.click(origin.x + 50, origin.y - 50);
 
-    await page.locator('[data-group="split"] .group-tool').click();
+    await selectRailTool(page, 'trim', 'split');
     await page.mouse.click(origin.x + 50, origin.y);
     const drawing = await savedDrawing(page);
     expect(drawing.entities).toHaveLength(3);
@@ -647,7 +648,7 @@ test.describe('split and extend tools', () => {
       .getByRole('button', { name: `Locked: ${reference.name}`, exact: true })
       .click();
     await toggle.click();
-    await page.locator('[data-group="extend"] .group-tool').click();
+    await selectRailTool(page, 'trim', 'extend');
     await page.mouse.click(origin.x, origin.y);
 
     const drawing = await savedDrawing(page);
@@ -668,13 +669,13 @@ test.describe('split and extend tools', () => {
     await drawAndSelectRectangle(page, origin, 40, 20);
     const edge = { x: origin.x, y: origin.y + 20 };
 
-    await page.locator('[data-group="split"] .group-tool').click();
+    await selectRailTool(page, 'trim', 'split');
     await page.mouse.click(edge.x, edge.y);
     await expect(page.locator('.status-message')).toHaveText(
       'Split needs an interior point on an open line, polyline, or arc.',
     );
 
-    await page.locator('[data-group="extend"] .group-tool').click();
+    await selectRailTool(page, 'trim', 'extend');
     await page.mouse.click(edge.x, edge.y);
     await expect(page.locator('.status-message')).toHaveText(
       'Extend needs an open end and a visible boundary in its path.',

@@ -131,6 +131,8 @@
   "toolGroups": {
     "polygon": "Polygon tools",
     "dimensions": "Dimension tools",
+    "filletChamfer": "Fillet and Chamfer",
+    "trim": "Trim tools",
     "transformDuplicate": "Transform and Duplicate"
   },
   "operations": {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { drawAndSelectRectangle, openApp } from './helpers';
+import { drawAndSelectRectangle, openApp, selectRailTool } from './helpers';
 
 test.describe('toolbar and status bar', () => {
   test('toggles origin marker and resets the zoom', async ({ page }) => {
@@ -241,6 +241,94 @@ test('groups related tools and opens duplicate operations from the rail', async 
     .getByRole('menuitem', { name: 'Linear Duplicate', exact: true })
     .click();
   await expect(page.locator('dialog[open]')).toContainText('Linear Duplicate');
+});
+
+test('keeps Graphite line order and exposes subpalette state', async ({
+  page,
+}) => {
+  await openApp(page);
+  const group = page.locator('[data-group="line"]');
+  const button = group.locator('.group-tool');
+  await expect(button).toHaveAttribute('aria-haspopup', 'menu');
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+
+  await group.locator('.subpalette-arrow').click();
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  expect(
+    await group
+      .locator('.subpalette-item')
+      .evaluateAll((items) =>
+        items.map((item) => item.getAttribute('data-tool')),
+      ),
+  ).toEqual([
+    'line',
+    'midPointLine',
+    'polyline',
+    'constructionLine',
+    'parallelLine',
+    'smartWall',
+  ]);
+
+  await page.keyboard.press('Escape');
+  await expect(button).toHaveAttribute('aria-expanded', 'false');
+  await expect(button).toBeFocused();
+});
+
+test('groups corner and trim tools like Graphite', async ({ page }) => {
+  await openApp(page);
+  const cornerGroup = page.locator('[data-group="filletChamfer"]');
+  await expect(
+    page.locator('[data-group="fillet"], [data-group="chamfer"]'),
+  ).toHaveCount(0);
+  await cornerGroup.locator('.subpalette-arrow').click();
+  expect(
+    await cornerGroup
+      .locator('.subpalette-item')
+      .evaluateAll((items) =>
+        items.map((item) => item.getAttribute('data-tool')),
+      ),
+  ).toEqual(['fillet', 'chamfer']);
+  await page.keyboard.press('Escape');
+
+  await selectRailTool(page, 'filletChamfer', 'chamfer');
+  await expect(cornerGroup.locator('.group-tool')).toHaveAttribute(
+    'data-tool',
+    'chamfer',
+  );
+  await expect(cornerGroup.locator('.group-tool')).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await selectRailTool(page, 'filletChamfer', 'fillet');
+  await expect(cornerGroup.locator('.group-tool')).toHaveAttribute(
+    'data-tool',
+    'fillet',
+  );
+
+  const trimGroup = page.locator('[data-group="trim"]');
+  await expect(
+    page.locator('[data-group="split"], [data-group="extend"]'),
+  ).toHaveCount(0);
+  await trimGroup.locator('.subpalette-arrow').click();
+  expect(
+    await trimGroup
+      .locator('.subpalette-item')
+      .evaluateAll((items) =>
+        items.map((item) => item.getAttribute('data-tool')),
+      ),
+  ).toEqual(['trim', 'split', 'extend']);
+  await page.keyboard.press('Escape');
+
+  await selectRailTool(page, 'trim', 'split');
+  await expect(trimGroup.locator('.group-tool')).toHaveAttribute(
+    'data-tool',
+    'split',
+  );
+  await selectRailTool(page, 'trim', 'extend');
+  await expect(trimGroup.locator('.group-tool')).toHaveAttribute(
+    'data-tool',
+    'extend',
+  );
 });
 
 test('offers Graphite arc methods in the rail instead of the canvas HUD', async ({

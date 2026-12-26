@@ -123,11 +123,11 @@
       label: 'tools.line',
       entries: [
         toolEntry('line', 'line'),
-        toolEntry('polyline', 'polyline'),
         toolEntry('midPointLine', 'midPointLine'),
+        toolEntry('polyline', 'polyline'),
         toolEntry('constructionLine', 'constructionLine'),
-        toolEntry('smartWall', 'smartWall'),
         toolEntry('parallelLine', 'parallelLine'),
+        toolEntry('smartWall', 'smartWall'),
       ],
     },
     {
@@ -195,25 +195,18 @@
     },
     // Graphite order: Fillet and Chamfer tools sit before the Trim tools.
     {
-      id: 'fillet',
-      label: 'tools.fillet',
-      entries: [toolEntry('fillet', 'fillet')],
+      id: 'filletChamfer',
+      label: 'toolGroups.filletChamfer',
+      entries: [toolEntry('fillet', 'fillet'), toolEntry('chamfer', 'chamfer')],
     },
     {
-      id: 'chamfer',
-      label: 'tools.chamfer',
-      entries: [toolEntry('chamfer', 'chamfer')],
-    },
-    { id: 'trim', label: 'tools.trim', entries: [toolEntry('trim', 'trim')] },
-    {
-      id: 'split',
-      label: 'tools.split',
-      entries: [toolEntry('split', 'split')],
-    },
-    {
-      id: 'extend',
-      label: 'tools.extend',
-      entries: [toolEntry('extend', 'extend')],
+      id: 'trim',
+      label: 'toolGroups.trim',
+      entries: [
+        toolEntry('trim', 'trim'),
+        toolEntry('split', 'split'),
+        toolEntry('extend', 'extend'),
+      ],
     },
     {
       id: 'transform',
@@ -468,6 +461,10 @@
         title={entryLabel(currentEntry(group))}
         aria-label={entryLabel(currentEntry(group))}
         aria-pressed={isGroupActive(group)}
+        aria-haspopup={group.entries.length > 1 ? 'menu' : undefined}
+        aria-expanded={group.entries.length > 1
+          ? openGroupId === group.id
+          : undefined}
         data-tool={group.mainEntry?.id ?? currentEntry(group).id}
         disabled={groupDisabled(group)}
         onclick={(event) => toggleGroup(group, event)}

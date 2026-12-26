@@ -6,6 +6,7 @@ import {
   openAppWithAgent,
   overlayColorCount,
   overlayInk,
+  selectRailTool,
 } from './helpers';
 
 const field = (page: Page, name: string) =>
@@ -36,7 +37,7 @@ test.describe('2-entity fillet', () => {
       await drawCorner(page, origin);
       expect((await documentInfo(bridge)).entityCount).toBe(2);
 
-      await page.locator('[data-tool="fillet"]').click();
+      await selectRailTool(page, 'filletChamfer', 'fillet');
       // Graphite default radius: 0.25 inch = 6.35 mm.
       await expect(field(page, 'Radius')).toHaveValue('6.35');
       // Unit suffixes convert into the document units (1 cm = 10 mm).
@@ -115,7 +116,7 @@ test.describe('2-entity fillet', () => {
     await page.mouse.click(origin.x, origin.y - 50);
     await page.keyboard.press('Escape');
 
-    await page.locator('[data-tool="fillet"]').click();
+    await selectRailTool(page, 'filletChamfer', 'fillet');
     await page.mouse.click(origin.x - 50, origin.y);
     await page.mouse.click(origin.x - 50, origin.y - 50);
     await expect(page.locator('.status-message')).toHaveText(
@@ -142,7 +143,7 @@ test.describe('2-entity fillet', () => {
       const origin = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       await drawCorner(page, origin);
 
-      await page.locator('[data-tool="fillet"]').click();
+      await selectRailTool(page, 'filletChamfer', 'fillet');
       await field(page, 'Radius').fill('0');
       await page.keyboard.press('Enter');
       await expect(page.locator('.status-message')).toHaveText(
@@ -169,13 +170,13 @@ test.describe('2-entity fillet', () => {
       await drawCorner(page, origin);
 
       // Chamfer the corner with the default distance (6.35 mm).
-      await page.locator('[data-tool="chamfer"]').click();
+      await selectRailTool(page, 'filletChamfer', 'chamfer');
       await page.mouse.click(origin.x - 50, origin.y);
       await page.mouse.click(origin.x, origin.y - 50);
       expect((await documentInfo(bridge)).entityCount).toBe(3);
 
       // Fillet the same two lines: the chamfer line is replaced by the arc.
-      await page.locator('[data-tool="fillet"]').click();
+      await selectRailTool(page, 'filletChamfer', 'fillet');
       await page.mouse.click(origin.x - 50, origin.y);
       await page.mouse.click(origin.x, origin.y - 50);
       expect((await documentInfo(bridge)).entityCount).toBe(3);
@@ -227,7 +228,9 @@ test.describe('2-entity fillet', () => {
 
       await bridge.send('agent.beginSession');
       await expect(page.locator('.agent-dot-active')).toBeVisible();
-      await expect(page.locator('[data-tool="fillet"]')).toBeDisabled();
+      await expect(
+        page.locator('[data-group="filletChamfer"] .group-tool'),
+      ).toBeDisabled();
 
       // Clicks on the canvas only select; the document stays untouched.
       await page.mouse.click(center.x + 50, center.y);
@@ -236,7 +239,7 @@ test.describe('2-entity fillet', () => {
 
       // Control: after the session ends the same clicks fillet the corner.
       await bridge.send('agent.endSession');
-      await page.locator('[data-tool="fillet"]').click();
+      await selectRailTool(page, 'filletChamfer', 'fillet');
       await page.mouse.click(center.x + 50, center.y);
       await page.mouse.click(center.x + 100, center.y - 50);
       expect((await documentInfo(bridge)).entityCount).toBe(3);
@@ -259,7 +262,7 @@ test.describe('2-entity fillet', () => {
       await page.mouse.dblclick(origin.x, origin.y - 100);
       expect((await documentInfo(bridge)).entityCount).toBe(1);
 
-      await page.locator('[data-tool="fillet"]').click();
+      await selectRailTool(page, 'filletChamfer', 'fillet');
       // The two segments adjacent to their shared corner at the origin.
       await page.mouse.click(origin.x - 20, origin.y);
       await page.mouse.click(origin.x, origin.y - 20);
@@ -318,7 +321,7 @@ test.describe('2-entity fillet', () => {
       await page.mouse.click(origin.x, origin.y);
       await page.mouse.dblclick(origin.x, origin.y - 50);
 
-      await page.locator('[data-tool="fillet"]').click();
+      await selectRailTool(page, 'filletChamfer', 'fillet');
       // Radius 60 exceeds the 50 mm second segment (d = r at 90°).
       await field(page, 'Radius').fill('60');
       await page.keyboard.press('Enter');
@@ -353,7 +356,7 @@ test.describe('2-entity fillet', () => {
       await page.keyboard.press('Escape');
       expect((await documentInfo(bridge)).entityCount).toBe(1);
 
-      await page.locator('[data-tool="fillet"]').click();
+      await selectRailTool(page, 'filletChamfer', 'fillet');
       await field(page, 'Radius').fill('10');
       await page.keyboard.press('Enter');
       // Bottom edge near the bottom-right corner, then the right edge.
@@ -406,14 +409,14 @@ test.describe('2-entity fillet', () => {
       await page.keyboard.press('Escape');
 
       // Chamfer the bottom-right corner (default distance 6.35).
-      await page.locator('[data-tool="chamfer"]').click();
+      await selectRailTool(page, 'filletChamfer', 'chamfer');
       await page.mouse.click(origin.x + 80, origin.y + 50);
       await page.mouse.click(origin.x + 100, origin.y + 30);
       expect((await documentInfo(bridge)).entityCount).toBe(5);
 
       // Fillet with clicks NEAR the treated corner: the chamfer line lies on
       // top there and must yield to the edges under it.
-      await page.locator('[data-tool="fillet"]').click();
+      await selectRailTool(page, 'filletChamfer', 'fillet');
       await page.mouse.click(origin.x + 90, origin.y + 50);
       await page.mouse.click(origin.x + 100, origin.y + 40);
       expect((await documentInfo(bridge)).entityCount).toBe(5);
@@ -447,13 +450,13 @@ test.describe('2-entity fillet', () => {
       await page.keyboard.press('Escape');
 
       // Fillet the bottom-right corner (default radius 6.35).
-      await page.locator('[data-tool="fillet"]').click();
+      await selectRailTool(page, 'filletChamfer', 'fillet');
       await page.mouse.click(origin.x + 80, origin.y + 50);
       await page.mouse.click(origin.x + 100, origin.y + 30);
       expect((await documentInfo(bridge)).entityCount).toBe(5);
 
       // Chamfer with clicks NEAR the treated corner: the arc must not block.
-      await page.locator('[data-tool="chamfer"]').click();
+      await selectRailTool(page, 'filletChamfer', 'chamfer');
       await page.mouse.click(origin.x + 90, origin.y + 50);
       await page.mouse.click(origin.x + 100, origin.y + 40);
       expect((await documentInfo(bridge)).entityCount).toBe(5);
@@ -481,7 +484,7 @@ test.describe('2-entity fillet', () => {
     await page.mouse.click(origin.x, origin.y);
     await page.mouse.click(origin.x, origin.y - 200);
     await page.keyboard.press('Escape');
-    await page.locator('[data-tool="fillet"]').click();
+    await selectRailTool(page, 'filletChamfer', 'fillet');
 
     const onFirst = { x: origin.x - 150, y: origin.y };
     const onSecond = { x: origin.x, y: origin.y - 150 };
@@ -516,7 +519,7 @@ test.describe('2-entity fillet', () => {
     await page.mouse.click(origin.x, origin.y);
     await page.mouse.click(origin.x, origin.y - 200);
     await page.keyboard.press('Escape');
-    await page.locator('[data-tool="fillet"]').click();
+    await selectRailTool(page, 'filletChamfer', 'fillet');
 
     const onFirst = { x: origin.x - 150, y: origin.y };
     const empty = { x: origin.x - 150, y: origin.y - 150 };

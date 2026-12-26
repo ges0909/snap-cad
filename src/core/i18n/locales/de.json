@@ -131,6 +131,8 @@
   "toolGroups": {
     "polygon": "Polygon-Werkzeuge",
     "dimensions": "Bemaßungswerkzeuge",
+    "filletChamfer": "Abrundung und Fase",
+    "trim": "Trimm-Werkzeuge",
     "transformDuplicate": "Transformieren und Duplizieren"
   },
   "operations": {

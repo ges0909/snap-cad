@@ -5,6 +5,7 @@ import {
   openApp,
   openAppWithAgent,
   overlayInk,
+  selectRailTool,
 } from './helpers';
 
 const field = (page: Page, name: string) =>
@@ -35,7 +36,7 @@ test.describe('2-entity chamfer', () => {
       await drawCorner(page, origin);
       expect((await documentInfo(bridge)).entityCount).toBe(2);
 
-      await page.locator('[data-tool="chamfer"]').click();
+      await selectRailTool(page, 'filletChamfer', 'chamfer');
       // Graphite default distance: 0.25 inch = 6.35 mm.
       await expect(field(page, 'Distance')).toHaveValue('6.35');
       await field(page, 'Distance').fill('10');
@@ -70,7 +71,7 @@ test.describe('2-entity chamfer', () => {
     const origin = await openApp(page);
     await drawCorner(page, origin);
 
-    await page.locator('[data-tool="chamfer"]').click();
+    await selectRailTool(page, 'filletChamfer', 'chamfer');
     // 9 px from the corner: outside the 8 px hit tolerance of the other line,
     // inside the 12 px endpoint snap — the pick lands exactly on the corner.
     await page.mouse.click(origin.x - 9, origin.y);
@@ -99,7 +100,7 @@ test.describe('2-entity chamfer', () => {
       await page.keyboard.press('Escape');
       expect((await documentInfo(bridge)).entityCount).toBe(1);
 
-      await page.locator('[data-tool="chamfer"]').click();
+      await selectRailTool(page, 'filletChamfer', 'chamfer');
       // Bottom edge near the bottom-right corner, then the right edge.
       await page.mouse.click(origin.x + 80, origin.y + 50);
       await page.mouse.click(origin.x + 100, origin.y + 30);
@@ -133,7 +134,7 @@ test.describe('2-entity chamfer', () => {
       await page.mouse.click(origin.x, origin.y);
       await page.mouse.dblclick(origin.x, origin.y - 100);
 
-      await page.locator('[data-tool="chamfer"]').click();
+      await selectRailTool(page, 'filletChamfer', 'chamfer');
       // The two segments adjacent to their shared corner at the origin.
       await page.mouse.click(origin.x - 20, origin.y);
       await page.mouse.click(origin.x, origin.y - 20);
@@ -177,7 +178,7 @@ test.describe('2-entity chamfer', () => {
     await page.mouse.click(origin.x, origin.y);
     await page.mouse.click(origin.x, origin.y - 200);
     await page.keyboard.press('Escape');
-    await page.locator('[data-tool="chamfer"]').click();
+    await selectRailTool(page, 'filletChamfer', 'chamfer');
 
     const onFirst = { x: origin.x - 150, y: origin.y };
     const onSecond = { x: origin.x, y: origin.y - 150 };
@@ -215,7 +216,7 @@ test.describe('2-entity chamfer', () => {
     await page.mouse.click(origin.x, origin.y - 50);
     await page.keyboard.press('Escape');
 
-    await page.locator('[data-tool="chamfer"]').click();
+    await selectRailTool(page, 'filletChamfer', 'chamfer');
     await page.mouse.click(origin.x - 50, origin.y);
     await page.mouse.click(origin.x - 50, origin.y - 50);
     await expect(page.locator('.status-message')).toHaveText(
@@ -251,7 +252,9 @@ test.describe('2-entity chamfer', () => {
 
       await bridge.send('agent.beginSession');
       await expect(page.locator('.agent-dot-active')).toBeVisible();
-      await expect(page.locator('[data-tool="chamfer"]')).toBeDisabled();
+      await expect(
+        page.locator('[data-group="filletChamfer"] .group-tool'),
+      ).toBeDisabled();
 
       // Clicks on the canvas only select; the document stays untouched.
       await page.mouse.click(center.x + 50, center.y);
@@ -260,7 +263,7 @@ test.describe('2-entity chamfer', () => {
 
       // Control: after the session ends the same clicks chamfer the corner.
       await bridge.send('agent.endSession');
-      await page.locator('[data-tool="chamfer"]').click();
+      await selectRailTool(page, 'filletChamfer', 'chamfer');
       await page.mouse.click(center.x + 50, center.y);
       await page.mouse.click(center.x + 100, center.y - 50);
       expect((await documentInfo(bridge)).entityCount).toBe(3);
@@ -279,7 +282,7 @@ test.describe('2-entity chamfer', () => {
       await drawCorner(page, origin);
 
       // First chamfer with the default distance (6.35 mm).
-      await page.locator('[data-tool="chamfer"]').click();
+      await selectRailTool(page, 'filletChamfer', 'chamfer');
       await page.mouse.click(origin.x - 50, origin.y);
       await page.mouse.click(origin.x, origin.y - 50);
       expect((await documentInfo(bridge)).entityCount).toBe(3);
@@ -321,13 +324,13 @@ test.describe('2-entity chamfer', () => {
       await drawCorner(page, origin);
 
       // Fillet the corner with the default radius (6.35 mm).
-      await page.locator('[data-tool="fillet"]').click();
+      await selectRailTool(page, 'filletChamfer', 'fillet');
       await page.mouse.click(origin.x - 50, origin.y);
       await page.mouse.click(origin.x, origin.y - 50);
       expect((await documentInfo(bridge)).entityCount).toBe(3);
 
       // Chamfer the same two lines: the arc is replaced by the chamfer line.
-      await page.locator('[data-tool="chamfer"]').click();
+      await selectRailTool(page, 'filletChamfer', 'chamfer');
       await page.mouse.click(origin.x - 50, origin.y);
       await page.mouse.click(origin.x, origin.y - 50);
       expect((await documentInfo(bridge)).entityCount).toBe(3);

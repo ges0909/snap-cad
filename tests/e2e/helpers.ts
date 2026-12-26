@@ -30,6 +30,19 @@ export async function fileMenu(page: Page, item: string): Promise<void> {
   await page.getByRole('menuitem', { name: item, exact: true }).click();
 }
 
+/** Selects through the subpalette, including when the tool is already displayed. */
+export async function selectRailTool(
+  page: Page,
+  groupId: string,
+  toolId: string,
+): Promise<void> {
+  const group = page.locator(`[data-group="${groupId}"]`);
+  const entry = group.locator(`.subpalette-item[data-tool="${toolId}"]`);
+  if (!(await entry.isVisible()))
+    await group.locator('.subpalette-arrow').click();
+  await entry.click();
+}
+
 /**
  * Draws a rectangle with two clicks at multiples of the 10 px grid around the
  * origin, then switches to the select tool and selects it with a click on an edge.
