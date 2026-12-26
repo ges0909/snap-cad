@@ -246,23 +246,26 @@ export class SceneCanvas {
   }
 
   hitAt(screenPoint: { x: number; y: number }): GeometryEntityData | null {
+    return this.hitAll(screenPoint)[0] ?? null;
+  }
+
+  /** All selectable entities under the cursor, topmost first. */
+  hitAll(screenPoint: { x: number; y: number }): GeometryEntityData[] {
     const world = this.camera.screenToWorld(screenPoint);
     const tolerance = 8 / this.camera.scale;
     const order = this.entityOrder;
-    const candidates = this.index
+    return this.index
       .search({
         minX: world.x - tolerance,
         minY: world.y - tolerance,
         maxX: world.x + tolerance,
         maxY: world.y + tolerance,
       })
-      .sort((a, b) => (order.get(b.id) ?? -1) - (order.get(a.id) ?? -1));
-    return (
-      candidates.find(
+      .sort((a, b) => (order.get(b.id) ?? -1) - (order.get(a.id) ?? -1))
+      .filter(
         (entity) =>
           this.isSelectable(entity) && this.hitEntity(entity, world, tolerance),
-      ) ?? null
-    );
+      );
   }
 
   selectInRectangle(

@@ -547,3 +547,27 @@ describe('planChamfer polyline vertex', () => {
     ).toEqual({ ok: false, reason: 'tooLarge' });
   });
 });
+
+describe('chamferLinePair cornerEnds', () => {
+  it('reports the previous corner-side endpoints', () => {
+    // Post-chamfer state: both lines end at the old chamfer points.
+    const first = line('a', { x: -100, y: 0 }, { x: -6, y: 0 });
+    const second = line('b', { x: 0, y: 6 }, { x: 0, y: 100 });
+    const result = chamferLinePair(
+      first,
+      { x: -50, y: 0 },
+      second,
+      { x: 0, y: 50 },
+      4,
+      'layer-0',
+      ids(),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.cornerEnds[0]).toEqual({ x: -6, y: 0 });
+    expect(result.cornerEnds[1]).toEqual({ x: 0, y: 6 });
+    // New chamfer points at distance 4 from the supporting intersection.
+    expect(result.first.end).toEqual({ x: -4, y: 0 });
+    expect(result.second.start).toEqual({ x: 0, y: 4 });
+  });
+});

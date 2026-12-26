@@ -115,6 +115,15 @@
     rectangleEdgeIndexAt,
     type ChamferTarget,
   } from '../core/tools/chamfer';
+  import {
+    defaultFilletRadius,
+    planFillet,
+    type FilletTarget,
+  } from '../core/tools/fillet';
+  import {
+    cornerConnector,
+    isCornerBridge,
+  } from '../core/tools/cornerConnector';
   import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
   import { convertDocumentUnits } from '../core/storage/unitConversion';
   import {
@@ -270,6 +279,14 @@
     pick: Vector2;
   } | null>(null);
   let chamferDistance = $state<number | null>(null);
+  let filletFirst = $state<{
+    key: string;
+    entityId: string;
+    kind: 'line' | 'rectangleEdge' | 'polylineSegment';
+    index: number | null;
+    pick: Vector2;
+  } | null>(null);
+  let filletRadius = $state<number | null>(null);
   let wallFlip = $state(false);
   let pointsDrag = $state<{
     groups: {
@@ -807,6 +824,8 @@
     selectionMaskActive = false;
     chamferFirst = null;
     chamferDistance = null;
+    filletFirst = null;
+    filletRadius = null;
     scene.setSelectionFilter(null);
     cachedSnapSource = null;
     toolMachine.cancel();
@@ -1122,6 +1141,8 @@
     parallelSourceLine = null;
     chamferFirst = null;
     chamferDistance = null;
+    filletFirst = null;
+    filletRadius = null;
     if (isDrawingTool(tool)) toolMachine.setTool(tool as DrawingTool);
     toolMachine.cancel();
     syncToolPointCount();
@@ -1528,6 +1549,7 @@
       return entity ? entityParameterFields(entity) : [];
     }
     if (activeTool === 'mirror') return [];
+    if (activeTool === 'fillet') return ['radius'];
     if (activeTool === 'chamfer') return ['distance'];
     if (activeTool === 'move' || activeTool === 'copy')
       return transformBasePoint ? ['x', 'y'] : [];
@@ -1556,6 +1578,8 @@
   });
 
   function liveStatusValue(field: string): number | undefined {
+    if (activeTool === 'fillet' && field === 'radius')
+      return filletRadius ?? defaultFilletRadius(drawing.units);
     if (activeTool === 'chamfer' && field === 'distance')
       return chamferDistance ?? defaultChamferDistance(drawing.units);
     if (activeTool === 'select') {
@@ -1633,6 +1657,8 @@
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
     if (activeTool === 'split' || activeTool === 'extend') return activeTool;
+    if (activeTool === 'fillet')
+      return filletFirst ? 'filletSecond' : 'filletFirst';
     if (activeTool === 'chamfer')
       return chamferFirst ? 'chamferSecond' : 'chamferFirst';
     if (activeTool === 'parallelLine')
@@ -1731,33 +1757,63 @@
   // The chamfer side under the screen point, with its re-pick key. Side
   // identification uses the raw cursor position: a snapped pick lands exactly
   // on a shared corner and would always resolve to the same side.
+  // Resolves the tool target under the cursor from all hit candidates, not
+  // just the topmost: a previous treatment (chamfer line, fillet arc) lies on
+  // top of its corner and yields to the edges under it, and an already picked
+  // side yields to the other side under the cursor.
+  function preferredTarget<T>(
+    screen: { x: number; y: number },
+    resolve: (entity: GeometryEntityData) => { target: T; key: string } | null,
+    firstKey: string | null,
+  ): { target: T; key: string } | null {
+    const resolved = scene.hitAll(screen).flatMap((entity) => {
+      const result = resolve(entity);
+      return result ? [{ ...result, entity }] : [];
+    });
+    if (resolved.length === 0) return null;
+    const start =
+      resolved.length > 1 &&
+      isCornerBridge(resolved[0]!.entity, drawing.entities)
+        ? 1
+        : 0;
+    const rest = resolved.slice(start);
+    const preferred =
+      rest.find((candidate) => candidate.key !== firstKey) ?? rest[0]!;
+    return { target: preferred.target, key: preferred.key };
+  }
+
   function chamferTargetAtCursor(screen: {
     x: number;
     y: number;
   }): { target: ChamferTarget; key: string } | null {
-    const hit = scene.hitAt(screen);
-    if (!hit) return null;
     const tolerance = 8 / scene.camera.scale;
     const raw = scene.camera.screenToWorld(screen);
-    if (hit.type === 'line')
-      return { target: { kind: 'line', line: hit }, key: hit.id };
-    if (hit.type === 'rectangle') {
-      const edgeIndex = rectangleEdgeIndexAt(hit, raw, tolerance);
-      if (edgeIndex !== null)
-        return {
-          target: { kind: 'rectangleEdge', rectangle: hit, edgeIndex },
-          key: `${hit.id}:${edgeIndex}`,
-        };
-    }
-    if (hit.type === 'polyline') {
-      const segmentIndex = polylineSegmentIndexAt(hit, raw, tolerance);
-      if (segmentIndex !== null)
-        return {
-          target: { kind: 'polylineSegment', polyline: hit, segmentIndex },
-          key: `${hit.id}:${segmentIndex}`,
-        };
-    }
-    return null;
+    const firstKey = chamferFirst?.key ?? null;
+    return preferredTarget<ChamferTarget>(
+      screen,
+      (hit): { target: ChamferTarget; key: string } | null => {
+        if (hit.type === 'line')
+          return { target: { kind: 'line', line: hit }, key: hit.id };
+        if (hit.type === 'rectangle') {
+          const edgeIndex = rectangleEdgeIndexAt(hit, raw, tolerance);
+          if (edgeIndex !== null)
+            return {
+              target: { kind: 'rectangleEdge', rectangle: hit, edgeIndex },
+              key: `${hit.id}:${edgeIndex}`,
+            };
+        }
+        if (hit.type === 'polyline') {
+          const segmentIndex = polylineSegmentIndexAt(hit, raw, tolerance);
+          if (segmentIndex !== null)
+            return {
+              target: { kind: 'polylineSegment', polyline: hit, segmentIndex },
+              key: `${hit.id}:${segmentIndex}`,
+            };
+        }
+        return null;
+      },
+      firstKey,
+    );
   }
 
   // Overlay highlight for the chamfer tool: the first pick stays marked, the
@@ -1777,6 +1833,89 @@
     }
     const hover = chamferTargetAtCursor(screen);
     if (hover && hover.key !== chamferFirst?.key)
+      sides.push(chamferSideSegment(hover.target));
+    return sides.length > 0 ? sides : null;
+  }
+
+  // Rebuilds a stored fillet pick against the current document.
+  function resolveFilletTarget(
+    entityId: string,
+    kind: 'line' | 'rectangleEdge' | 'polylineSegment',
+    index: number | null,
+  ): FilletTarget | null {
+    const entity = drawing.entities.find(
+      (candidate) => candidate.id === entityId,
+    );
+    if (kind === 'line' && entity?.type === 'line')
+      return { kind: 'line', line: entity };
+    if (
+      kind === 'rectangleEdge' &&
+      entity?.type === 'rectangle' &&
+      index !== null
+    )
+      return { kind: 'rectangleEdge', rectangle: entity, edgeIndex: index };
+    if (
+      kind === 'polylineSegment' &&
+      entity?.type === 'polyline' &&
+      index !== null
+    )
+      return { kind: 'polylineSegment', polyline: entity, segmentIndex: index };
+    return null;
+  }
+
+  // The fillet target under the screen point, with its re-pick key. Side
+  // identification uses the raw cursor position like the chamfer.
+  function filletTargetAtCursor(screen: {
+    x: number;
+    y: number;
+  }): { target: FilletTarget; key: string } | null {
+    const tolerance = 8 / scene.camera.scale;
+    const raw = scene.camera.screenToWorld(screen);
+    const firstKey = filletFirst?.key ?? null;
+    return preferredTarget<FilletTarget>(
+      screen,
+      (hit): { target: FilletTarget; key: string } | null => {
+        if (hit.type === 'line')
+          return { target: { kind: 'line', line: hit }, key: hit.id };
+        if (hit.type === 'rectangle') {
+          const edgeIndex = rectangleEdgeIndexAt(hit, raw, tolerance);
+          if (edgeIndex !== null)
+            return {
+              target: { kind: 'rectangleEdge', rectangle: hit, edgeIndex },
+              key: `${hit.id}:${edgeIndex}`,
+            };
+        }
+        if (hit.type === 'polyline') {
+          const segmentIndex = polylineSegmentIndexAt(hit, raw, tolerance);
+          if (segmentIndex !== null)
+            return {
+              target: { kind: 'polylineSegment', polyline: hit, segmentIndex },
+              key: `${hit.id}:${segmentIndex}`,
+            };
+        }
+        return null;
+      },
+      firstKey,
+    );
+  }
+
+  // Overlay highlight for the fillet tool: the first pick stays marked, the
+  // side under the cursor is highlighted as well.
+  function filletHighlightPreview(screen: {
+    x: number;
+    y: number;
+  }): readonly GeometryEntityData[] | null {
+    const sides: GeometryEntityData[] = [];
+    if (filletFirst) {
+      const first = resolveFilletTarget(
+        filletFirst.entityId,
+        filletFirst.kind,
+        filletFirst.index,
+      );
+      if (first) sides.push(chamferSideSegment(first));
+    }
+    const hover = filletTargetAtCursor(screen);
+    if (hover && hover.key !== filletFirst?.key)
       sides.push(chamferSideSegment(hover.target));
     return sides.length > 0 ? sides : null;
   }
@@ -2752,6 +2891,24 @@
     return value;
   }
 
+  // Effective fillet radius: HUD draft, stored value or Graphite default.
+  // Reports invalid input and returns null without touching the document.
+  function resolveFilletRadius(): number | null {
+    const raw = hudValues.radius?.trim();
+    if (!raw) return filletRadius ?? defaultFilletRadius(drawing.units);
+    const value = evaluateExpression(raw, drawing.units);
+    if (value === null || !Number.isFinite(value)) {
+      rejectHudField('radius');
+      return null;
+    }
+    if (value <= 0) {
+      rejectedHudFields = [...rejectedHudFields, 'radius'];
+      setStatusMessage(tr('statusMessage.filletInvalidRadius'));
+      return null;
+    }
+    return value;
+  }
+
   // Enter in select: apply typed sizes to the selected entity (one undo step).
   function commitEntityParameters() {
     if (isLocked(agentSession)) return;
@@ -2805,6 +2962,14 @@
       const value = resolveChamferDistance();
       if (value === null) return;
       if (hudValues.distance?.trim()) chamferDistance = value;
+      hudValues = {};
+      return;
+    }
+    // Fillet stores the radius for the next two line picks.
+    if (activeTool === 'fillet') {
+      const value = resolveFilletRadius();
+      if (value === null) return;
+      if (hudValues.radius?.trim()) filletRadius = value;
       hudValues = {};
       return;
     }
@@ -3553,7 +3718,22 @@
               ? splitExtendPreview(cursor, cursorPosition)
               : activeTool === 'chamfer' && !panGesture
                 ? chamferHighlightPreview(cursor)
-                : null;
+                : activeTool === 'fillet' && !panGesture
+                  ? filletHighlightPreview(cursor)
+                  : null;
+      // Strong pick feedback for the corner tools: thick highlight plus a
+      // marker dot at the first pick point.
+      const pickFeedback =
+        (activeTool === 'chamfer' || activeTool === 'fillet') &&
+        preview &&
+        !panGesture
+          ? {
+              marker:
+                activeTool === 'chamfer'
+                  ? (chamferFirst?.pick ?? null)
+                  : (filletFirst?.pick ?? null),
+            }
+          : undefined;
       const activeDimension = isDimensionTool(activeTool)
         ? buildActiveDimension(dimensionBuildInput(cursorPosition))
         : null;
@@ -3587,6 +3767,7 @@
         gripDrag?.index ?? -1,
         selectedPointPositions(),
         !transformBasePoint && operationActive ? activeLayer.color : undefined,
+        pickFeedback,
       );
       if (assistantActive && scheduleWake && !constructionGuidesSuppressed) {
         wakeTimer = setTimeout(() => {
@@ -3788,6 +3969,7 @@
         activeTool === 'trim' ||
         activeTool === 'split' ||
         activeTool === 'extend' ||
+        activeTool === 'fillet' ||
         activeTool === 'chamfer' ||
         isDimensionTool(activeTool);
       const activeLayer = drawing.layers.find(
@@ -4370,6 +4552,25 @@
         setStatusMessage(tr(reasonKeys[outcome.reason]));
         return;
       }
+      // Two plain lines: a previous chamfer line or fillet arc bridging the
+      // corner-side endpoints is replaced, not left over (locked layers keep
+      // their connector).
+      const connector =
+        outcome.kind === 'lines' &&
+        firstTarget.kind === 'line' &&
+        target.kind === 'line'
+          ? cornerConnector(
+              drawing.entities,
+              outcome.cornerEnds[0],
+              outcome.cornerEnds[1],
+              [firstTarget.line.id, target.line.id],
+            )
+          : null;
+      const connectorLayer = connector
+        ? drawing.layers.find((layer) => layer.id === connector.layerId)
+        : undefined;
+      const replacedId =
+        connector && !connectorLayer?.locked ? connector.id : null;
       recordChange();
       const entitiesBefore = drawing.entities;
       if (outcome.kind === 'polyline') {
@@ -4386,6 +4587,7 @@
         const removed = new Set(
           outcome.dissolved.map(({ rectangle }) => rectangle.id),
         );
+        if (replacedId) removed.add(replacedId);
         const updated = new Map(outcome.updated.map((line) => [line.id, line]));
         drawing.entities = [
           ...drawing.entities
@@ -4408,6 +4610,161 @@
       scene.setDocument(drawing);
       assistant.clearWakePoints();
       chamferFirst = null;
+      hudValues = {};
+      clearStatusMessage();
+    };
+    const filletAt = (screen: ScreenPoint, world: Vector2) => {
+      if (isLocked(agentSession)) return;
+      const hover = filletTargetAtCursor(screen);
+      if (!hover) {
+        setStatusMessage(tr('statusMessage.filletNeedsLines'));
+        return;
+      }
+      const { target, key } = hover;
+      const first = filletFirst;
+      if (!first || first.key === key) {
+        // First pick, or a re-pick of the same side.
+        filletFirst = {
+          key,
+          entityId:
+            target.kind === 'line'
+              ? target.line.id
+              : target.kind === 'rectangleEdge'
+                ? target.rectangle.id
+                : target.polyline.id,
+          kind: target.kind,
+          index:
+            target.kind === 'line'
+              ? null
+              : target.kind === 'rectangleEdge'
+                ? target.edgeIndex
+                : target.segmentIndex,
+          pick: { ...world },
+        };
+        return;
+      }
+      const firstTarget = resolveFilletTarget(
+        first.entityId,
+        first.kind,
+        first.index,
+      );
+      if (!firstTarget) {
+        filletFirst = null;
+        setStatusMessage(tr('statusMessage.filletNeedsLines'));
+        return;
+      }
+      // Guards before any change: smart walls and hatch boundaries cannot be
+      // filleted (hatch boundaries must be single closed entities).
+      const sides = [firstTarget, target];
+      if (
+        sides.some(
+          (side) =>
+            side.kind === 'polylineSegment' && isSmartWall(side.polyline),
+        )
+      ) {
+        setStatusMessage(tr('statusMessage.filletSmartWall'));
+        return;
+      }
+      const hatchBoundaries = new Set(
+        (drawing.hatches ?? []).flatMap((hatch) => hatch.boundaries),
+      );
+      if (
+        sides.some((side) => {
+          if (side.kind === 'rectangleEdge')
+            return hatchBoundaries.has(side.rectangle.id);
+          if (side.kind === 'polylineSegment')
+            return hatchBoundaries.has(side.polyline.id);
+          return false;
+        })
+      ) {
+        setStatusMessage(tr('statusMessage.filletHatchBoundary'));
+        return;
+      }
+      const radius = resolveFilletRadius();
+      if (radius === null) return;
+      const outcome = planFillet(
+        firstTarget,
+        first.pick,
+        target,
+        world,
+        radius,
+        drawing.activeLayerId,
+        createId,
+      );
+      if (!outcome.ok) {
+        const reasonKeys = {
+          parallel: 'statusMessage.filletParallel',
+          invalidRadius: 'statusMessage.filletInvalidRadius',
+          degenerate: 'statusMessage.filletDegenerate',
+          tooLarge: 'statusMessage.filletTooLarge',
+          unsupported: 'statusMessage.filletUnsupported',
+        } as const;
+        setStatusMessage(tr(reasonKeys[outcome.reason]));
+        return;
+      }
+      recordChange();
+      const entitiesBefore = drawing.entities;
+      if (outcome.kind === 'polyline') {
+        // Vertex fillet inside one polyline; the arc bridges the gap as a
+        // separate entity (arcs cannot join a polyline chain).
+        drawing.entities = [
+          ...drawing.entities.map((entity) =>
+            entity.id === outcome.updated.id ? outcome.updated : entity,
+          ),
+          outcome.fillet,
+        ];
+        drawing.dimensions = remapDimensionsForPolylineChamfer(
+          drawing.dimensions,
+          outcome.original,
+          outcome.updated,
+        );
+      } else {
+        // Two plain lines: a previous chamfer line or fillet arc bridging the
+        // corner-side endpoints is replaced, not left over (locked layers
+        // keep theirs).
+        const connector =
+          firstTarget.kind === 'line' && target.kind === 'line'
+            ? cornerConnector(
+                drawing.entities,
+                outcome.cornerEnds[0],
+                outcome.cornerEnds[1],
+                [firstTarget.line.id, target.line.id],
+              )
+            : null;
+        const connectorLayer = connector
+          ? drawing.layers.find((layer) => layer.id === connector.layerId)
+          : undefined;
+        const replacedId =
+          connector && !connectorLayer?.locked ? connector.id : null;
+        const removed = new Set(
+          outcome.dissolved.map(({ rectangle }) => rectangle.id),
+        );
+        if (replacedId) removed.add(replacedId);
+        // Lines are modified in place (ids, layers, styles and dimension
+        // anchors stay valid); dissolved rectangles become edge lines and the
+        // arc joins on the active layer.
+        const updated = new Map(outcome.updated.map((line) => [line.id, line]));
+        drawing.entities = [
+          ...drawing.entities
+            .filter((entity) => !removed.has(entity.id))
+            .map((entity) => updated.get(entity.id) ?? entity),
+          ...outcome.dissolved.flatMap(({ edges }) => edges),
+          outcome.fillet,
+        ];
+        for (const { rectangle, edges } of outcome.dissolved)
+          drawing.dimensions = remapDimensionsForSplit(
+            drawing.dimensions,
+            rectangle,
+            edges,
+          );
+      }
+      pruneOrphanedHatches();
+      pruneOrphanedDimensions(entitiesBefore);
+      scene.clearSelection();
+      selectedEntityIds = [];
+      scene.setDocument(drawing);
+      assistant.clearWakePoints();
+      filletFirst = null;
       hudValues = {};
       clearStatusMessage();
     };
@@ -4689,6 +5046,8 @@
           splitAt(screen, world);
         } else if (!moved && activeTool === 'extend') {
           extendAt(screen, world);
+        } else if (!moved && activeTool === 'fillet') {
+          filletAt(screen, world);
         } else if (!moved && activeTool === 'chamfer') {
           chamferAt(screen, world);
         } else if (
@@ -5017,6 +5376,7 @@
           dimensionAngularLines.length > 0 ||
           dimensionAutoTool !== null ||
           dimensionAutoFirstLineId !== null ||
+          filletFirst !== null ||
           chamferFirst !== null;
         assistant.reset();
         if (
@@ -5041,6 +5401,7 @@
           dimensionAutoStage = 'select';
           dimensionAutoFirstLineId = null;
           dimensionAutoIntent = null;
+          filletFirst = null;
           chamferFirst = null;
           constructionGuidesSuppressed = false;
           guideSuppressionPosition = null;
@@ -5075,6 +5436,7 @@
         (operationActive ||
           isDrawingTool(activeTool) ||
           selectionEditable() ||
+          activeTool === 'fillet' ||
           activeTool === 'chamfer') &&
         event.key === 'Tab' &&
         (!formControl || hudInput)
@@ -5094,6 +5456,7 @@
         (operationActive ||
           isDrawingTool(activeTool) ||
           selectionEditable() ||
+          activeTool === 'fillet' ||
           activeTool === 'chamfer' ||
           (isDimensionTool(activeTool) && dimensionDistanceReady())) &&
         event.key === 'Enter' &&
@@ -5110,6 +5473,7 @@
         (operationActive ||
           isDrawingTool(activeTool) ||
           selectionEditable() ||
+          activeTool === 'fillet' ||
           activeTool === 'chamfer' ||
           (isDimensionTool(activeTool) && dimensionDistanceReady())) &&
         /^[0-9.,+-]$/.test(event.key) &&

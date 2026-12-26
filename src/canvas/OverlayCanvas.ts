@@ -129,6 +129,7 @@ export class OverlayCanvas {
     activeGripIndex = -1,
     selectedPoints: readonly { x: number; y: number }[] = [],
     previewColor?: string,
+    pickFeedback?: { marker: { x: number; y: number } | null },
   ): void {
     this.clear();
     const context = this.context;
@@ -222,8 +223,33 @@ export class OverlayCanvas {
     }
 
     if (preview) {
-      for (const entity of Array.isArray(preview) ? preview : [preview])
-        this.drawPreview(context, camera, entity, previewColor);
+      const entities = Array.isArray(preview) ? preview : [preview];
+      entities.forEach((entity, index) =>
+        this.drawPreview(
+          context,
+          camera,
+          entity,
+          pickFeedback
+            ? index === 0
+              ? this.theme.tokens.selection
+              : this.theme.tokens.preview
+            : previewColor,
+          pickFeedback !== undefined,
+        ),
+      );
+    }
+    if (pickFeedback?.marker) {
+      // Filled dot at the first pick point so the marked side is unmistakable.
+      const marker = camera.worldToScreen(pickFeedback.marker);
+      context.save();
+      context.beginPath();
+      context.arc(marker.x, marker.y, 5, 0, Math.PI * 2);
+      context.fillStyle = this.theme.tokens.preview;
+      context.fill();
+      context.lineWidth = 2;
+      context.strokeStyle = this.theme.tokens.accentContrast;
+      context.stroke();
+      context.restore();
     }
     if (dimensionPreview)
       this.drawDimensionPreview(context, camera, dimensionPreview);
@@ -326,6 +352,7 @@ export class OverlayCanvas {
     camera: ViewportCamera,
     entity: GeometryEntityData,
     color?: string,
+    strong = false,
   ): void {
     const toScreen = (p: { x: number; y: number }) => camera.worldToScreen(p);
     const line = (p: { x: number; y: number }) => {
@@ -333,14 +360,14 @@ export class OverlayCanvas {
       context.lineTo(s.x, s.y);
     };
     context.save();
-    context.globalAlpha = 0.6;
+    context.globalAlpha = strong ? 1 : 0.6;
     context.strokeStyle = color
       ? color.toLowerCase() === '#e2e8f0'
         ? this.theme.tokens.defaultLayer
         : color
       : this.theme.tokens.preview;
-    context.lineWidth = 1.1;
-    context.setLineDash([5, 5]);
+    context.lineWidth = strong ? 3 : 1.1;
+    if (!strong) context.setLineDash([5, 5]);
     context.beginPath();
     if (entity.type === 'line') {
       const start = toScreen(entity.start);

@@ -271,7 +271,7 @@ export function remapDimensionsForSplit(
 }
 
 /**
- * Remaps anchors after a polyline vertex chamfer. Matching is geometric, so
+ * Remaps anchors after a polyline vertex chamfer or fillet. Matching is geometric, so
  * index shifts work for open and closed chains alike: vertices and segment
  * midpoints that still exist follow their new index; anchors whose point was
  * removed (the chamfered corner, shortened segments) freeze at the old position.

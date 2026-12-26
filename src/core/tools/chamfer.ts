@@ -29,6 +29,8 @@ export type ChamferOutcome =
       first: LineEntityData;
       second: LineEntityData;
       chamfer: LineEntityData;
+      /** Previous positions of the moved (corner-side) endpoints. */
+      cornerEnds: [Point2D, Point2D];
     }
   | { ok: false; reason: ChamferFailure };
 
@@ -42,6 +44,8 @@ export function defaultChamferDistance(units: UnitSystem): number {
 interface ChamferedSide {
   line: LineEntityData;
   point: Vector2;
+  /** Previous position of the moved (corner-side) endpoint. */
+  previous: Point2D;
 }
 
 /**
@@ -81,8 +85,8 @@ function chamferedSide(
   const startSide = dot(subtract(line.start, corner), pickDirection);
   const endSide = dot(subtract(line.end, corner), pickDirection);
   return startSide <= endSide
-    ? { line: { ...line, start: point }, point }
-    : { line: { ...line, end: point }, point };
+    ? { line: { ...line, start: point }, point, previous: line.start }
+    : { line: { ...line, end: point }, point, previous: line.end };
 }
 
 /**
@@ -124,6 +128,7 @@ export function chamferLinePair(
       start: { x: firstSide.point.x, y: firstSide.point.y },
       end: { x: secondSide.point.x, y: secondSide.point.y },
     },
+    cornerEnds: [firstSide.previous, secondSide.previous],
   };
 }
 
@@ -178,6 +183,8 @@ export type ChamferPlanOutcome =
       /** Rectangles replaced by their four edge lines (Graphite style). */
       dissolved: DissolvedRectangle[];
       chamfer: LineEntityData;
+      /** Previous positions of the moved (corner-side) endpoints. */
+      cornerEnds: [Point2D, Point2D];
     }
   | {
       ok: true;
@@ -188,7 +195,8 @@ export type ChamferPlanOutcome =
     }
   | { ok: false; reason: ChamferFailure };
 
-function segmentLine(target: ChamferTarget): LineEntityData {
+/** A chamfer or fillet input as a standalone line segment. */
+export function segmentLine(target: ChamferTarget): LineEntityData {
   if (target.kind === 'line') return target.line;
   if (target.kind === 'polylineSegment') {
     const vertices = target.polyline.vertices;
@@ -225,7 +233,7 @@ export function chamferSideSegment(target: ChamferTarget): LineEntityData {
 }
 
 /** The four sides of a rectangle as separate lines, Graphite style. */
-function rectangleEdges(
+export function rectangleEdges(
   rectangle: RectangleEntityData,
   createId: () => string,
 ): LineEntityData[] {
@@ -412,5 +420,6 @@ export function planChamfer(
     updated,
     dissolved: [...dissolved.values()],
     chamfer: outcome.chamfer,
+    cornerEnds: outcome.cornerEnds,
   };
 }

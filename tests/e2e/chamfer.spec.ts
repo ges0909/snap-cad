@@ -268,4 +268,80 @@ test.describe('2-entity chamfer', () => {
       await bridge.stop();
     }
   });
+  test('replaces a previous chamfer at the same corner', async ({ page }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      const box = await page.locator('canvas.scene').boundingBox();
+      if (!box) throw new Error('canvas not visible');
+      const origin = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await drawCorner(page, origin);
+
+      // First chamfer with the default distance (6.35 mm).
+      await page.locator('[data-tool="chamfer"]').click();
+      await page.mouse.click(origin.x - 50, origin.y);
+      await page.mouse.click(origin.x, origin.y - 50);
+      expect((await documentInfo(bridge)).entityCount).toBe(3);
+
+      // Second chamfer with distance 10: the old chamfer line is replaced.
+      await field(page, 'Distance').fill('10');
+      await page.keyboard.press('Enter');
+      await page.mouse.click(origin.x - 50, origin.y);
+      await page.mouse.click(origin.x, origin.y - 50);
+      expect((await documentInfo(bridge)).entityCount).toBe(3);
+
+      // Both lines are trimmed to 90.
+      await page.keyboard.press('v');
+      await page.mouse.click(origin.x - 50, origin.y);
+      await expect(field(page, 'Length')).toHaveValue('90.00');
+      await page.mouse.click(origin.x, origin.y - 50);
+      await expect(field(page, 'Length')).toHaveValue('90.00');
+
+      // One undo restores the first chamfer (lines of 93.65).
+      await page.keyboard.press('Control+z');
+      expect((await documentInfo(bridge)).entityCount).toBe(3);
+      await page.mouse.click(origin.x - 50, origin.y);
+      await expect(field(page, 'Length')).toHaveValue('93.65');
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  test('replaces a previous fillet arc at the same corner', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      const box = await page.locator('canvas.scene').boundingBox();
+      if (!box) throw new Error('canvas not visible');
+      const origin = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await drawCorner(page, origin);
+
+      // Fillet the corner with the default radius (6.35 mm).
+      await page.locator('[data-tool="fillet"]').click();
+      await page.mouse.click(origin.x - 50, origin.y);
+      await page.mouse.click(origin.x, origin.y - 50);
+      expect((await documentInfo(bridge)).entityCount).toBe(3);
+
+      // Chamfer the same two lines: the arc is replaced by the chamfer line.
+      await page.locator('[data-tool="chamfer"]').click();
+      await page.mouse.click(origin.x - 50, origin.y);
+      await page.mouse.click(origin.x, origin.y - 50);
+      expect((await documentInfo(bridge)).entityCount).toBe(3);
+      const result = (await bridge.send('query.listEntities', {})) as {
+        entities: Array<{ type: string }>;
+      };
+      expect(
+        result.entities.filter((entity) => entity.type === 'arc'),
+      ).toHaveLength(0);
+      expect(
+        result.entities.filter((entity) => entity.type === 'line'),
+      ).toHaveLength(3);
+    } finally {
+      await bridge.stop();
+    }
+  });
 });

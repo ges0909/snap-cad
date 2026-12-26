@@ -84,8 +84,52 @@ export async function overlayInk(
   );
 }
 
-export const AGENT_TOKEN = 'e2e-test-token';
+/**
+ * Counts overlay pixels around `at` whose color matches `hex` (within
+ * `tolerance` per channel, alpha above 200). Color-specific probing isolates
+ * drawn elements that share their location with other ink, like the pick
+ * marker dot sitting on the highlighted edge.
+ */
+export async function overlayColorCount(
+  page: Page,
+  at: Point,
+  hex: string,
+  halfSpan = 8,
+  tolerance = 60,
+): Promise<number> {
+  const value = hex.replace('#', '');
+  const expected = [
+    parseInt(value.slice(0, 2), 16),
+    parseInt(value.slice(2, 4), 16),
+    parseInt(value.slice(4, 6), 16),
+  ];
+  return page.locator('canvas.overlay').evaluate(
+    (canvas: HTMLCanvasElement, { at, halfSpan, expected, tolerance }) => {
+      const box = canvas.getBoundingClientRect();
+      const ratio = canvas.width / box.width;
+      const context = canvas.getContext('2d')!;
+      const data = context.getImageData(
+        Math.round((at.x - box.left - halfSpan) * ratio),
+        Math.round((at.y - box.top - halfSpan) * ratio),
+        Math.round(2 * halfSpan * ratio),
+        Math.round(2 * halfSpan * ratio),
+      ).data;
+      let count = 0;
+      for (let index = 0; index < data.length; index += 4) {
+        if (data[index + 3]! <= 200) continue;
+        const matches = expected.every(
+          (channel, channelIndex) =>
+            Math.abs(data[index + channelIndex]! - channel) <= tolerance,
+        );
+        if (matches) count += 1;
+      }
+      return count;
+    },
+    { at, halfSpan, expected, tolerance },
+  );
+}
 
+export const AGENT_TOKEN = 'e2e-test-token';
 interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;

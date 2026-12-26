@@ -27,6 +27,7 @@
     | 'trim'
     | 'split'
     | 'extend'
+    | 'fillet'
     | 'chamfer'
     | 'move'
     | 'copy'
@@ -215,6 +216,8 @@
     <path d="M3 12h7m4 0h7" /><path d="M12 3v18" stroke-dasharray="3 3" />
   {:else if name === 'extend'}
     <path d="M3 12h13m-3-3 3 3-3 3M19 4v16" />
+  {:else if name === 'fillet'}
+    <path d="M4 20V10a6 6 0 0 1 6-6h10" />
   {:else if name === 'chamfer'}
     <path d="M4 20V10l6-6h10" />
   {:else if name === 'move'}

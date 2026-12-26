@@ -84,6 +84,8 @@ export type HelpStep =
   | 'relimit'
   | 'split'
   | 'extend'
+  | 'filletFirst'
+  | 'filletSecond'
   | 'chamferFirst'
   | 'chamferSecond'
   | 'moveBase'
@@ -316,6 +318,11 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   ],
   split: [click('help.action.splitAt')],
   extend: [click('help.action.extendEnd')],
+  filletFirst: [
+    click('help.action.pickFirstLine'),
+    type('help.action.enterRadius'),
+  ],
+  filletSecond: [click('help.action.pickSecondLine')],
   chamferFirst: [
     click('help.action.pickFirstLine'),
     type('help.action.enterDistance'),
@@ -437,6 +444,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   relimit: 'tools.relimit',
   split: 'tools.split',
   extend: 'tools.extend',
+  filletFirst: 'tools.fillet',
+  filletSecond: 'tools.fillet',
   chamferFirst: 'tools.chamfer',
   chamferSecond: 'tools.chamfer',
   moveBase: 'tools.move',
