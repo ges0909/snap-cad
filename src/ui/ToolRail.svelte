@@ -39,6 +39,7 @@
     | 'trim'
     | 'split'
     | 'extend'
+    | 'chamfer'
     | 'move'
     | 'copy'
     | 'rotate'
@@ -190,6 +191,12 @@
       id: 'dimension',
       label: 'toolGroups.dimensions',
       entries: DIMENSION_TOOLS.map((tool) => toolEntry(tool, 'dimension')),
+    },
+    // Graphite order: Fillet and Chamfer tools sit before the Trim tools.
+    {
+      id: 'chamfer',
+      label: 'tools.chamfer',
+      entries: [toolEntry('chamfer', 'chamfer')],
     },
     { id: 'trim', label: 'tools.trim', entries: [toolEntry('trim', 'trim')] },
     {

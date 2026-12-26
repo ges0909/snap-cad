@@ -27,6 +27,7 @@
     | 'trim'
     | 'split'
     | 'extend'
+    | 'chamfer'
     | 'move'
     | 'copy'
     | 'rotate'
@@ -214,6 +215,8 @@
     <path d="M3 12h7m4 0h7" /><path d="M12 3v18" stroke-dasharray="3 3" />
   {:else if name === 'extend'}
     <path d="M3 12h13m-3-3 3 3-3 3M19 4v16" />
+  {:else if name === 'chamfer'}
+    <path d="M4 20V10l6-6h10" />
   {:else if name === 'move'}
     <path
       d="M12 3v18m-3-3 3 3 3-3M9 6l3-3 3 3M3 12h18m-3-3 3 3-3 3M6 9l-3 3 3 3"

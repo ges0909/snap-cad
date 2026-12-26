@@ -13,6 +13,7 @@ export type ActiveTool =
   | 'trim'
   | 'split'
   | 'extend'
+  | 'chamfer'
   | DimensionTool
   | 'move'
   | 'copy'

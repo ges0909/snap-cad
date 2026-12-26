@@ -4,6 +4,7 @@ import type {
   GeometryEntityData,
   HatchEntityData,
   Point2D,
+  PolylineEntityData,
 } from '../storage/DocumentSchema';
 import { resolveAnchor } from './dimensions';
 import { arcContainsAngle } from './geometry';
@@ -108,6 +109,15 @@ function anchorCandidates(
   anchor: DimensionAnchorRef,
   fragment: GeometryEntityData,
 ): DimensionAnchorRef[] {
+  // A dissolved rectangle's corner or vertex lives on as a line endpoint.
+  if (
+    (anchor.anchorType === 'corner' || anchor.anchorType === 'vertex') &&
+    fragment.type === 'line'
+  )
+    return [
+      { ...anchor, entityId: fragment.id, anchorType: 'endpoint_start' },
+      { ...anchor, entityId: fragment.id, anchorType: 'endpoint_end' },
+    ];
   if (!supportsAnchor(fragment, anchor.anchorType)) return [];
   const base = { ...anchor, entityId: fragment.id };
   if (anchor.anchorType === 'midpoint' && fragment.type === 'polyline') {
@@ -254,6 +264,76 @@ export function remapDimensionsForSplit(
     }
     const anchor1 = remapAnchor(dimension.anchor1, original, fragments);
     const anchor2 = remapAnchor(dimension.anchor2, original, fragments);
+    return anchor1 === dimension.anchor1 && anchor2 === dimension.anchor2
+      ? dimension
+      : { ...dimension, anchor1, anchor2 };
+  });
+}
+
+/**
+ * Remaps anchors after a polyline vertex chamfer. Matching is geometric, so
+ * index shifts work for open and closed chains alike: vertices and segment
+ * midpoints that still exist follow their new index; anchors whose point was
+ * removed (the chamfered corner, shortened segments) freeze at the old position.
+ */
+export function remapDimensionsForPolylineChamfer(
+  dimensions: readonly DimensionEntityData[],
+  original: PolylineEntityData,
+  updated: PolylineEntityData,
+): DimensionEntityData[] {
+  const vertexIndexAt = (point: Point2D): number | null => {
+    const index = updated.vertices.findIndex(
+      (vertex) => distance(vertex, point) <= remapTolerance(vertex, point),
+    );
+    return index < 0 ? null : index;
+  };
+  const segmentIndexAt = (point: Point2D): number | null => {
+    const count = updated.vertices.length - 1 + (updated.closed ? 1 : 0);
+    for (let index = 0; index < count; index++) {
+      const start = updated.vertices[index]!;
+      const end = updated.vertices[(index + 1) % updated.vertices.length]!;
+      const middle = { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 };
+      if (distance(middle, point) <= remapTolerance(middle, point))
+        return index;
+    }
+    return null;
+  };
+  const remap = (anchor: DimensionAnchorRef): DimensionAnchorRef => {
+    if (anchor.entityId !== original.id) return anchor;
+    const originalPoint = resolveAnchor(anchor, [original]);
+    const freeze = (): DimensionAnchorRef => ({
+      ...anchor,
+      entityId: '',
+      fallbackPoint: { ...originalPoint },
+    });
+    if (anchor.anchorType === 'vertex') {
+      const index = vertexIndexAt(originalPoint);
+      return index === null ? freeze() : { ...anchor, vertexIndex: index };
+    }
+    if (anchor.anchorType === 'midpoint' && anchor.segmentIndex !== undefined) {
+      const index = segmentIndexAt(originalPoint);
+      return index === null ? freeze() : { ...anchor, segmentIndex: index };
+    }
+    if (
+      anchor.anchorType === 'endpoint_start' ||
+      anchor.anchorType === 'endpoint_end'
+    ) {
+      const expected =
+        anchor.anchorType === 'endpoint_start'
+          ? 0
+          : updated.vertices.length - 1;
+      return vertexIndexAt(originalPoint) === expected ? anchor : freeze();
+    }
+    return anchor;
+  };
+  return dimensions.map((dimension) => {
+    if (
+      dimension.type === 'dimension_radial' ||
+      dimension.type === 'dimension_angular'
+    )
+      return dimension;
+    const anchor1 = remap(dimension.anchor1);
+    const anchor2 = remap(dimension.anchor2);
     return anchor1 === dimension.anchor1 && anchor2 === dimension.anchor2
       ? dimension
       : { ...dimension, anchor1, anchor2 };

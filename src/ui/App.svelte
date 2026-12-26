@@ -107,6 +107,14 @@
     splitEntityAtPoint,
     trimEntityAtPoint,
   } from '../core/tools/trim';
+  import {
+    chamferSideSegment,
+    defaultChamferDistance,
+    planChamfer,
+    polylineSegmentIndexAt,
+    rectangleEdgeIndexAt,
+    type ChamferTarget,
+  } from '../core/tools/chamfer';
   import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
   import { convertDocumentUnits } from '../core/storage/unitConversion';
   import {
@@ -171,6 +179,7 @@
   import {
     dimensionsWithTargets,
     hatchesWithBoundaries,
+    remapDimensionsForPolylineChamfer,
     remapDimensionsForSplit,
   } from '../core/entities/integrity';
   import Header from './Header.svelte';
@@ -253,6 +262,14 @@
   let dimTolUpperDraft = $state('');
   let dimTolLowerDraft = $state('');
   let trimRelimit = $state(false);
+  let chamferFirst = $state<{
+    key: string;
+    entityId: string;
+    kind: 'line' | 'rectangleEdge' | 'polylineSegment';
+    index: number | null;
+    pick: Vector2;
+  } | null>(null);
+  let chamferDistance = $state<number | null>(null);
   let wallFlip = $state(false);
   let pointsDrag = $state<{
     groups: {
@@ -788,6 +805,8 @@
     guideSuppressionPosition = null;
     snapOverride = null;
     selectionMaskActive = false;
+    chamferFirst = null;
+    chamferDistance = null;
     scene.setSelectionFilter(null);
     cachedSnapSource = null;
     toolMachine.cancel();
@@ -1101,6 +1120,8 @@
     hudValues = {};
     snapOverride = null;
     parallelSourceLine = null;
+    chamferFirst = null;
+    chamferDistance = null;
     if (isDrawingTool(tool)) toolMachine.setTool(tool as DrawingTool);
     toolMachine.cancel();
     syncToolPointCount();
@@ -1507,6 +1528,7 @@
       return entity ? entityParameterFields(entity) : [];
     }
     if (activeTool === 'mirror') return [];
+    if (activeTool === 'chamfer') return ['distance'];
     if (activeTool === 'move' || activeTool === 'copy')
       return transformBasePoint ? ['x', 'y'] : [];
     if (activeTool === 'rotate') return transformBasePoint ? ['angle'] : [];
@@ -1534,6 +1556,8 @@
   });
 
   function liveStatusValue(field: string): number | undefined {
+    if (activeTool === 'chamfer' && field === 'distance')
+      return chamferDistance ?? defaultChamferDistance(drawing.units);
     if (activeTool === 'select') {
       const entity = parameterEntity();
       return entity
@@ -1609,6 +1633,8 @@
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
     if (activeTool === 'split' || activeTool === 'extend') return activeTool;
+    if (activeTool === 'chamfer')
+      return chamferFirst ? 'chamferSecond' : 'chamferFirst';
     if (activeTool === 'parallelLine')
       return parallelSourceLine === null ? 'parallelFirst' : 'parallelSecond';
     if (isDrawingTool(activeTool)) return drawingHelpStep();
@@ -1674,6 +1700,85 @@
     return activeTool === 'split'
       ? splitEntityAtPoint(hit, world, tolerance, () => 'split-preview')
       : extendEntityAtPoint(hit, trimCandidates(true), world, tolerance);
+  }
+
+  // Rebuilds a stored chamfer pick against the current document.
+  function resolveChamferTarget(
+    entityId: string,
+    kind: 'line' | 'rectangleEdge' | 'polylineSegment',
+    index: number | null,
+  ): ChamferTarget | null {
+    const entity = drawing.entities.find(
+      (candidate) => candidate.id === entityId,
+    );
+    if (kind === 'line' && entity?.type === 'line')
+      return { kind: 'line', line: entity };
+    if (
+      kind === 'rectangleEdge' &&
+      entity?.type === 'rectangle' &&
+      index !== null
+    )
+      return { kind: 'rectangleEdge', rectangle: entity, edgeIndex: index };
+    if (
+      kind === 'polylineSegment' &&
+      entity?.type === 'polyline' &&
+      index !== null
+    )
+      return { kind: 'polylineSegment', polyline: entity, segmentIndex: index };
+    return null;
+  }
+
+  // The chamfer side under the screen point, with its re-pick key. Side
+  // identification uses the raw cursor position: a snapped pick lands exactly
+  // on a shared corner and would always resolve to the same side.
+  function chamferTargetAtCursor(screen: {
+    x: number;
+    y: number;
+  }): { target: ChamferTarget; key: string } | null {
+    const hit = scene.hitAt(screen);
+    if (!hit) return null;
+    const tolerance = 8 / scene.camera.scale;
+    const raw = scene.camera.screenToWorld(screen);
+    if (hit.type === 'line')
+      return { target: { kind: 'line', line: hit }, key: hit.id };
+    if (hit.type === 'rectangle') {
+      const edgeIndex = rectangleEdgeIndexAt(hit, raw, tolerance);
+      if (edgeIndex !== null)
+        return {
+          target: { kind: 'rectangleEdge', rectangle: hit, edgeIndex },
+          key: `${hit.id}:${edgeIndex}`,
+        };
+    }
+    if (hit.type === 'polyline') {
+      const segmentIndex = polylineSegmentIndexAt(hit, raw, tolerance);
+      if (segmentIndex !== null)
+        return {
+          target: { kind: 'polylineSegment', polyline: hit, segmentIndex },
+          key: `${hit.id}:${segmentIndex}`,
+        };
+    }
+    return null;
+  }
+
+  // Overlay highlight for the chamfer tool: the first pick stays marked, the
+  // side under the cursor is highlighted as well.
+  function chamferHighlightPreview(screen: {
+    x: number;
+    y: number;
+  }): readonly GeometryEntityData[] | null {
+    const sides: GeometryEntityData[] = [];
+    if (chamferFirst) {
+      const first = resolveChamferTarget(
+        chamferFirst.entityId,
+        chamferFirst.kind,
+        chamferFirst.index,
+      );
+      if (first) sides.push(chamferSideSegment(first));
+    }
+    const hover = chamferTargetAtCursor(screen);
+    if (hover && hover.key !== chamferFirst?.key)
+      sides.push(chamferSideSegment(hover.target));
+    return sides.length > 0 ? sides : null;
   }
 
   // Redraws the overlay at the last pointer position (typed values, held keys).
@@ -2629,6 +2734,24 @@
     setStatusMessage(tr('statusMessage.invalidInput'));
   }
 
+  // Effective chamfer distance: HUD draft, stored value or Graphite default.
+  // Reports invalid input and returns null without touching the document.
+  function resolveChamferDistance(): number | null {
+    const raw = hudValues.distance?.trim();
+    if (!raw) return chamferDistance ?? defaultChamferDistance(drawing.units);
+    const value = evaluateExpression(raw, drawing.units);
+    if (value === null || !Number.isFinite(value)) {
+      rejectHudField('distance');
+      return null;
+    }
+    if (value <= 0) {
+      rejectedHudFields = [...rejectedHudFields, 'distance'];
+      setStatusMessage(tr('statusMessage.chamferInvalidDistance'));
+      return null;
+    }
+    return value;
+  }
+
   // Enter in select: apply typed sizes to the selected entity (one undo step).
   function commitEntityParameters() {
     if (isLocked(agentSession)) return;
@@ -2674,6 +2797,14 @@
     // parallelLine is handled in placeDrawingPoint, not by toolMachine.
     // Skip commitExact to avoid activating the toolMachine.
     if (activeTool === 'parallelLine') {
+      hudValues = {};
+      return;
+    }
+    // Chamfer stores the distance for the next two line picks.
+    if (activeTool === 'chamfer') {
+      const value = resolveChamferDistance();
+      if (value === null) return;
+      if (hudValues.distance?.trim()) chamferDistance = value;
       hudValues = {};
       return;
     }
@@ -3420,7 +3551,9 @@
             : (activeTool === 'split' || activeTool === 'extend') &&
                 activePointer === null
               ? splitExtendPreview(cursor, cursorPosition)
-              : null;
+              : activeTool === 'chamfer' && !panGesture
+                ? chamferHighlightPreview(cursor)
+                : null;
       const activeDimension = isDimensionTool(activeTool)
         ? buildActiveDimension(dimensionBuildInput(cursorPosition))
         : null;
@@ -3655,6 +3788,7 @@
         activeTool === 'trim' ||
         activeTool === 'split' ||
         activeTool === 'extend' ||
+        activeTool === 'chamfer' ||
         isDimensionTool(activeTool);
       const activeLayer = drawing.layers.find(
         (layer) => layer.id === drawing.activeLayerId,
@@ -4148,6 +4282,135 @@
       if (replacement) commitEntityReplacement(hit, [replacement]);
       else setStatusMessage(tr('statusMessage.extendFailed'));
     };
+    const chamferAt = (screen: ScreenPoint, world: Vector2) => {
+      if (isLocked(agentSession)) return;
+      const hover = chamferTargetAtCursor(screen);
+      if (!hover) {
+        setStatusMessage(tr('statusMessage.chamferNeedsLines'));
+        return;
+      }
+      const { target, key } = hover;
+      const first = chamferFirst;
+      if (!first || first.key === key) {
+        // First pick, or a re-pick of the same side.
+        chamferFirst = {
+          key,
+          entityId:
+            target.kind === 'line'
+              ? target.line.id
+              : target.kind === 'rectangleEdge'
+                ? target.rectangle.id
+                : target.polyline.id,
+          kind: target.kind,
+          index:
+            target.kind === 'line'
+              ? null
+              : target.kind === 'rectangleEdge'
+                ? target.edgeIndex
+                : target.segmentIndex,
+          pick: { ...world },
+        };
+        return;
+      }
+      const firstTarget = resolveChamferTarget(
+        first.entityId,
+        first.kind,
+        first.index,
+      );
+      if (!firstTarget) {
+        chamferFirst = null;
+        setStatusMessage(tr('statusMessage.chamferNeedsLines'));
+        return;
+      }
+      // Guards before any change: smart walls and hatch boundaries cannot be
+      // chamfered (hatch boundaries must be single closed entities).
+      const sides = [firstTarget, target];
+      if (
+        sides.some(
+          (side) =>
+            side.kind === 'polylineSegment' && isSmartWall(side.polyline),
+        )
+      ) {
+        setStatusMessage(tr('statusMessage.chamferSmartWall'));
+        return;
+      }
+      const hatchBoundaries = new Set(
+        (drawing.hatches ?? []).flatMap((hatch) => hatch.boundaries),
+      );
+      if (
+        sides.some((side) => {
+          if (side.kind === 'rectangleEdge')
+            return hatchBoundaries.has(side.rectangle.id);
+          if (side.kind === 'polylineSegment')
+            return hatchBoundaries.has(side.polyline.id);
+          return false;
+        })
+      ) {
+        setStatusMessage(tr('statusMessage.chamferHatchBoundary'));
+        return;
+      }
+      const distance = resolveChamferDistance();
+      if (distance === null) return;
+      const outcome = planChamfer(
+        firstTarget,
+        first.pick,
+        target,
+        world,
+        distance,
+        drawing.activeLayerId,
+        createId,
+      );
+      if (!outcome.ok) {
+        const reasonKeys = {
+          parallel: 'statusMessage.chamferParallel',
+          invalidDistance: 'statusMessage.chamferInvalidDistance',
+          tooLarge: 'statusMessage.chamferTooLarge',
+          unsupported: 'statusMessage.chamferUnsupported',
+        } as const;
+        setStatusMessage(tr(reasonKeys[outcome.reason]));
+        return;
+      }
+      recordChange();
+      const entitiesBefore = drawing.entities;
+      if (outcome.kind === 'polyline') {
+        // Vertex chamfer inside one polyline; the chamfer segment joins the chain.
+        drawing.entities = drawing.entities.map((entity) =>
+          entity.id === outcome.updated.id ? outcome.updated : entity,
+        );
+        drawing.dimensions = remapDimensionsForPolylineChamfer(
+          drawing.dimensions,
+          outcome.original,
+          outcome.updated,
+        );
+      } else {
+        const removed = new Set(
+          outcome.dissolved.map(({ rectangle }) => rectangle.id),
+        );
+        const updated = new Map(outcome.updated.map((line) => [line.id, line]));
+        drawing.entities = [
+          ...drawing.entities
+            .filter((entity) => !removed.has(entity.id))
+            .map((entity) => updated.get(entity.id) ?? entity),
+          ...outcome.dissolved.flatMap(({ edges }) => edges),
+          outcome.chamfer,
+        ];
+        for (const { rectangle, edges } of outcome.dissolved)
+          drawing.dimensions = remapDimensionsForSplit(
+            drawing.dimensions,
+            rectangle,
+            edges,
+          );
+      }
+      pruneOrphanedHatches();
+      pruneOrphanedDimensions(entitiesBefore);
+      scene.clearSelection();
+      selectedEntityIds = [];
+      scene.setDocument(drawing);
+      assistant.clearWakePoints();
+      chamferFirst = null;
+      hudValues = {};
+      clearStatusMessage();
+    };
     const trimAt = (
       event: PointerEvent,
       screen: ScreenPoint,
@@ -4426,6 +4689,8 @@
           splitAt(screen, world);
         } else if (!moved && activeTool === 'extend') {
           extendAt(screen, world);
+        } else if (!moved && activeTool === 'chamfer') {
+          chamferAt(screen, world);
         } else if (
           !moved &&
           (activeTool === 'dimensionLinear' ||
@@ -4751,7 +5016,8 @@
           dimensionRadialTargetId !== null ||
           dimensionAngularLines.length > 0 ||
           dimensionAutoTool !== null ||
-          dimensionAutoFirstLineId !== null;
+          dimensionAutoFirstLineId !== null ||
+          chamferFirst !== null;
         assistant.reset();
         if (
           cancelling &&
@@ -4775,6 +5041,7 @@
           dimensionAutoStage = 'select';
           dimensionAutoFirstLineId = null;
           dimensionAutoIntent = null;
+          chamferFirst = null;
           constructionGuidesSuppressed = false;
           guideSuppressionPosition = null;
         } else {
@@ -4805,7 +5072,10 @@
         return;
       }
       if (
-        (operationActive || isDrawingTool(activeTool) || selectionEditable()) &&
+        (operationActive ||
+          isDrawingTool(activeTool) ||
+          selectionEditable() ||
+          activeTool === 'chamfer') &&
         event.key === 'Tab' &&
         (!formControl || hudInput)
       ) {
@@ -4824,6 +5094,7 @@
         (operationActive ||
           isDrawingTool(activeTool) ||
           selectionEditable() ||
+          activeTool === 'chamfer' ||
           (isDimensionTool(activeTool) && dimensionDistanceReady())) &&
         event.key === 'Enter' &&
         (!formControl || hudInput)
@@ -4839,6 +5110,7 @@
         (operationActive ||
           isDrawingTool(activeTool) ||
           selectionEditable() ||
+          activeTool === 'chamfer' ||
           (isDimensionTool(activeTool) && dimensionDistanceReady())) &&
         /^[0-9.,+-]$/.test(event.key) &&
         !textEntry

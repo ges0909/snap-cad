@@ -1,26 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { drawAndSelectRectangle, openApp, type Point } from './helpers';
-
-/** Whether the overlay canvas has any drawn pixel on a horizontal span around `at`. */
-async function overlayInk(page: Page, at: Point, halfSpan = 12) {
-  return page.locator('canvas.overlay').evaluate(
-    (canvas: HTMLCanvasElement, { at, halfSpan }) => {
-      const box = canvas.getBoundingClientRect();
-      const ratio = canvas.width / box.width;
-      const context = canvas.getContext('2d')!;
-      const data = context.getImageData(
-        Math.round((at.x - box.left - halfSpan) * ratio),
-        Math.round((at.y - box.top - 2) * ratio),
-        Math.round(2 * halfSpan * ratio),
-        Math.round(4 * ratio),
-      ).data;
-      for (let index = 3; index < data.length; index += 4)
-        if (data[index]! > 0) return true;
-      return false;
-    },
-    { at, halfSpan },
-  );
-}
+import {
+  drawAndSelectRectangle,
+  openApp,
+  overlayInk,
+  type Point,
+} from './helpers';
 
 test('scale previews the typed factor before Enter', async ({ page }) => {
   const origin = await openApp(page);

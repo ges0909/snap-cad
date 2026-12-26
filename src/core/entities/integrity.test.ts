@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   dimensionsWithTargets,
   hatchesWithBoundaries,
+  remapDimensionsForPolylineChamfer,
   remapDimensionsForSplit,
 } from './integrity';
 import type {
+  DimensionAnchorRef,
   DimensionEntityData,
   GeometryEntityData,
   HatchEntityData,
@@ -264,6 +266,168 @@ describe('remapDimensionsForSplit', () => {
     expect(midpointResult).toMatchObject({
       anchor1: { entityId: '', fallbackPoint: { x: 5, y: 0 } },
       anchor2: { entityId: 'right' },
+    });
+  });
+
+  it('remaps rectangle corner anchors to edge line endpoints when the rectangle dissolves', () => {
+    const rectangle: GeometryEntityData = {
+      id: 'rect',
+      type: 'rectangle',
+      layerId: 'layer',
+      origin: { x: 0, y: 0 },
+      width: 10,
+      height: 10,
+    };
+    const edges: GeometryEntityData[] = [
+      {
+        id: 'e0',
+        type: 'line',
+        layerId: 'layer',
+        start: { x: 0, y: 0 },
+        end: { x: 10, y: 0 },
+      },
+      {
+        id: 'e1',
+        type: 'line',
+        layerId: 'layer',
+        start: { x: 10, y: 0 },
+        end: { x: 10, y: 10 },
+      },
+      {
+        id: 'e2',
+        type: 'line',
+        layerId: 'layer',
+        start: { x: 10, y: 10 },
+        end: { x: 0, y: 10 },
+      },
+      {
+        id: 'e3',
+        type: 'line',
+        layerId: 'layer',
+        start: { x: 0, y: 10 },
+        end: { x: 0, y: 0 },
+      },
+    ];
+    const cornerAnchor = (cornerIndex: number) => ({
+      entityId: 'rect',
+      anchorType: 'corner' as const,
+      cornerIndex,
+      fallbackPoint: { x: 0, y: 0 },
+    });
+    const dimension: DimensionEntityData = {
+      id: 'linear',
+      type: 'dimension_linear',
+      layerId: 'layer',
+      orientation: 'horizontal',
+      anchor1: cornerAnchor(1),
+      anchor2: cornerAnchor(0),
+      offsetDistance: 1,
+    };
+    const [result] = remapDimensionsForSplit([dimension], rectangle, edges);
+    expect(result).toMatchObject({
+      anchor1: { entityId: 'e0', anchorType: 'endpoint_end' },
+      anchor2: { entityId: 'e0', anchorType: 'endpoint_start' },
+    });
+
+    // A chamfered corner no longer exists on any edge: the anchor freezes.
+    const chamfered = edges.map((edge) =>
+      edge.id === 'e0'
+        ? { ...edge, end: { x: 9, y: 0 } }
+        : edge.id === 'e1'
+          ? { ...edge, start: { x: 10, y: 1 } }
+          : edge,
+    );
+    const [frozen] = remapDimensionsForSplit([dimension], rectangle, chamfered);
+    expect(frozen).toMatchObject({
+      anchor1: { entityId: '', fallbackPoint: { x: 10, y: 0 } },
+      anchor2: { entityId: 'e0', anchorType: 'endpoint_start' },
+    });
+  });
+});
+
+describe('remapDimensionsForPolylineChamfer', () => {
+  const original: PolylineEntityData = {
+    id: 'poly',
+    type: 'polyline',
+    layerId: 'layer',
+    vertices: [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 20, y: 10 },
+    ],
+    closed: false,
+  };
+  // Vertex 1 chamfered with distance 2: (10,0) became (8,0) and (10,2).
+  const updated: PolylineEntityData = {
+    ...original,
+    vertices: [
+      { x: 0, y: 0 },
+      { x: 8, y: 0 },
+      { x: 10, y: 2 },
+      { x: 10, y: 10 },
+      { x: 20, y: 10 },
+    ],
+  };
+  const vertexAnchor = (vertexIndex: number) => ({
+    entityId: 'poly',
+    anchorType: 'vertex' as const,
+    vertexIndex,
+    fallbackPoint: { x: 0, y: 0 },
+  });
+  const segmentAnchor = (segmentIndex: number) => ({
+    entityId: 'poly',
+    anchorType: 'midpoint' as const,
+    segmentIndex,
+    fallbackPoint: { x: 0, y: 0 },
+  });
+  const dimension = (
+    anchor1: DimensionAnchorRef,
+    anchor2: DimensionAnchorRef,
+  ): DimensionEntityData => ({
+    id: 'd',
+    type: 'dimension_aligned',
+    layerId: 'layer',
+    anchor1,
+    anchor2,
+    offsetDistance: 1,
+  });
+
+  it('shifts vertex and segment indices after the chamfered corner', () => {
+    const [result] = remapDimensionsForPolylineChamfer(
+      [dimension(vertexAnchor(2), segmentAnchor(2))],
+      original,
+      updated,
+    );
+    // V[2] = (10,10) is now index 3; segment 2 = [(10,10),(20,10)] is now index 3.
+    expect(result).toMatchObject({
+      anchor1: { entityId: 'poly', vertexIndex: 3 },
+      anchor2: { entityId: 'poly', segmentIndex: 3 },
+    });
+  });
+
+  it('freezes anchors whose point was removed by the chamfer', () => {
+    const [result] = remapDimensionsForPolylineChamfer(
+      [dimension(vertexAnchor(1), segmentAnchor(0))],
+      original,
+      updated,
+    );
+    // The corner (10,0) is gone; segment 0's midpoint moved from (5,0) to (4,0).
+    expect(result).toMatchObject({
+      anchor1: { entityId: '', fallbackPoint: { x: 10, y: 0 } },
+      anchor2: { entityId: '', fallbackPoint: { x: 5, y: 0 } },
+    });
+  });
+
+  it('keeps anchors before the chamfered corner unchanged', () => {
+    const [result] = remapDimensionsForPolylineChamfer(
+      [dimension(vertexAnchor(0), vertexAnchor(0))],
+      original,
+      updated,
+    );
+    expect(result).toMatchObject({
+      anchor1: { entityId: 'poly', vertexIndex: 0 },
+      anchor2: { entityId: 'poly', vertexIndex: 0 },
     });
   });
 });
