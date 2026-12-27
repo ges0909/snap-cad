@@ -215,10 +215,12 @@
   import ToolIcon from './ToolIcon.svelte';
   import {
     DIMENSION_TOOLS,
+    isBaselineDimensionTool,
     isDimensionTool,
     isDrawingTool,
     isTransformTool,
     type ActiveTool,
+    type BaselineDimensionTool,
     type DimensionTool,
   } from '../core/tools/ToolTypes';
   import type { DimensionOption } from '../core/entities/dimensionAuto';
@@ -1004,7 +1006,7 @@
   function combinedBounds(entities: GeometryEntityData[]) {
     return entities.map(entityBounds).reduce(unionBounds, null);
   }
-  function resetHorizontalBaselineChain() {
+  function resetBaselineChain() {
     dimensionPoints = [];
     dimensionAnchors = [];
     dimensionBaselineCount = 0;
@@ -1023,7 +1025,7 @@
     selectedDimensionIds = [];
     selectedHatchIds = [];
     operationActive = false;
-    resetHorizontalBaselineChain();
+    resetBaselineChain();
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
     dimensionArcLengthStartAngle = null;
@@ -1390,7 +1392,7 @@
     guideSuppressionPosition = null;
     operationActive = false;
     transformBasePoint = null;
-    resetHorizontalBaselineChain();
+    resetBaselineChain();
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
     dimensionArcLengthStartAngle = null;
@@ -3626,6 +3628,26 @@
     clearStatusMessage();
   }
 
+  const BASELINE_TOOL_DETAILS = {
+    dimensionHorizontalBaseline: {
+      baseStep: 'dimHorizontalBaselineBase',
+      nextStep: 'dimHorizontalBaselineNext',
+      zeroLengthKey: 'statusMessage.horizontalBaselineZeroLength',
+    },
+    dimensionVerticalBaseline: {
+      baseStep: 'dimVerticalBaselineBase',
+      nextStep: 'dimVerticalBaselineNext',
+      zeroLengthKey: 'statusMessage.verticalBaselineZeroLength',
+    },
+  } as const satisfies Record<
+    BaselineDimensionTool,
+    {
+      baseStep: HelpStep;
+      nextStep: HelpStep;
+      zeroLengthKey: TranslationKey;
+    }
+  >;
+
   function dimensionBuildInput(
     place: Vector2,
     id?: string,
@@ -3633,7 +3655,7 @@
     targetAnchor?: DimensionAnchorRef,
   ) {
     const baselineTarget =
-      activeTool === 'dimensionHorizontalBaseline' &&
+      isBaselineDimensionTool(activeTool) &&
       dimensionPoints.length === 1 &&
       dimensionAnchors.length === 1
         ? (targetAnchor ?? null)
@@ -3674,10 +3696,10 @@
       if (dimensionAutoTool === 'dimensionAngular') return 'dimAngularPlace';
       return 'dimPlace';
     }
-    if (activeTool === 'dimensionHorizontalBaseline')
-      return dimensionPoints.length === 0
-        ? 'dimHorizontalBaselineBase'
-        : 'dimHorizontalBaselineNext';
+    if (isBaselineDimensionTool(activeTool)) {
+      const details = BASELINE_TOOL_DETAILS[activeTool];
+      return dimensionPoints.length === 0 ? details.baseStep : details.nextStep;
+    }
     if (activeTool === 'dimensionRadial')
       return dimensionRadialTargetId ? 'dimRadialPlace' : 'dimRadial';
     if (activeTool === 'dimensionArcLength') {
@@ -4769,7 +4791,7 @@
               cursorPosition,
               undefined,
               undefined,
-              activeTool === 'dimensionHorizontalBaseline'
+              isBaselineDimensionTool(activeTool)
                 ? makeDimensionAnchor(
                     cursorPosition,
                     currentSnap,
@@ -5022,11 +5044,11 @@
         }
         if (
           isDoubleClick &&
-          activeTool === 'dimensionHorizontalBaseline' &&
+          isBaselineDimensionTool(activeTool) &&
           dimensionPoints.length > 0
         ) {
           event.preventDefault();
-          resetHorizontalBaselineChain();
+          resetBaselineChain();
           constructionGuidesSuppressed = false;
           guideSuppressionPosition = null;
           updateAssistant(event);
@@ -6367,9 +6389,10 @@
       constructionGuidesSuppressed = true;
       guideSuppressionPosition = { x: event.clientX, y: event.clientY };
     };
-    const horizontalBaselineDimensionClick = (
+    const baselineDimensionClick = (
       event: PointerEvent,
       world: Vector2,
+      tool: BaselineDimensionTool,
     ) => {
       const anchor = makeDimensionAnchor(world, currentSnap, drawing.entities);
       if (dimensionPoints.length === 0) {
@@ -6378,7 +6401,7 @@
         dimensionBaselineCount = 0;
       } else {
         if (!addActiveDimension(world, anchor)) {
-          setStatusMessage(tr('statusMessage.horizontalBaselineZeroLength'));
+          setStatusMessage(tr(BASELINE_TOOL_DETAILS[tool].zeroLengthKey));
           return;
         }
         dimensionBaselineCount += 1;
@@ -6711,8 +6734,8 @@
           chamferAt(screen, world);
         } else if (!moved && activeTool === 'chamferAngular') {
           angularChamferAt(screen, world);
-        } else if (!moved && activeTool === 'dimensionHorizontalBaseline') {
-          horizontalBaselineDimensionClick(event, world);
+        } else if (!moved && isBaselineDimensionTool(activeTool)) {
+          baselineDimensionClick(event, world, activeTool);
         } else if (
           !moved &&
           (activeTool === 'dimensionLinear' ||
@@ -7115,7 +7138,7 @@
           }
           endChain();
           transformBasePoint = null;
-          resetHorizontalBaselineChain();
+          resetBaselineChain();
           dimensionRadialTargetId = null;
           dimensionArcLengthTargetId = null;
           dimensionArcLengthStartAngle = null;

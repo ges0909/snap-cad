@@ -8,6 +8,7 @@ import type {
 } from '../../storage/DocumentSchema';
 import { normalize, rotate, subtract, type Vector2 } from '../../math/Vector2';
 import { dimensionLayerId } from '../../layers/LayerManager';
+import { isBaselineDimensionTool } from '../../tools/ToolTypes';
 import { asVector, lineIntersection, selectArcLengthSubArc } from './resolve';
 
 export function linearOrientationForPlacement(
@@ -42,16 +43,17 @@ export function alignedOffsetDistance(
   return delta.x * perpendicular.x + delta.y * perpendicular.y;
 }
 
-/** Signed stack offset for a horizontal dimension from an unchanged base point. */
-export function horizontalBaselineOffset(
+/** Signed stack offset for a baseline dimension from an unchanged base point. */
+export function baselineOffset(
   base: Point2D,
   target: Point2D,
   stackIndex: number,
   spacing: number,
+  axis: 'horizontal' | 'vertical',
 ): number | null {
-  const deltaX = target.x - base.x;
-  if (Math.abs(deltaX) <= 1e-9) return null;
-  return Math.sign(deltaX) * spacing * (stackIndex + 1);
+  const delta = axis === 'horizontal' ? target.x - base.x : target.y - base.y;
+  if (Math.abs(delta) <= 1e-9) return null;
+  return Math.sign(delta) * spacing * (stackIndex + 1);
 }
 
 /**
@@ -120,24 +122,27 @@ export function buildActiveDimension(input: {
     };
   }
   if (
-    activeTool === 'dimensionHorizontalBaseline' &&
+    isBaselineDimensionTool(activeTool) &&
     dimensionPoints.length === 2 &&
     dimensionAnchors.length === 2
   ) {
     const first = dimensionPoints[0]!,
       second = dimensionPoints[1]!;
-    const stackedOffset = horizontalBaselineOffset(
+    const orientation =
+      activeTool === 'dimensionVerticalBaseline' ? 'vertical' : 'horizontal';
+    const stackedOffset = baselineOffset(
       first,
       second,
       dimensionBaselineIndex,
       dimensionBaselineSpacing,
+      orientation,
     );
     if (stackedOffset === null) return null;
     return {
       id,
       type: 'dimension_linear',
       layerId,
-      orientation: 'horizontal',
+      orientation,
       anchor1: dimensionAnchors[0]!,
       anchor2: dimensionAnchors[1]!,
       offsetDistance: distanceOverride ?? stackedOffset,

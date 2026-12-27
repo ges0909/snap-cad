@@ -19,7 +19,7 @@ export {
 export { makeDimensionAnchor } from './anchors';
 export {
   alignedOffsetDistance,
+  baselineOffset,
   buildActiveDimension,
-  horizontalBaselineOffset,
   linearOrientationForPlacement,
 } from './build';

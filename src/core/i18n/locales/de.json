@@ -89,6 +89,7 @@
     "arcLengthPickOnArc": "Gegenenden auf demselben Bogen wählen.",
     "arcLengthInvalidPick": "Unterschiedliche Punkte in Bogenrichtung nacheinander wählen.",
     "horizontalBaselineZeroLength": "Horizontale Basislinienbemaßung braucht zwei verschiedene X-Positionen; nichts wurde hinzugefügt.",
+    "verticalBaselineZeroLength": "Vertikale Basislinienbemaßung braucht zwei verschiedene Y-Positionen; nichts wurde hinzugefügt.",
     "agentRunning": "Der Agent läuft; Dokumentänderungen sind gesperrt."
   },
   "dimensionMenu": {
@@ -142,6 +143,7 @@
     "dimensionAuto": "Geführte Bemaßung",
     "dimensionLinear": "Bemaßung Linear",
     "dimensionHorizontalBaseline": "Horizontale Basislinienbemaßung",
+    "dimensionVerticalBaseline": "Vertikale Basislinienbemaßung",
     "dimensionAligned": "Bemaßung Ausgerichtet",
     "dimensionRadial": "Radius / Durchmesser",
     "dimensionAngular": "Winkelbemaßung",

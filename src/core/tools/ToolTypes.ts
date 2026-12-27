@@ -1,9 +1,11 @@
 import type { DrawingTool } from './DrawingToolMachine';
 
+export type BaselineDimensionTool =
+  'dimensionHorizontalBaseline' | 'dimensionVerticalBaseline';
 export type DimensionTool =
   | 'dimensionAuto'
   | 'dimensionLinear'
-  | 'dimensionHorizontalBaseline'
+  | BaselineDimensionTool
   | 'dimensionAligned'
   | 'dimensionRadial'
   | 'dimensionAngular'
@@ -39,7 +41,17 @@ export const DIMENSION_TOOLS = [
   'dimensionAngular',
   'dimensionArcLength',
   'dimensionHorizontalBaseline',
+  'dimensionVerticalBaseline',
 ] as const satisfies readonly DimensionTool[];
+
+export function isBaselineDimensionTool(
+  tool: string,
+): tool is BaselineDimensionTool {
+  return (
+    tool === 'dimensionHorizontalBaseline' ||
+    tool === 'dimensionVerticalBaseline'
+  );
+}
 
 const TRANSFORM_TOOLS: readonly ActiveTool[] = [
   'move',

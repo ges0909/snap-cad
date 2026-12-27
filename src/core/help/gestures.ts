@@ -115,6 +115,8 @@ export type HelpStep =
   | 'dimPlace'
   | 'dimHorizontalBaselineBase'
   | 'dimHorizontalBaselineNext'
+  | 'dimVerticalBaselineBase'
+  | 'dimVerticalBaselineNext'
   | 'dimRadial'
   | 'dimRadialPlace'
   | 'dimArcLength'
@@ -435,6 +437,15 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
       action: 'help.action.finishDimensionChain',
     },
   ],
+  dimVerticalBaselineBase: [click('help.action.setBase')],
+  dimVerticalBaselineNext: [
+    click('help.action.setNext'),
+    {
+      modifiers: [],
+      gesture: 'dblClick',
+      action: 'help.action.finishDimensionChain',
+    },
+  ],
   dimRadial: [
     click('help.action.pickCircle'),
     { modifiers: [], gesture: 'tab', action: 'shortcuts.radialMode' },
@@ -553,6 +564,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   dimPlace: 'tools.dimensionLinear',
   dimHorizontalBaselineBase: 'tools.dimensionHorizontalBaseline',
   dimHorizontalBaselineNext: 'tools.dimensionHorizontalBaseline',
+  dimVerticalBaselineBase: 'tools.dimensionVerticalBaseline',
+  dimVerticalBaselineNext: 'tools.dimensionVerticalBaseline',
   dimRadial: 'tools.dimensionRadial',
   dimRadialPlace: 'tools.dimensionRadial',
   dimArcLength: 'tools.dimensionArcLength',
