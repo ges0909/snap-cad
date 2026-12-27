@@ -922,6 +922,132 @@ describe('DXF truecolor', () => {
   });
 });
 
+describe('DXF layer state and line weight', () => {
+  it('round trips visibility, lock and line width', () => {
+    const document: SnapCadDocument = {
+      ...linearDocument([]),
+      layers: [
+        layer,
+        {
+          ...layer,
+          id: 'layer-1',
+          name: 'Off and locked',
+          visible: false,
+          locked: true,
+          lineWidth: 2,
+        },
+      ],
+    };
+    const dxf = exportDxf(document);
+    expect(dxf).toContain('\n70\n5\n62\n7\n6\nCONTINUOUS\n370\n200\n');
+    const imported = importDxf(dxf);
+    expect(imported.layers).toHaveLength(2);
+    expect(imported.layers[0]).toMatchObject({
+      visible: true,
+      locked: false,
+      lineWidth: 1,
+    });
+    expect(imported.layers[1]).toMatchObject({
+      name: 'Off and locked',
+      visible: false,
+      locked: true,
+      lineWidth: 2,
+    });
+  });
+
+  it('imports frozen and locked flags independently of a negative color index', () => {
+    const flagged = importDxf(
+      layerDxf(['0', 'LAYER', '2', 'Flagged', '70', '5', '62', '7']),
+    );
+    expect(flagged.layers[0]).toMatchObject({
+      visible: false,
+      locked: true,
+    });
+    const negative = importDxf(
+      layerDxf(['0', 'LAYER', '2', 'Off', '70', '0', '62', '-7']),
+    );
+    expect(negative.layers[0]).toMatchObject({
+      visible: false,
+      locked: false,
+    });
+  });
+
+  it('converts line weight between document units and DXF millimeters', () => {
+    const document: SnapCadDocument = {
+      ...linearDocument([]),
+      units: 'inch',
+      layers: [{ ...layer, lineWidth: 1.2 / 25.4 }],
+    };
+    const dxf = exportDxf(document);
+    expect(dxf).toContain('\n370\n120\n');
+    const imported = importDxf(dxf);
+    expect(imported.units).toBe('inch');
+    expect(imported.layers[0]!.lineWidth).toBeCloseTo(1.2 / 25.4);
+  });
+
+  it('quantizes non-enum export widths with a warning', () => {
+    const warnings: string[] = [];
+    const document: SnapCadDocument = {
+      ...linearDocument([]),
+      layers: [
+        { ...layer, lineWidth: 5 },
+        { ...layer, id: 'layer-1', name: 'Tiny', lineWidth: 0.004 },
+      ],
+    };
+    const dxf = exportDxf(document, (message) => warnings.push(message));
+    expect(dxf).toContain('\n370\n211\n');
+    expect(dxf).toContain('\n370\n5\n');
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toContain('quantizes');
+    const imported = importDxf(dxf);
+    expect(imported.layers[0]!.lineWidth).toBeCloseTo(2.11);
+    expect(imported.layers[1]!.lineWidth).toBeCloseTo(0.05);
+  });
+
+  it('warns about zero, negative, invalid and non-enum import weights', () => {
+    let warnings = 0;
+    const zero = importDxf(
+      layerDxf(['0', 'LAYER', '2', 'Zero', '70', '0', '370', '0']),
+      () => warnings++,
+    );
+    expect(zero.layers[0]!.lineWidth).toBeCloseTo(0.05);
+    expect(warnings).toBe(1);
+
+    for (const value of ['-3', '-2', '-1', 'abc', '', '1e2', '0x10']) {
+      warnings = 0;
+      const imported = importDxf(
+        layerDxf(['0', 'LAYER', '2', 'Default', '70', '0', '370', value]),
+        () => warnings++,
+      );
+      expect(imported.layers[0]!.lineWidth).toBe(layer.lineWidth);
+      expect(warnings).toBe(1);
+    }
+
+    warnings = 0;
+    const custom = importDxf(
+      layerDxf(['0', 'LAYER', '2', 'Custom', '70', '0', '370', '250']),
+      () => warnings++,
+    );
+    expect(custom.layers[0]!.lineWidth).toBeCloseTo(2.5);
+    expect(warnings).toBe(1);
+  });
+
+  it('keeps default flags and warns for invalid group 70 values', () => {
+    for (const value of ['-1', '1.5', 'abc', '', '1e2', '0x10']) {
+      let warnings = 0;
+      const imported = importDxf(
+        layerDxf(['0', 'LAYER', '2', 'Invalid', '70', value]),
+        () => warnings++,
+      );
+      expect(imported.layers[0]).toMatchObject({
+        visible: true,
+        locked: false,
+      });
+      expect(warnings).toBe(1);
+    }
+  });
+});
+
 describe('DXF radial and angular dimensions', () => {
   const geometryDocument = (
     dimensions: SnapCadDocument['dimensions'],

@@ -16,6 +16,7 @@ import {
 } from '../entities/dimensions';
 import { validateDocument, anglesCoincide } from './serialization';
 import { normalizeEllipseAxes } from '../entities/ellipse';
+import { MM_PER_UNIT } from '../math/units';
 
 const INSUNITS_BY_UNIT: Record<UnitSystem, string> = {
   mm: '4',
@@ -30,6 +31,19 @@ const UNIT_BY_INSUNITS: Record<number, UnitSystem> = {
   5: 'cm',
   6: 'm',
 };
+// DXF group 370 is an enum in hundredths of a millimeter, not a free number.
+const DXF_LINE_WEIGHTS: readonly number[] = [
+  5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120,
+  140, 158, 200, 211,
+];
+function nearestDxfLineWeight(hundredthsMm: number): number {
+  let nearest = DXF_LINE_WEIGHTS[0]!;
+  for (const candidate of DXF_LINE_WEIGHTS) {
+    if (Math.abs(candidate - hundredthsMm) < Math.abs(nearest - hundredthsMm))
+      nearest = candidate;
+  }
+  return nearest;
+}
 
 interface Pair {
   code: number;
@@ -110,17 +124,26 @@ export function exportDxf(
   ];
   for (const layer of document.layers) {
     const trueColor = colorToTrueColor(layer.color);
+    const flags = (layer.visible ? 0 : 1) | (layer.locked ? 4 : 0);
+    const exactLineWeight = layer.lineWidth * MM_PER_UNIT[document.units] * 100;
+    const lineWeight = nearestDxfLineWeight(exactLineWeight);
+    if (Math.abs(exactLineWeight - lineWeight) > 1e-7)
+      onWarning?.(
+        `DXF export quantizes layer ${layer.name} line width from ${exactLineWeight / 100} mm to ${lineWeight / 100} mm: group 370 allows only enumerated values from 0.05 to 2.11 mm.`,
+      );
     lines.push(
       '0',
       'LAYER',
       '2',
       layer.name,
       '70',
-      '0',
+      String(flags),
       '62',
       '7',
       '6',
       dxfLineStyle(layer.lineStyle),
+      '370',
+      String(lineWeight),
     );
     if (trueColor !== null) lines.push('420', String(trueColor));
   }
@@ -417,7 +440,7 @@ export function importDxf(
   if (!units)
     throw new Error(`Unsupported DXF $INSUNITS value: ${insunitsRaw}`);
   if (insunits === 0) onWarning?.();
-  const layers = parseLayers(pairs);
+  const layers = parseLayers(pairs, units, onWarning);
   const layerByName = new Map(
     layers.map((layer) => [layer.name.toLowerCase(), layer]),
   );
@@ -814,7 +837,11 @@ function requireGroups(group: Pair[], codes: number[]): void {
       throw new Error(`DXF entity is missing required group ${code}`);
 }
 
-function parseLayers(pairs: Pair[]): LayerData[] {
+function parseLayers(
+  pairs: Pair[],
+  units: UnitSystem,
+  onWarning?: () => void,
+): LayerData[] {
   const layers: LayerData[] = [];
   for (let i = 0; i < pairs.length; i++) {
     if (pairs[i]?.code !== 0 || pairs[i]?.value.toUpperCase() !== 'LAYER')
@@ -823,6 +850,9 @@ function parseLayers(pairs: Pair[]): LayerData[] {
     let lineStyle: LayerData['lineStyle'] | undefined;
     let trueColor: string | undefined;
     let legacyColor: string | undefined;
+    let flags = 0;
+    let colorIndex: number | undefined;
+    let lineWidth: number | undefined;
     for (
       let cursor = i + 1;
       cursor < pairs.length && pairs[cursor]!.code !== 0;
@@ -832,6 +862,31 @@ function parseLayers(pairs: Pair[]): LayerData[] {
       if (pair.code === 2 && name === undefined) name = pair.value;
       else if (pair.code === 6)
         lineStyle = fromDxfLineStyle(pair.value.toUpperCase());
+      else if (pair.code === 70) {
+        const valid = /^\d+$/.test(pair.value);
+        const value = valid ? Number(pair.value) : NaN;
+        if (valid && value <= 0x7fffffff) flags = value;
+        else {
+          flags = 0;
+          onWarning?.();
+        }
+      } else if (pair.code === 62) {
+        const value = pair.value === '' ? NaN : Number(pair.value);
+        if (Number.isFinite(value)) colorIndex = value;
+      } else if (pair.code === 370) {
+        const valid = /^-?\d+$/.test(pair.value);
+        const hundredthsMm = valid ? Number(pair.value) : NaN;
+        if (!Number.isFinite(hundredthsMm) || hundredthsMm < 0) {
+          onWarning?.();
+        } else if (hundredthsMm === 0) {
+          // SnapCAD requires a positive width; use the smallest positive enum.
+          lineWidth = DXF_LINE_WEIGHTS[0]! / 100 / MM_PER_UNIT[units];
+          onWarning?.();
+        } else {
+          lineWidth = hundredthsMm / 100 / MM_PER_UNIT[units];
+          if (!DXF_LINE_WEIGHTS.includes(hundredthsMm)) onWarning?.();
+        }
+      }
       // Group 420 is the R2004 truecolor; group 42 is accepted as a legacy
       // fallback from older SnapCAD exports. A valid 420 always wins.
       else if (pair.code === 420)
@@ -846,6 +901,10 @@ function parseLayers(pairs: Pair[]): LayerData[] {
       name,
       ...(color ? { color } : {}),
       ...(lineStyle ? { lineStyle } : {}),
+      ...(lineWidth !== undefined ? { lineWidth } : {}),
+      visible:
+        (flags & 1) === 0 && !(colorIndex !== undefined && colorIndex < 0),
+      locked: (flags & 4) !== 0,
     });
   }
   if (layers.length === 0) layers.push(createDefaultLayer('layer-0'));
