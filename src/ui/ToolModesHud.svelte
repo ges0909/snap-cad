@@ -1,25 +1,21 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
-  import { DIMENSION_TOOLS, type ActiveTool } from '../core/tools/ToolTypes';
+  import type { ActiveTool } from '../core/tools/ToolTypes';
 
   let {
     language,
     activeTool,
-    isDimensionTool,
     dimensionRadialMode = $bindable(),
     trimRelimit = $bindable(),
     wallFlip,
     onToggleWallFlip,
-    onChooseTool,
   }: {
     language: Locale;
     activeTool: ActiveTool;
-    isDimensionTool: boolean;
     dimensionRadialMode: 'radius' | 'diameter';
     trimRelimit: boolean;
     wallFlip: boolean;
     onToggleWallFlip: () => void;
-    onChooseTool: (tool: ActiveTool) => void;
   } = $props();
 
   function tr(key: TranslationKey): string {
@@ -33,69 +29,55 @@
   role="group"
   aria-label={tr(`tools.${activeTool}` as 'tools.line')}
 >
-  {#if isDimensionTool}
+  {#if activeTool === 'dimensionRadial'}
     <div class="hud-modes">
-      {#each DIMENSION_TOOLS as tool}
-        <button
-          class={activeTool === tool ? 'hud-mode active' : 'hud-mode'}
-          aria-pressed={activeTool === tool}
-          onclick={() => onChooseTool(tool)}
-        >
-          {tr(`tools.${tool}` as TranslationKey)}
-        </button>
-      {/each}
+      <button
+        class={dimensionRadialMode === 'radius'
+          ? 'hud-mode active'
+          : 'hud-mode'}
+        aria-pressed={dimensionRadialMode === 'radius'}
+        onclick={() => (dimensionRadialMode = 'radius')}
+      >
+        R
+      </button>
+      <button
+        class={dimensionRadialMode === 'diameter'
+          ? 'hud-mode active'
+          : 'hud-mode'}
+        aria-pressed={dimensionRadialMode === 'diameter'}
+        onclick={() => (dimensionRadialMode = 'diameter')}
+      >
+        Ø
+      </button>
     </div>
-    {#if activeTool === 'dimensionRadial'}
-      <div class="hud-modes">
-        <button
-          class={dimensionRadialMode === 'radius'
-            ? 'hud-mode active'
-            : 'hud-mode'}
-          aria-pressed={dimensionRadialMode === 'radius'}
-          onclick={() => (dimensionRadialMode = 'radius')}
-        >
-          R
-        </button>
-        <button
-          class={dimensionRadialMode === 'diameter'
-            ? 'hud-mode active'
-            : 'hud-mode'}
-          aria-pressed={dimensionRadialMode === 'diameter'}
-          onclick={() => (dimensionRadialMode = 'diameter')}
-        >
-          Ø
-        </button>
-      </div>
-    {/if}
-  {:else}
-    {#if activeTool === 'trim'}
-      <div class="hud-modes">
-        <button
-          class={!trimRelimit ? 'hud-mode active' : 'hud-mode'}
-          aria-pressed={!trimRelimit}
-          onclick={() => (trimRelimit = false)}
-        >
-          {tr('tools.trim')}
-        </button>
-        <button
-          class={trimRelimit ? 'hud-mode active' : 'hud-mode'}
-          aria-pressed={trimRelimit}
-          onclick={() => (trimRelimit = true)}
-        >
-          {tr('tools.relimit')}
-        </button>
-      </div>
-    {/if}
-    {#if activeTool === 'smartWall'}
-      <div class="hud-modes">
-        <button
-          class={wallFlip ? 'hud-mode active' : 'hud-mode'}
-          aria-pressed={wallFlip}
-          onclick={onToggleWallFlip}
-        >
-          {tr('tools.smartWallFlip')}
-        </button>
-      </div>
-    {/if}
+  {/if}
+  {#if activeTool === 'trim'}
+    <div class="hud-modes">
+      <button
+        class={!trimRelimit ? 'hud-mode active' : 'hud-mode'}
+        aria-pressed={!trimRelimit}
+        onclick={() => (trimRelimit = false)}
+      >
+        {tr('tools.trim')}
+      </button>
+      <button
+        class={trimRelimit ? 'hud-mode active' : 'hud-mode'}
+        aria-pressed={trimRelimit}
+        onclick={() => (trimRelimit = true)}
+      >
+        {tr('tools.relimit')}
+      </button>
+    </div>
+  {/if}
+  {#if activeTool === 'smartWall'}
+    <div class="hud-modes">
+      <button
+        class={wallFlip ? 'hud-mode active' : 'hud-mode'}
+        aria-pressed={wallFlip}
+        onclick={onToggleWallFlip}
+      >
+        {tr('tools.smartWallFlip')}
+      </button>
+    </div>
   {/if}
 </div>

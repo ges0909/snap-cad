@@ -7928,16 +7928,14 @@
         onapply={applyDimensionText}
       />
     {/if}
-    {#if isDimensionTool(activeTool) || activeTool === 'trim' || activeTool === 'smartWall'}
+    {#if activeTool === 'dimensionRadial' || activeTool === 'trim' || activeTool === 'smartWall'}
       <ToolModesHud
         language={locale}
         {activeTool}
-        isDimensionTool={isDimensionTool(activeTool)}
         bind:dimensionRadialMode
         bind:trimRelimit
         {wallFlip}
         onToggleWallFlip={toggleWallFlip}
-        onChooseTool={chooseTool}
       />
     {/if}
   </section>
