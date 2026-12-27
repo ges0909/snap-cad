@@ -33,6 +33,8 @@
     | 'chamferAngular'
     | 'move'
     | 'copy'
+    | 'cut'
+    | 'paste'
     | 'rotate'
     | 'mirror'
     | 'scale'
@@ -52,6 +54,7 @@
     | 'settings'
     | 'drawingSettings'
     | 'fileMenu'
+    | 'editMenu'
     | 'help'
     | 'keyboard'
     | 'newFile'
@@ -234,6 +237,16 @@
     <rect x="8" y="8" width="12" height="12" rx="1" /><path
       d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"
     />
+  {:else if name === 'cut'}
+    <circle cx="6" cy="7" r="2.5" /><circle cx="6" cy="17" r="2.5" /><path
+      d="m8 8 12 9M8 16 20 7M12 12l-4 3"
+    />
+  {:else if name === 'paste'}
+    <path
+      d="M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3"
+    /><rect x="9" y="3" width="6" height="4" rx="1" /><path
+      d="M8 13h8m-4-4v8"
+    />
   {:else if name === 'rotate'}
     <path d="M20 12a8 8 0 1 1-2.34-5.66" /><path d="M20 4v4h-4" />
   {:else if name === 'mirror'}
@@ -302,6 +315,8 @@
     <path
       d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"
     />
+  {:else if name === 'editMenu'}
+    <path d="m4 16-1 5 5-1L20 8l-4-4L4 16Z" /><path d="m13 7 4 4" />
   {:else if name === 'fileMenu'}
     <path
       d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11l2 2h5.5A1.5 1.5 0 0 1 20 7.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5Z"

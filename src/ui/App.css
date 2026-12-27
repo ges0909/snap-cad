@@ -162,7 +162,8 @@ body {
 .saved-dot.unsaved {
   background: #f0ad4e;
 }
-.file-menu-wrap {
+.file-menu-wrap,
+.edit-menu-wrap {
   position: relative;
   margin-left: var(--sl-space-15);
 }
@@ -201,7 +202,8 @@ body {
   width: var(--sl-triangle-size);
   height: var(--sl-triangle-size);
 }
-.file-menu {
+.file-menu,
+.edit-menu {
   position: absolute;
   z-index: 4;
   top: 43px;
@@ -212,7 +214,8 @@ body {
   overflow-y: auto;
   padding: var(--sl-space-6);
 }
-.file-menu button {
+.file-menu button,
+.edit-menu button {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -225,12 +228,14 @@ body {
   font-size: var(--sl-menu-font-size);
   white-space: nowrap;
 }
-.file-menu button svg {
+.file-menu button svg,
+.edit-menu button svg {
   width: 16px;
   height: 16px;
   flex: none;
 }
-.file-menu kbd {
+.file-menu kbd,
+.edit-menu kbd {
   margin-left: auto;
 }
 .file-menu-divider {
@@ -429,7 +434,8 @@ body {
 .edit-objects-actions button {
   padding: var(--sl-space-6) var(--sl-space-12);
 }
-.file-menu-wrap .file-menu button {
+.file-menu-wrap .file-menu button,
+.edit-menu-wrap .edit-menu button {
   min-width: 0;
   height: var(--sl-menu-item-height);
   min-height: var(--sl-menu-item-height);
@@ -1128,6 +1134,7 @@ canvas {
 .workspace .keyboard-dialog,
 .workspace .layer-panel,
 .workspace .file-menu,
+.workspace .edit-menu,
 .workspace .help-menu,
 .workspace .layer-menu,
 .workspace .canvas-context-menu {
@@ -1151,6 +1158,7 @@ canvas {
   cursor: pointer;
 }
 .workspace .file-menu button,
+.workspace .edit-menu button,
 .workspace .help-menu button,
 .workspace .layer-menu button,
 .workspace .canvas-context-menu button {

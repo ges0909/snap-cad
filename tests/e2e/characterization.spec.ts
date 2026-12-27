@@ -289,6 +289,219 @@ test.describe('operations on a selected rectangle', () => {
     });
   });
 
+  test('system clipboard survives reload and the Edit menu pastes it', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+      origin: 'http://127.0.0.1:4173',
+    });
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin);
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('menuitem', { name: /Copy/ }).click();
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toContain('snapcad-clipboard');
+
+    page.on('dialog', (dialog) => void dialog.accept());
+    await page.reload();
+    await openApp(page);
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await page.getByRole('menuitem', { name: /Paste/ }).click();
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities).toHaveLength(1);
+    expect(drawing.entities[0]).toMatchObject({
+      type: 'rectangle',
+      origin: { x: -100, y: -50 },
+      width: 200,
+      height: 100,
+    });
+  });
+
+  test('a failed system write cannot replace a newer local copy on paste', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+      origin: 'http://127.0.0.1:4173',
+    });
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin);
+    await page.keyboard.press('Control+c');
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toContain('snapcad-clipboard');
+
+    await drawAndSelectRectangle(
+      page,
+      { x: origin.x + 300, y: origin.y },
+      50,
+      25,
+    );
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        configurable: true,
+        value: () => Promise.reject(new Error('clipboard busy')),
+      });
+    });
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+v');
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities).toHaveLength(3);
+    expect(drawing.entities[2]).toMatchObject({
+      type: 'rectangle',
+      width: 100,
+      height: 50,
+    });
+  });
+
+  test('paste does not block a pending write from re-enabling system reads', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await page.evaluate(() => {
+      const target = window as unknown as {
+        clipboardText: string;
+        finishClipboardWrite?: () => void;
+      };
+      target.clipboardText = '';
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        configurable: true,
+        value: (text: string) =>
+          new Promise<void>((resolve) => {
+            target.finishClipboardWrite = () => {
+              target.clipboardText = text;
+              resolve();
+            };
+          }),
+      });
+      Object.defineProperty(navigator.clipboard, 'readText', {
+        configurable: true,
+        value: () => Promise.resolve(target.clipboardText),
+      });
+    });
+    await drawAndSelectRectangle(page, origin);
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+v');
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const target = window as unknown as {
+            finishClipboardWrite?: () => void;
+          };
+          target.finishClipboardWrite?.();
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+
+    // Simulate another window putting a different valid clipboard on the OS.
+    await page.evaluate(() => {
+      const target = window as unknown as { clipboardText: string };
+      const envelope = JSON.parse(target.clipboardText);
+      envelope.entities[0].width = 100;
+      envelope.entities[0].height = 50;
+      target.clipboardText = JSON.stringify(envelope);
+    });
+    await page.keyboard.press('Control+v');
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities).toHaveLength(3);
+    expect(drawing.entities[2]).toMatchObject({
+      type: 'rectangle',
+      width: 100,
+      height: 50,
+    });
+  });
+
+  test('local clipboard paste converts after the document units change', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        configurable: true,
+        value: () => Promise.reject(new Error('write denied')),
+      });
+      Object.defineProperty(navigator.clipboard, 'readText', {
+        configurable: true,
+        value: () => Promise.reject(new Error('read denied')),
+      });
+    });
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin);
+    await page.keyboard.press('Control+c');
+    await fileMenu(page, 'Drawing...');
+    await page.getByLabel('Units', { exact: true }).selectOption('inch');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+v');
+    await expect(page.locator('.statusbar')).toContainText(
+      'pasted from SnapCAD',
+    );
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.units).toBe('inch');
+    expect(drawing.entities).toHaveLength(2);
+    for (const entity of drawing.entities) {
+      if (entity.type !== 'rectangle') throw new Error('expected rectangle');
+      expect(entity.width).toBeCloseTo(200 / 25.4);
+      expect(entity.height).toBeCloseTo(100 / 25.4);
+    }
+  });
+
+  test('a pending paste aborts when the document changes', async ({
+    page,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+      origin: 'http://127.0.0.1:4173',
+    });
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin);
+    await page.keyboard.press('Control+c');
+    await expect
+      .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+      .toContain('snapcad-clipboard');
+    const systemText = await page.evaluate(() =>
+      navigator.clipboard.readText(),
+    );
+    await drawCircle(page, { x: origin.x + 200, y: origin.y }, 30);
+    await page.evaluate((text) => {
+      const target = window as unknown as {
+        finishClipboardRead?: () => void;
+      };
+      Object.defineProperty(navigator.clipboard, 'readText', {
+        configurable: true,
+        value: () =>
+          new Promise<string>((resolve) => {
+            target.finishClipboardRead = () => resolve(text);
+          }),
+      });
+    }, systemText);
+
+    await page.keyboard.press('Control+v');
+    await page.keyboard.press('Control+z');
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          const target = window as unknown as {
+            finishClipboardRead?: () => void;
+          };
+          target.finishClipboardRead?.();
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+        }),
+    );
+
+    expect(types(await savedDrawing(page))).toEqual(['rectangle']);
+  });
+
   test('Edit Objects prefills from the selection and applies the style', async ({
     page,
   }) => {

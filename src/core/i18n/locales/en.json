@@ -71,6 +71,9 @@
     "clipboardCutFailed": "Cut needs all referenced geometry in the selection; nothing was cut.",
     "clipboardPasteFailed": "Clipboard references are incomplete; nothing was pasted.",
     "clipboardNoLayer": "Paste needs a visible, unlocked layer; nothing was pasted.",
+    "clipboardSystemWriteFailed": "System clipboard could not be written; the SnapCAD clipboard is still available.",
+    "clipboardSystemReadFailed": "No valid SnapCAD data was readable from the system clipboard; nothing was pasted.",
+    "clipboardSystemFallback": "System clipboard was unavailable or invalid; pasted from SnapCAD's local clipboard instead.",
     "duplicateLimitExceeded": "Too many copies: duplicate creates at most 10000 copies per run.",
     "trimHatchBoundary": "An object bounding a hatch cannot be trimmed, split or extended.",
     "pointsUnsupported": "Unsupported point selection — drag one rectangle corner or all four.",
@@ -232,6 +235,7 @@
   },
   "menu": {
     "file": "File",
+    "edit": "Edit",
     "applicationSettings": "Options...",
     "drawingSettings": "Drawing...",
     "help": "Help",

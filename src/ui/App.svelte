@@ -64,7 +64,9 @@
   import {
     clipboardFallbackLayer,
     copyToClipboard,
+    parseClipboard,
     pasteFromClipboard,
+    serializeClipboard,
     type ClipboardData,
   } from '../core/entities/clipboard';
   import {
@@ -142,6 +144,7 @@
     isCornerBridge,
   } from '../core/tools/cornerConnector';
   import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
+  import type { SystemClipboardProvider } from '../core/storage/SystemClipboard';
   import {
     parseRecoveryEnvelope,
     type RecoveryEnvelope,
@@ -251,10 +254,12 @@
     storage,
     agentBridge,
     recovery,
+    systemClipboard,
   }: {
     storage: FileStorageProvider;
     agentBridge: AgentPort;
     recovery: RecoveryStorage;
+    systemClipboard: SystemClipboardProvider;
   } = $props();
   const initialPreferences = loadUserPreferences();
   const initialDrawingSettings = normalizeDrawingSettings(initialPreferences);
@@ -341,6 +346,10 @@
     originalContent: string;
   } | null>(null);
   let clipboard: ClipboardData | null = null;
+  let clipboardUnits: UnitSystem | null = null;
+  let systemWriteFailed = false;
+  let clipboardOperation = 0;
+  let lastCopyOperation = 0;
   let dimensionPoints = $state<Vector2[]>([]);
   let dimensionAnchors = $state<DimensionAnchorRef[]>([]);
   let dimensionRadialTargetId = $state<string | null>(null);
@@ -450,6 +459,7 @@
     statusMessage = '';
   }
   let fileMenuOpen = $state(false);
+  let editMenuOpen = $state(false);
   let helpMenuOpen = $state(false);
   let layerMenuOpen = $state(false);
   let keyboardOpen = $state(false);
@@ -2465,6 +2475,33 @@
     });
   }
 
+  function writeSystemClipboard(data: ClipboardData, operation: number): void {
+    // Until the write succeeds, a valid but older OS clipboard must not win
+    // over the newer local copy on Paste.
+    systemWriteFailed = true;
+    const text = serializeClipboard(data, drawing.units);
+    if (!text) {
+      setStatusMessage(tr('statusMessage.clipboardSystemWriteFailed'));
+      return;
+    }
+    void systemClipboard
+      .writeText(text)
+      .then(() => {
+        if (operation === lastCopyOperation) systemWriteFailed = false;
+      })
+      .catch(() => {
+        if (operation === clipboardOperation)
+          setStatusMessage(tr('statusMessage.clipboardSystemWriteFailed'));
+      });
+  }
+
+  function localClipboardForDocument(): ClipboardData | null {
+    if (!clipboard || !clipboardUnits) return null;
+    if (clipboardUnits === drawing.units) return clipboard;
+    const text = serializeClipboard(clipboard, clipboardUnits);
+    return text ? parseClipboard(text, drawing.units) : null;
+  }
+
   function copySelectionToClipboard(
     requireExplicitDependencies = false,
   ): boolean {
@@ -2494,6 +2531,10 @@
       return false;
     }
     clipboard = $state.snapshot(data);
+    clipboardUnits = drawing.units;
+    const operation = ++clipboardOperation;
+    lastCopyOperation = operation;
+    writeSystemClipboard(data, operation);
     return true;
   }
 
@@ -2503,8 +2544,38 @@
     deleteSelected();
   }
 
-  function pasteClipboard() {
-    if (isLocked(agentSession) || !clipboard) return;
+  async function pasteClipboard(): Promise<void> {
+    if (isLocked(agentSession)) return;
+    const operation = ++clipboardOperation;
+    const revision = documentRevision;
+    let systemData: ClipboardData | null = null;
+    if (!clipboard || !systemWriteFailed) {
+      try {
+        const text = await systemClipboard.readText();
+        systemData = parseClipboard(text, drawing.units);
+      } catch {
+        // The local clipboard remains available when browser permission is denied.
+      }
+    }
+    if (
+      operation !== clipboardOperation ||
+      revision !== documentRevision ||
+      isLocked(agentSession) ||
+      operationActive ||
+      gripDrag !== null ||
+      pointsDrag !== null
+    )
+      return;
+    const pastedClipboard = systemData ?? localClipboardForDocument();
+    if (!pastedClipboard) {
+      setStatusMessage(tr('statusMessage.clipboardSystemReadFailed'));
+      return;
+    }
+    if (systemData) {
+      clipboard = $state.snapshot(systemData);
+      clipboardUnits = drawing.units;
+      systemWriteFailed = false;
+    }
     const fallbackLayer = clipboardFallbackLayer(
       drawing.layers,
       drawing.activeLayerId,
@@ -2515,14 +2586,14 @@
     }
     const { width, height } = scene.camera.viewportSize;
     const target = scene.camera.screenToWorld({ x: width / 2, y: height / 2 });
-    const bounds = clipboard.bounds;
+    const bounds = pastedClipboard.bounds;
     const delta = {
       x: target.x - (bounds.minX + bounds.maxX) / 2,
       y: target.y - (bounds.minY + bounds.maxY) / 2,
     };
     const outcome = pasteFromClipboard(
       drawing,
-      clipboard,
+      pastedClipboard,
       delta,
       createId,
       (layerId) => {
@@ -2543,6 +2614,8 @@
     scene.setDocument(drawing);
     scene.setSelectedIds(selectedEntityIds);
     syncSelectionFromScene();
+    if (!systemData)
+      setStatusMessage(tr('statusMessage.clipboardSystemFallback'));
   }
 
   function nudgeSelected(dx: number, dy: number) {
@@ -4002,7 +4075,7 @@
     'shortcuts.selectAll': selectAllEntities,
     'shortcuts.cut': cutSelectionToClipboard,
     'shortcuts.copy': copySelectionToClipboard,
-    'shortcuts.paste': pasteClipboard,
+    'shortcuts.paste': () => void pasteClipboard(),
     'menu.group': groupSelected,
     'menu.ungroup': ungroupSelected,
     'menu.editObjects': openEditObjects,
@@ -6029,19 +6102,23 @@
         event.preventDefault();
         const headerMenuTrigger = fileMenuOpen
           ? '.file-menu-wrap > .menu-trigger'
-          : helpMenuOpen
-            ? '.help-menu-wrap > .menu-trigger'
-            : layerMenuOpen
-              ? '.layer-menu-wrap > .menu-trigger'
-              : null;
+          : editMenuOpen
+            ? '.edit-menu-wrap > .menu-trigger'
+            : helpMenuOpen
+              ? '.help-menu-wrap > .menu-trigger'
+              : layerMenuOpen
+                ? '.layer-menu-wrap > .menu-trigger'
+                : null;
         if (
           fileMenuOpen ||
+          editMenuOpen ||
           helpMenuOpen ||
           layerMenuOpen ||
           layersOpen ||
           contextMenu
         ) {
           fileMenuOpen = false;
+          editMenuOpen = false;
           helpMenuOpen = false;
           layerMenuOpen = false;
           layersOpen = false;
@@ -6243,6 +6320,7 @@
       contextMenu = null;
       const target = event.target instanceof Element ? event.target : null;
       if (!target?.closest('.file-menu-wrap')) fileMenuOpen = false;
+      if (!target?.closest('.edit-menu-wrap')) editMenuOpen = false;
       if (!target?.closest('.help-menu-wrap')) helpMenuOpen = false;
       if (!target?.closest('.layer-menu-wrap')) layerMenuOpen = false;
       // The panel's own toggles handle themselves; closing here would reopen it.
@@ -6278,20 +6356,36 @@
     };
   });
 
-  function toggleHeaderMenu(menu: 'file' | 'help' | 'layer'): void {
+  function toggleHeaderMenu(menu: 'file' | 'edit' | 'help' | 'layer'): void {
     const isOpen =
       menu === 'file'
         ? fileMenuOpen
-        : menu === 'help'
-          ? helpMenuOpen
-          : layerMenuOpen;
+        : menu === 'edit'
+          ? editMenuOpen
+          : menu === 'help'
+            ? helpMenuOpen
+            : layerMenuOpen;
     fileMenuOpen = menu === 'file' && !isOpen;
+    editMenuOpen = menu === 'edit' && !isOpen;
     helpMenuOpen = menu === 'help' && !isOpen;
     layerMenuOpen = menu === 'layer' && !isOpen;
   }
 
   const headerActions = {
     toggleFileMenu: () => toggleHeaderMenu('file'),
+    toggleEditMenu: () => toggleHeaderMenu('edit'),
+    cut: () => {
+      editMenuOpen = false;
+      cutSelectionToClipboard();
+    },
+    copy: () => {
+      editMenuOpen = false;
+      copySelectionToClipboard();
+    },
+    paste: () => {
+      editMenuOpen = false;
+      void pasteClipboard();
+    },
     openApplicationSettings: () => {
       drawingSettingsOpen = false;
       settingsOpen = true;
@@ -6509,6 +6603,7 @@
   <Header
     language={locale}
     {fileMenuOpen}
+    {editMenuOpen}
     {helpMenuOpen}
     {gridEnabled}
     gridTooFine={gridStepPx < 5}
@@ -6525,6 +6620,12 @@
     {isDirty}
     {canUndo}
     {canRedo}
+    canCut={!isLocked(agentSession) && canCutClipboardSelection()}
+    canCopy={!isLocked(agentSession) &&
+      (selectedEntityIds.length > 0 ||
+        selectedDimensionIds.length > 0 ||
+        selectedHatchIds.length > 0)}
+    canPaste={!isLocked(agentSession)}
     recoveryPending={pendingRecovery !== null || recoveryCorrupt}
     actions={headerActions}
   />

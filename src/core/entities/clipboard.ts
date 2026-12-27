@@ -6,7 +6,10 @@ import type {
   LayerData,
   Point2D,
   SnapCadDocument,
+  UnitSystem,
 } from '../storage/DocumentSchema';
+import { validateDocument } from '../storage/serialization';
+import { convertDocumentUnits } from '../storage/unitConversion';
 import {
   boundsOf,
   cloneEntities,
@@ -38,6 +41,20 @@ export interface ClipboardPaste {
   hatchIds: string[];
 }
 
+/** System-clipboard exchange envelope. Bounds are never serialized; the
+ *  parser recomputes them from the geometry. */
+export interface ClipboardEnvelope {
+  format: 'snapcad-clipboard';
+  version: 1;
+  units: UnitSystem;
+  entities: GeometryEntityData[];
+  dimensions: DimensionEntityData[];
+  hatches: HatchEntityData[];
+}
+
+const CLIPBOARD_FORMAT = 'snapcad-clipboard';
+const UNIT_SYSTEMS: readonly string[] = ['mm', 'cm', 'm', 'inch'];
+
 /** Active layer when editable, otherwise the first visible, unlocked layer. */
 export function clipboardFallbackLayer(
   layers: readonly LayerData[],
@@ -59,6 +76,27 @@ function dimensionReferences(dimension: DimensionEntityData): string[] {
   return [dimension.anchor1.entityId, dimension.anchor2.entityId].filter(
     (id) => id !== '',
   );
+}
+
+function clipboardBounds(
+  document: SnapCadDocument,
+  entities: readonly GeometryEntityData[],
+  dimensions: readonly DimensionEntityData[],
+  hatches: readonly HatchEntityData[],
+): Bounds | null {
+  let bounds: Bounds | null = null;
+  for (const entity of entities)
+    bounds = unionBounds(bounds, entityBounds(entity));
+  for (const dimension of dimensions)
+    bounds = unionBounds(
+      bounds,
+      dimensionBounds(resolveDimension(dimension, document)),
+    );
+  for (const hatch of hatches) {
+    const points = hatchLoops(document, hatch).flat();
+    bounds = unionBounds(bounds, points.length > 0 ? boundsOf(points) : null);
+  }
+  return bounds;
 }
 
 /**
@@ -118,24 +156,15 @@ export function copyToClipboard(
   );
   if (entities.length !== entityIds.size) return null;
 
-  let bounds: Bounds | null = null;
-  for (const entity of entities)
-    bounds = unionBounds(bounds, entityBounds(entity));
-  for (const dimension of dimensions)
-    bounds = unionBounds(
-      bounds,
-      dimensionBounds(resolveDimension(dimension, document)),
-    );
-  for (const hatch of hatches) {
-    const points = hatchLoops(document, hatch).flat();
-    bounds = unionBounds(bounds, points.length > 0 ? boundsOf(points) : null);
-  }
+  const bounds = clipboardBounds(document, entities, dimensions, hatches);
   if (!bounds) return null;
 
   return { entities, dimensions, hatches, bounds };
 }
 
-function referencesAreInternal(clipboard: ClipboardData): boolean {
+function referencesAreInternal(
+  clipboard: Pick<ClipboardData, 'entities' | 'dimensions' | 'hatches'>,
+): boolean {
   const entityIds = new Set(clipboard.entities.map((entity) => entity.id));
   return (
     clipboard.dimensions.every((dimension) =>
@@ -242,4 +271,147 @@ export function pasteFromClipboard(
     dimensionIds: dimensions.map((dimension) => dimension.id),
     hatchIds: hatches.map((hatch) => hatch.id),
   };
+}
+
+/** Synthetic valid document carrying the referenced layer ids, so
+ *  validateDocument can check untrusted exchange data with the same rules as
+ *  drawing files. */
+function syntheticDocument(
+  units: UnitSystem,
+  entities: GeometryEntityData[],
+  dimensions: DimensionEntityData[],
+  hatches: HatchEntityData[],
+): SnapCadDocument {
+  const layerIds = [
+    ...new Set(
+      [...entities, ...dimensions, ...hatches]
+        .map((item) => item?.layerId)
+        .filter((id): id is string => typeof id === 'string'),
+    ),
+  ];
+  const layers: LayerData[] = layerIds.map((id) => ({
+    id,
+    name: id,
+    visible: true,
+    locked: false,
+    color: '#ffffff',
+    lineWidth: 1,
+    lineStyle: 'solid',
+  }));
+  return {
+    format: 'snapcad',
+    version: 1,
+    units,
+    precision: 2,
+    activeLayerId: layers[0]?.id ?? '',
+    layers,
+    entities,
+    dimensions,
+    hatches,
+  };
+}
+
+/** Validates exchange payload via validateDocument plus internal references.
+ *  Returns the synthetic document when valid, null otherwise. Never throws. */
+function validateExchange(
+  units: UnitSystem,
+  entities: GeometryEntityData[],
+  dimensions: DimensionEntityData[],
+  hatches: HatchEntityData[],
+): SnapCadDocument | null {
+  try {
+    if (entities.length + dimensions.length + hatches.length === 0) return null;
+    const document = syntheticDocument(units, entities, dimensions, hatches);
+    validateDocument(document);
+    return referencesAreInternal({ entities, dimensions, hatches })
+      ? document
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Serializes a clipboard plus its source units to exchange JSON text.
+ * Validates before writing like serializeDocument; returns null when the
+ * clipboard is empty, malformed or has non-internal references.
+ */
+export function serializeClipboard(
+  clipboard: ClipboardData,
+  units: UnitSystem,
+): string | null {
+  if (
+    !validateExchange(
+      units,
+      clipboard.entities,
+      clipboard.dimensions,
+      clipboard.hatches,
+    )
+  )
+    return null;
+  const envelope: ClipboardEnvelope = {
+    format: CLIPBOARD_FORMAT,
+    version: 1,
+    units,
+    entities: clipboard.entities,
+    dimensions: clipboard.dimensions,
+    hatches: clipboard.hatches,
+  };
+  return `${JSON.stringify(envelope, null, 2)}\n`;
+}
+
+/**
+ * Parses untrusted exchange JSON text into a clipboard for the target units.
+ * Source units are converted with convertDocumentUnits so real-world sizes
+ * stay constant; bounds are recomputed from the converted geometry (any
+ * serialized bounds are ignored). Returns null on any invalid input instead
+ * of throwing.
+ */
+export function parseClipboard(
+  text: string,
+  targetUnits: UnitSystem,
+): ClipboardData | null {
+  try {
+    const value: unknown = JSON.parse(text);
+    if (!value || typeof value !== 'object' || Array.isArray(value))
+      return null;
+    const envelope = value as Record<string, unknown>;
+    if (envelope.format !== CLIPBOARD_FORMAT) return null;
+    if (envelope.version !== 1) return null;
+    if (
+      typeof envelope.units !== 'string' ||
+      !UNIT_SYSTEMS.includes(envelope.units)
+    )
+      return null;
+    if (
+      !Array.isArray(envelope.entities) ||
+      !Array.isArray(envelope.dimensions) ||
+      !Array.isArray(envelope.hatches)
+    )
+      return null;
+    const document = validateExchange(
+      envelope.units as UnitSystem,
+      envelope.entities as GeometryEntityData[],
+      envelope.dimensions as DimensionEntityData[],
+      envelope.hatches as HatchEntityData[],
+    );
+    if (!document) return null;
+    const converted = convertDocumentUnits(document, targetUnits);
+    const hatches = converted.hatches ?? [];
+    const bounds = clipboardBounds(
+      converted,
+      converted.entities,
+      converted.dimensions,
+      hatches,
+    );
+    if (!bounds) return null;
+    return {
+      entities: converted.entities,
+      dimensions: converted.dimensions,
+      hatches,
+      bounds,
+    };
+  } catch {
+    return null;
+  }
 }

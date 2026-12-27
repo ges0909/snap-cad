@@ -9,7 +9,9 @@ import { resolveAnchor } from './dimensions';
 import {
   clipboardFallbackLayer,
   copyToClipboard,
+  parseClipboard,
   pasteFromClipboard,
+  serializeClipboard,
 } from './clipboard';
 
 const ids = () => {
@@ -362,5 +364,165 @@ describe('clipboard', () => {
     expect(new Set(allIds).size).toBe(allIds.length);
     expect(second.document.entities).toHaveLength(3);
     expect(second.document.dimensions).toHaveLength(3);
+  });
+});
+
+describe('clipboard exchange format', () => {
+  const exchangeDoc = () =>
+    document([line('l'), rectangle('r')], {
+      dimensions: [linear('d')],
+      hatches: [
+        {
+          id: 'h',
+          layerId: 'layer-0',
+          type: 'hatch',
+          kind: 'pattern',
+          pattern: 'cross-45',
+          spacing: 2,
+          angle: Math.PI / 4,
+          boundaries: ['r'],
+        },
+      ],
+    });
+
+  const exchangeClipboard = () =>
+    copyToClipboard(exchangeDoc(), {
+      entityIds: ['l', 'r'],
+      dimensionIds: ['d'],
+      hatchIds: ['h'],
+    })!;
+
+  it('round-trips clipboard data through validated JSON', () => {
+    const clipboard = exchangeClipboard();
+    const text = serializeClipboard(clipboard, 'mm')!;
+    const envelope = JSON.parse(text);
+    expect(envelope.format).toBe('snapcad-clipboard');
+    expect(envelope.version).toBe(1);
+    expect(envelope.units).toBe('mm');
+    expect(envelope.bounds).toBeUndefined();
+
+    const parsed = parseClipboard(text, 'mm')!;
+    expect(parsed.entities).toEqual(clipboard.entities);
+    expect(parsed.dimensions).toEqual(clipboard.dimensions);
+    expect(parsed.hatches).toEqual(clipboard.hatches);
+    expect(parsed.bounds).toEqual(clipboard.bounds);
+  });
+
+  it('converts source units to target units keeping real-world sizes', () => {
+    const clipboard = copyToClipboard(document([line('l')]), {
+      ...emptySelection,
+      entityIds: ['l'],
+    })!;
+    const text = serializeClipboard(clipboard, 'mm')!;
+
+    const inches = parseClipboard(text, 'inch')!;
+    const converted = inches.entities[0] as LineEntityData;
+    expect(converted.start.x).toBeCloseTo(0);
+    expect(converted.end.x).toBeCloseTo(10 / 25.4);
+    expect(inches.bounds.maxX).toBeCloseTo(10 / 25.4);
+
+    const back = parseClipboard(serializeClipboard(inches, 'inch')!, 'mm')!;
+    expect((back.entities[0] as LineEntityData).end.x).toBeCloseTo(10);
+    expect(back.bounds.maxX).toBeCloseTo(clipboard.bounds.maxX);
+    expect(back.bounds.minX).toBeCloseTo(clipboard.bounds.minX);
+  });
+
+  it('rejects malformed JSON and wrong format, version or units', () => {
+    expect(parseClipboard('not json', 'mm')).toBeNull();
+    expect(parseClipboard('null', 'mm')).toBeNull();
+    expect(parseClipboard('[]', 'mm')).toBeNull();
+    expect(parseClipboard('{}', 'mm')).toBeNull();
+
+    const envelope = JSON.parse(serializeClipboard(exchangeClipboard(), 'mm')!);
+    expect(
+      parseClipboard(JSON.stringify({ ...envelope, format: 'snapcad' }), 'mm'),
+    ).toBeNull();
+    expect(
+      parseClipboard(JSON.stringify({ ...envelope, version: 2 }), 'mm'),
+    ).toBeNull();
+    expect(
+      parseClipboard(JSON.stringify({ ...envelope, units: 'furlong' }), 'mm'),
+    ).toBeNull();
+    const missingHatches = { ...envelope };
+    delete missingHatches.hatches;
+    expect(parseClipboard(JSON.stringify(missingHatches), 'mm')).toBeNull();
+  });
+
+  it('rejects dangling dimension and hatch references', () => {
+    const envelope = JSON.parse(serializeClipboard(exchangeClipboard(), 'mm')!);
+    const danglingDimension = JSON.parse(JSON.stringify(envelope));
+    danglingDimension.dimensions[0].anchor1.entityId = 'missing';
+    expect(parseClipboard(JSON.stringify(danglingDimension), 'mm')).toBeNull();
+    const danglingHatch = JSON.parse(JSON.stringify(envelope));
+    danglingHatch.hatches[0].boundaries = ['missing'];
+    expect(parseClipboard(JSON.stringify(danglingHatch), 'mm')).toBeNull();
+  });
+
+  it('rejects invalid geometry, duplicate ids and invalid layer refs', () => {
+    const envelope = JSON.parse(serializeClipboard(exchangeClipboard(), 'mm')!);
+    const badGeometry = JSON.parse(JSON.stringify(envelope));
+    badGeometry.entities[0] = {
+      id: 'l',
+      layerId: 'layer-0',
+      type: 'circle',
+      center: { x: 0, y: 0 },
+      radius: -1,
+    };
+    expect(parseClipboard(JSON.stringify(badGeometry), 'mm')).toBeNull();
+
+    const nullEntity = JSON.parse(JSON.stringify(envelope));
+    nullEntity.entities.push(null);
+    expect(parseClipboard(JSON.stringify(nullEntity), 'mm')).toBeNull();
+
+    const duplicate = JSON.parse(JSON.stringify(envelope));
+    duplicate.entities.push({ ...duplicate.entities[0] });
+    expect(parseClipboard(JSON.stringify(duplicate), 'mm')).toBeNull();
+
+    const badLayer = JSON.parse(JSON.stringify(envelope));
+    badLayer.entities[0].layerId = 42;
+    expect(parseClipboard(JSON.stringify(badLayer), 'mm')).toBeNull();
+  });
+
+  it('ignores serialized bounds and recomputes them from geometry', () => {
+    const text = serializeClipboard(exchangeClipboard(), 'mm')!;
+    const expected = parseClipboard(text, 'mm')!.bounds;
+    const tampered = {
+      ...JSON.parse(text),
+      bounds: { minX: -999, minY: -999, maxX: 999, maxY: 999 },
+    };
+    const parsed = parseClipboard(JSON.stringify(tampered), 'mm')!;
+    expect(parsed.bounds).toEqual(expected);
+    expect(parsed.bounds).not.toEqual(tampered.bounds);
+  });
+
+  it('validates before serializing and rejects empty clipboards', () => {
+    const clipboard = exchangeClipboard();
+    const tampered = JSON.parse(serializeClipboard(clipboard, 'mm')!);
+    tampered.dimensions[0].anchor1.entityId = 'missing';
+    expect(serializeClipboard(tampered, 'mm')).toBeNull();
+    expect(
+      serializeClipboard(
+        {
+          entities: [],
+          dimensions: [],
+          hatches: [],
+          bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+        },
+        'mm',
+      ),
+    ).toBeNull();
+    expect(
+      parseClipboard(
+        JSON.stringify({
+          format: 'snapcad-clipboard',
+          version: 1,
+          units: 'mm',
+          entities: [],
+          dimensions: [],
+          hatches: [],
+        }),
+        'mm',
+      ),
+    ).toBeNull();
   });
 });

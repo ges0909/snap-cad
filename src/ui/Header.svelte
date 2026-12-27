@@ -6,6 +6,10 @@
 
   type HeaderActions = {
     toggleFileMenu: () => void;
+    toggleEditMenu: () => void;
+    cut: () => void;
+    copy: () => void;
+    paste: () => void;
     openApplicationSettings: () => void;
     openDrawingSettings: () => void;
     toggleHelp: () => void;
@@ -35,6 +39,7 @@
   let {
     language,
     fileMenuOpen,
+    editMenuOpen,
     helpMenuOpen,
     gridEnabled,
     gridTooFine,
@@ -51,11 +56,15 @@
     isDirty,
     canUndo,
     canRedo,
+    canCut,
+    canCopy,
+    canPaste,
     recoveryPending,
     actions,
   }: {
     language: Locale;
     fileMenuOpen: boolean;
+    editMenuOpen: boolean;
     helpMenuOpen: boolean;
     gridEnabled: boolean;
     gridTooFine: boolean;
@@ -72,6 +81,9 @@
     isDirty: boolean;
     canUndo: boolean;
     canRedo: boolean;
+    canCut: boolean;
+    canCopy: boolean;
+    canPaste: boolean;
     recoveryPending: boolean;
     actions: HeaderActions;
   } = $props();
@@ -82,6 +94,7 @@
   }
 
   let fileMenuEl = $state<HTMLDivElement>();
+  let editMenuEl = $state<HTMLDivElement>();
   let helpMenuEl = $state<HTMLDivElement>();
   let layerMenuEl = $state<HTMLDivElement>();
   // "Grid: 10 mm"; the spacing is one dot to the next.
@@ -97,6 +110,14 @@
     if (fileMenuOpen)
       fileMenuEl
         ?.querySelector<HTMLButtonElement>('button[role="menuitem"]')
+        ?.focus();
+  });
+  $effect(() => {
+    if (editMenuOpen)
+      editMenuEl
+        ?.querySelector<HTMLButtonElement>(
+          'button[role="menuitem"]:not(:disabled)',
+        )
         ?.focus();
   });
   $effect(() => {
@@ -227,6 +248,46 @@
         </button>
         <button role="menuitem" onclick={actions.exportDxf}>
           <ToolIcon name="exportFile" /><span>{tr('menu.exportDxf')}</span>
+        </button>
+      </div>{/if}
+  </div>
+  <div class="edit-menu-wrap">
+    <button
+      class={{ 'menu-trigger': true, open: editMenuOpen }}
+      aria-label={tr('menu.edit')}
+      title={tr('menu.edit')}
+      aria-expanded={editMenuOpen}
+      aria-haspopup="menu"
+      onclick={actions.toggleEditMenu}
+    >
+      <ToolIcon name="editMenu" /><span>{tr('menu.edit')}</span><span
+        class="menu-chevron"
+        aria-hidden="true"
+      >
+        <ToolIcon name="triangleDown" />
+      </span>
+    </button>
+    {#if editMenuOpen}<div
+        bind:this={editMenuEl}
+        class="edit-menu"
+        role="menu"
+        tabindex="-1"
+        onkeydown={onMenuKeydown}
+      >
+        <button role="menuitem" disabled={!canCut} onclick={actions.cut}>
+          <ToolIcon name="cut" /><span>{tr('shortcuts.cut')}</span><kbd>
+            Ctrl+X
+          </kbd>
+        </button>
+        <button role="menuitem" disabled={!canCopy} onclick={actions.copy}>
+          <ToolIcon name="copy" /><span>{tr('shortcuts.copy')}</span><kbd>
+            Ctrl+C
+          </kbd>
+        </button>
+        <button role="menuitem" disabled={!canPaste} onclick={actions.paste}>
+          <ToolIcon name="paste" /><span>{tr('shortcuts.paste')}</span><kbd>
+            Ctrl+V
+          </kbd>
         </button>
       </div>{/if}
   </div>
