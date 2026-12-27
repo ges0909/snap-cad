@@ -611,6 +611,52 @@ export function scaleEntity(
   };
 }
 
+/** Only plain lines and polylines can stretch: a non-uniform scale turns arcs
+ *  into elliptical arcs, circles into ellipses (breaking hatch boundaries and
+ *  radial anchors) and rectangles into parallelograms, none of which the
+ *  native entity types represent; smart-wall geometry would distort. */
+export function canStretchEntity(entity: GeometryEntityData): boolean {
+  return (
+    entity.type === 'line' ||
+    (entity.type === 'polyline' &&
+      entity.wallThickness === undefined &&
+      entity.wallSources === undefined)
+  );
+}
+
+/** Stretches the entity along the axis at `axisAngle` through `anchor` by
+ *  `factor`; the perpendicular component stays unchanged. Returns null for
+ *  non-positive/non-finite factors and unsupported entity types. */
+export function stretchEntity(
+  entity: GeometryEntityData,
+  anchor: Vector2,
+  axisAngle: number,
+  factor: number,
+): GeometryEntityData | null {
+  if (factor <= 0 || !Number.isFinite(factor) || !canStretchEntity(entity))
+    return null;
+  const cos = Math.cos(axisAngle);
+  const sin = Math.sin(axisAngle);
+  const stretch = (p: Point2D): Vector2 => {
+    const dx = p.x - anchor.x;
+    const dy = p.y - anchor.y;
+    const along = dx * cos + dy * sin;
+    return {
+      x: anchor.x + dx - along * cos + along * factor * cos,
+      y: anchor.y + dy - along * sin + along * factor * sin,
+    };
+  };
+  if (entity.type === 'line')
+    return {
+      ...entity,
+      start: stretch(entity.start),
+      end: stretch(entity.end),
+    };
+  if (entity.type === 'polyline')
+    return { ...entity, vertices: entity.vertices.map(stretch) };
+  return null;
+}
+
 export function marqueeMatches(
   bounds: Bounds,
   area: Bounds,

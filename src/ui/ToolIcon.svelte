@@ -40,6 +40,7 @@
     | 'rotate'
     | 'mirror'
     | 'scale'
+    | 'stretch'
     | 'duplicateLinear'
     | 'duplicatePolar'
     | 'offset'
@@ -264,6 +265,8 @@
     /><path d="m15 7 5 5-5 5V7Z" />
   {:else if name === 'scale'}
     <path d="M4 9V4h5M20 15v5h-5" /><path d="m4 4 5 5m11 11-5-5" />
+  {:else if name === 'stretch'}
+    <path d="M4 4v16" /><path d="M8 12h12m-4-4 4 4-4 4" />
   {:else if name === 'duplicateLinear'}
     <rect x="3" y="5" width="6" height="5" rx="1" /><rect
       x="15"

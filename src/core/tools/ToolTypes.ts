@@ -25,7 +25,8 @@ export type ActiveTool =
   | 'copy'
   | 'rotate'
   | 'mirror'
-  | 'scale';
+  | 'scale'
+  | 'stretch';
 
 export const DIMENSION_TOOLS = [
   'dimensionAuto',
@@ -41,6 +42,7 @@ const TRANSFORM_TOOLS: readonly ActiveTool[] = [
   'rotate',
   'mirror',
   'scale',
+  'stretch',
 ];
 const DRAWING_TOOLS: readonly DrawingTool[] = [
   'line',

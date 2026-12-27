@@ -61,6 +61,7 @@
   import {
     applyGrip,
     cloneEntities,
+    canStretchEntity,
     entityBounds,
     entityGrips,
     entityPoints,
@@ -71,6 +72,7 @@
     rectangleCorners,
     rotateEntity,
     scaleEntity,
+    stretchEntity,
     translateEntity,
   } from '../core/entities/geometry';
   import {
@@ -1849,6 +1851,17 @@
         (entity) => scaleEntity(entity, base, factor) ?? [],
       );
     }
+    if (activeTool === 'stretch') {
+      // Stretch has no pointer reference; the preview follows the typed values.
+      const factor = typedValue('factor');
+      const degrees = typedValue('angle');
+      if (factor === undefined || factor <= 0 || degrees === undefined)
+        return null;
+      const radians = (degrees * Math.PI) / 180;
+      return selected.flatMap(
+        (entity) => stretchEntity(entity, base, radians, factor) ?? [],
+      );
+    }
     const delta = {
       x: typedValue('x') ?? target.x - base.x,
       y: typedValue('y') ?? target.y - base.y,
@@ -1884,6 +1897,8 @@
       return transformBasePoint ? ['x', 'y'] : [];
     if (activeTool === 'rotate') return transformBasePoint ? ['angle'] : [];
     if (activeTool === 'scale') return transformBasePoint ? ['factor'] : [];
+    if (activeTool === 'stretch')
+      return transformBasePoint ? ['factor', 'angle'] : [];
     if (activeTool === 'circle' && circleMode === 'tangent')
       return ['diameter'];
     if (isDrawingTool(activeTool) && !toolMachine.isActive) return ['x', 'y'];
@@ -2013,6 +2028,7 @@
       rotate: ['rotateBase', 'rotateAngle'],
       mirror: ['mirrorFirst', 'mirrorSecond'],
       scale: ['scaleBase', 'scaleFactor'],
+      stretch: ['stretchBase', 'stretchValues'],
     };
     const pair = steps[activeTool];
     if (pair) return pair[transformBasePoint ? 1 : 0];
@@ -3799,10 +3815,36 @@
       );
       return;
     }
+    if (activeTool === 'stretch' && transformBasePoint) {
+      const factor = input.factor;
+      const degrees = input.angle;
+      if (factor === undefined || degrees === undefined) return;
+      if (factor <= 0 || !Number.isFinite(factor)) {
+        setStatusMessage(tr('operations.invalid'));
+        return;
+      }
+      const ids = new Set(selectedEntityIds);
+      if (
+        drawing.entities.some(
+          (entity) => ids.has(entity.id) && !canStretchEntity(entity),
+        )
+      ) {
+        setStatusMessage(tr('statusMessage.stretchUnsupported'));
+        return;
+      }
+      const radians = (degrees * Math.PI) / 180;
+      applyEntityTransform(
+        (entity) =>
+          stretchEntity(entity, transformBasePoint!, radians, factor)!,
+        copyModifier,
+      );
+      return;
+    }
     if (
       activeTool === 'rotate' ||
       activeTool === 'mirror' ||
-      activeTool === 'scale'
+      activeTool === 'scale' ||
+      activeTool === 'stretch'
     )
       return;
     const entity = toolMachine.commitExact(

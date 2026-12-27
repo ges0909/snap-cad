@@ -49,6 +49,7 @@
     | 'rotate'
     | 'mirror'
     | 'scale'
+    | 'stretch'
     | 'duplicateLinear'
     | 'duplicatePolar'
     | 'offset'
@@ -236,6 +237,7 @@
         toolEntry('move', 'move'),
         toolEntry('rotate', 'rotate'),
         toolEntry('scale', 'scale'),
+        toolEntry('stretch', 'stretch'),
         toolEntry('mirror', 'mirror'),
         { ...toolEntry('copy', 'copy'), allowsLocked: true },
         operationEntry('linear', 'duplicateLinear', 'tools.duplicateLinear'),
