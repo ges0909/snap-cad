@@ -3742,6 +3742,11 @@
       nextStep: 'dimObliqueChainNext',
       zeroLengthKey: 'statusMessage.obliqueChainZeroLength',
     },
+    dimensionPerpendicularChain: {
+      baseStep: 'dimPerpendicularChainBase',
+      nextStep: 'dimPerpendicularChainNext',
+      zeroLengthKey: 'statusMessage.perpendicularChainZeroLength',
+    },
   } as const satisfies Record<
     ChainDimensionTool,
     {
@@ -6512,44 +6517,49 @@
       constructionGuidesSuppressed = true;
       guideSuppressionPosition = { x: event.clientX, y: event.clientY };
     };
+    // Shared first pick of the perpendicular tools: the body of an
+    // independent line, never an endpoint, projected onto the line.
+    const pickPerpendicularBaselineAnchor = (
+      screen: ScreenPoint,
+    ): { baseline: LineEntityData; anchor: DimensionAnchorRef } | null => {
+      const raw = scene.camera.screenToWorld(screen);
+      const baseline = scene
+        .hitAll(screen)
+        .find((entity): entity is LineEntityData => entity.type === 'line');
+      const snappedToBaseline =
+        !!baseline && currentSnap?.entityIds?.includes(baseline.id) === true;
+      if (
+        !baseline ||
+        (snappedToBaseline && currentSnap?.type === 'endpoint')
+      ) {
+        setStatusMessage(tr('statusMessage.perpendicularBaselinePickLine'));
+        return null;
+      }
+      const picked = snappedToBaseline ? currentSnap!.point : raw;
+      const point = projectPointToSegment(picked, baseline.start, baseline.end);
+      const anchor = makeLineParameterAnchor(point, baseline);
+      if (
+        !anchor ||
+        anchor.lineParameter === undefined ||
+        anchor.lineParameter <= 1e-9 ||
+        anchor.lineParameter >= 1 - 1e-9
+      ) {
+        setStatusMessage(tr('statusMessage.perpendicularBaselinePickLine'));
+        return null;
+      }
+      return { baseline, anchor };
+    };
     const perpendicularBaselineDimensionClick = (
       event: PointerEvent,
       screen: ScreenPoint,
       world: Vector2,
     ) => {
       if (dimensionPoints.length === 0) {
-        const raw = scene.camera.screenToWorld(screen);
-        const baseline = scene
-          .hitAll(screen)
-          .find((entity): entity is LineEntityData => entity.type === 'line');
-        const snappedToBaseline =
-          !!baseline && currentSnap?.entityIds?.includes(baseline.id) === true;
-        if (
-          !baseline ||
-          (snappedToBaseline && currentSnap?.type === 'endpoint')
-        ) {
-          setStatusMessage(tr('statusMessage.perpendicularBaselinePickLine'));
-          return;
-        }
-        const picked = snappedToBaseline ? currentSnap!.point : raw;
-        const point = projectPointToSegment(
-          picked,
-          baseline.start,
-          baseline.end,
-        );
-        const anchor = makeLineParameterAnchor(point, baseline);
-        if (
-          !anchor ||
-          anchor.lineParameter === undefined ||
-          anchor.lineParameter <= 1e-9 ||
-          anchor.lineParameter >= 1 - 1e-9
-        ) {
-          setStatusMessage(tr('statusMessage.perpendicularBaselinePickLine'));
-          return;
-        }
-        dimensionPerpendicularBaselineId = baseline.id;
-        dimensionPoints = [{ ...anchor.fallbackPoint }];
-        dimensionAnchors = [anchor];
+        const picked = pickPerpendicularBaselineAnchor(screen);
+        if (!picked) return;
+        dimensionPerpendicularBaselineId = picked.baseline.id;
+        dimensionPoints = [{ ...picked.anchor.fallbackPoint }];
+        dimensionAnchors = [picked.anchor];
         dimensionBaselineCount = 0;
       } else {
         const anchor = makeDimensionAnchor(
@@ -6588,9 +6598,27 @@
     };
     const chainDimensionClick = (
       event: PointerEvent,
+      screen: ScreenPoint,
       world: Vector2,
       tool: ChainDimensionTool,
     ) => {
+      if (
+        tool === 'dimensionPerpendicularChain' &&
+        (dimensionChainPoint === null || dimensionChainAnchor === null)
+      ) {
+        // First click picks the baseline body and sets the first chain
+        // point on it, like the perpendicular baseline tool.
+        const picked = pickPerpendicularBaselineAnchor(screen);
+        if (!picked) return;
+        dimensionPerpendicularBaselineId = picked.baseline.id;
+        dimensionChainPoint = { ...picked.anchor.fallbackPoint };
+        dimensionChainAnchor = picked.anchor;
+        dimensionChainOffset = null;
+        dimensionChainDirection = null;
+        constructionGuidesSuppressed = true;
+        guideSuppressionPosition = { x: event.clientX, y: event.clientY };
+        return;
+      }
       const anchor = makeDimensionAnchor(world, currentSnap, drawing.entities);
       if (dimensionChainPoint === null || dimensionChainAnchor === null) {
         dimensionChainPoint = world;
@@ -6608,7 +6636,8 @@
         // segment's anchor1.
         if (
           dimensionChainOffset === null &&
-          dimension.type === 'dimension_linear'
+          (dimension.type === 'dimension_linear' ||
+            dimension.type === 'dimension_perpendicularChain')
         )
           dimensionChainOffset = dimension.offsetDistance;
         if (
@@ -6952,7 +6981,7 @@
         } else if (!moved && isBaselineDimensionTool(activeTool)) {
           baselineDimensionClick(event, world, activeTool);
         } else if (!moved && isChainDimensionTool(activeTool)) {
-          chainDimensionClick(event, world, activeTool);
+          chainDimensionClick(event, screen, world, activeTool);
         } else if (
           !moved &&
           (activeTool === 'dimensionLinear' ||

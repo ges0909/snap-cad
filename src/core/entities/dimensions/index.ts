@@ -23,6 +23,11 @@ export {
   type PerpendicularBaselineMeasurement,
 } from './perpendicularBaseline';
 export {
+  measurePerpendicularChain,
+  perpendicularChainOffset,
+  type PerpendicularChainMeasurement,
+} from './perpendicularChain';
+export {
   alignedOffsetDistance,
   baselineOffset,
   buildActiveDimension,

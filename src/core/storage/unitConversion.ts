@@ -111,6 +111,7 @@ export function convertDocumentUnits(
           anchor2: anchor(dimension.anchor2),
         };
       case 'dimension_perpendicularBaseline':
+      case 'dimension_perpendicularChain':
         return {
           ...scaleLineWidth(dimension),
           ...scaledTolerances(dimension),

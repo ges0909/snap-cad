@@ -54,7 +54,10 @@ export function validate(document: SnapCadDocument): ValidateResult {
           message: `Dimension ${dim.id} references missing entity: ${dim.anchor2.entityId}`,
         });
       }
-    } else if (dim.type === 'dimension_perpendicularBaseline') {
+    } else if (
+      dim.type === 'dimension_perpendicularBaseline' ||
+      dim.type === 'dimension_perpendicularChain'
+    ) {
       for (const id of [
         dim.baselineEntityId,
         dim.anchor1.entityId,
@@ -115,8 +118,12 @@ export function validate(document: SnapCadDocument): ValidateResult {
     if (dim.type === 'dimension_linear' || dim.type === 'dimension_aligned') {
       dimensionedEntityIds.add(dim.anchor1.entityId);
       dimensionedEntityIds.add(dim.anchor2.entityId);
-    } else if (dim.type === 'dimension_perpendicularBaseline') {
+    } else if (
+      dim.type === 'dimension_perpendicularBaseline' ||
+      dim.type === 'dimension_perpendicularChain'
+    ) {
       dimensionedEntityIds.add(dim.baselineEntityId);
+      dimensionedEntityIds.add(dim.anchor1.entityId);
       dimensionedEntityIds.add(dim.anchor2.entityId);
     } else if (dim.type === 'dimension_radial') {
       dimensionedEntityIds.add(dim.targetEntityId);

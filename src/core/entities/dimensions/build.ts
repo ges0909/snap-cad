@@ -6,7 +6,13 @@ import type {
   LayerData,
   Point2D,
 } from '../../storage/DocumentSchema';
-import { normalize, rotate, subtract, type Vector2 } from '../../math/Vector2';
+import {
+  normalize,
+  rotate,
+  subtract,
+  EPSILON,
+  type Vector2,
+} from '../../math/Vector2';
 import { dimensionLayerId } from '../../layers/LayerManager';
 import {
   isBaselineDimensionTool,
@@ -22,6 +28,10 @@ import {
   measurePerpendicularBaseline,
   perpendicularBaselineOffset,
 } from './perpendicularBaseline';
+import {
+  measurePerpendicularChain,
+  perpendicularChainOffset,
+} from './perpendicularChain';
 
 export function linearOrientationForPlacement(
   first: Point2D,
@@ -294,6 +304,35 @@ export function buildActiveDimension(input: {
   ) {
     const first = dimensionPoints[0]!,
       second = dimensionPoints[1]!;
+    if (activeTool === 'dimensionPerpendicularChain') {
+      const baseline = entities.find(
+        (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
+          entity.id === dimensionPerpendicularBaselineId &&
+          entity.type === 'line',
+      );
+      if (!baseline) return null;
+      const anchorA = resolveAnchor(dimensionAnchors[0]!, entities);
+      const anchorB = resolveAnchor(dimensionAnchors[1]!, entities);
+      const measurement = measurePerpendicularChain(baseline, anchorA, anchorB);
+      // Zero-lot segments (equal perpendicular coordinates) are rejected.
+      if (!measurement || measurement.value <= EPSILON) return null;
+      const offset = perpendicularChainOffset(
+        anchorA,
+        measurement.projection,
+        dimensionBaselineSpacing,
+        measurement.direction,
+        dimensionChainOffset,
+      );
+      return {
+        id,
+        type: 'dimension_perpendicularChain',
+        layerId,
+        baselineEntityId: baseline.id,
+        anchor1: dimensionAnchors[0]!,
+        anchor2: dimensionAnchors[1]!,
+        offsetDistance: offset,
+      };
+    }
     if (activeTool === 'dimensionObliqueChain') {
       const offset = obliqueChainOffset(
         first,

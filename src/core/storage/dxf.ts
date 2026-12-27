@@ -403,6 +403,12 @@ export function exportDxf(
       );
       continue;
     }
+    if (dimension.type === 'dimension_perpendicularChain') {
+      onWarning?.(
+        `DXF export skips dimension ${dimension.id} (${dimension.type}): perpendicular chain dimensions are not supported by the export.`,
+      );
+      continue;
+    }
     if (dimension.type === 'dimension_arcLength') {
       onWarning?.(
         `DXF export skips dimension ${dimension.id} (${dimension.type}): arc length dimensions are not supported by the export.`,

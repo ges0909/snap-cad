@@ -102,7 +102,10 @@ export function mergeImportedDocument(
         },
       };
     }
-    if (dimension.type === 'dimension_perpendicularBaseline') {
+    if (
+      dimension.type === 'dimension_perpendicularBaseline' ||
+      dimension.type === 'dimension_perpendicularChain'
+    ) {
       return {
         ...dimension,
         ...groupId,

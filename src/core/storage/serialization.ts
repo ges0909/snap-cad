@@ -318,6 +318,14 @@ export function validateDocument(
         value.anchor1.lineParameter <= 1 &&
         typeof value.offsetDistance === 'number' &&
         Number.isFinite(value.offsetDistance);
+    else if (value.type === 'dimension_perpendicularChain')
+      validDimension =
+        typeof value.baselineEntityId === 'string' &&
+        value.baselineEntityId.length > 0 &&
+        validAnchor(value.anchor1) &&
+        validAnchor(value.anchor2) &&
+        typeof value.offsetDistance === 'number' &&
+        Number.isFinite(value.offsetDistance);
     else if (value.type === 'dimension_radial')
       validDimension =
         ['radius', 'diameter'].includes(String(value.mode)) &&

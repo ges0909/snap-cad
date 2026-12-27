@@ -8,7 +8,8 @@ export type BaselineDimensionTool =
 export type ChainDimensionTool =
   | 'dimensionHorizontalChain'
   | 'dimensionVerticalChain'
-  | 'dimensionObliqueChain';
+  | 'dimensionObliqueChain'
+  | 'dimensionPerpendicularChain';
 export type DimensionTool =
   | 'dimensionAuto'
   | 'dimensionLinear'
@@ -55,6 +56,7 @@ export const DIMENSION_TOOLS = [
   'dimensionObliqueBaseline',
   'dimensionObliqueChain',
   'dimensionPerpendicularBaseline',
+  'dimensionPerpendicularChain',
 ] as const satisfies readonly DimensionTool[];
 
 export function isBaselineDimensionTool(
@@ -72,7 +74,8 @@ export function isChainDimensionTool(tool: string): tool is ChainDimensionTool {
   return (
     tool === 'dimensionHorizontalChain' ||
     tool === 'dimensionVerticalChain' ||
-    tool === 'dimensionObliqueChain'
+    tool === 'dimensionObliqueChain' ||
+    tool === 'dimensionPerpendicularChain'
   );
 }
 

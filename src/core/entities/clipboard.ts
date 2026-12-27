@@ -70,7 +70,10 @@ export function clipboardFallbackLayer(
 }
 
 function dimensionReferences(dimension: DimensionEntityData): string[] {
-  if (dimension.type === 'dimension_perpendicularBaseline')
+  if (
+    dimension.type === 'dimension_perpendicularBaseline' ||
+    dimension.type === 'dimension_perpendicularChain'
+  )
     return [
       dimension.baselineEntityId,
       dimension.anchor1.entityId,
@@ -244,7 +247,10 @@ export function pasteFromClipboard(
   });
 
   const dimensions = clipboard.dimensions.map((dimension) => {
-    if (dimension.type === 'dimension_perpendicularBaseline')
+    if (
+      dimension.type === 'dimension_perpendicularBaseline' ||
+      dimension.type === 'dimension_perpendicularChain'
+    )
       return {
         ...withFreshBase(dimension),
         baselineEntityId: entityIdMap.get(dimension.baselineEntityId)!,

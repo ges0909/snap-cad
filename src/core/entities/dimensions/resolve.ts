@@ -18,6 +18,7 @@ import {
   type Vector2,
 } from '../../math/Vector2';
 import { measurePerpendicularBaseline } from './perpendicularBaseline';
+import { measurePerpendicularChain } from './perpendicularChain';
 
 /** End mark on a dimension line: its position and the unit direction of the line it terminates. */
 export interface DimensionTerminator {
@@ -390,6 +391,73 @@ function computeDimensionGeometry(
       textPosition: midpoint(dimensionStart, dimensionEnd),
       perpendicular: {
         target,
+        projection: measurement.projection,
+      },
+    };
+  }
+  if (dimension.type === 'dimension_perpendicularChain') {
+    const baseline = document.entities.find(
+      (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
+        entity.id === dimension.baselineEntityId && entity.type === 'line',
+    );
+    if (!baseline) {
+      return {
+        dimensionId: dimension.id,
+        segments: [],
+        terminators: [],
+        text: dimensionText(dimension.textOverride, ''),
+        textPosition: { x: 0, y: 0 },
+      };
+    }
+    const first = resolveAnchor(dimension.anchor1, document.entities);
+    const second = resolveAnchor(dimension.anchor2, document.entities);
+    const measurement = measurePerpendicularChain(baseline, first, second);
+    if (!measurement) {
+      return {
+        dimensionId: dimension.id,
+        segments: [],
+        terminators: [],
+        text: dimensionText(dimension.textOverride, ''),
+        textPosition: { x: 0, y: 0 },
+      };
+    }
+    const offset = {
+      x: measurement.direction.x * dimension.offsetDistance,
+      y: measurement.direction.y * dimension.offsetDistance,
+    };
+    const lineBase = {
+      x: measurement.projection.x + offset.x,
+      y: measurement.projection.y + offset.y,
+    };
+    // endB equals second + offset; the dimension line is perpendicular to
+    // the baseline and the extension lines run parallel to it.
+    const endA = {
+      x: lineBase.x + measurement.normal.x * measurement.hA,
+      y: lineBase.y + measurement.normal.y * measurement.hA,
+    };
+    const endB = {
+      x: lineBase.x + measurement.normal.x * measurement.hB,
+      y: lineBase.y + measurement.normal.y * measurement.hB,
+    };
+    return {
+      dimensionId: dimension.id,
+      segments: [
+        [extensionStart(first, endA), extensionEnd(first, endA)],
+        [extensionStart(second, endB), extensionEnd(second, endB)],
+        [endA, endB],
+      ],
+      terminators: lineTerminators(endA, endB),
+      text: withTolerances(
+        dimensionText(
+          dimension.textOverride,
+          measurement.value.toFixed(document.precision),
+        ),
+        dimension,
+        document.precision,
+      ),
+      textPosition: midpoint(endA, endB),
+      perpendicular: {
+        target: second,
         projection: measurement.projection,
       },
     };

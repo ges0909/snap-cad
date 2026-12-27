@@ -49,6 +49,7 @@
     | 'dimensionObliqueBaseline'
     | 'dimensionObliqueChain'
     | 'dimensionPerpendicularBaseline'
+    | 'dimensionPerpendicularChain'
     | 'trim'
     | 'cornerTrim'
     | 'split'

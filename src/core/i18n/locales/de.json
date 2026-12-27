@@ -95,6 +95,7 @@
     "obliqueBaselineZeroLength": "Schräge Basislinienbemaßung braucht zwei verschiedene Punkte; nichts wurde hinzugefügt.",
     "obliqueChainZeroLength": "Schräge Kettenbemaßung braucht zwei verschiedene Punkte; nichts wurde hinzugefügt.",
     "perpendicularBaselineZeroLength": "Senkrechte Basislinienbemaßung braucht ein Ziel außerhalb der Baseline; nichts wurde hinzugefügt.",
+    "perpendicularChainZeroLength": "Senkrechte Kettenbemaßung braucht zwei Punkte mit verschiedener Lotkoordinate; nichts wurde hinzugefügt.",
     "perpendicularBaselinePickLine": "Linienkörper einer unabhängigen Linie wählen, nicht einen Endpunkt.",
     "agentRunning": "Der Agent läuft; Dokumentänderungen sind gesperrt."
   },
@@ -155,6 +156,7 @@
     "dimensionObliqueBaseline": "Schräge Basislinienbemaßung",
     "dimensionObliqueChain": "Schräge Kettenbemaßung",
     "dimensionPerpendicularBaseline": "Senkrechte Basislinienbemaßung",
+    "dimensionPerpendicularChain": "Senkrechte Kettenbemaßung",
     "dimensionAligned": "Bemaßung Ausgerichtet",
     "dimensionRadial": "Radius / Durchmesser",
     "dimensionAngular": "Winkelbemaßung",

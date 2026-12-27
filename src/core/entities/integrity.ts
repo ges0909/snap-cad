@@ -61,6 +61,20 @@ export function dimensionsWithTargets(
         ? [dimension]
         : [{ ...dimension, anchor1, anchor2 }];
     }
+    if (dimension.type === 'dimension_perpendicularChain') {
+      // The baseline must remain one independent line; anchor1 of later
+      // segments is the previous target, not a point on the baseline.
+      const baseline = entities.find(
+        (entity) =>
+          entity.id === dimension.baselineEntityId && entity.type === 'line',
+      );
+      if (!baseline) return [];
+      const anchor1 = freeze(dimension.anchor1),
+        anchor2 = freeze(dimension.anchor2);
+      return anchor1 === dimension.anchor1 && anchor2 === dimension.anchor2
+        ? [dimension]
+        : [{ ...dimension, anchor1, anchor2 }];
+    }
     if (dimension.type === 'dimension_radial')
       return entityIds.has(dimension.targetEntityId) ? [dimension] : [];
     if (dimension.type === 'dimension_arcLength')
@@ -302,6 +316,16 @@ export function remapDimensionsForSplit(
       return [
         anchor2 === dimension.anchor2 ? dimension : { ...dimension, anchor2 },
       ];
+    }
+    if (dimension.type === 'dimension_perpendicularChain') {
+      // Like the perpendicular baseline, the baseline must remain one
+      // independent line; both chain anchors may reference the split entity.
+      if (dimension.baselineEntityId === original.id) return [];
+      const anchor1 = remapAnchor(dimension.anchor1, original, fragments);
+      const anchor2 = remapAnchor(dimension.anchor2, original, fragments);
+      return anchor1 === dimension.anchor1 && anchor2 === dimension.anchor2
+        ? [dimension]
+        : [{ ...dimension, anchor1, anchor2 }];
     }
     if (dimension.type === 'dimension_radial') {
       if (dimension.targetEntityId !== original.id) return [dimension];

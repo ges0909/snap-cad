@@ -215,6 +215,23 @@ export interface PerpendicularBaselineDimensionData extends LockableEntityBaseDa
   toleranceLower?: number;
 }
 
+/** Absolute difference of the signed perpendicular coordinates of two
+ *  consecutive chain points against an independent baseline line.
+ *  anchor1 is the previous chain point (the first one is an associative
+ *  line_parameter anchor on the baseline), anchor2 the new target.
+ *  offsetDistance is the signed offset along the baseline, fixed once from
+ *  the first segment and reused by every later segment. */
+export interface PerpendicularChainDimensionData extends LockableEntityBaseData {
+  type: 'dimension_perpendicularChain';
+  baselineEntityId: string;
+  anchor1: DimensionAnchorRef;
+  anchor2: DimensionAnchorRef;
+  offsetDistance: number;
+  textOverride?: string;
+  toleranceUpper?: number;
+  toleranceLower?: number;
+}
+
 interface RadialDimensionData extends LockableEntityBaseData {
   type: 'dimension_radial';
   mode: 'radius' | 'diameter';
@@ -258,6 +275,7 @@ export type DimensionEntityData =
   | LinearDimensionData
   | AlignedDimensionData
   | PerpendicularBaselineDimensionData
+  | PerpendicularChainDimensionData
   | RadialDimensionData
   | AngularDimensionData
   | ArcLengthDimensionData;
