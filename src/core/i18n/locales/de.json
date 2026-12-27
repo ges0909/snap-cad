@@ -76,6 +76,7 @@
     "clipboardSystemFallback": "Die System-Zwischenablage war nicht verfügbar oder ungültig; stattdessen wurde aus der SnapCAD-Zwischenablage eingefügt.",
     "duplicateLimitExceeded": "Zu viele Kopien: Duplizieren erzeugt höchstens 10000 Kopien pro Aufruf.",
     "trimHatchBoundary": "Ein Objekt mit Schraffur kann nicht getrimmt, geteilt oder verlängert werden.",
+    "selectionPolygonDegenerate": "Das Auswahl-Polygon hat keine nutzbare Fläche; nichts wurde ausgewählt.",
     "pointsUnsupported": "Nicht unterstützte Punktauswahl — eine Rechteckecke oder alle vier Ecken ziehen.",
     "wallEditAmbiguous": "Smart Wall teilt seine Quelle mit anderen Fragmenten — Bearbeitung abgelehnt.",
     "wallEditNonCanonical": "Smart-Wall-Bearbeitung würde die kanonische Wandform verlassen — Bearbeitung abgelehnt."
@@ -109,6 +110,7 @@
   "tools": {
     "select": "Auswählen",
     "selectLine": "Mit Linie auswählen",
+    "selectPolygon": "Mit Polygon auswählen",
     "line": "Linie",
     "polyline": "Polylinie",
     "midPointLine": "Mittelpunkt-Linie",
@@ -397,6 +399,8 @@
       "placeCopy": "Kopie platzieren",
       "selectObjects": "Objekte auswählen",
       "drawSelectionLine": "Linie über Objekte ziehen",
+      "addPolygonVertex": "Punkt setzen",
+      "applyPolygonSelection": "anwenden",
       "setDirection": "Richtung setzen",
       "setAxisStart": "ersten Achsenpunkt setzen",
       "setAxisEnd": "zweiten Achsenpunkt setzen",

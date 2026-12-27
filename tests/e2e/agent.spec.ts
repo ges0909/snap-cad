@@ -5,6 +5,7 @@ import {
   canvasCenter,
   documentInfo,
   drawAndSelectRectangle,
+  drawSelectionPolygon,
   fileMenu,
   openAppWithAgent,
   selectRailTool,
@@ -332,6 +333,42 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
       await bridge.send('agent.endSession');
       await page.keyboard.press('v');
 
+      await expect(
+        page.locator('.statusbar').getByLabel('Width', { exact: true }),
+      ).toHaveValue('200.00');
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  test('explicit session keeps Select by Polygon as a selection-only tool', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      const origin = await canvasCenter(page);
+      await drawAndSelectRectangle(page, origin);
+      await page.mouse.click(origin.x - 250, origin.y - 180);
+      await selectRailTool(page, 'select', 'selectPolygon');
+      const before = await documentInfo(bridge);
+      await bridge.send('agent.beginSession');
+      await expect(page.locator('.agent-dot-active')).toBeVisible();
+
+      await drawSelectionPolygon(page, [
+        { x: origin.x - 150, y: origin.y + 100 },
+        { x: origin.x + 150, y: origin.y + 100 },
+        { x: origin.x + 150, y: origin.y - 100 },
+        { x: origin.x - 150, y: origin.y - 100 },
+      ]);
+      await expect(
+        page.getByRole('button', { name: 'Select by Polygon', exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      expect(await documentInfo(bridge)).toEqual(before);
+
+      await bridge.send('agent.endSession');
+      await page.keyboard.press('v');
       await expect(
         page.locator('.statusbar').getByLabel('Width', { exact: true }),
       ).toHaveValue('200.00');

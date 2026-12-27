@@ -41,6 +41,7 @@ export interface HeldModifiers {
 /** Next step of a drawing, dimension, edit or transform tool. */
 export type HelpStep =
   | 'selectLine'
+  | 'selectPolygon'
   | 'lineStart'
   | 'lineNext'
   | 'polylineNext'
@@ -200,6 +201,19 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     {
       modifiers: ['shift'],
       gesture: 'drag',
+      action: 'help.action.addToSelection',
+    },
+  ],
+  selectPolygon: [
+    click('help.action.addPolygonVertex'),
+    {
+      modifiers: [],
+      gesture: 'dblClick',
+      action: 'help.action.applyPolygonSelection',
+    },
+    {
+      modifiers: ['shift'],
+      gesture: 'click',
       action: 'help.action.addToSelection',
     },
   ],
@@ -417,6 +431,7 @@ export const HELP_STEPS = Object.keys(STEP_ITEMS) as HelpStep[];
 /** Tool name of each step, for grouping in the shortcuts dialog. */
 export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   selectLine: 'tools.selectLine',
+  selectPolygon: 'tools.selectPolygon',
   lineStart: 'tools.line',
   lineNext: 'tools.line',
   polylineNext: 'tools.polyline',

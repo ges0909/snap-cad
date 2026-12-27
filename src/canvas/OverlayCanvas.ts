@@ -136,6 +136,48 @@ export class OverlayCanvas {
     context.restore();
   }
 
+  drawSelectionPolygon(
+    camera: ViewportCamera,
+    points: readonly { x: number; y: number }[],
+    cursor: { x: number; y: number } | null,
+  ): void {
+    const context = this.context;
+    if (!context || points.length === 0) return;
+    const screen = points.map((point) => camera.worldToScreen(point));
+    context.save();
+    context.strokeStyle = this.theme.tokens.selection;
+    context.fillStyle = this.theme.tokens.selection;
+    context.lineWidth = 1.5;
+    context.globalAlpha = 0.9;
+    context.beginPath();
+    context.moveTo(screen[0]!.x, screen[0]!.y);
+    for (const point of screen.slice(1)) context.lineTo(point.x, point.y);
+    context.stroke();
+    if (screen.length >= 3) {
+      const last = screen[screen.length - 1]!;
+      context.setLineDash([5, 4]);
+      context.beginPath();
+      context.moveTo(last.x, last.y);
+      context.lineTo(screen[0]!.x, screen[0]!.y);
+      context.stroke();
+    }
+    if (cursor) {
+      const last = screen[screen.length - 1]!;
+      context.setLineDash([5, 4]);
+      context.beginPath();
+      context.moveTo(last.x, last.y);
+      context.lineTo(cursor.x, cursor.y);
+      context.stroke();
+      context.setLineDash([]);
+    }
+    for (const point of screen) {
+      context.beginPath();
+      context.arc(point.x, point.y, 3, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
   drawAssistant(
     camera: ViewportCamera,
     wakePoints: readonly WakePoint[],

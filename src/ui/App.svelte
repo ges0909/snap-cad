@@ -20,7 +20,9 @@
     HATCH_PATTERNS,
   } from '../core/entities/hatch';
   import {
+    entitiesEnclosedByPolygon,
     entitiesIntersectingSegment,
+    isSelectionPolygonUsable,
     pointsInArea,
     selectedLayerId,
   } from '../core/entities/selection';
@@ -311,6 +313,8 @@
   let lastCreatedEntity = $state<GeometryEntityData | null>(null);
   let chainEntityIds: string[] = [];
   let selectedPoints = $state<{ entityId: string; index: number }[]>([]);
+  let polygonPoints = $state<Point2D[]>([]);
+  let polygonDoubleClickBlockedUntil = 0;
   let selectedDimensionIds = $state<string[]>([]);
   let selectedHatchIds = $state<string[]>([]);
   let dimensionTextDraft = $state('#');
@@ -971,6 +975,8 @@
     chainEntityIds = [];
     selectedEntityIds = [];
     selectedPoints = [];
+    polygonPoints = [];
+    polygonDoubleClickBlockedUntil = 0;
     pointsDrag = null;
     selectedDimensionIds = [];
     selectedHatchIds = [];
@@ -1297,6 +1303,8 @@
     pointsDrag = null;
     selectedPoints = [];
     chainEntityIds = [];
+    polygonPoints = [];
+    polygonDoubleClickBlockedUntil = 0;
     if (wakeTimer) {
       clearTimeout(wakeTimer);
       wakeTimer = undefined;
@@ -1903,6 +1911,7 @@
   // Step the active tool waits for; the message line shows the matching gestures.
   function helpStep(): HelpStep | null {
     if (activeTool === 'selectLine') return 'selectLine';
+    if (activeTool === 'selectPolygon') return 'selectPolygon';
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
     if (activeTool === 'split' || activeTool === 'extend') return activeTool;
@@ -4161,6 +4170,7 @@
       endPointerGesture();
       lastPointerDown = null;
       lastPointerEvent = null;
+      polygonDoubleClickBlockedUntil = 0;
       lastX = 0;
       lastY = 0;
       currentSnap = null;
@@ -4356,6 +4366,8 @@
         !transformBasePoint && operationActive ? activeLayer.color : undefined,
         pickFeedback,
       );
+      if (activeTool === 'selectPolygon')
+        overlay.drawSelectionPolygon(scene.camera, polygonPoints, cursor);
       if (assistantActive && scheduleWake && !constructionGuidesSuppressed) {
         wakeTimer = setTimeout(() => {
           wakeTimer = undefined;
@@ -4538,7 +4550,8 @@
       contextMenu = null;
       // While agent session is locked, allow only pan and selection gestures.
       if (isLocked(agentSession)) {
-        if (activeTool !== 'selectLine') chooseTool('select');
+        if (activeTool !== 'selectLine' && activeTool !== 'selectPolygon')
+          chooseTool('select');
         constructionGestureStart = null;
         selectDragMoving = false;
         selectDragCandidate = false;
@@ -4622,6 +4635,7 @@
         event.button === 0 &&
         event.ctrlKey &&
         event.shiftKey &&
+        activeTool !== 'selectPolygon' &&
         !onSelectionGrip
       ) {
         constructionGestureStart = {
@@ -4845,6 +4859,8 @@
           y: event.clientY - bounds.top,
         };
         cursorPosition = scene.camera.screenToWorld(screen);
+        if (activeTool === 'selectPolygon' && !panGesture)
+          updateAssistant(event);
         if (activePointer === event.pointerId) {
           const dx = event.clientX - lastX;
           const dy = event.clientY - lastY;
@@ -4957,6 +4973,27 @@
         scene.setDocument(drawing);
       }
     };
+    const applyEntitySelection = (hits: Set<string>, additive: boolean) => {
+      const groupIds = new Set(
+        drawing.entities.flatMap((entity) =>
+          hits.has(entity.id) && entity.groupId ? [entity.groupId] : [],
+        ),
+      );
+      const ids = drawing.entities
+        .filter(
+          (entity) =>
+            hits.has(entity.id) ||
+            (entity.groupId !== undefined && groupIds.has(entity.groupId)),
+        )
+        .map((entity) => entity.id);
+      scene.setSelectedIds(additive ? [...selectedEntityIds, ...ids] : ids);
+      selectedEntityIds = scene.getSelectedIds();
+      if (!additive) {
+        selectedDimensionIds = [];
+        selectedHatchIds = [];
+      }
+      selectedPoints = [];
+    };
     const finishSelectLine = (event: PointerEvent, screen: ScreenPoint) => {
       if (!moved || !pointerStartScreen) return;
       const start = scene.camera.screenToWorld(pointerStartScreen);
@@ -4970,26 +5007,41 @@
           selectionMaskPredicate(),
         ),
       );
-      const groupIds = new Set(
-        drawing.entities.flatMap((entity) =>
-          hits.has(entity.id) && entity.groupId ? [entity.groupId] : [],
-        ),
-      );
-      const ids = drawing.entities
-        .filter(
-          (entity) =>
-            hits.has(entity.id) ||
-            (entity.groupId !== undefined && groupIds.has(entity.groupId)),
-        )
-        .map((entity) => entity.id);
-      const additive = event.shiftKey;
-      scene.setSelectedIds(additive ? [...selectedEntityIds, ...ids] : ids);
-      selectedEntityIds = scene.getSelectedIds();
-      if (!additive) {
-        selectedDimensionIds = [];
-        selectedHatchIds = [];
+      applyEntitySelection(hits, event.shiftKey);
+    };
+    const addSelectPolygonPoint = (world: Vector2) => {
+      const last = polygonPoints[polygonPoints.length - 1];
+      if (last && Math.hypot(last.x - world.x, last.y - world.y) < 1e-8) return;
+      polygonPoints = [...polygonPoints, { x: world.x, y: world.y }];
+    };
+    const finishSelectPolygon = (additive: boolean) => {
+      const usable = isSelectionPolygonUsable(polygonPoints);
+      const points = [...polygonPoints];
+      polygonPoints = [];
+      if (!usable && points.length >= 3)
+        setStatusMessage(tr('statusMessage.selectionPolygonDegenerate'));
+      if (usable) {
+        const hits = new Set(
+          entitiesEnclosedByPolygon(
+            drawing.entities,
+            drawing.layers,
+            points,
+            selectionMaskPredicate(),
+          ),
+        );
+        applyEntitySelection(hits, additive);
       }
-      selectedPoints = [];
+    };
+    const doubleClick = (event: MouseEvent) => {
+      if (activeTool !== 'selectPolygon' || event.button !== 0) return;
+      if (performance.now() < polygonDoubleClickBlockedUntil) {
+        polygonDoubleClickBlockedUntil = 0;
+        return;
+      }
+      if (polygonPoints.length < 3) return;
+      event.preventDefault();
+      finishSelectPolygon(event.shiftKey);
+      refreshAssistant();
     };
     const finishSelectClick = (
       event: PointerEvent,
@@ -5728,7 +5780,8 @@
     const pointerUp = (event: PointerEvent) => {
       if (activePointer !== event.pointerId) return;
       if (isLocked(agentSession) && !panGesture) {
-        if (activeTool !== 'selectLine') chooseTool('select');
+        if (activeTool !== 'selectLine' && activeTool !== 'selectPolygon')
+          chooseTool('select');
         constructionGestureStart = null;
         selectDragMoving = false;
         selectDragCandidate = false;
@@ -5740,7 +5793,10 @@
         };
         const world = currentSnap?.point ?? scene.camera.screenToWorld(screen);
         if (activeTool === 'selectLine') finishSelectLine(event, screen);
-        else finishSelectClick(event, screen, world);
+        else if (activeTool === 'selectPolygon') {
+          if (!moved) addSelectPolygonPoint(world);
+          updateAssistant(event);
+        } else finishSelectClick(event, screen, world);
         endPointerGesture();
         return;
       }
@@ -5835,6 +5891,8 @@
             constructionGuidesSuppressed = true;
             guideSuppressionPosition = { x: event.clientX, y: event.clientY };
           }
+        } else if (activeTool === 'selectPolygon') {
+          if (!moved) addSelectPolygonPoint(world);
         } else if (activeTool === 'selectLine') {
           finishSelectLine(event, screen);
         } else if (activeTool === 'select') {
@@ -5993,7 +6051,9 @@
         const isEditingShortcut =
           (event.ctrlKey || event.metaKey) &&
           ['x', 'c', 'v', 'z', 'y'].includes(key);
-        const isDelete = key === 'delete' || key === 'backspace';
+        const isDelete =
+          (key === 'delete' || key === 'backspace') &&
+          !(activeTool === 'selectPolygon' && polygonPoints.length > 0);
         const isNudge = key.startsWith('arrow');
         if (isToolHotkey || isEditingShortcut || isDelete || isNudge) {
           event.preventDefault();
@@ -6108,7 +6168,12 @@
         return;
       }
       if (!textEntry && (event.key === 'Delete' || event.key === 'Backspace')) {
-        if (
+        if (activeTool === 'selectPolygon' && polygonPoints.length > 0) {
+          event.preventDefault();
+          polygonPoints = [];
+          polygonDoubleClickBlockedUntil = 0;
+          refreshCanvasText();
+        } else if (
           (activeTool === 'line' || activeTool === 'polyline') &&
           toolMachine.isActive
         ) {
@@ -6200,7 +6265,10 @@
         contextMenu = null;
         snapOverride = null;
         // Esc cancels the running operation but keeps the tool; when idle it returns to select.
+        const removingPolygonVertex =
+          activeTool === 'selectPolygon' && polygonPoints.length > 0;
         const cancelling =
+          removingPolygonVertex ||
           operationActive ||
           toolMachine.isActive ||
           transformBasePoint !== null ||
@@ -6213,7 +6281,10 @@
           chamferFirst !== null ||
           angularChamferFirst !== null;
         assistant.reset();
-        if (
+        if (removingPolygonVertex) {
+          polygonPoints = polygonPoints.slice(0, -1);
+          polygonDoubleClickBlockedUntil = performance.now() + DOUBLE_CLICK_MS;
+        } else if (
           cancelling &&
           (activeTool === 'line' || activeTool === 'polyline') &&
           toolMachine.pointCount >= 2
@@ -6254,6 +6325,12 @@
           null,
           selectionGrips(),
         );
+        if (activeTool === 'selectPolygon')
+          overlay.drawSelectionPolygon(
+            scene.camera,
+            polygonPoints,
+            scene.camera.worldToScreen(cursorPosition),
+          );
         return;
       }
       if (
@@ -6350,6 +6427,7 @@
     sceneElement.addEventListener('pointerdown', pointerDown);
     sceneElement.addEventListener('pointermove', pointerMove);
     sceneElement.addEventListener('pointerup', pointerUp);
+    sceneElement.addEventListener('dblclick', doubleClick);
     sceneElement.addEventListener('pointercancel', pointerCancel);
     sceneElement.addEventListener('lostpointercapture', pointerCancel);
     sceneElement.addEventListener('contextmenu', showCanvasContextMenu);
@@ -6390,6 +6468,7 @@
       sceneElement.removeEventListener('pointerdown', pointerDown);
       sceneElement.removeEventListener('pointermove', pointerMove);
       sceneElement.removeEventListener('pointerup', pointerUp);
+      sceneElement.removeEventListener('dblclick', doubleClick);
       sceneElement.removeEventListener('pointercancel', pointerCancel);
       sceneElement.removeEventListener('lostpointercapture', pointerCancel);
       sceneElement.removeEventListener('contextmenu', showCanvasContextMenu);

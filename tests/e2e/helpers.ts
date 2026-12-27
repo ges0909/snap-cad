@@ -43,6 +43,19 @@ export async function selectRailTool(
   await entry.click();
 }
 
+/** Click all but the last vertex, then double-click the last one to apply. */
+export async function drawSelectionPolygon(
+  page: Page,
+  points: readonly Point[],
+): Promise<void> {
+  const last = points.at(-1);
+  if (!last) throw new Error('selection polygon needs a last point');
+  for (const point of points.slice(0, -1)) {
+    await page.mouse.click(point.x, point.y);
+  }
+  await page.mouse.dblclick(last.x, last.y);
+}
+
 /**
  * Draws a rectangle with two clicks at multiples of the 10 px grid around the
  * origin, then switches to the select tool and selects it with a click on an edge.

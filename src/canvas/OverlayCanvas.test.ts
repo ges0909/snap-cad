@@ -142,4 +142,56 @@ describe('OverlayCanvas', () => {
     const clear = calls.filter((call) => call.method === 'clearRect').at(-1);
     expect(clear?.args).toEqual([0, 0, 800, 600]);
   });
+
+  it('draws the selection chain, rubber band and vertex markers', () => {
+    const calls: RecordedCall[] = [];
+    const overlay = new OverlayCanvas(createMockCanvas(calls));
+    overlay.drawSelectionPolygon(
+      createCamera(),
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      { x: 420, y: 280 },
+    );
+    expect(
+      calls.filter((call) => call.method === 'moveTo').map((call) => call.args),
+    ).toEqual([
+      [400, 300],
+      [410, 300],
+    ]);
+    expect(
+      calls.filter((call) => call.method === 'lineTo').map((call) => call.args),
+    ).toEqual([
+      [410, 300],
+      [420, 280],
+    ]);
+    expect(calls.filter((call) => call.method === 'arc')).toHaveLength(2);
+    expect(
+      calls
+        .filter((call) => call.method === 'setLineDash')
+        .map((call) => call.args[0]),
+    ).toEqual([[5, 4], []]);
+  });
+
+  it('draws the closing edge once a polygon has three vertices', () => {
+    const calls: RecordedCall[] = [];
+    const overlay = new OverlayCanvas(createMockCanvas(calls));
+    overlay.drawSelectionPolygon(
+      createCamera(),
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ],
+      null,
+    );
+    expect(
+      calls.filter((call) => call.method === 'lineTo').map((call) => call.args),
+    ).toEqual([
+      [410, 300],
+      [410, 290],
+      [400, 300],
+    ]);
+  });
 });

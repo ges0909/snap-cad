@@ -117,7 +117,11 @@
     {
       id: 'select',
       label: 'tools.select',
-      entries: [toolEntry('select', 'select'), toolEntry('selectLine', 'line')],
+      entries: [
+        toolEntry('select', 'select'),
+        toolEntry('selectLine', 'line'),
+        toolEntry('selectPolygon', 'polyline'),
+      ],
     },
     {
       id: 'line',

@@ -1,9 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   drawAndSelectRectangle,
+  drawSelectionPolygon,
   helpLine,
   openApp,
+  overlayInk,
   selectRailTool,
+  type Point,
 } from './helpers';
 
 const field = (page: Page, name: string) =>
@@ -20,6 +23,17 @@ async function drag(
   await page.mouse.move(to.x, to.y, { steps: 4 });
   await page.mouse.up();
 }
+
+const selectionFence = (
+  center: Point,
+  halfWidth = 150,
+  halfHeight = 100,
+): Point[] => [
+  { x: center.x - halfWidth, y: center.y + halfHeight },
+  { x: center.x + halfWidth, y: center.y + halfHeight },
+  { x: center.x + halfWidth, y: center.y - halfHeight },
+  { x: center.x - halfWidth, y: center.y - halfHeight },
+];
 
 test.describe('editing a selected rectangle', () => {
   test('offers its size in the status bar and applies typed values', async ({
@@ -224,6 +238,209 @@ test('Select by Line applies the active selection mask', async ({ page }) => {
   await page.keyboard.press('v');
   await expect(field(page, 'Width')).toHaveValue('200.00');
   await expect(field(page, 'Height')).toHaveValue('100.00');
+});
+
+test('Select by Polygon previews, applies and clears the chain', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  await page.mouse.click(origin.x - 250, origin.y - 180);
+  await selectRailTool(page, 'select', 'selectPolygon');
+  await expect(helpLine(page)).toContainText('add vertex');
+
+  const points = selectionFence(origin);
+  await page.mouse.click(points[0]!.x, points[0]!.y);
+  await page.mouse.move(points[1]!.x, points[1]!.y);
+  expect(await overlayInk(page, points[0]!)).toBe(true);
+  await page.mouse.click(points[1]!.x, points[1]!.y);
+  await page.mouse.click(points[2]!.x, points[2]!.y);
+  await page.mouse.dblclick(points[3]!.x, points[3]!.y);
+  await page.mouse.move(origin.x + 250, origin.y + 180);
+  expect(await overlayInk(page, points[0]!)).toBe(false);
+
+  await page.keyboard.press('v');
+  await expect(field(page, 'Width')).toHaveValue('200.00');
+  await expect(field(page, 'Height')).toHaveValue('100.00');
+});
+
+test('Select by Polygon Shift extends the selection and can draw again', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  const second = { x: origin.x + 300, y: origin.y };
+  await drawAndSelectRectangle(page, second, 50, 25);
+
+  await selectRailTool(page, 'select', 'selectPolygon');
+  await drawSelectionPolygon(page, selectionFence(origin));
+  await page.keyboard.press('v');
+  await expect(field(page, 'Width')).toHaveValue('200.00');
+
+  await selectRailTool(page, 'select', 'selectPolygon');
+  await page.keyboard.down('Shift');
+  await drawSelectionPolygon(page, selectionFence(second, 75, 60));
+  await page.keyboard.up('Shift');
+  await page.keyboard.press('v');
+  await page.mouse.move(origin.x, origin.y + 50);
+  await expect(helpLine(page)).toContainText('Drag: move');
+  await page.mouse.move(second.x, second.y + 25);
+  await expect(helpLine(page)).toContainText('Drag: move');
+});
+
+test('Select by Polygon Esc and Delete/Backspace edit only the chain', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  await selectRailTool(page, 'select', 'selectPolygon');
+  const points = selectionFence(origin);
+  await page.mouse.click(points[0]!.x, points[0]!.y);
+  await page.mouse.click(points[1]!.x, points[1]!.y);
+  await page.mouse.click(points[2]!.x, points[2]!.y);
+  const stray = { x: origin.x + 250, y: origin.y + 180 };
+  await page.mouse.click(stray.x, stray.y);
+  await page.keyboard.press('Escape');
+  await page.mouse.move(points[3]!.x, points[3]!.y);
+  expect(await overlayInk(page, stray)).toBe(false);
+  await page.mouse.dblclick(points[3]!.x, points[3]!.y);
+
+  await page.keyboard.press('v');
+  await expect(field(page, 'Width')).toHaveValue('200.00');
+  await selectRailTool(page, 'select', 'selectPolygon');
+  const far = selectionFence({ x: origin.x + 220, y: origin.y + 140 }, 40, 40);
+  for (const key of ['Delete', 'Backspace']) {
+    await page.mouse.click(far[0]!.x, far[0]!.y);
+    await page.mouse.click(far[1]!.x, far[1]!.y);
+    await page.mouse.click(far[2]!.x, far[2]!.y);
+    await page.keyboard.press(key);
+    await page.mouse.move(far[0]!.x, far[0]!.y);
+    expect(await overlayInk(page, far[0]!)).toBe(false);
+  }
+
+  // A double-click with fewer than three vertices leaves selection untouched.
+  await page.mouse.dblclick(far[3]!.x, far[3]!.y);
+  await page.keyboard.press('v');
+  await expect(field(page, 'Width')).toHaveValue('200.00');
+  await expect(field(page, 'Height')).toHaveValue('100.00');
+});
+
+test('Select by Polygon keeps drawing after a quick Esc correction', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await selectRailTool(page, 'select', 'selectPolygon');
+  const points = selectionFence(origin);
+  for (const point of points) await page.mouse.click(point.x, point.y);
+  const stray = { x: points[3]!.x + 30, y: points[3]!.y + 30 };
+  const corrected = { x: stray.x + 1, y: stray.y + 1 };
+  await page.mouse.click(stray.x, stray.y);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(corrected.x, corrected.y);
+  await page.mouse.move(origin.x + 250, origin.y + 180);
+
+  expect(await overlayInk(page, corrected)).toBe(true);
+  await page.keyboard.press('Delete');
+  await page.mouse.move(corrected.x, corrected.y);
+  expect(await overlayInk(page, corrected)).toBe(false);
+});
+
+test('Select by Polygon leaves no phantom chain after a double-click apply', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  await page.mouse.click(origin.x - 250, origin.y - 180);
+  await selectRailTool(page, 'select', 'selectPolygon');
+  const points = selectionFence(origin);
+  for (const point of points) await page.mouse.click(point.x, point.y);
+  await page.mouse.dblclick(points[3]!.x, points[3]!.y);
+  await page.mouse.move(origin.x + 250, origin.y + 180);
+
+  expect(await overlayInk(page, points[3]!)).toBe(false);
+  await page.keyboard.press('v');
+  await expect(field(page, 'Width')).toHaveValue('200.00');
+});
+
+test('Select by Polygon accepts a new chain immediately after applying', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  await page.mouse.click(origin.x - 250, origin.y - 180);
+  await selectRailTool(page, 'select', 'selectPolygon');
+  const points = selectionFence(origin);
+  for (const point of points.slice(0, 3))
+    await page.mouse.click(point.x, point.y);
+  await page.mouse.dblclick(points[3]!.x, points[3]!.y);
+  await page.mouse.click(points[3]!.x, points[3]!.y);
+  await page.mouse.move(origin.x + 250, origin.y + 180);
+
+  expect(await overlayInk(page, points[3]!)).toBe(true);
+  await page.keyboard.press('Delete');
+  await page.mouse.move(points[3]!.x, points[3]!.y);
+  expect(await overlayInk(page, points[3]!)).toBe(false);
+});
+
+test('Select by Polygon keeps quick nearby clicks as vertices', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await selectRailTool(page, 'select', 'selectPolygon');
+  const first = { x: origin.x - 100, y: origin.y - 100 };
+  const second = { x: first.x + 4, y: first.y };
+  const third = { x: first.x + 4, y: first.y + 4 };
+  const fourth = { x: first.x + 8, y: first.y + 4 };
+  await page.mouse.click(first.x, first.y);
+  await page.mouse.click(second.x, second.y);
+  await page.mouse.click(third.x, third.y);
+  await page.mouse.click(fourth.x, fourth.y);
+  await page.mouse.move(origin.x + 200, origin.y + 150);
+
+  expect(await overlayInk(page, first)).toBe(true);
+  expect(await overlayInk(page, third)).toBe(true);
+  expect(await overlayInk(page, fourth)).toBe(true);
+  await page.keyboard.press('Delete');
+  await page.mouse.move(first.x, first.y);
+  expect(await overlayInk(page, first)).toBe(false);
+});
+
+test('Select by Polygon reports a degenerate chain', async ({ page }) => {
+  const origin = await openApp(page);
+  await selectRailTool(page, 'select', 'selectPolygon');
+  const points = [-100, 0, 100, 200].map((dx) => ({
+    x: origin.x + dx,
+    y: origin.y,
+  }));
+  for (const point of points.slice(0, 3))
+    await page.mouse.click(point.x, point.y);
+  await page.mouse.dblclick(points[3]!.x, points[3]!.y);
+
+  await expect(page.locator('.statusbar')).toContainText('no usable area');
+  await page.mouse.move(points[0]!.x, points[0]!.y);
+  expect(await overlayInk(page, points[0]!)).toBe(false);
+});
+
+test('Select by Polygon expands a hit entity to its whole group', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  const second = { x: origin.x + 300, y: origin.y };
+  await drawAndSelectRectangle(page, second, 50, 25);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(origin.x, origin.y + 50);
+  await page.keyboard.up('Shift');
+  await page.keyboard.press('Control+g');
+  await page.mouse.click(origin.x - 200, origin.y - 150);
+
+  await selectRailTool(page, 'select', 'selectPolygon');
+  await drawSelectionPolygon(page, selectionFence(origin));
+  await page.keyboard.press('v');
+  await page.mouse.move(origin.x, origin.y + 50);
+  await expect(helpLine(page)).toContainText('Drag: move');
+  await page.mouse.move(second.x, second.y + 25);
+  await expect(helpLine(page)).toContainText('Drag: move');
 });
 
 test.describe('rectangle point stretch', () => {

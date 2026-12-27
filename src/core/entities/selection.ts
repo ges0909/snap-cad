@@ -19,6 +19,7 @@ import {
 } from '../math/Vector2';
 import {
   arcContainsAngle,
+  entityBounds,
   entityPoints,
   point,
   rectangleCorners,
@@ -184,6 +185,20 @@ function entityIntersectsSegment(
   );
 }
 
+function isSelectableEntity(
+  entity: GeometryEntityData,
+  layers: readonly LayerData[],
+  predicate: ((entity: GeometryEntityData) => boolean) | null,
+): boolean {
+  const layer = layers.find((candidate) => candidate.id === entity.layerId);
+  return (
+    !!layer?.visible &&
+    !layer.locked &&
+    (entity.lineStyle ?? layer.lineStyle) !== 'hidden' &&
+    (!predicate || predicate(entity))
+  );
+}
+
 /**
  * Ids of entities whose geometry intersects the finite selection segment
  * start-end, in document order. Selectability mirrors SceneCanvas: only
@@ -202,15 +217,92 @@ export function entitiesIntersectingSegment(
     b = point(end);
   const ids: string[] = [];
   for (const entity of entities) {
-    const layer = layers.find((candidate) => candidate.id === entity.layerId);
-    if (
-      !layer?.visible ||
-      layer.locked ||
-      (entity.lineStyle ?? layer.lineStyle) === 'hidden' ||
-      (predicate && !predicate(entity))
-    )
-      continue;
+    if (!isSelectableEntity(entity, layers, predicate)) continue;
     if (entityIntersectsSegment(entity, a, b)) ids.push(entity.id);
+  }
+  return ids;
+}
+
+/** Removes repeated adjacent vertices and rejects chains without polygon area. */
+function usablePolygon(polygon: readonly Point2D[]): Vector2[] | null {
+  const vertices: Vector2[] = [];
+  for (const vertex of polygon) {
+    const p = point(vertex);
+    if (
+      vertices.length === 0 ||
+      distance(p, vertices[vertices.length - 1]!) > EPSILON
+    )
+      vertices.push(p);
+  }
+  if (
+    vertices.length > 1 &&
+    distance(vertices[0]!, vertices[vertices.length - 1]!) <= EPSILON
+  )
+    vertices.pop();
+  if (vertices.length < 3) return null;
+  const origin = vertices[0]!;
+  let twiceArea = 0;
+  for (let index = 1; index < vertices.length - 1; index++) {
+    twiceArea += cross(
+      subtract(vertices[index]!, origin),
+      subtract(vertices[index + 1]!, origin),
+    );
+  }
+  return Math.abs(twiceArea) <= EPSILON ? null : vertices;
+}
+
+/** True when the chain has at least three distinct vertices and non-zero area. */
+export function isSelectionPolygonUsable(polygon: readonly Point2D[]): boolean {
+  return usablePolygon(polygon) !== null;
+}
+
+/** Ray-casting point-in-polygon test; points on an edge or vertex count as inside. */
+function pointInUsablePolygon(
+  p: Vector2,
+  vertices: readonly Vector2[],
+): boolean {
+  let inside = false;
+  for (
+    let index = 0, previous = vertices.length - 1;
+    index < vertices.length;
+    previous = index++
+  ) {
+    const a = vertices[previous]!,
+      b = vertices[index]!;
+    if (pointOnSegment(p, a, b)) return true;
+    if (a.y > p.y !== b.y > p.y) {
+      const crossingX = a.x + ((p.y - a.y) * (b.x - a.x)) / (b.y - a.y);
+      if (crossingX > p.x) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/**
+ * Ids whose four entityBounds corners are inside or on the selection polygon,
+ * in document order. This is deliberately bounds-based, not exact curve
+ * enclosure. Layer, line-style and predicate filtering matches segment selection.
+ */
+export function entitiesEnclosedByPolygon(
+  entities: readonly GeometryEntityData[],
+  layers: readonly LayerData[],
+  polygon: readonly Point2D[],
+  predicate: ((entity: GeometryEntityData) => boolean) | null = null,
+): string[] {
+  const vertices = usablePolygon(polygon);
+  if (!vertices) return [];
+  const ids: string[] = [];
+  for (const entity of entities) {
+    if (!isSelectableEntity(entity, layers, predicate)) continue;
+    const bounds = entityBounds(entity);
+    const corners = [
+      { x: bounds.minX, y: bounds.minY },
+      { x: bounds.maxX, y: bounds.minY },
+      { x: bounds.maxX, y: bounds.maxY },
+      { x: bounds.minX, y: bounds.maxY },
+    ];
+    if (corners.every((corner) => pointInUsablePolygon(corner, vertices)))
+      ids.push(entity.id);
   }
   return ids;
 }

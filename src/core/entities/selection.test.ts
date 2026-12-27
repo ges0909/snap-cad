@@ -7,7 +7,9 @@ import type {
 } from '../storage/DocumentSchema';
 import {
   computeSelectedGroup,
+  entitiesEnclosedByPolygon,
   entitiesIntersectingSegment,
+  isSelectionPolygonUsable,
   pointsInArea,
   selectedLayerId,
 } from './selection';
@@ -449,5 +451,207 @@ describe('entitiesIntersectingSegment', () => {
         allLayers,
       ),
     ).toEqual(['override']);
+  });
+});
+
+describe('entitiesEnclosedByPolygon', () => {
+  const layer = (
+    id: string,
+    visible = true,
+    locked = false,
+    lineStyle: LineStyle = 'solid',
+  ): LayerData => ({
+    id,
+    name: id,
+    color: '#000000',
+    lineWidth: 1,
+    lineStyle,
+    visible,
+    locked,
+  });
+  const layers = [layer('layer-1')];
+  const square = [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 10, y: 10 },
+    { x: 0, y: 10 },
+  ];
+  const line = (
+    id: string,
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+    layerId = 'layer-1',
+    lineStyle?: LineStyle,
+  ): GeometryEntityData => ({
+    id,
+    type: 'line',
+    layerId,
+    start,
+    end,
+    lineStyle,
+  });
+  const select = (
+    entities: GeometryEntityData[],
+    polygon = square,
+    predicate: ((entity: GeometryEntityData) => boolean) | null = null,
+    allLayers = layers,
+  ) => entitiesEnclosedByPolygon(entities, allLayers, polygon, predicate);
+
+  it('selects convex enclosure in document order and rejects outside entities', () => {
+    const entities = [
+      line('first', { x: 1, y: 1 }, { x: 2, y: 2 }),
+      line('outside', { x: 11, y: 1 }, { x: 12, y: 2 }),
+      line('second', { x: 3, y: 3 }, { x: 4, y: 4 }),
+      line('partial', { x: 5, y: 5 }, { x: 15, y: 5 }),
+    ];
+    expect(select(entities)).toEqual(['first', 'second']);
+    expect(
+      select(entities, [
+        { x: 20, y: 20 },
+        { x: 30, y: 20 },
+        { x: 30, y: 30 },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('handles concave polygons and excludes the notch', () => {
+    const concave = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 6, y: 10 },
+      { x: 6, y: 4 },
+      { x: 4, y: 4 },
+      { x: 4, y: 10 },
+      { x: 0, y: 10 },
+    ];
+    const entities = [
+      line('left-arm', { x: 1, y: 5 }, { x: 2, y: 6 }),
+      line('notch', { x: 4.5, y: 5 }, { x: 5.5, y: 6 }),
+      line('bottom', { x: 1, y: 1 }, { x: 9, y: 2 }),
+      line('crosses-notch', { x: 3, y: 5 }, { x: 5, y: 6 }),
+    ];
+    expect(select(entities, concave)).toEqual(['left-arm', 'bottom']);
+  });
+
+  it('counts polygon edges and vertices as inside', () => {
+    const rectangle: GeometryEntityData = {
+      id: 'boundary-rectangle',
+      type: 'rectangle',
+      layerId: 'layer-1',
+      origin: { x: 0, y: 0 },
+      width: 10,
+      height: 10,
+    };
+    const edge = line('boundary-line', { x: 0, y: 5 }, { x: 10, y: 5 });
+    expect(select([rectangle, edge])).toEqual([
+      'boundary-rectangle',
+      'boundary-line',
+    ]);
+  });
+
+  it('rejects degenerate chains and normalizes repeated vertices', () => {
+    const entity = line('inside', { x: 1, y: 1 }, { x: 2, y: 2 });
+    const degenerate = [
+      [],
+      [square[0]!],
+      [square[0]!, square[1]!],
+      [
+        { x: 0, y: 0 },
+        { x: 5, y: 5 },
+        { x: 10, y: 10 },
+      ],
+      [square[0]!, square[0]!, square[0]!],
+    ];
+    for (const polygon of degenerate) {
+      expect(isSelectionPolygonUsable(polygon)).toBe(false);
+      expect(select([entity], polygon)).toEqual([]);
+    }
+    const repeated = [
+      square[0]!,
+      square[0]!,
+      square[1]!,
+      square[2]!,
+      square[3]!,
+      square[3]!,
+      square[0]!,
+    ];
+    expect(isSelectionPolygonUsable(repeated)).toBe(true);
+    expect(select([entity], repeated)).toEqual(['inside']);
+  });
+
+  it('uses the same layer, line-style and mask filtering as line selection', () => {
+    const onLayer = (id: string, layerId: string, lineStyle?: LineStyle) =>
+      line(id, { x: 1, y: 1 }, { x: 2, y: 2 }, layerId, lineStyle);
+    const entities = [
+      onLayer('visible', 'layer-1'),
+      onLayer('hidden-layer', 'hidden'),
+      onLayer('locked-layer', 'locked'),
+      onLayer('unknown-layer', 'missing'),
+      onLayer('hidden-style', 'layer-1', 'hidden'),
+      onLayer('layer-hidden-style', 'hidden-style'),
+      onLayer('override', 'hidden-style', 'solid'),
+    ];
+    const allLayers = [
+      layer('layer-1'),
+      layer('hidden', false),
+      layer('locked', true, true),
+      layer('hidden-style', true, false, 'hidden'),
+    ];
+    expect(select(entities, square, null, allLayers)).toEqual([
+      'visible',
+      'override',
+    ]);
+    expect(
+      select(entities, square, (entity) => entity.id === 'override', allLayers),
+    ).toEqual(['override']);
+  });
+
+  it('uses bounds corners rather than exact curve enclosure', () => {
+    // This circle is tangent to all three triangle sides and therefore exactly
+    // enclosed, but its top two bounding-box corners lie outside the triangle.
+    const radius = 10 / (1 + Math.sqrt(5));
+    const inscribed: GeometryEntityData = {
+      id: 'inscribed-circle',
+      type: 'circle',
+      layerId: 'layer-1',
+      center: { x: 5, y: radius },
+      radius,
+    };
+    expect(
+      select(
+        [inscribed],
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 5, y: 10 },
+        ],
+      ),
+    ).toEqual([]);
+
+    // Conversely all four bounds corners are in the arms/bottom of this concave
+    // polygon although the top of the circle protrudes into the central notch.
+    const protruding: GeometryEntityData = {
+      id: 'protruding-circle',
+      type: 'circle',
+      layerId: 'layer-1',
+      center: { x: 5, y: 3 },
+      radius: 1.5,
+    };
+    expect(
+      select(
+        [protruding],
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 10 },
+          { x: 6, y: 10 },
+          { x: 6, y: 4 },
+          { x: 4, y: 4 },
+          { x: 4, y: 10 },
+          { x: 0, y: 10 },
+        ],
+      ),
+    ).toEqual(['protruding-circle']);
   });
 });

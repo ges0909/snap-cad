@@ -76,6 +76,7 @@
     "clipboardSystemFallback": "System clipboard was unavailable or invalid; pasted from SnapCAD's local clipboard instead.",
     "duplicateLimitExceeded": "Too many copies: duplicate creates at most 10000 copies per run.",
     "trimHatchBoundary": "An object bounding a hatch cannot be trimmed, split or extended.",
+    "selectionPolygonDegenerate": "Selection polygon has no usable area; nothing was selected.",
     "pointsUnsupported": "Unsupported point selection — drag one rectangle corner or all four.",
     "wallEditAmbiguous": "Smart Wall shares its source with other fragments — edit rejected.",
     "wallEditNonCanonical": "Smart Wall edit would leave the canonical wall shape — edit rejected."
@@ -109,6 +110,7 @@
   "tools": {
     "select": "Select",
     "selectLine": "Select by Line",
+    "selectPolygon": "Select by Polygon",
     "line": "Line",
     "polyline": "Polyline",
     "midPointLine": "Mid-Point Line",
@@ -397,6 +399,8 @@
       "placeCopy": "place copy",
       "selectObjects": "select objects",
       "drawSelectionLine": "draw line across objects",
+      "addPolygonVertex": "add vertex",
+      "applyPolygonSelection": "apply selection",
       "setDirection": "set direction",
       "setAxisStart": "set first axis point",
       "setAxisEnd": "set second axis point",

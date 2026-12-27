@@ -9,6 +9,7 @@ export type DimensionTool =
 export type ActiveTool =
   | 'select'
   | 'selectLine'
+  | 'selectPolygon'
   | DrawingTool
   | 'parallelLine'
   | 'trim'
