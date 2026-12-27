@@ -315,12 +315,19 @@ export function validateDocument(
         typeof value.arcRadius === 'number' &&
         Number.isFinite(value.arcRadius) &&
         value.arcRadius >= 0;
-    else if (value.type === 'dimension_arcLength')
+    else if (value.type === 'dimension_arcLength') {
+      const optionalAngle = (angle: unknown) =>
+        angle === undefined ||
+        (typeof angle === 'number' && Number.isFinite(angle));
       validDimension =
         typeof value.targetEntityId === 'string' &&
         typeof value.arcOffset === 'number' &&
         Number.isFinite(value.arcOffset) &&
-        value.arcOffset >= 0;
+        value.arcOffset >= 0 &&
+        optionalAngle(value.startAngle) &&
+        optionalAngle(value.midAngle) &&
+        optionalAngle(value.endAngle);
+    }
     if (!validDimension)
       throw new Error(`Dimension ${value.id} contains invalid geometry`);
     dimensionIds.add(value.id);

@@ -14,6 +14,7 @@ import {
   makeDimensionAnchor,
   resolveAnchor,
   resolveDimension,
+  selectArcLengthSubArc,
   selectableDimensionIds,
 } from '.';
 
@@ -302,6 +303,92 @@ describe('associative dimensions', () => {
       expect(geometry.terminators).toEqual([]);
       expect(geometry.text).toBe('');
     }
+  });
+
+  const quarterArc: GeometryEntityData = {
+    id: 'arc',
+    type: 'arc',
+    layerId: 'layer-0',
+    center: { x: 0, y: 0 },
+    radius: 10,
+    startAngle: 0,
+    endAngle: Math.PI / 2,
+  };
+  const subArcDimension = (
+    startAngle: number,
+    midAngle: number,
+    endAngle: number,
+  ) =>
+    resolveDimension(
+      {
+        id: 'arc-length',
+        layerId: 'layer-0',
+        type: 'dimension_arcLength' as const,
+        targetEntityId: 'arc',
+        arcOffset: 5,
+        startAngle,
+        midAngle,
+        endAngle,
+      },
+      { ...document, entities: [quarterArc] },
+    );
+
+  it('measures a three-point sub-arc counterclockwise', () => {
+    const geometry = subArcDimension(0.2, 0.7, 1.2);
+    // sweep 1 rad -> 10 * 1 = 10.00
+    expect(geometry.text).toBe('10.00');
+    expect(geometry.arc?.radius).toBe(15);
+    expect(geometry.arc?.startAngle).toBeCloseTo(0.2);
+    expect(geometry.arc?.endAngle).toBeCloseTo(1.2);
+    const points = geometry.terminators.map((t) => t.point);
+    expect(points).toHaveLength(2);
+    expect(points[0]!.x).toBeCloseTo(15 * Math.cos(0.2));
+    expect(points[0]!.y).toBeCloseTo(15 * Math.sin(0.2));
+    expect(points[1]!.x).toBeCloseTo(15 * Math.cos(1.2));
+    expect(points[1]!.y).toBeCloseTo(15 * Math.sin(1.2));
+    expect(geometry.textPosition.x).toBeCloseTo(15 * Math.cos(0.7));
+    expect(geometry.textPosition.y).toBeCloseTo(15 * Math.sin(0.7));
+  });
+
+  it('measures a three-point sub-arc clockwise', () => {
+    // Same section, picked in reverse order along the arc.
+    const geometry = subArcDimension(1.2, 0.7, 0.2);
+    expect(geometry.text).toBe('10.00');
+    // Drawn counterclockwise over the same point set, from the end angle.
+    expect(geometry.arc?.startAngle).toBeCloseTo(0.2);
+    expect(geometry.arc?.endAngle).toBeCloseTo(1.2);
+    const points = geometry.terminators.map((t) => t.point);
+    expect(points[0]!.x).toBeCloseTo(15 * Math.cos(1.2));
+    expect(points[0]!.y).toBeCloseTo(15 * Math.sin(1.2));
+    expect(points[1]!.x).toBeCloseTo(15 * Math.cos(0.2));
+    expect(points[1]!.y).toBeCloseTo(15 * Math.sin(0.2));
+    expect(geometry.textPosition.x).toBeCloseTo(15 * Math.cos(0.7));
+    expect(geometry.textPosition.y).toBeCloseTo(15 * Math.sin(0.7));
+  });
+
+  it('lets the mid angle choose between the two arc directions', () => {
+    const counterclockwise = subArcDimension(0.2, 0.7, 1.2);
+    expect(counterclockwise.text).toBe('10.00');
+    // Mid angle on the other side: the long clockwise way around.
+    const clockwise = subArcDimension(0.2, 5.5, 1.2);
+    // cw sweep = 2π - 1 -> 10 * 5.2832 = 52.83
+    expect(clockwise.text).toBe('52.83');
+    expect(clockwise.arc?.startAngle).toBeCloseTo(1.2);
+    expect(clockwise.arc?.endAngle).toBeCloseTo(1.2 + (2 * Math.PI - 1));
+  });
+
+  it('rejects degenerate three-point picks', () => {
+    expect(selectArcLengthSubArc(0.2, 0.2, 1.2)).toBeNull();
+    expect(selectArcLengthSubArc(0.2, 1.2, 1.2)).toBeNull();
+    expect(selectArcLengthSubArc(0.2, 0.7, 0.2)).toBeNull();
+    expect(selectArcLengthSubArc(0.2, 0.7, 1.2)?.sweep).toBeCloseTo(1);
+    expect(selectArcLengthSubArc(1.2, 0.7, 0.2)?.sweep).toBeCloseTo(-1);
+  });
+
+  it('falls back to the full arc when stored sub-arc angles are degenerate', () => {
+    const geometry = subArcDimension(0.2, 0.2, 1.2);
+    // Full quarter arc: 10 * π/2 = 15.71
+    expect(geometry.text).toBe('15.71');
   });
 
   it('resolves rectangle and polyline segment midpoints by their segment index', () => {
@@ -959,6 +1046,57 @@ describe('buildActiveDimension', () => {
         place: { x: 12, y: 0 },
       }),
     ).toBeNull();
+  });
+
+  it('builds arc length dimensions with three-point sub-arc angles', () => {
+    const arc: GeometryEntityData = {
+      id: 'arc-1',
+      type: 'arc',
+      layerId: 'layer-0',
+      center: { x: 0, y: 0 },
+      radius: 5,
+      startAngle: 0,
+      endAngle: 1,
+    };
+    const input = {
+      activeTool: 'dimensionArcLength',
+      dimensionPoints: [],
+      dimensionAnchors: [],
+      dimensionArcLengthTargetId: 'arc-1',
+      layers,
+      activeLayerId: 'layer-dimensions',
+      entities: [arc],
+      place: { x: 12, y: 0 },
+      id: 'dim-al',
+    };
+    const result = buildActiveDimension({
+      ...input,
+      dimensionArcLengthStartAngle: 0.2,
+      dimensionArcLengthMidAngle: 0.5,
+      dimensionArcLengthEndAngle: 0.8,
+    });
+    if (result?.type !== 'dimension_arcLength')
+      throw new Error('expected arc length dimension');
+    expect(result.startAngle).toBe(0.2);
+    expect(result.midAngle).toBe(0.5);
+    expect(result.endAngle).toBe(0.8);
+    expect(result.arcOffset).toBeCloseTo(7);
+    // Degenerate picks build no dimension.
+    expect(
+      buildActiveDimension({
+        ...input,
+        dimensionArcLengthStartAngle: 0.2,
+        dimensionArcLengthMidAngle: 0.2,
+        dimensionArcLengthEndAngle: 0.8,
+      }),
+    ).toBeNull();
+    // Without complete picks the full arc is measured (no angle fields).
+    const full = buildActiveDimension(input);
+    if (full?.type !== 'dimension_arcLength')
+      throw new Error('expected arc length dimension');
+    expect(full.startAngle).toBeUndefined();
+    expect(full.midAngle).toBeUndefined();
+    expect(full.endAngle).toBeUndefined();
   });
 
   it('falls back to the dimensions layer without entity references', () => {

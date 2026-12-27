@@ -224,6 +224,14 @@ interface ArcLengthDimensionData extends LockableEntityBaseData {
   targetEntityId: string;
   /** Radial distance of the dimension arc outside the measured arc. */
   arcOffset: number;
+  /**
+   * Optional three-point sub-arc picks as absolute world angles (radians)
+   * around the target arc center. All three together select the measured
+   * sub-arc; without them the full arc is measured.
+   */
+  startAngle?: number;
+  midAngle?: number;
+  endAngle?: number;
   textOverride?: string;
   toleranceUpper?: number;
   toleranceLower?: number;

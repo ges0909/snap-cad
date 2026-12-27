@@ -3,6 +3,8 @@ export {
   lineIntersection,
   resolveAnchor,
   resolveDimension,
+  selectArcLengthSubArc,
+  type ArcLengthSubArc,
   type DimensionGeometry,
   type DimensionTerminator,
 } from './resolve';

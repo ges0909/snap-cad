@@ -198,6 +198,38 @@ export function invalidateDimensionResolveCache(): void {
   resolveCache = new WeakMap();
 }
 
+export interface ArcLengthSubArc {
+  startAngle: number;
+  endAngle: number;
+  /** Signed sweep in radians: positive counterclockwise, negative clockwise. */
+  sweep: number;
+}
+
+/**
+ * Picks the sub-arc from startAngle to endAngle that passes through midAngle.
+ * The mid angle disambiguates the two possible arc directions between the
+ * start and end angles. Returns null for degenerate picks (coincident
+ * angles), where no unique sub-arc exists.
+ */
+export function selectArcLengthSubArc(
+  startAngle: number,
+  midAngle: number,
+  endAngle: number,
+): ArcLengthSubArc | null {
+  const tau = Math.PI * 2;
+  const norm = (value: number) => ((value % tau) + tau) % tau;
+  const eps = 1e-9;
+  const ccwSweep = norm(endAngle - startAngle);
+  const cwSweep = norm(startAngle - endAngle);
+  const midCcwt = norm(midAngle - startAngle);
+  const midCwt = norm(startAngle - midAngle);
+  if (midCcwt > eps && midCcwt < ccwSweep - eps)
+    return { startAngle, endAngle, sweep: ccwSweep };
+  if (midCwt > eps && midCwt < cwSweep - eps)
+    return { startAngle, endAngle, sweep: -cwSweep };
+  return null;
+}
+
 export function resolveDimension(
   dimension: DimensionEntityData,
   document: Pick<SnapCadDocument, 'entities' | 'precision'>,
@@ -364,21 +396,54 @@ function computeDimensionGeometry(
     const center = asVector(entity.center);
     const tau = Math.PI * 2;
     const norm = (value: number) => ((value % tau) + tau) % tau;
-    // The measured sweep follows the arc direction; the dimension arc itself
-    // is always drawn counterclockwise from startAngle to endAngle.
-    const clockwise = entity.counterClockwise === false;
-    const sweep = clockwise
-      ? norm(entity.startAngle - entity.endAngle)
-      : norm(entity.endAngle - entity.startAngle);
-    const startAngle = clockwise ? entity.endAngle : entity.startAngle;
-    let endAngle = clockwise ? entity.startAngle : entity.endAngle;
-    while (endAngle < startAngle) endAngle += tau;
+    // Optional three-point sub-arc: the mid angle picks one of the two arc
+    // directions between the picked start and end angles.
+    const subArc =
+      dimension.startAngle !== undefined &&
+      dimension.midAngle !== undefined &&
+      dimension.endAngle !== undefined
+        ? selectArcLengthSubArc(
+            dimension.startAngle,
+            dimension.midAngle,
+            dimension.endAngle,
+          )
+        : null;
+    // The measured sweep follows the arc direction (or the picked sub-arc);
+    // the dimension arc itself is always drawn counterclockwise from
+    // startAngle to endAngle.
+    let sweep: number;
+    let startAngle: number;
+    let endAngle: number;
+    let terminatorAngles: number[];
+    let textAngle: number;
+    if (subArc) {
+      sweep = Math.abs(subArc.sweep);
+      const counterClockwise = subArc.sweep > 0;
+      // A clockwise sub-arc covers the same points as the counterclockwise
+      // arc from the end angle to the start angle.
+      startAngle = counterClockwise ? subArc.startAngle : subArc.endAngle;
+      endAngle = startAngle + sweep;
+      terminatorAngles = [subArc.startAngle, subArc.endAngle];
+      textAngle = counterClockwise
+        ? subArc.startAngle + sweep / 2
+        : subArc.startAngle - sweep / 2;
+    } else {
+      const clockwise = entity.counterClockwise === false;
+      sweep = clockwise
+        ? norm(entity.startAngle - entity.endAngle)
+        : norm(entity.endAngle - entity.startAngle);
+      startAngle = clockwise ? entity.endAngle : entity.startAngle;
+      endAngle = clockwise ? entity.startAngle : entity.endAngle;
+      while (endAngle < startAngle) endAngle += tau;
+      terminatorAngles = [startAngle, endAngle];
+      textAngle = (startAngle + endAngle) / 2;
+    }
     const radius = entity.radius + dimension.arcOffset;
     const measured = entity.radius * sweep;
     return {
       dimensionId: dimension.id,
       segments: [],
-      terminators: [startAngle, endAngle].map((arcAngle) => ({
+      terminators: terminatorAngles.map((arcAngle) => ({
         point: pointAt(center, radius, arcAngle),
         direction: fromAngle(arcAngle + Math.PI / 2, 1),
       })),
@@ -391,7 +456,7 @@ function computeDimensionGeometry(
         dimension,
         document.precision,
       ),
-      textPosition: pointAt(center, radius, (startAngle + endAngle) / 2),
+      textPosition: pointAt(center, radius, textAngle),
     };
   }
 

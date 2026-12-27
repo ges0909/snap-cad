@@ -103,6 +103,7 @@
     lineIntersection,
     resolveDimension,
     buildActiveDimension,
+    selectArcLengthSubArc,
     makeDimensionAnchor,
   } from '../core/entities/dimensions';
   import {
@@ -380,6 +381,9 @@
   let dimensionRadialTargetId = $state<string | null>(null);
   let dimensionRadialMode = $state<'radius' | 'diameter'>('radius');
   let dimensionArcLengthTargetId = $state<string | null>(null);
+  let dimensionArcLengthStartAngle = $state<number | null>(null);
+  let dimensionArcLengthMidAngle = $state<number | null>(null);
+  let dimensionArcLengthEndAngle = $state<number | null>(null);
   let dimensionAngularLines = $state<string[]>([]);
   let dimensionAutoStage = $state<'select' | 'secondLine' | 'place'>('select');
   let dimensionAutoFirstLineId = $state<string | null>(null);
@@ -1011,6 +1015,9 @@
     dimensionAnchors = [];
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
+    dimensionArcLengthStartAngle = null;
+    dimensionArcLengthMidAngle = null;
+    dimensionArcLengthEndAngle = null;
     dimensionAngularLines = [];
     dimensionAutoTool = null;
     dimensionAutoStage = 'select';
@@ -1376,6 +1383,9 @@
     dimensionAnchors = [];
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
+    dimensionArcLengthStartAngle = null;
+    dimensionArcLengthMidAngle = null;
+    dimensionArcLengthEndAngle = null;
     dimensionAngularLines = [];
     dimensionAutoTool = null;
     dimensionAutoStage = 'select';
@@ -2615,6 +2625,9 @@
     dimensionAnchors = [];
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
+    dimensionArcLengthStartAngle = null;
+    dimensionArcLengthMidAngle = null;
+    dimensionArcLengthEndAngle = null;
     dimensionAngularLines = [];
     dimensionAutoTool = null;
     dimensionAutoStage = 'select';
@@ -3615,6 +3628,9 @@
       dimensionRadialTargetId,
       dimensionRadialMode,
       dimensionArcLengthTargetId,
+      dimensionArcLengthStartAngle,
+      dimensionArcLengthMidAngle,
+      dimensionArcLengthEndAngle,
       dimensionAngularLines,
       layers: drawing.layers,
       activeLayerId: drawing.activeLayerId,
@@ -3634,8 +3650,12 @@
     }
     if (activeTool === 'dimensionRadial')
       return dimensionRadialTargetId ? 'dimRadialPlace' : 'dimRadial';
-    if (activeTool === 'dimensionArcLength')
-      return dimensionArcLengthTargetId ? 'dimArcLengthPlace' : 'dimArcLength';
+    if (activeTool === 'dimensionArcLength') {
+      if (dimensionArcLengthEndAngle !== null) return 'dimArcLengthPlace';
+      if (dimensionArcLengthMidAngle !== null) return 'dimArcLengthEnd';
+      if (dimensionArcLengthStartAngle !== null) return 'dimArcLengthMid';
+      return 'dimArcLength';
+    }
     if (activeTool === 'dimensionAngular') {
       if (dimensionAngularLines.length === 0) return 'dimAngularFirst';
       if (dimensionAngularLines.length === 1) return 'dimAngularSecond';
@@ -6231,13 +6251,80 @@
       }
     };
     const arcLengthDimensionClick = (screen: ScreenPoint, world: Vector2) => {
-      if (dimensionArcLengthTargetId) {
-        addActiveDimension(world);
+      const resetPicks = () => {
         dimensionArcLengthTargetId = null;
-      } else {
-        const hit = scene.hitAt(screen);
-        if (hit?.type === 'arc') dimensionArcLengthTargetId = hit.id;
+        dimensionArcLengthStartAngle = null;
+        dimensionArcLengthMidAngle = null;
+        dimensionArcLengthEndAngle = null;
+      };
+      const hit = scene.hitAt(screen);
+      if (!dimensionArcLengthTargetId) {
+        // First click: pick the arc and the start point on it.
+        if (hit?.type === 'arc') {
+          const raw = scene.camera.screenToWorld(screen);
+          dimensionArcLengthTargetId = hit.id;
+          dimensionArcLengthStartAngle = Math.atan2(
+            raw.y - hit.center.y,
+            raw.x - hit.center.x,
+          );
+        }
+        return;
       }
+      const target = drawing.entities.find(
+        (entity): entity is Extract<GeometryEntityData, { type: 'arc' }> =>
+          entity.id === dimensionArcLengthTargetId && entity.type === 'arc',
+      );
+      if (!target) {
+        resetPicks();
+        return;
+      }
+      if (dimensionArcLengthEndAngle !== null) {
+        // All three points picked: this click places the dimension.
+        addActiveDimension(world);
+        resetPicks();
+        return;
+      }
+      const onTarget = hit?.type === 'arc' && hit.id === target.id;
+      const pickAngle = () => {
+        const raw = scene.camera.screenToWorld(screen);
+        return Math.atan2(raw.y - target.center.y, raw.x - target.center.x);
+      };
+      if (dimensionArcLengthMidAngle !== null) {
+        // Waiting for the opposite end point on the same arc.
+        if (!onTarget) {
+          setStatusMessage(tr('statusMessage.arcLengthPickOnArc'));
+          return;
+        }
+        const angle = pickAngle();
+        if (
+          selectArcLengthSubArc(
+            dimensionArcLengthStartAngle!,
+            dimensionArcLengthMidAngle,
+            angle,
+          )
+        ) {
+          dimensionArcLengthEndAngle = angle;
+        } else {
+          setStatusMessage(tr('statusMessage.arcLengthInvalidPick'));
+        }
+        return;
+      }
+      if (onTarget) {
+        // Second click on the arc: mid point that picks the arc direction.
+        const angle = pickAngle();
+        const tau = Math.PI * 2;
+        const delta =
+          (((angle - dimensionArcLengthStartAngle!) % tau) + tau) % tau;
+        if (delta < 1e-9 || tau - delta < 1e-9) {
+          setStatusMessage(tr('statusMessage.arcLengthInvalidPick'));
+          return;
+        }
+        dimensionArcLengthMidAngle = angle;
+        return;
+      }
+      // Click outside the arc: legacy workflow, place the full-arc dimension.
+      addActiveDimension(world);
+      resetPicks();
     };
     const angularDimensionClick = (screen: ScreenPoint, world: Vector2) => {
       if (dimensionAngularLines.length === 2) {
@@ -6276,6 +6363,9 @@
         dimensionAnchors = [];
         dimensionRadialTargetId = null;
         dimensionArcLengthTargetId = null;
+        dimensionArcLengthStartAngle = null;
+        dimensionArcLengthMidAngle = null;
+        dimensionArcLengthEndAngle = null;
         dimensionAngularLines = [];
         dimensionAutoTool = null;
         dimensionAutoStage = 'select';
@@ -6848,6 +6938,7 @@
           transformBasePoint !== null ||
           dimensionPoints.length > 0 ||
           dimensionRadialTargetId !== null ||
+          dimensionArcLengthTargetId !== null ||
           dimensionAngularLines.length > 0 ||
           dimensionAutoTool !== null ||
           dimensionAutoFirstLineId !== null ||
@@ -6878,6 +6969,9 @@
           dimensionAnchors = [];
           dimensionRadialTargetId = null;
           dimensionArcLengthTargetId = null;
+          dimensionArcLengthStartAngle = null;
+          dimensionArcLengthMidAngle = null;
+          dimensionArcLengthEndAngle = null;
           dimensionAngularLines = [];
           dimensionAutoTool = null;
           dimensionAutoStage = 'select';

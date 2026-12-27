@@ -86,6 +86,8 @@
     "wallEditAmbiguous": "Smart Wall teilt seine Quelle mit anderen Fragmenten — Bearbeitung abgelehnt.",
     "wallEditNonCanonical": "Smart-Wall-Bearbeitung würde die kanonische Wandform verlassen — Bearbeitung abgelehnt.",
     "arrowheadsUnsupported": "Pfeilspitzen unterstützen nur Linien und Kreisbögen; nichts wurde geändert.",
+    "arcLengthPickOnArc": "Gegenenden auf demselben Bogen wählen.",
+    "arcLengthInvalidPick": "Unterschiedliche Punkte in Bogenrichtung nacheinander wählen.",
     "agentRunning": "Der Agent läuft; Dokumentänderungen sind gesperrt."
   },
   "dimensionMenu": {
@@ -438,7 +440,9 @@
       "enterThickness": "Dicke eingeben",
       "flipWall": "Seite wechseln",
       "pickCircle": "Kreis oder Bogen wählen",
-      "pickArc": "Bogen wählen",
+      "pickArc": "Startpunkt auf dem Bogen wählen",
+      "pickArcMid": "Zwischenpunkt auf dem Bogen wählen",
+      "pickArcEnd": "Gegenenden auf dem Bogen wählen",
       "placeDimensionArc": "Maßbogen platzieren",
       "firstPoint": "ersten Punkt setzen",
       "secondPoint": "zweiten Punkt setzen",

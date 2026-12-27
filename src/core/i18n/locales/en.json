@@ -86,6 +86,8 @@
     "wallEditAmbiguous": "Smart Wall shares its source with other fragments — edit rejected.",
     "wallEditNonCanonical": "Smart Wall edit would leave the canonical wall shape — edit rejected.",
     "arrowheadsUnsupported": "Arrowheads support only lines and arcs; nothing was changed.",
+    "arcLengthPickOnArc": "Pick the opposite end point on the same arc.",
+    "arcLengthInvalidPick": "Pick distinct points in order along the arc.",
     "agentRunning": "The agent is running; document edits are locked."
   },
   "dimensionMenu": {
@@ -438,7 +440,9 @@
       "enterThickness": "enter thickness",
       "flipWall": "flip wall side",
       "pickCircle": "choose circle or arc",
-      "pickArc": "choose arc",
+      "pickArc": "pick start point on arc",
+      "pickArcMid": "pick mid point on arc",
+      "pickArcEnd": "pick opposite end on arc",
       "placeDimensionArc": "place dimension arc",
       "firstPoint": "set first point",
       "secondPoint": "set second point",

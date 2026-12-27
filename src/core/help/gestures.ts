@@ -116,6 +116,8 @@ export type HelpStep =
   | 'dimRadial'
   | 'dimRadialPlace'
   | 'dimArcLength'
+  | 'dimArcLengthMid'
+  | 'dimArcLengthEnd'
   | 'dimArcLengthPlace'
   | 'dimAngularFirst'
   | 'dimAngularSecond'
@@ -431,6 +433,8 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     { modifiers: [], gesture: 'tab', action: 'shortcuts.radialMode' },
   ],
   dimArcLength: [click('help.action.pickArc')],
+  dimArcLengthMid: [click('help.action.pickArcMid')],
+  dimArcLengthEnd: [click('help.action.pickArcEnd')],
   dimArcLengthPlace: [
     click('help.action.placeDimensionArc'),
     type('help.action.enterDistance'),
@@ -539,6 +543,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   dimRadial: 'tools.dimensionRadial',
   dimRadialPlace: 'tools.dimensionRadial',
   dimArcLength: 'tools.dimensionArcLength',
+  dimArcLengthMid: 'tools.dimensionArcLength',
+  dimArcLengthEnd: 'tools.dimensionArcLength',
   dimArcLengthPlace: 'tools.dimensionArcLength',
   dimAngularFirst: 'tools.dimensionAngular',
   dimAngularSecond: 'tools.dimensionAngular',

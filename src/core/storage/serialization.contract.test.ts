@@ -156,6 +156,9 @@ const full: SnapCadDocument = {
       layerId: 'layer-0',
       targetEntityId: 'arc',
       arcOffset: 1.5,
+      startAngle: 0.25,
+      midAngle: 0.5,
+      endAngle: 1.25,
       textOverride: '# cm',
       toleranceUpper: 0.1,
     },
@@ -358,6 +361,16 @@ describe('.snap contract', () => {
     [
       'arc length dimension with negative offset',
       (d) => (d.dimensions[5].arcOffset = -1),
+      'Dimension arc-length contains invalid geometry',
+    ],
+    [
+      'arc length dimension with non-numeric start angle',
+      (d) => (d.dimensions[5].startAngle = 'x'),
+      'Dimension arc-length contains invalid geometry',
+    ],
+    [
+      'arc length dimension with null mid angle',
+      (d) => (d.dimensions[5].midAngle = null),
       'Dimension arc-length contains invalid geometry',
     ],
     [

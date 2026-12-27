@@ -228,6 +228,9 @@ describe('clipboard', () => {
       type: 'dimension_arcLength',
       targetEntityId: 'arc',
       arcOffset: 4,
+      startAngle: 0.2,
+      midAngle: 0.7,
+      endAngle: 1.2,
     };
     const doc = document([arc('arc')], { dimensions: [arcLength] });
     const clipboard = copyToClipboard(doc, {
@@ -241,6 +244,9 @@ describe('clipboard', () => {
     expect(pastedArc).toMatchObject({ center: { x: 15, y: 25 } });
     expect(pasted.targetEntityId).toBe(pastedArc.id);
     expect(pasted.arcOffset).toBe(4);
+    expect(pasted.startAngle).toBe(0.2);
+    expect(pasted.midAngle).toBe(0.7);
+    expect(pasted.endAngle).toBe(1.2);
   });
 
   it('includes both lines referenced by an angular dimension', () => {

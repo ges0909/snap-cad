@@ -124,6 +124,9 @@ function createDocument(
         layerId: 'layer',
         targetEntityId: 'arc',
         arcOffset: 8,
+        startAngle: 0.2,
+        midAngle: 0.7,
+        endAngle: 1.2,
         toleranceLower: 1,
       },
     ],
@@ -217,6 +220,10 @@ describe('convertDocumentUnits', () => {
       throw new Error('expected arc length dimension');
     expect(arcLength.arcOffset).toBeCloseTo(0.8, 12);
     expect(arcLength.toleranceLower).toBeCloseTo(0.1, 12);
+    // Angles are not lengths: unit conversion leaves them unchanged.
+    expect(arcLength.startAngle).toBe(0.2);
+    expect(arcLength.midAngle).toBe(0.7);
+    expect(arcLength.endAngle).toBe(1.2);
 
     const hatch = result.hatches?.[0];
     expect(hatch?.spacing).toBeCloseTo(0.2, 12);

@@ -8,7 +8,7 @@ import type {
 } from '../../storage/DocumentSchema';
 import { normalize, rotate, subtract, type Vector2 } from '../../math/Vector2';
 import { dimensionLayerId } from '../../layers/LayerManager';
-import { asVector, lineIntersection } from './resolve';
+import { asVector, lineIntersection, selectArcLengthSubArc } from './resolve';
 
 export function linearOrientationForPlacement(
   first: Point2D,
@@ -52,6 +52,9 @@ export function buildActiveDimension(input: {
   dimensionRadialTargetId?: string | null;
   dimensionRadialMode?: 'radius' | 'diameter';
   dimensionArcLengthTargetId?: string | null;
+  dimensionArcLengthStartAngle?: number | null;
+  dimensionArcLengthMidAngle?: number | null;
+  dimensionArcLengthEndAngle?: number | null;
   dimensionAngularLines?: string[];
   layers: readonly LayerData[];
   activeLayerId: string;
@@ -67,6 +70,9 @@ export function buildActiveDimension(input: {
     dimensionRadialTargetId,
     dimensionRadialMode = 'radius',
     dimensionArcLengthTargetId,
+    dimensionArcLengthStartAngle,
+    dimensionArcLengthMidAngle,
+    dimensionArcLengthEndAngle,
     dimensionAngularLines = [],
     layers,
     activeLayerId,
@@ -138,14 +144,36 @@ export function buildActiveDimension(input: {
     if (!entity || entity.type !== 'arc') return null;
     const dx = place.x - entity.center.x,
       dy = place.y - entity.center.y;
-    return {
+    const dimension = {
       id,
-      type: 'dimension_arcLength',
+      type: 'dimension_arcLength' as const,
       layerId,
       targetEntityId: entity.id,
       arcOffset:
         distanceOverride ?? Math.max(0, Math.hypot(dx, dy) - entity.radius),
     };
+    if (
+      dimensionArcLengthStartAngle != null &&
+      dimensionArcLengthMidAngle != null &&
+      dimensionArcLengthEndAngle != null
+    ) {
+      // All three picks landed on the arc: measure the sub-arc they select.
+      if (
+        !selectArcLengthSubArc(
+          dimensionArcLengthStartAngle,
+          dimensionArcLengthMidAngle,
+          dimensionArcLengthEndAngle,
+        )
+      )
+        return null;
+      return {
+        ...dimension,
+        startAngle: dimensionArcLengthStartAngle,
+        midAngle: dimensionArcLengthMidAngle,
+        endAngle: dimensionArcLengthEndAngle,
+      };
+    }
+    return dimension;
   }
   if (activeTool === 'dimensionAngular' && dimensionAngularLines.length === 2) {
     const first = entities.find(
