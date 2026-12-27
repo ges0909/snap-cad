@@ -8,6 +8,7 @@ export type DimensionTool =
   | 'dimensionAngular';
 export type ActiveTool =
   | 'select'
+  | 'selectLine'
   | DrawingTool
   | 'parallelLine'
   | 'trim'

@@ -1,5 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { drawAndSelectRectangle, helpLine, openApp } from './helpers';
+import {
+  drawAndSelectRectangle,
+  helpLine,
+  openApp,
+  selectRailTool,
+} from './helpers';
 
 const field = (page: Page, name: string) =>
   page.locator('.statusbar').getByLabel(name, { exact: true });
@@ -131,6 +136,94 @@ test('arrow keys move by the nudge distance of the drawing', async ({
   await expect(
     page.locator('.statusbar').getByLabel('Width', { exact: true }),
   ).toHaveValue('200.00');
+});
+
+test('Select by Line selects crossed geometry and Shift extends the selection', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  const second = { x: origin.x + 300, y: origin.y };
+  await drawAndSelectRectangle(page, second, 50, 25);
+
+  await selectRailTool(page, 'select', 'selectLine');
+  await expect(helpLine(page)).toContainText('draw line across objects');
+  await drag(
+    page,
+    { x: origin.x, y: origin.y - 100 },
+    { x: origin.x, y: origin.y + 100 },
+  );
+  await page.keyboard.press('v');
+  await expect(field(page, 'Width')).toHaveValue('200.00');
+  await expect(field(page, 'Height')).toHaveValue('100.00');
+
+  await selectRailTool(page, 'select', 'selectLine');
+  await page.keyboard.down('Shift');
+  await drag(
+    page,
+    { x: second.x, y: second.y - 75 },
+    { x: second.x, y: second.y + 75 },
+  );
+  await page.keyboard.up('Shift');
+  await page.keyboard.press('v');
+
+  await page.mouse.move(origin.x, origin.y + 50);
+  await expect(helpLine(page)).toContainText('Drag: move');
+  await page.mouse.move(second.x, second.y + 25);
+  await expect(helpLine(page)).toContainText('Drag: move');
+});
+
+test('Select by Line expands a hit entity to its whole group', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  const second = { x: origin.x + 300, y: origin.y };
+  await drawAndSelectRectangle(page, second, 50, 25);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(origin.x, origin.y + 50);
+  await page.keyboard.up('Shift');
+  await page.keyboard.press('Control+g');
+  await page.mouse.click(origin.x - 200, origin.y - 150);
+
+  await selectRailTool(page, 'select', 'selectLine');
+  await drag(
+    page,
+    { x: origin.x, y: origin.y - 100 },
+    { x: origin.x, y: origin.y + 100 },
+  );
+  await page.keyboard.press('v');
+  await page.mouse.move(origin.x, origin.y + 50);
+  await expect(helpLine(page)).toContainText('Drag: move');
+  await page.mouse.move(second.x, second.y + 25);
+  await expect(helpLine(page)).toContainText('Drag: move');
+});
+
+test('Select by Line applies the active selection mask', async ({ page }) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  const second = { x: origin.x + 300, y: origin.y };
+  await page.keyboard.press('c');
+  await page.mouse.click(second.x, second.y);
+  await page.mouse.click(second.x + 50, second.y);
+  await page.keyboard.press('v');
+
+  await page.mouse.click(origin.x - 200, origin.y - 150, {
+    button: 'right',
+  });
+  await page.getByRole('menuitem', { name: 'Selection Mask' }).click();
+  await page.getByLabel('Circle', { exact: true }).uncheck();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+
+  await selectRailTool(page, 'select', 'selectLine');
+  await drag(
+    page,
+    { x: origin.x - 150, y: origin.y },
+    { x: second.x + 100, y: second.y },
+  );
+  await page.keyboard.press('v');
+  await expect(field(page, 'Width')).toHaveValue('200.00');
+  await expect(field(page, 'Height')).toHaveValue('100.00');
 });
 
 test.describe('rectangle point stretch', () => {

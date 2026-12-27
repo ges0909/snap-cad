@@ -108,6 +108,7 @@
   },
   "tools": {
     "select": "Select",
+    "selectLine": "Select by Line",
     "line": "Line",
     "polyline": "Polyline",
     "midPointLine": "Mid-Point Line",
@@ -395,6 +396,7 @@
       "setDestination": "set destination",
       "placeCopy": "place copy",
       "selectObjects": "select objects",
+      "drawSelectionLine": "draw line across objects",
       "setDirection": "set direction",
       "setAxisStart": "set first axis point",
       "setAxisEnd": "set second axis point",

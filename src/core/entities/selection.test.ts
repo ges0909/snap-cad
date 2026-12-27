@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type {
   DimensionEntityData,
   GeometryEntityData,
+  LayerData,
+  LineStyle,
 } from '../storage/DocumentSchema';
 import {
   computeSelectedGroup,
+  entitiesIntersectingSegment,
   pointsInArea,
   selectedLayerId,
 } from './selection';
@@ -181,5 +184,270 @@ describe('pointsInArea', () => {
         { x: 11, y: 11 },
       ),
     ).toEqual([]);
+  });
+});
+
+describe('entitiesIntersectingSegment', () => {
+  const layer = (
+    id: string,
+    visible = true,
+    locked = false,
+    lineStyle: LineStyle = 'solid',
+  ): LayerData => ({
+    id,
+    name: id,
+    color: '#000000',
+    lineWidth: 1,
+    lineStyle,
+    visible,
+    locked,
+  });
+  const layers = [layer('layer-1')];
+  const hit = (
+    entities: GeometryEntityData[],
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+    predicate: ((entity: GeometryEntityData) => boolean) | null = null,
+    allLayers = layers,
+  ) => entitiesIntersectingSegment(entities, allLayers, start, end, predicate);
+  const segment =
+    (
+      id: string,
+      start: { x: number; y: number },
+      end: { x: number; y: number },
+    ) =>
+    (): GeometryEntityData => ({
+      id,
+      type: 'line',
+      layerId: 'layer-1',
+      start,
+      end,
+    });
+
+  it('finds crossings, rejects misses and keeps document order', () => {
+    const entities = [
+      segment('far', { x: 0, y: 6 }, { x: 10, y: 6 })(),
+      segment('b', { x: 0, y: -5 }, { x: 0, y: 5 })(),
+      segment('a', { x: -5, y: -5 }, { x: 5, y: 5 })(),
+    ];
+    expect(hit(entities, { x: -10, y: 0 }, { x: 10, y: 0 })).toEqual([
+      'b',
+      'a',
+    ]);
+    expect(hit(entities, { x: -10, y: 20 }, { x: 10, y: 20 })).toEqual([]);
+  });
+
+  it('detects endpoint touch and collinear overlap', () => {
+    const base = segment('base', { x: 0, y: 0 }, { x: 10, y: 0 })();
+    // Perpendicular endpoint touch.
+    expect(hit([base], { x: 10, y: 0 }, { x: 10, y: 10 })).toEqual(['base']);
+    // Collinear overlap (segmentIntersection alone misses parallel cases).
+    expect(hit([base], { x: 5, y: 0 }, { x: 15, y: 0 })).toEqual(['base']);
+    // Collinear touch at one endpoint.
+    expect(hit([base], { x: 10, y: 0 }, { x: 15, y: 0 })).toEqual(['base']);
+    // Collinear but disjoint.
+    expect(hit([base], { x: 11, y: 0 }, { x: 15, y: 0 })).toEqual([]);
+  });
+
+  it('keeps collinear touches at large coordinate magnitudes', () => {
+    const y = 10_000_000.2;
+    const ulp = 2 ** (Math.floor(Math.log2(y)) - 52);
+    const base = segment('base', { x: y, y }, { x: y + 10, y })();
+    expect(
+      hit([base], { x: y + 5, y: y + ulp }, { x: y + 15, y: y + ulp }),
+    ).toEqual(['base']);
+  });
+
+  it('tests all four rotated rectangle sides', () => {
+    const rectangle = (rotation: number): GeometryEntityData => ({
+      id: 'rect',
+      type: 'rectangle',
+      layerId: 'layer-1',
+      origin: { x: 0, y: 0 },
+      width: 10,
+      height: 10,
+      rotation,
+    });
+    // Rotated 90° the rectangle occupies x in [-10, 0], y in [0, 10].
+    expect(
+      hit([rectangle(Math.PI / 2)], { x: 5, y: -5 }, { x: 5, y: 5 }),
+    ).toEqual([]);
+    expect(
+      hit([rectangle(Math.PI / 2)], { x: -5, y: -5 }, { x: -5, y: 5 }),
+    ).toEqual(['rect']);
+    // Rotated 45° a slanted side lies on y = x; the fence crosses it at (3, 3).
+    expect(
+      hit([rectangle(Math.PI / 4)], { x: 3, y: -5 }, { x: 3, y: 5 }),
+    ).toEqual(['rect']);
+    // The rotated square's rightmost point is ~(7.07, 7.07), so x = 8 misses.
+    expect(
+      hit([rectangle(Math.PI / 4)], { x: 8, y: -5 }, { x: 8, y: 5 }),
+    ).toEqual([]);
+  });
+
+  it('includes the closing edge of closed polylines only', () => {
+    const polyline = (closed: boolean): GeometryEntityData => ({
+      id: 'poly',
+      type: 'polyline',
+      layerId: 'layer-1',
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ],
+      closed,
+    });
+    // Crosses a regular edge for both variants.
+    expect(hit([polyline(false)], { x: 5, y: -5 }, { x: 5, y: 5 })).toEqual([
+      'poly',
+    ]);
+    // Crosses only the closing edge from (10, 10) back to (0, 0) (line y = x).
+    expect(hit([polyline(false)], { x: 2, y: 8 }, { x: 8, y: 2 })).toEqual([]);
+    expect(hit([polyline(true)], { x: 2, y: 8 }, { x: 8, y: 2 })).toEqual([
+      'poly',
+    ]);
+  });
+
+  it('handles circle crossings, tangents and wholly-inside segments', () => {
+    const circle: GeometryEntityData = {
+      id: 'circle',
+      type: 'circle',
+      layerId: 'layer-1',
+      center: { x: 0, y: 0 },
+      radius: 5,
+    };
+    expect(hit([circle], { x: -10, y: 0 }, { x: 10, y: 0 })).toEqual([
+      'circle',
+    ]);
+    // Tangent at (0, 5).
+    expect(hit([circle], { x: -10, y: 5 }, { x: 10, y: 5 })).toEqual([
+      'circle',
+    ]);
+    // Wholly inside the outline does not intersect it.
+    expect(hit([circle], { x: -1, y: 0 }, { x: 1, y: 0 })).toEqual([]);
+    expect(hit([circle], { x: -10, y: 6 }, { x: 10, y: 6 })).toEqual([]);
+  });
+
+  it('filters circle intersections by arc sweep and direction', () => {
+    const arc = (counterClockwise?: boolean): GeometryEntityData => ({
+      id: 'arc',
+      type: 'arc',
+      layerId: 'layer-1',
+      center: { x: 0, y: 0 },
+      radius: 5,
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+      counterClockwise,
+    });
+    // Chord x + y = 6 crosses the circle twice inside the first quadrant.
+    const firstQuadrant = [
+      { x: 0, y: 6 },
+      { x: 6, y: 0 },
+    ] as const;
+    // Chord x + y = -6 crosses twice inside the third quadrant.
+    const thirdQuadrant = [
+      { x: 0, y: -6 },
+      { x: -6, y: 0 },
+    ] as const;
+    expect(hit([arc()], firstQuadrant[0], firstQuadrant[1])).toEqual(['arc']);
+    expect(hit([arc()], thirdQuadrant[0], thirdQuadrant[1])).toEqual([]);
+    // Clockwise the same angles sweep the complementary arc.
+    expect(hit([arc(false)], firstQuadrant[0], firstQuadrant[1])).toEqual([]);
+    expect(hit([arc(false)], thirdQuadrant[0], thirdQuadrant[1])).toEqual([
+      'arc',
+    ]);
+  });
+
+  it('supports rotated ellipses via normalized local coordinates', () => {
+    const ellipse = (rotation?: number): GeometryEntityData => ({
+      id: 'ellipse',
+      type: 'ellipse',
+      layerId: 'layer-1',
+      center: { x: 0, y: 0 },
+      radiusX: 10,
+      radiusY: 5,
+      rotation,
+    });
+    // Rotated 90° the semi-axes swap: crossings at x = ±5 lie on the fence.
+    expect(
+      hit([ellipse(Math.PI / 2)], { x: -7, y: 0 }, { x: 7, y: 0 }),
+    ).toEqual(['ellipse']);
+    // Unrotated the crossings at x = ±10 lie outside the fence.
+    expect(hit([ellipse()], { x: -7, y: 0 }, { x: 7, y: 0 })).toEqual([]);
+    // Tangent at the rotated top vertex (0, 10).
+    expect(
+      hit([ellipse(Math.PI / 2)], { x: -10, y: 10 }, { x: 10, y: 10 }),
+    ).toEqual(['ellipse']);
+    expect(
+      hit([ellipse(Math.PI / 2)], { x: -10, y: 11 }, { x: 10, y: 11 }),
+    ).toEqual([]);
+  });
+
+  it('treats a degenerate segment as a point', () => {
+    const onLine = segment('on', { x: 0, y: 0 }, { x: 10, y: 0 })();
+    const offLine = segment('off', { x: 0, y: 1 }, { x: 10, y: 1 })();
+    expect(hit([onLine, offLine], { x: 5, y: 0 }, { x: 5, y: 0 })).toEqual([
+      'on',
+    ]);
+    const circle: GeometryEntityData = {
+      id: 'circle',
+      type: 'circle',
+      layerId: 'layer-1',
+      center: { x: 0, y: 0 },
+      radius: 5,
+    };
+    // On the outline hits; strictly inside or outside misses.
+    expect(hit([circle], { x: 5, y: 0 }, { x: 5, y: 0 })).toEqual(['circle']);
+    expect(hit([circle], { x: 3, y: 0 }, { x: 3, y: 0 })).toEqual([]);
+    const rectangle: GeometryEntityData = {
+      id: 'rect',
+      type: 'rectangle',
+      layerId: 'layer-1',
+      origin: { x: 0, y: 0 },
+      width: 10,
+      height: 10,
+    };
+    expect(hit([rectangle], { x: 0, y: 0 }, { x: 0, y: 0 })).toEqual(['rect']);
+    expect(hit([rectangle], { x: 5, y: 5 }, { x: 5, y: 5 })).toEqual([]);
+  });
+
+  it('filters by layer visibility, lock, line style and predicate', () => {
+    const onLayer = (id: string, layerId: string, lineStyle?: LineStyle) => ({
+      ...segment(id, { x: 0, y: -5 }, { x: 0, y: 5 })(),
+      layerId,
+      lineStyle,
+    });
+    const entities = [
+      onLayer('visible', 'layer-1'),
+      onLayer('hidden-layer', 'hidden'),
+      onLayer('locked-layer', 'locked'),
+      onLayer('unknown-layer', 'missing'),
+      onLayer('hidden-style', 'layer-1', 'hidden'),
+      onLayer('layer-hidden-style', 'hidden-style'),
+      onLayer('override', 'hidden-style', 'solid'),
+    ];
+    const allLayers = [
+      layer('layer-1'),
+      layer('hidden', false),
+      layer('locked', true, true),
+      layer('hidden-style', true, false, 'hidden'),
+    ];
+    const fence = [
+      { x: -10, y: 0 },
+      { x: 10, y: 0 },
+    ] as const;
+    expect(hit(entities, fence[0], fence[1], null, allLayers)).toEqual([
+      'visible',
+      'override',
+    ]);
+    expect(
+      hit(
+        entities,
+        fence[0],
+        fence[1],
+        (entity) => entity.id === 'override',
+        allLayers,
+      ),
+    ).toEqual(['override']);
   });
 });

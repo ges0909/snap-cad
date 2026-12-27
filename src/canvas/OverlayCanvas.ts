@@ -118,6 +118,24 @@ export class OverlayCanvas {
     context.restore();
   }
 
+  drawSelectionLine(
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+  ): void {
+    const context = this.context;
+    if (!context) return;
+    context.save();
+    context.strokeStyle = this.theme.tokens.selection;
+    context.lineWidth = 1.5;
+    context.setLineDash([5, 4]);
+    context.globalAlpha = 0.9;
+    context.beginPath();
+    context.moveTo(start.x, start.y);
+    context.lineTo(end.x, end.y);
+    context.stroke();
+    context.restore();
+  }
+
   drawAssistant(
     camera: ViewportCamera,
     wakePoints: readonly WakePoint[],

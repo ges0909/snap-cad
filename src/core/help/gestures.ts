@@ -40,6 +40,7 @@ export interface HeldModifiers {
 
 /** Next step of a drawing, dimension, edit or transform tool. */
 export type HelpStep =
+  | 'selectLine'
   | 'lineStart'
   | 'lineNext'
   | 'polylineNext'
@@ -194,6 +195,14 @@ const copyClick = (action: TranslationKey = 'help.action.copy'): HelpItem => ({
 });
 
 const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
+  selectLine: [
+    { modifiers: [], gesture: 'drag', action: 'help.action.drawSelectionLine' },
+    {
+      modifiers: ['shift'],
+      gesture: 'drag',
+      action: 'help.action.addToSelection',
+    },
+  ],
   lineStart: [
     click('help.action.setStart'),
     type('help.action.enterXY'),
@@ -407,6 +416,7 @@ export const HELP_STEPS = Object.keys(STEP_ITEMS) as HelpStep[];
 
 /** Tool name of each step, for grouping in the shortcuts dialog. */
 export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
+  selectLine: 'tools.selectLine',
   lineStart: 'tools.line',
   lineNext: 'tools.line',
   polylineNext: 'tools.polyline',

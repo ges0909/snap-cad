@@ -19,7 +19,11 @@
     selectableHatchIds,
     HATCH_PATTERNS,
   } from '../core/entities/hatch';
-  import { pointsInArea, selectedLayerId } from '../core/entities/selection';
+  import {
+    entitiesIntersectingSegment,
+    pointsInArea,
+    selectedLayerId,
+  } from '../core/entities/selection';
   import {
     applySmartWall,
     isSmartWall,
@@ -1898,6 +1902,7 @@
 
   // Step the active tool waits for; the message line shows the matching gestures.
   function helpStep(): HelpStep | null {
+    if (activeTool === 'selectLine') return 'selectLine';
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
     if (activeTool === 'split' || activeTool === 'extend') return activeTool;
@@ -4533,7 +4538,7 @@
       contextMenu = null;
       // While agent session is locked, allow only pan and selection gestures.
       if (isLocked(agentSession)) {
-        chooseTool('select');
+        if (activeTool !== 'selectLine') chooseTool('select');
         constructionGestureStart = null;
         selectDragMoving = false;
         selectDragCandidate = false;
@@ -4852,12 +4857,14 @@
             updateAssistant(event);
           } else if (
             moved &&
-            activeTool === 'select' &&
+            (activeTool === 'select' || activeTool === 'selectLine') &&
             !selectDragMoving &&
             pointerStartScreen
           ) {
             updateAssistant(event);
-            overlay.drawSelectionRect(pointerStartScreen, screen);
+            if (activeTool === 'selectLine')
+              overlay.drawSelectionLine(pointerStartScreen, screen);
+            else overlay.drawSelectionRect(pointerStartScreen, screen);
           }
         }
         return;
@@ -4923,15 +4930,18 @@
         activePointer === event.pointerId &&
         !panGesture &&
         moved &&
-        activeTool === 'select' &&
+        (activeTool === 'select' || activeTool === 'selectLine') &&
         !selectDragMoving &&
         pointerStartScreen
       ) {
         const bounds = sceneElement.getBoundingClientRect();
-        overlay.drawSelectionRect(pointerStartScreen, {
+        const end = {
           x: event.clientX - bounds.left,
           y: event.clientY - bounds.top,
-        });
+        };
+        if (activeTool === 'selectLine')
+          overlay.drawSelectionLine(pointerStartScreen, end);
+        else overlay.drawSelectionRect(pointerStartScreen, end);
       }
     };
     // Steps that a click (pointer up without a pan) finishes, per tool.
@@ -4946,6 +4956,40 @@
         drawing.dimensions = [...drawing.dimensions, dimension];
         scene.setDocument(drawing);
       }
+    };
+    const finishSelectLine = (event: PointerEvent, screen: ScreenPoint) => {
+      if (!moved || !pointerStartScreen) return;
+      const start = scene.camera.screenToWorld(pointerStartScreen);
+      const end = scene.camera.screenToWorld(screen);
+      const hits = new Set(
+        entitiesIntersectingSegment(
+          drawing.entities,
+          drawing.layers,
+          start,
+          end,
+          selectionMaskPredicate(),
+        ),
+      );
+      const groupIds = new Set(
+        drawing.entities.flatMap((entity) =>
+          hits.has(entity.id) && entity.groupId ? [entity.groupId] : [],
+        ),
+      );
+      const ids = drawing.entities
+        .filter(
+          (entity) =>
+            hits.has(entity.id) ||
+            (entity.groupId !== undefined && groupIds.has(entity.groupId)),
+        )
+        .map((entity) => entity.id);
+      const additive = event.shiftKey;
+      scene.setSelectedIds(additive ? [...selectedEntityIds, ...ids] : ids);
+      selectedEntityIds = scene.getSelectedIds();
+      if (!additive) {
+        selectedDimensionIds = [];
+        selectedHatchIds = [];
+      }
+      selectedPoints = [];
     };
     const finishSelectClick = (
       event: PointerEvent,
@@ -5684,7 +5728,7 @@
     const pointerUp = (event: PointerEvent) => {
       if (activePointer !== event.pointerId) return;
       if (isLocked(agentSession) && !panGesture) {
-        chooseTool('select');
+        if (activeTool !== 'selectLine') chooseTool('select');
         constructionGestureStart = null;
         selectDragMoving = false;
         selectDragCandidate = false;
@@ -5695,7 +5739,8 @@
           y: event.clientY - bounds.top,
         };
         const world = currentSnap?.point ?? scene.camera.screenToWorld(screen);
-        finishSelectClick(event, screen, world);
+        if (activeTool === 'selectLine') finishSelectLine(event, screen);
+        else finishSelectClick(event, screen, world);
         endPointerGesture();
         return;
       }
@@ -5790,6 +5835,8 @@
             constructionGuidesSuppressed = true;
             guideSuppressionPosition = { x: event.clientX, y: event.clientY };
           }
+        } else if (activeTool === 'selectLine') {
+          finishSelectLine(event, screen);
         } else if (activeTool === 'select') {
           finishSelectClick(event, screen, world);
         } else if (!moved && activeTool === 'trim') {

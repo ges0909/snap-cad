@@ -108,6 +108,7 @@
   },
   "tools": {
     "select": "Auswählen",
+    "selectLine": "Mit Linie auswählen",
     "line": "Linie",
     "polyline": "Polylinie",
     "midPointLine": "Mittelpunkt-Linie",
@@ -395,6 +396,7 @@
       "setDestination": "Ziel setzen",
       "placeCopy": "Kopie platzieren",
       "selectObjects": "Objekte auswählen",
+      "drawSelectionLine": "Linie über Objekte ziehen",
       "setDirection": "Richtung setzen",
       "setAxisStart": "ersten Achsenpunkt setzen",
       "setAxisEnd": "zweiten Achsenpunkt setzen",

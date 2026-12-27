@@ -4,8 +4,10 @@ import {
   TestBridge,
   canvasCenter,
   documentInfo,
+  drawAndSelectRectangle,
   fileMenu,
   openAppWithAgent,
+  selectRailTool,
 } from './helpers';
 import { createEmptyDocument } from '../../src/core/layers/LayerManager';
 import { exportDxf } from '../../src/core/storage/dxf';
@@ -299,6 +301,40 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
       expect(await snapshot()).toEqual(before);
 
       await bridge.send('agent.endSession');
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  test('explicit session keeps Select by Line as a selection tool', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      const origin = await canvasCenter(page);
+      await drawAndSelectRectangle(page, origin);
+      await selectRailTool(page, 'select', 'selectLine');
+      await bridge.send('agent.beginSession');
+      await expect(page.locator('.agent-dot-active')).toBeVisible();
+      await expect(
+        page.getByRole('button', { name: 'Select by Line', exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true');
+
+      await page.mouse.move(origin.x, origin.y - 100);
+      await page.mouse.down();
+      await page.mouse.move(origin.x, origin.y + 100, { steps: 6 });
+      await page.mouse.up();
+      await expect(
+        page.getByRole('button', { name: 'Select by Line', exact: true }),
+      ).toHaveAttribute('aria-pressed', 'true');
+      await bridge.send('agent.endSession');
+      await page.keyboard.press('v');
+
+      await expect(
+        page.locator('.statusbar').getByLabel('Width', { exact: true }),
+      ).toHaveValue('200.00');
     } finally {
       await bridge.stop();
     }

@@ -117,7 +117,7 @@
     {
       id: 'select',
       label: 'tools.select',
-      entries: [toolEntry('select', 'select')],
+      entries: [toolEntry('select', 'select'), toolEntry('selectLine', 'line')],
     },
     {
       id: 'line',

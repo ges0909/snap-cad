@@ -1,10 +1,28 @@
 import type {
   DimensionEntityData,
+  EllipseEntityData,
   GeometryEntityData,
   LayerData,
   Point2D,
 } from '../storage/DocumentSchema';
-import { entityPoints } from './geometry';
+import {
+  angle,
+  cross,
+  distance,
+  dot,
+  EPSILON,
+  lengthSquared,
+  segmentCircleIntersections,
+  segmentIntersection,
+  subtract,
+  type Vector2,
+} from '../math/Vector2';
+import {
+  arcContainsAngle,
+  entityPoints,
+  point,
+  rectangleCorners,
+} from './geometry';
 
 interface SelectedPoint {
   entityId: string;
@@ -48,6 +66,153 @@ export function pointsInArea(
     }
   }
   return found;
+}
+
+/** True when `p` lies on the finite segment start-end (within EPSILON). */
+function pointOnSegment(p: Vector2, start: Vector2, end: Vector2): boolean {
+  const magnitude = Math.max(
+    1,
+    Math.abs(p.x),
+    Math.abs(p.y),
+    Math.abs(start.x),
+    Math.abs(start.y),
+    Math.abs(end.x),
+    Math.abs(end.y),
+  );
+  const tolerance = Math.max(EPSILON, 16 * Number.EPSILON * magnitude);
+  const direction = subtract(end, start);
+  const lengthSq = lengthSquared(direction);
+  if (lengthSq <= EPSILON) return distance(p, start) <= tolerance;
+  const relative = subtract(p, start);
+  // |cross| / |direction| is the perpendicular distance from the line.
+  if (Math.abs(cross(direction, relative)) > tolerance * Math.sqrt(lengthSq))
+    return false;
+  const t = dot(relative, direction) / lengthSq;
+  const tTolerance = tolerance / Math.sqrt(lengthSq);
+  return t >= -tTolerance && t <= 1 + tTolerance;
+}
+
+/**
+ * True when the finite segments share at least one point. Unlike
+ * segmentIntersection alone this also catches endpoint touch on parallel
+ * segments and collinear overlap.
+ */
+function segmentsIntersect(
+  a1: Vector2,
+  a2: Vector2,
+  b1: Vector2,
+  b2: Vector2,
+): boolean {
+  if (segmentIntersection(a1, a2, b1, b2)) return true;
+  return (
+    pointOnSegment(a1, b1, b2) ||
+    pointOnSegment(a2, b1, b2) ||
+    pointOnSegment(b1, a1, a2) ||
+    pointOnSegment(b2, a1, a2)
+  );
+}
+
+/** Maps a world point into normalized ellipse-local coordinates (unit circle). */
+function ellipseLocal(p: Vector2, entity: EllipseEntityData): Vector2 {
+  const rotation = entity.rotation ?? 0;
+  const cos = Math.cos(rotation),
+    sin = Math.sin(rotation);
+  const dx = p.x - entity.center.x,
+    dy = p.y - entity.center.y;
+  return {
+    x: (dx * cos + dy * sin) / entity.radiusX,
+    y: (-dx * sin + dy * cos) / entity.radiusY,
+  };
+}
+
+/** True when the entity's actual geometry intersects the finite segment a-b. */
+function entityIntersectsSegment(
+  entity: GeometryEntityData,
+  a: Vector2,
+  b: Vector2,
+): boolean {
+  if (entity.type === 'line')
+    return segmentsIntersect(a, b, point(entity.start), point(entity.end));
+  if (entity.type === 'polyline') {
+    const vertices = entity.vertices.map(point);
+    for (let index = 1; index < vertices.length; index++) {
+      if (segmentsIntersect(a, b, vertices[index - 1]!, vertices[index]!))
+        return true;
+    }
+    return (
+      entity.closed &&
+      vertices.length > 1 &&
+      segmentsIntersect(a, b, vertices[vertices.length - 1]!, vertices[0]!)
+    );
+  }
+  if (entity.type === 'rectangle') {
+    const corners = rectangleCorners(
+      entity.origin,
+      entity.width,
+      entity.height,
+      entity.rotation,
+    );
+    return corners.some((corner, index) =>
+      segmentsIntersect(a, b, corner, corners[(index + 1) % 4]!),
+    );
+  }
+  if (entity.type === 'circle')
+    return (
+      segmentCircleIntersections(a, b, point(entity.center), entity.radius)
+        .length > 0
+    );
+  if (entity.type === 'arc') {
+    const center = point(entity.center);
+    return segmentCircleIntersections(a, b, center, entity.radius).some((hit) =>
+      arcContainsAngle(
+        entity.startAngle,
+        entity.endAngle,
+        angle(subtract(hit, center)),
+        entity.counterClockwise ?? true,
+      ),
+    );
+  }
+  // Ellipse: transform the selection segment into normalized local
+  // coordinates, where the outline is the unit circle.
+  return (
+    segmentCircleIntersections(
+      ellipseLocal(a, entity),
+      ellipseLocal(b, entity),
+      { x: 0, y: 0 },
+      1,
+    ).length > 0
+  );
+}
+
+/**
+ * Ids of entities whose geometry intersects the finite selection segment
+ * start-end, in document order. Selectability mirrors SceneCanvas: only
+ * visible, unlocked layers with an effective line style other than 'hidden',
+ * plus the optional predicate. A degenerate segment (start == end) behaves
+ * as a point and only hits geometry passing through that point.
+ */
+export function entitiesIntersectingSegment(
+  entities: readonly GeometryEntityData[],
+  layers: readonly LayerData[],
+  start: Point2D,
+  end: Point2D,
+  predicate: ((entity: GeometryEntityData) => boolean) | null = null,
+): string[] {
+  const a = point(start),
+    b = point(end);
+  const ids: string[] = [];
+  for (const entity of entities) {
+    const layer = layers.find((candidate) => candidate.id === entity.layerId);
+    if (
+      !layer?.visible ||
+      layer.locked ||
+      (entity.lineStyle ?? layer.lineStyle) === 'hidden' ||
+      (predicate && !predicate(entity))
+    )
+      continue;
+    if (entityIntersectsSegment(entity, a, b)) ids.push(entity.id);
+  }
+  return ids;
 }
 
 export function computeSelectedGroup(
