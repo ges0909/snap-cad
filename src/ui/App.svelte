@@ -129,6 +129,7 @@
   import { commandForKey, toolForKey } from '../core/help/shortcuts';
   import {
     cornerTrimAtPoint,
+    cornerTrimLinePair,
     extendEntityAtPoint,
     splitEntityAtPoint,
     trimEntityAtPoint,
@@ -328,6 +329,11 @@
   let dimTolUpperDraft = $state('');
   let dimTolLowerDraft = $state('');
   let trimRelimit = $state(false);
+  let cornerTrimFirst = $state<{
+    entityId: string;
+    pick: Vector2;
+    noTrim: boolean;
+  } | null>(null);
   let chamferFirst = $state<{
     key: string;
     entityId: string;
@@ -1005,6 +1011,7 @@
     guideSuppressionPosition = null;
     snapOverride = null;
     selectionMaskActive = false;
+    cornerTrimFirst = null;
     chamferFirst = null;
     chamferDistance = null;
     angularChamferFirst = null;
@@ -1358,6 +1365,7 @@
     hudValues = {};
     snapOverride = null;
     parallelSourceLine = null;
+    cornerTrimFirst = null;
     chamferFirst = null;
     chamferDistance = null;
     angularChamferFirst = null;
@@ -1985,6 +1993,8 @@
       return eyeDropperSourceId ? 'eyeDropperTarget' : 'eyeDropperSource';
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
+    if (activeTool === 'cornerTrim')
+      return cornerTrimFirst ? 'cornerTrimSecond' : 'cornerTrimFirst';
     if (activeTool === 'split' || activeTool === 'extend') return activeTool;
     if (activeTool === 'fillet')
       return filletFirst ? 'filletSecond' : 'filletFirst';
@@ -2149,6 +2159,24 @@
       },
       firstKey,
     );
+  }
+
+  function cornerTrimHighlightPreview(screen: {
+    x: number;
+    y: number;
+  }): readonly GeometryEntityData[] | null {
+    const sides: GeometryEntityData[] = [];
+    const first = cornerTrimFirst
+      ? drawing.entities.find(
+          (entity) =>
+            entity.id === cornerTrimFirst?.entityId && entity.type === 'line',
+        )
+      : null;
+    if (first) sides.push(first);
+    const hover = scene.hitAt(screen);
+    if (hover?.type === 'line' && hover.id !== cornerTrimFirst?.entityId)
+      sides.push(hover);
+    return sides.length > 0 ? sides : null;
   }
 
   // Overlay highlight for the chamfer tool: the first pick stays marked, the
@@ -4452,28 +4480,33 @@
             : (activeTool === 'split' || activeTool === 'extend') &&
                 activePointer === null
               ? splitExtendPreview(cursor, cursorPosition)
-              : activeTool === 'chamfer' && !panGesture
-                ? chamferHighlightPreview(cursor)
-                : activeTool === 'chamferAngular' && !panGesture
-                  ? angularChamferHighlightPreview(cursor)
-                  : activeTool === 'fillet' && !panGesture
-                    ? filletHighlightPreview(cursor)
-                    : null;
+              : activeTool === 'cornerTrim' && !panGesture
+                ? cornerTrimHighlightPreview(cursor)
+                : activeTool === 'chamfer' && !panGesture
+                  ? chamferHighlightPreview(cursor)
+                  : activeTool === 'chamferAngular' && !panGesture
+                    ? angularChamferHighlightPreview(cursor)
+                    : activeTool === 'fillet' && !panGesture
+                      ? filletHighlightPreview(cursor)
+                      : null;
       // Strong pick feedback for the corner tools: thick highlight plus a
       // marker dot at the first pick point.
       const pickFeedback =
-        (activeTool === 'chamfer' ||
+        (activeTool === 'cornerTrim' ||
+          activeTool === 'chamfer' ||
           activeTool === 'chamferAngular' ||
           activeTool === 'fillet') &&
         preview &&
         !panGesture
           ? {
               marker:
-                activeTool === 'chamfer'
-                  ? (chamferFirst?.pick ?? null)
-                  : activeTool === 'chamferAngular'
-                    ? (angularChamferFirst?.pick ?? null)
-                    : (filletFirst?.pick ?? null),
+                activeTool === 'cornerTrim'
+                  ? (cornerTrimFirst?.pick ?? null)
+                  : activeTool === 'chamfer'
+                    ? (chamferFirst?.pick ?? null)
+                    : activeTool === 'chamferAngular'
+                      ? (angularChamferFirst?.pick ?? null)
+                      : (filletFirst?.pick ?? null),
             }
           : undefined;
       const activeDimension = isDimensionTool(activeTool)
@@ -4725,6 +4758,7 @@
         isDrawingTool(activeTool) ||
         activeTool === 'parallelLine' ||
         activeTool === 'trim' ||
+        activeTool === 'cornerTrim' ||
         activeTool === 'split' ||
         activeTool === 'extend' ||
         activeTool === 'fillet' ||
@@ -5816,6 +5850,92 @@
       hudValues = {};
       clearStatusMessage();
     };
+    const commitCornerTrim = (corners: LineEntityData[]) => {
+      if (corners.some((line) => rejectLockedEntity(line))) return;
+      const boundaries = hatchBoundaryIds(drawing.hatches);
+      if (corners.some((line) => boundaries.has(line.id))) {
+        setStatusMessage(tr('statusMessage.trimHatchBoundary'));
+        return;
+      }
+      if (
+        corners.every((line) =>
+          drawing.entities.some((entity) => entity === line),
+        )
+      ) {
+        cornerTrimFirst = null;
+        clearStatusMessage();
+        return;
+      }
+      recordChange();
+      const entitiesBefore = drawing.entities;
+      const byId = new Map(corners.map((line) => [line.id, line]));
+      drawing.entities = drawing.entities.map(
+        (entity) => byId.get(entity.id) ?? entity,
+      );
+      pruneOrphanedHatches();
+      pruneOrphanedDimensions(entitiesBefore);
+      scene.setDocument(drawing);
+      assistant.clearWakePoints();
+      cornerTrimFirst = null;
+      clearStatusMessage();
+    };
+    const cornerTrimAt = (
+      event: PointerEvent,
+      screen: ScreenPoint,
+      world: Vector2,
+    ) => {
+      if (isLocked(agentSession)) return;
+      const tolerance = 8 / scene.camera.scale;
+      const noTrim = event.ctrlKey || event.altKey;
+      if (event.shiftKey) {
+        const corners = cornerTrimAtPoint(
+          trimCandidates(),
+          world,
+          tolerance,
+          noTrim,
+        );
+        if (corners) commitCornerTrim(corners);
+        else setStatusMessage(tr('statusMessage.cornerTrimFailed'));
+        return;
+      }
+      const hit = scene.selectAt(screen);
+      selectedEntityIds = scene.getSelectedIds();
+      if (!hit || hit.type !== 'line') {
+        setStatusMessage(tr('statusMessage.cornerTrimFailed'));
+        return;
+      }
+      if (rejectLockedEntity(hit)) return;
+      if (hatchBoundaryIds(drawing.hatches).has(hit.id)) {
+        setStatusMessage(tr('statusMessage.trimHatchBoundary'));
+        return;
+      }
+      const first = cornerTrimFirst;
+      if (!first || first.entityId === hit.id) {
+        cornerTrimFirst = { entityId: hit.id, pick: world, noTrim };
+        clearStatusMessage();
+        return;
+      }
+      const firstLine = drawing.entities.find(
+        (entity) => entity.id === first.entityId && entity.type === 'line',
+      );
+      if (!firstLine || firstLine.type !== 'line') {
+        cornerTrimFirst = null;
+        setStatusMessage(tr('statusMessage.cornerTrimFailed'));
+        return;
+      }
+      const corners = cornerTrimLinePair(
+        firstLine,
+        hit,
+        first.pick,
+        world,
+        first.noTrim || noTrim,
+      );
+      if (!corners) {
+        setStatusMessage(tr('statusMessage.cornerTrimFailed'));
+        return;
+      }
+      commitCornerTrim(corners);
+    };
     const trimAt = (
       event: PointerEvent,
       screen: ScreenPoint,
@@ -5877,19 +5997,7 @@
             world,
             8 / scene.camera.scale,
           );
-          if (corners) {
-            if (corners.some((line) => rejectLockedEntity(line))) return;
-            recordChange();
-            const entitiesBefore = drawing.entities;
-            const byId = new Map(corners.map((line) => [line.id, line]));
-            drawing.entities = drawing.entities.map(
-              (entity) => byId.get(entity.id) ?? entity,
-            );
-            pruneOrphanedHatches();
-            pruneOrphanedDimensions(entitiesBefore);
-            scene.setDocument(drawing);
-            assistant.clearWakePoints();
-          }
+          if (corners) commitCornerTrim(corners);
         }
       }
     };
@@ -6139,6 +6247,8 @@
           finishSelectLine(event, screen);
         } else if (activeTool === 'select') {
           finishSelectClick(event, screen, world);
+        } else if (!moved && activeTool === 'cornerTrim') {
+          cornerTrimAt(event, screen, world);
         } else if (!moved && activeTool === 'trim') {
           trimAt(event, screen, world);
         } else if (!moved && activeTool === 'split') {
@@ -6526,6 +6636,7 @@
           dimensionAutoTool !== null ||
           dimensionAutoFirstLineId !== null ||
           filletFirst !== null ||
+          cornerTrimFirst !== null ||
           chamferFirst !== null ||
           angularChamferFirst !== null ||
           eyeDropperSourceId !== null;
@@ -6556,6 +6667,7 @@
           dimensionAutoFirstLineId = null;
           dimensionAutoIntent = null;
           filletFirst = null;
+          cornerTrimFirst = null;
           chamferFirst = null;
           angularChamferFirst = null;
           if (activeTool === 'eyeDropper') {

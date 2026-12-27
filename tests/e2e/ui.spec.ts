@@ -316,7 +316,7 @@ test('groups corner and trim tools like Graphite', async ({ page }) => {
       .evaluateAll((items) =>
         items.map((item) => item.getAttribute('data-tool')),
       ),
-  ).toEqual(['trim', 'split', 'extend']);
+  ).toEqual(['trim', 'cornerTrim', 'split', 'extend']);
   await page.keyboard.press('Escape');
 
   await selectRailTool(page, 'trim', 'split');

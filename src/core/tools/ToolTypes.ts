@@ -14,6 +14,7 @@ export type ActiveTool =
   | DrawingTool
   | 'parallelLine'
   | 'trim'
+  | 'cornerTrim'
   | 'split'
   | 'extend'
   | 'fillet'

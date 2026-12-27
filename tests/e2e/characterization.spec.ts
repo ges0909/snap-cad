@@ -897,6 +897,100 @@ test.describe('split and extend tools', () => {
     expect(restored.end.x).toBeCloseTo(0);
   });
 
+  test('corner trim shortens or extends picked ends and Ctrl only suppresses shortening', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawLine(page, origin, { x: origin.x + 100, y: origin.y });
+    await drawLine(
+      page,
+      { x: origin.x + 50, y: origin.y - 20 },
+      { x: origin.x + 50, y: origin.y - 30 },
+    );
+    const horizontal = async () => {
+      const drawing = await savedDrawing(page);
+      const line = drawing.entities.find(
+        (entity) =>
+          entity.type === 'line' &&
+          Math.abs(entity.start.y - entity.end.y) < 1e-6,
+      );
+      if (!line || line.type !== 'line') throw new Error('expected horizontal');
+      return line;
+    };
+    const vertical = async () => {
+      const drawing = await savedDrawing(page);
+      const line = drawing.entities.find(
+        (entity) =>
+          entity.type === 'line' &&
+          Math.abs(entity.start.x - entity.end.x) < 1e-6,
+      );
+      if (!line || line.type !== 'line') throw new Error('expected vertical');
+      return line;
+    };
+
+    await selectRailTool(page, 'trim', 'cornerTrim');
+    await page.mouse.click(origin.x + 100, origin.y);
+    await page.keyboard.down('Control');
+    await page.mouse.click(origin.x + 50, origin.y - 20);
+    await page.keyboard.up('Control');
+    expect((await horizontal()).end.x).toBeCloseTo(100);
+    let verticalStart = (await vertical()).start;
+    expect(verticalStart.x).toBeCloseTo(50);
+    expect(verticalStart.y).toBeCloseTo(0);
+
+    await page.keyboard.press('Control+z');
+    expect((await horizontal()).end.x).toBeCloseTo(100);
+    verticalStart = (await vertical()).start;
+    expect(verticalStart.x).toBeCloseTo(50);
+    expect(verticalStart.y).toBeCloseTo(20);
+
+    await page.mouse.click(origin.x + 100, origin.y);
+    await page.mouse.click(origin.x + 50, origin.y - 20);
+    expect((await horizontal()).end.x).toBeCloseTo(50);
+    verticalStart = (await vertical()).start;
+    expect(verticalStart.x).toBeCloseTo(50);
+    expect(verticalStart.y).toBeCloseTo(0);
+  });
+
+  test('corner trim Shift click creates a corner in one step', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawLine(page, { x: origin.x - 100, y: origin.y }, origin);
+    await drawLine(
+      page,
+      { x: origin.x + 10, y: origin.y - 10 },
+      { x: origin.x + 10, y: origin.y - 20 },
+    );
+
+    await selectRailTool(page, 'trim', 'cornerTrim');
+    await page.keyboard.down('Shift');
+    await page.mouse.click(origin.x + 5, origin.y - 5);
+    await page.keyboard.up('Shift');
+
+    const drawing = await savedDrawing(page);
+    const horizontal = drawing.entities.find(
+      (entity) =>
+        entity.type === 'line' &&
+        Math.abs(entity.start.y - entity.end.y) < 1e-6,
+    );
+    const vertical = drawing.entities.find(
+      (entity) =>
+        entity.type === 'line' &&
+        Math.abs(entity.start.x - entity.end.x) < 1e-6,
+    );
+    if (!horizontal || horizontal.type !== 'line') {
+      throw new Error('expected horizontal');
+    }
+    if (!vertical || vertical.type !== 'line') {
+      throw new Error('expected vertical');
+    }
+    expect(horizontal.end.x).toBeCloseTo(10);
+    expect(horizontal.end.y).toBeCloseTo(0);
+    expect(vertical.start.x).toBeCloseTo(10);
+    expect(vertical.start.y).toBeCloseTo(0);
+  });
+
   test('split keeps dimensions attached to the correct fragments', async ({
     page,
   }) => {

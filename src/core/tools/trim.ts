@@ -304,6 +304,60 @@ interface CornerCandidate {
   distance: number;
 }
 
+const CORNER_EPSILON = 1e-8;
+
+/**
+ * Moves the picked end of two independent lines to their supporting-line
+ * intersection. Picks choose the endpoint and therefore the corner side.
+ * With `noTrim`, intersections inside a finite line leave that line unchanged
+ * instead of shortening it; outward intersections still extend it.
+ */
+export function cornerTrimLinePair(
+  first: LineEntityData,
+  second: LineEntityData,
+  firstPick: Vector2,
+  secondPick: Vector2,
+  noTrim = false,
+): LineEntityData[] | null {
+  if (first.id === second.id) return null;
+  const intersection = lineIntersection(
+    asVector(first.start),
+    asVector(first.end),
+    asVector(second.start),
+    asVector(second.end),
+  );
+  if (!intersection) return null;
+  let changed = false;
+  const moveEnd = (
+    entity: LineEntityData,
+    pick: Vector2,
+  ): LineEntityData | null => {
+    const start = asVector(entity.start);
+    const end = asVector(entity.end);
+    const atStart = distance(pick, start) <= distance(pick, end);
+    const origin = atStart ? start : end;
+    const other = atStart ? end : start;
+    const direction = subtract(origin, other);
+    const denominator = lengthSquared(direction);
+    if (denominator <= CORNER_EPSILON) return null;
+    // Parameter 0 is the opposite endpoint, 1 the picked endpoint. Values
+    // above 1 extend outwards; negative values are not on the picked ray.
+    const along = dot(subtract(intersection, other), direction) / denominator;
+    if (along < -CORNER_EPSILON) return null;
+    if (noTrim && along < 1 - CORNER_EPSILON) return entity;
+    if (along <= CORNER_EPSILON) return null;
+    if (Math.abs(along - 1) <= CORNER_EPSILON) return entity;
+    changed = true;
+    return atStart
+      ? { ...entity, start: intersection }
+      : { ...entity, end: intersection };
+  };
+  const firstUpdated = moveEnd(first, firstPick);
+  const secondUpdated = moveEnd(second, secondPick);
+  if (!firstUpdated || !secondUpdated || !changed) return null;
+  return [firstUpdated, secondUpdated];
+}
+
 /**
  * Corner trimming: takes the two line entities with an endpoint nearest to `pick` (within `tolerance`)
  * and moves those endpoints to the intersection of their supporting lines. Returns null when fewer
@@ -313,6 +367,7 @@ export function cornerTrimAtPoint(
   entities: readonly GeometryEntityData[],
   pick: Vector2,
   tolerance: number,
+  noTrim = false,
 ): LineEntityData[] | null {
   const candidates: CornerCandidate[] = [];
   for (const entity of entities) {
@@ -338,11 +393,26 @@ export function cornerTrimAtPoint(
   );
   if (!intersection || distance(intersection, pick) > tolerance * 2)
     return null;
-  const extend = (candidate: CornerCandidate): LineEntityData =>
-    candidate.atStart
-      ? { ...candidate.entity, start: intersection }
-      : { ...candidate.entity, end: intersection };
-  return [extend(first), extend(second)];
+  const firstPick = asVector(
+    first.atStart ? first.entity.start : first.entity.end,
+  );
+  const secondPick = asVector(
+    second.atStart ? second.entity.start : second.entity.end,
+  );
+  const result = cornerTrimLinePair(
+    first.entity,
+    second.entity,
+    firstPick,
+    secondPick,
+    noTrim,
+  );
+  if (result) return result;
+  // Preserve the unchanged pair at an existing corner so the UI can still
+  // apply lock/hatch guards. The commit path suppresses its history entry.
+  return distance(intersection, firstPick) <= CORNER_EPSILON &&
+    distance(intersection, secondPick) <= CORNER_EPSILON
+    ? [first.entity, second.entity]
+    : null;
 }
 
 const EDIT_EPSILON = 1e-7;

@@ -38,6 +38,7 @@
     | 'arcTangent'
     | 'dimension'
     | 'trim'
+    | 'cornerTrim'
     | 'split'
     | 'extend'
     | 'fillet'
@@ -222,6 +223,7 @@
       label: 'toolGroups.trim',
       entries: [
         toolEntry('trim', 'trim'),
+        toolEntry('cornerTrim', 'cornerTrim'),
         toolEntry('split', 'split'),
         toolEntry('extend', 'extend'),
       ],

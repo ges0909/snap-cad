@@ -420,11 +420,14 @@ body {
     margin-bottom: var(--sl-space-4);
   }
   .shortcut-section {
-    margin-bottom: var(--sl-space-4);
+    margin-bottom: var(--sl-space-2);
   }
   .shortcut-columns .shortcut-grid {
     row-gap: 0;
-    line-height: 1.25;
+    line-height: 1.15;
+  }
+  .workspace .shortcut-columns .shortcut-grid kbd {
+    line-height: 1.2;
   }
 }
 @media (max-width: 960px) {

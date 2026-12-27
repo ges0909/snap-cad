@@ -78,7 +78,7 @@ This document reconciles the SnapCAD backlog with `guides/Graphite_v13SE_UG.md`.
 | Ch. 10, Angular Chamfer                               | Distance/angle chamfer                                 | Partial: two independent lines exist; other targets and modifiers are missing                                                                                                                                   | Core 2D        | P2                |
 | Ch. 10, Trim Tools — Simple Trim Tool + Relimit Tool  | Trim removed interval or retained interval             | Implemented                                                                                                                                                                                                     | Core 2D        | Done              |
 | Ch. 10, Segment Tool                                  | Split at intersections                                 | Implemented                                                                                                                                                                                                     | Core 2D        | Done              |
-| Ch. 10, Corner Trim Tool                              | Extend/shorten two objects into a corner               | Partial: `cornerTrimAtPoint()` handles two lines as a trim fallback; full picks and modifiers are missing                                                                                                       | Core 2D        | P2                |
+| Ch. 10, Corner Trim Tool                              | Extend/shorten two objects into a corner               | Partial: two independent lines with two picks, Shift one-click corner and Ctrl/Alt no-shorten; other entity types are missing                                                                                   | Core 2D        | P2                |
 | Ch. 10, Extending Lines to a Theoretical Intersection | Extend one line to another line                        | Partial: extend and corner fallback exist; the exact Ctrl-click workflow is missing                                                                                                                             | Core 2D        | P2                |
 | Ch. 10, Move, Rotate, Expand/Shrink and Mirror        | Basic transformation tools                             | Implemented                                                                                                                                                                                                     | Core 2D        | Done              |
 | Ch. 10, Stretch Tool                                  | Resize along one axis at a specified angle             | Missing                                                                                                                                                                                                         | Core 2D        | P2                |
@@ -149,14 +149,14 @@ This document reconciles the SnapCAD backlog with `guides/Graphite_v13SE_UG.md`.
 
 ## Engineering items outside the Graphite product comparison
 
-| Graphite section | Operation                  | SnapCAD status                                                                                           | 2D scope    | Proposed priority |
-| ---------------- | -------------------------- | -------------------------------------------------------------------------------------------------------- | ----------- | ----------------- |
-| —                | Browser test coverage      | Partial: E2E currently runs in Chromium only                                                             | Engineering | P2                |
-| —                | `App.svelte` unit coverage | Partial: most coverage is through E2E                                                                    | Engineering | P2                |
-| —                | Agent/UI command parity    | Implemented: `entity.addEllipse` and MCP `add_ellipse` support center, radii, rotation and layer         | Engineering | Done              |
-| —                | Trim/Relimit documentation | Partial: code toggles with Ctrl **or Alt** (`App.svelte:1738`, `:4989`); `AGENTS.md` says Ctrl alone     | Engineering | P3                |
-| —                | Corner Trim documentation  | Partial: `cornerTrimAtPoint()` exists (`src/core/tools/trim.ts:312`) but is not described in `AGENTS.md` | Engineering | P3                |
-| —                | Draw-order documentation   | Implemented: all four actions, block semantics and no-op history are documented in `AGENTS.md`           | Engineering | Done              |
+| Graphite section | Operation                  | SnapCAD status                                                                                                | 2D scope    | Proposed priority |
+| ---------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------- | ----------------- |
+| —                | Browser test coverage      | Partial: E2E currently runs in Chromium only                                                                  | Engineering | P2                |
+| —                | `App.svelte` unit coverage | Partial: most coverage is through E2E                                                                         | Engineering | P2                |
+| —                | Agent/UI command parity    | Implemented: `entity.addEllipse` and MCP `add_ellipse` support center, radii, rotation and layer              | Engineering | Done              |
+| —                | Trim/Relimit documentation | Partial: code toggles with Ctrl **or Alt** (`App.svelte:1738`, `:4989`); `AGENTS.md` says Ctrl alone          | Engineering | P3                |
+| —                | Corner Trim documentation  | Implemented: two-pick and Shift workflows, no-shorten modifier, guards and undo are documented in `AGENTS.md` | Engineering | Done              |
+| —                | Draw-order documentation   | Implemented: all four actions, block semantics and no-op history are documented in `AGENTS.md`                | Engineering | Done              |
 
 ## P1 candidate slices
 

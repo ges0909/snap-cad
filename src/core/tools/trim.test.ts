@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { cornerTrimAtPoint, trimEntityAtPoint, trimLineAtPoint } from './trim';
+import {
+  cornerTrimAtPoint,
+  cornerTrimLinePair,
+  trimEntityAtPoint,
+  trimLineAtPoint,
+} from './trim';
 
 describe('trimLineAtPoint', () => {
   it('removes the segment between two cutting intersections', () => {
@@ -369,6 +374,80 @@ describe('cornerTrimAtPoint', () => {
       { ...horizontal, end: { x: 10, y: 0 } },
       { ...vertical, start: { x: 10, y: 0 } },
     ]);
+  });
+
+  it('shortens or extends picked ends and noTrim only suppresses shortening', () => {
+    const longHorizontal = { ...horizontal, end: { x: 100, y: 0 } };
+    const firstPick = { x: 100, y: 0 };
+    const secondPick = { x: 10, y: 1 };
+    expect(
+      cornerTrimLinePair(longHorizontal, vertical, firstPick, secondPick),
+    ).toEqual([
+      { ...longHorizontal, end: { x: 10, y: 0 } },
+      { ...vertical, start: { x: 10, y: 0 } },
+    ]);
+    expect(
+      cornerTrimLinePair(longHorizontal, vertical, firstPick, secondPick, true),
+    ).toEqual([longHorizontal, { ...vertical, start: { x: 10, y: 0 } }]);
+  });
+
+  it('rejects an unclear corner side, identical lines and no-op results', () => {
+    expect(
+      cornerTrimLinePair(horizontal, vertical, { x: 0, y: 0 }, { x: 10, y: 1 }),
+    ).toBeNull();
+    expect(
+      cornerTrimLinePair(
+        horizontal,
+        horizontal,
+        { x: 9, y: 0 },
+        { x: 9, y: 0 },
+      ),
+    ).toBeNull();
+    const meetingHorizontal = { ...horizontal, end: { x: 10, y: 0 } };
+    const meetingVertical = { ...vertical, start: { x: 10, y: 0 } };
+    expect(
+      cornerTrimLinePair(
+        meetingHorizontal,
+        meetingVertical,
+        { x: 10, y: 0 },
+        { x: 10, y: 0 },
+      ),
+    ).toBeNull();
+  });
+
+  it('returns the original pair at an existing corner for UI guard handling', () => {
+    const meetingHorizontal = { ...horizontal, end: { x: 10, y: 0 } };
+    const meetingVertical = { ...vertical, start: { x: 10, y: 0 } };
+    const result = cornerTrimAtPoint(
+      [meetingHorizontal, meetingVertical],
+      { x: 10, y: 0 },
+      1,
+    );
+    expect(result).toHaveLength(2);
+    expect(result?.[0]).toBe(meetingHorizontal);
+    expect(result?.[1]).toBe(meetingVertical);
+  });
+
+  it('passes noTrim through the single-pick corner helper', () => {
+    const shortHorizontal = { ...horizontal, end: { x: 1, y: 0 } };
+    const crossingVertical = {
+      ...vertical,
+      start: { x: 0.5, y: 0.5 },
+      end: { x: 0.5, y: 10 },
+    };
+    const result = cornerTrimAtPoint(
+      [shortHorizontal, crossingVertical],
+      { x: 0.5, y: 0.4 },
+      1,
+      true,
+    );
+    expect(result).toHaveLength(2);
+    expect(result).toEqual(
+      expect.arrayContaining([
+        shortHorizontal,
+        { ...crossingVertical, start: { x: 0.5, y: 0 } },
+      ]),
+    );
   });
 
   it('returns null for parallel lines', () => {

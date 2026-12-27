@@ -86,6 +86,8 @@ export type HelpStep =
   | 'arcTangentEnd'
   | 'trim'
   | 'relimit'
+  | 'cornerTrimFirst'
+  | 'cornerTrimSecond'
   | 'split'
   | 'extend'
   | 'filletFirst'
@@ -345,6 +347,19 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
       action: 'help.action.removeInterval',
     },
   ],
+  cornerTrimFirst: [
+    click('help.action.pickFirstLine'),
+    {
+      modifiers: ['shift'],
+      gesture: 'click',
+      action: 'help.action.cornerInside',
+    },
+    { modifiers: ['copy'], gesture: 'click', action: 'help.action.noShorten' },
+  ],
+  cornerTrimSecond: [
+    click('help.action.pickSecondLine'),
+    { modifiers: ['copy'], gesture: 'click', action: 'help.action.noShorten' },
+  ],
   split: [click('help.action.splitAt')],
   extend: [click('help.action.extendEnd')],
   filletFirst: [
@@ -480,6 +495,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   arcTangentEnd: 'tools.arc',
   trim: 'tools.trim',
   relimit: 'tools.relimit',
+  cornerTrimFirst: 'tools.cornerTrim',
+  cornerTrimSecond: 'tools.cornerTrim',
   split: 'tools.split',
   extend: 'tools.extend',
   filletFirst: 'tools.fillet',
