@@ -3654,6 +3654,11 @@
       nextStep: 'dimVerticalBaselineNext',
       zeroLengthKey: 'statusMessage.verticalBaselineZeroLength',
     },
+    dimensionObliqueBaseline: {
+      baseStep: 'dimObliqueBaselineBase',
+      nextStep: 'dimObliqueBaselineNext',
+      zeroLengthKey: 'statusMessage.obliqueBaselineZeroLength',
+    },
   } as const satisfies Record<
     BaselineDimensionTool,
     {

@@ -92,6 +92,7 @@
     "verticalBaselineZeroLength": "Vertical base line dimensions need two distinct Y positions; nothing was added.",
     "horizontalChainZeroLength": "Horizontal chain dimensions need two distinct X positions; nothing was added.",
     "verticalChainZeroLength": "Vertical chain dimensions need two distinct Y positions; nothing was added.",
+    "obliqueBaselineZeroLength": "Oblique base line dimensions need two distinct points; nothing was added.",
     "agentRunning": "The agent is running; document edits are locked."
   },
   "dimensionMenu": {
@@ -148,6 +149,7 @@
     "dimensionVerticalBaseline": "Vertical Base Line Dimension",
     "dimensionHorizontalChain": "Horizontal Chain Dimension",
     "dimensionVerticalChain": "Vertical Chain Dimension",
+    "dimensionObliqueBaseline": "Oblique Base Line Dimension",
     "dimensionAligned": "Aligned Dimension",
     "dimensionRadial": "Radius / Diameter",
     "dimensionAngular": "Angular Dimension",

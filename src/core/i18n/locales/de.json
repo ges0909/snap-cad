@@ -92,6 +92,7 @@
     "verticalBaselineZeroLength": "Vertikale Basislinienbemaßung braucht zwei verschiedene Y-Positionen; nichts wurde hinzugefügt.",
     "horizontalChainZeroLength": "Horizontale Kettenbemaßung braucht zwei verschiedene X-Positionen; nichts wurde hinzugefügt.",
     "verticalChainZeroLength": "Vertikale Kettenbemaßung braucht zwei verschiedene Y-Positionen; nichts wurde hinzugefügt.",
+    "obliqueBaselineZeroLength": "Schräge Basislinienbemaßung braucht zwei verschiedene Punkte; nichts wurde hinzugefügt.",
     "agentRunning": "Der Agent läuft; Dokumentänderungen sind gesperrt."
   },
   "dimensionMenu": {
@@ -148,6 +149,7 @@
     "dimensionVerticalBaseline": "Vertikale Basislinienbemaßung",
     "dimensionHorizontalChain": "Horizontale Kettenbemaßung",
     "dimensionVerticalChain": "Vertikale Kettenbemaßung",
+    "dimensionObliqueBaseline": "Schräge Basislinienbemaßung",
     "dimensionAligned": "Bemaßung Ausgerichtet",
     "dimensionRadial": "Radius / Durchmesser",
     "dimensionAngular": "Winkelbemaßung",

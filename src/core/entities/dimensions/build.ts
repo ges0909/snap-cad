@@ -60,6 +60,23 @@ export function baselineOffset(
 }
 
 /**
+ * Stack offset for an oblique baseline dimension from an unchanged base point.
+ * The magnitude grows with the stack index; the side follows the base → target
+ * direction through the aligned resolution, so reversed picks flip the side.
+ */
+export function obliqueBaselineOffset(
+  base: Point2D,
+  target: Point2D,
+  stackIndex: number,
+  spacing: number,
+): number | null {
+  const dx = target.x - base.x,
+    dy = target.y - base.y;
+  if (Math.hypot(dx, dy) <= 1e-9) return null;
+  return spacing * (stackIndex + 1);
+}
+
+/**
  * Signed offset for one chain segment. The first segment fixes the side from
  * its pick direction; later segments keep that offset even when the pick
  * direction reverses, so the whole chain stays on one dimension line.
@@ -144,7 +161,29 @@ export function buildActiveDimension(input: {
     };
   }
   if (
+    activeTool === 'dimensionObliqueBaseline' &&
+    dimensionPoints.length === 2 &&
+    dimensionAnchors.length === 2
+  ) {
+    const stackedOffset = obliqueBaselineOffset(
+      dimensionPoints[0]!,
+      dimensionPoints[1]!,
+      dimensionBaselineIndex,
+      dimensionBaselineSpacing,
+    );
+    if (stackedOffset === null) return null;
+    return {
+      id,
+      type: 'dimension_aligned',
+      layerId,
+      anchor1: dimensionAnchors[0]!,
+      anchor2: dimensionAnchors[1]!,
+      offsetDistance: distanceOverride ?? stackedOffset,
+    };
+  }
+  if (
     isBaselineDimensionTool(activeTool) &&
+    activeTool !== 'dimensionObliqueBaseline' &&
     dimensionPoints.length === 2 &&
     dimensionAnchors.length === 2
   ) {
