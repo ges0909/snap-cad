@@ -474,6 +474,14 @@ export function setDimensionText(
       params.dimensionId,
     );
   }
+  if (dim.locked) {
+    return fail(
+      document,
+      'ENTITY_LOCKED',
+      `Dimension is locked: ${params.dimensionId}`,
+      params.dimensionId,
+    );
+  }
 
   const updated: DimensionEntityData = {
     ...dim,
@@ -510,6 +518,14 @@ export function setDimensionTolerance(
       document,
       'LAYER_LOCKED',
       `Layer is locked: ${dim.layerId}`,
+      params.dimensionId,
+    );
+  }
+  if (dim.locked) {
+    return fail(
+      document,
+      'ENTITY_LOCKED',
+      `Dimension is locked: ${params.dimensionId}`,
       params.dimensionId,
     );
   }

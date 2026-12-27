@@ -704,6 +704,200 @@ describe('edit commands', () => {
     expect(result.document).toBe(wallDoc);
   });
 
+  function docWithDimensionAndHatch(): SnapCadDocument {
+    const doc = docWithHatchedRectangle();
+    const rectId = doc.entities[0]!.id;
+    const dimResult = addDimensionLinear(
+      doc,
+      {
+        anchor1: {
+          entityId: rectId,
+          anchorType: 'corner',
+          cornerIndex: 0,
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: rectId,
+          anchorType: 'corner',
+          cornerIndex: 1,
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    if (!dimResult.ok) throw new Error('Failed to create test dimension');
+    return dimResult.document;
+  }
+
+  it('setEntityLock locks dimensions and hatches atomically and ignores no-ops', () => {
+    const doc = docWithDimensionAndHatch();
+    const lineId = doc.entities[0]!.id;
+    const dimensionId = doc.dimensions[0]!.id;
+    const hatchId = doc.hatches![0]!.id;
+
+    const locked = setEntityLock(doc, {
+      entityIds: [lineId],
+      dimensionIds: [dimensionId],
+      hatchIds: [hatchId],
+      locked: true,
+    });
+    expect(locked.ok).toBe(true);
+    if (!locked.ok) return;
+    expect(locked.document.entities[0]).toMatchObject({ locked: true });
+    expect(locked.document.dimensions[0]).toMatchObject({ locked: true });
+    expect(locked.document.hatches![0]).toMatchObject({ locked: true });
+    expect(locked.changedIds).toEqual([lineId, dimensionId, hatchId]);
+
+    const repeated = setEntityLock(locked.document, {
+      entityIds: [lineId],
+      dimensionIds: [dimensionId],
+      hatchIds: [hatchId],
+      locked: true,
+    });
+    expect(repeated).toEqual({
+      ok: true,
+      document: locked.document,
+      changedIds: [],
+    });
+
+    const unlocked = setEntityLock(locked.document, {
+      dimensionIds: [dimensionId],
+      hatchIds: [hatchId],
+      locked: false,
+    });
+    expect(unlocked.ok).toBe(true);
+    if (!unlocked.ok) return;
+    expect(unlocked.document.entities[0]).toMatchObject({ locked: true });
+    expect(unlocked.document.dimensions[0]).toMatchObject({ locked: false });
+    expect(unlocked.document.hatches![0]).toMatchObject({ locked: false });
+
+    const missingDimension = setEntityLock(doc, {
+      dimensionIds: ['nope'],
+      locked: true,
+    });
+    expect(missingDimension.ok).toBe(false);
+    if (!missingDimension.ok)
+      expect(missingDimension.error.code).toBe('DIMENSION_NOT_FOUND');
+    expect(missingDimension.document).toBe(doc);
+
+    const missingHatch = setEntityLock(doc, {
+      hatchIds: ['nope'],
+      locked: true,
+    });
+    expect(missingHatch.ok).toBe(false);
+    if (!missingHatch.ok)
+      expect(missingHatch.error.code).toBe('HATCH_NOT_FOUND');
+    expect(missingHatch.document).toBe(doc);
+
+    const empty = setEntityLock(doc, { locked: true });
+    expect(empty.ok).toBe(false);
+    if (!empty.ok) expect(empty.error.code).toBe('INVALID_INPUT');
+  });
+
+  it('remove rejects locked dimensions and hatches without partial changes', () => {
+    const doc = docWithDimensionAndHatch();
+    const lineId = doc.entities[0]!.id;
+    const dimensionId = doc.dimensions[0]!.id;
+    const hatchId = doc.hatches![0]!.id;
+    const lockedDoc: SnapCadDocument = {
+      ...doc,
+      dimensions: doc.dimensions.map((dimension) => ({
+        ...dimension,
+        locked: true,
+      })),
+      hatches: doc.hatches!.map((hatch) => ({ ...hatch, locked: true })),
+    };
+
+    const dimResult = remove(lockedDoc, { dimensionIds: [dimensionId] });
+    expect(dimResult.ok).toBe(false);
+    if (!dimResult.ok) expect(dimResult.error.code).toBe('ENTITY_LOCKED');
+    expect(dimResult.document).toBe(lockedDoc);
+
+    const hatchResult = remove(lockedDoc, { hatchIds: [hatchId] });
+    expect(hatchResult.ok).toBe(false);
+    if (!hatchResult.ok) expect(hatchResult.error.code).toBe('ENTITY_LOCKED');
+    expect(hatchResult.document).toBe(lockedDoc);
+
+    // A mixed selection rejects atomically: the unlocked line stays.
+    const mixed = remove(lockedDoc, {
+      entityIds: [lineId],
+      dimensionIds: [dimensionId],
+    });
+    expect(mixed.ok).toBe(false);
+    if (!mixed.ok) expect(mixed.error.code).toBe('ENTITY_LOCKED');
+    expect(mixed.document).toBe(lockedDoc);
+  });
+
+  it('setLayer rejects locked dimensions and hatches', () => {
+    let doc = docWithDimensionAndHatch();
+    const layerResult = addLayer(doc, { name: 'Layer 2' }, testId);
+    if (!layerResult.ok) throw new Error('Failed to add layer');
+    doc = layerResult.document;
+    const targetLayerId = doc.layers[doc.layers.length - 1]!.id;
+    const lockedDoc: SnapCadDocument = {
+      ...doc,
+      dimensions: doc.dimensions.map((dimension) => ({
+        ...dimension,
+        locked: true,
+      })),
+      hatches: doc.hatches!.map((hatch) => ({ ...hatch, locked: true })),
+    };
+
+    const dimResult = setLayer(lockedDoc, {
+      entityIds: [],
+      dimensionIds: [doc.dimensions[0]!.id],
+      layerId: targetLayerId,
+    });
+    expect(dimResult.ok).toBe(false);
+    if (!dimResult.ok) expect(dimResult.error.code).toBe('ENTITY_LOCKED');
+    expect(dimResult.document).toBe(lockedDoc);
+
+    const hatchResult = setLayer(lockedDoc, {
+      entityIds: [],
+      hatchIds: [doc.hatches![0]!.id],
+      layerId: targetLayerId,
+    });
+    expect(hatchResult.ok).toBe(false);
+    if (!hatchResult.ok) expect(hatchResult.error.code).toBe('ENTITY_LOCKED');
+    expect(hatchResult.document).toBe(lockedDoc);
+  });
+
+  it('setDimensionText and setDimensionTolerance reject locked dimensions', () => {
+    const doc = docWithDimensionAndHatch();
+    const dimensionId = doc.dimensions[0]!.id;
+    const lockedDoc: SnapCadDocument = {
+      ...doc,
+      dimensions: doc.dimensions.map((dimension) => ({
+        ...dimension,
+        locked: true,
+      })),
+    };
+
+    const text = setDimensionText(lockedDoc, {
+      dimensionId,
+      textOverride: 'abc',
+    });
+    expect(text.ok).toBe(false);
+    if (!text.ok) expect(text.error.code).toBe('ENTITY_LOCKED');
+    expect(text.document).toBe(lockedDoc);
+
+    const tolerance = setDimensionTolerance(lockedDoc, {
+      dimensionId,
+      toleranceUpper: 0.1,
+    });
+    expect(tolerance.ok).toBe(false);
+    if (!tolerance.ok) expect(tolerance.error.code).toBe('ENTITY_LOCKED');
+    expect(tolerance.document).toBe(lockedDoc);
+
+    const unlocked = setDimensionText(doc, {
+      dimensionId,
+      textOverride: 'abc',
+    });
+    expect(unlocked.ok).toBe(true);
+  });
+
   it('setLayer moves entities to another layer', () => {
     let doc = docWithLine();
     // Add a second layer (doc already has geometry + dimensions layers)

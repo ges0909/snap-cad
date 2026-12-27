@@ -130,7 +130,8 @@ export function validateDocument(
         Number.isFinite(item.lineWidth) &&
         item.lineWidth > 0)) &&
     (item.lineStyle === undefined ||
-      (LINE_STYLES as readonly string[]).includes(String(item.lineStyle)));
+      (LINE_STYLES as readonly string[]).includes(String(item.lineStyle))) &&
+    (item.locked === undefined || typeof item.locked === 'boolean');
   const validWallSources = (item: Record<string, unknown>): boolean =>
     item.wallSources === undefined ||
     (Array.isArray(item.wallSources) &&
@@ -162,10 +163,7 @@ export function validateDocument(
       entityIds.has(value.id)
     )
       throw new Error('Document contains an invalid entity or layer reference');
-    if (
-      !validOptionalStyle(value) ||
-      (value.locked !== undefined && typeof value.locked !== 'boolean')
-    )
+    if (!validOptionalStyle(value))
       throw new Error('Document contains invalid entity styling');
     let validGeometry = false;
     if (value.type === 'line')

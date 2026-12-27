@@ -1496,6 +1496,58 @@ describe('DXF export dropped entity data warnings', () => {
     expect(warnings[0]).toContain('groupId and locked');
   });
 
+  it('warns when dimension and hatch locks are dropped', () => {
+    const warnings: string[] = [];
+    const frozen = (id: string, locked?: boolean) => ({
+      id,
+      type: 'dimension_linear' as const,
+      layerId: layer.id,
+      orientation: 'horizontal' as const,
+      offsetDistance: 3,
+      ...(locked === undefined ? {} : { locked }),
+      anchor1: {
+        entityId: '',
+        anchorType: 'endpoint_start' as const,
+        fallbackPoint: { x: 0, y: 0 },
+      },
+      anchor2: {
+        entityId: '',
+        anchorType: 'endpoint_start' as const,
+        fallbackPoint: { x: 4, y: 0 },
+      },
+    });
+    exportDxf(
+      {
+        ...linearDocument([frozen('dim-locked', true), frozen('dim-plain')]),
+        hatches: [
+          {
+            id: 'hatch-locked',
+            type: 'hatch',
+            kind: 'solid',
+            pattern: 'solid',
+            spacing: 1,
+            angle: 0,
+            layerId: layer.id,
+            boundaries: [],
+            locked: true,
+          },
+        ],
+      },
+      (message) => warnings.push(message),
+    );
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toContain('hatch');
+    expect(warnings[0]).toContain('entity lock');
+    expect(warnings[1]).toContain('entity lock');
+    expect(warnings[1]).toContain('1 dimension(s)');
+
+    const silent: string[] = [];
+    exportDxf(linearDocument([frozen('dim-plain')]), (message) =>
+      silent.push(message),
+    );
+    expect(silent).toHaveLength(0);
+  });
+
   it('warns for the cornerConnector marker on lines and arcs; untagged entities stay silent', () => {
     const warnings: string[] = [];
     const document = entityDocument([

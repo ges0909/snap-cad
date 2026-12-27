@@ -1,5 +1,7 @@
 import type {
+  DimensionEntityData,
   GeometryEntityData,
+  HatchEntityData,
   SnapCadDocument,
 } from '../storage/DocumentSchema';
 import {
@@ -369,6 +371,8 @@ export function remove(
     if (layer?.locked) {
       return fail(document, 'LAYER_LOCKED', `Layer is locked: ${layer.id}`, id);
     }
+    if (dim.locked)
+      return fail(document, 'ENTITY_LOCKED', `Dimension is locked: ${id}`, id);
   }
   for (const id of hatchIds) {
     const hatch = (document.hatches ?? []).find((h) => h.id === id);
@@ -379,6 +383,8 @@ export function remove(
     if (layer?.locked) {
       return fail(document, 'LAYER_LOCKED', `Layer is locked: ${layer.id}`, id);
     }
+    if (hatch.locked)
+      return fail(document, 'ENTITY_LOCKED', `Hatch is locked: ${id}`, id);
   }
 
   // Entity deletion re-resolves remaining smart walls on the affected layers.
@@ -419,31 +425,26 @@ export function setEntityLock(
   document: SnapCadDocument,
   params: SetEntityLockParams,
 ): CommandOutcome {
-  if (params.entityIds.length === 0)
+  const entityIds = new Set(params.entityIds ?? []);
+  const dimensionIds = new Set(params.dimensionIds ?? []);
+  const hatchIds = new Set(params.hatchIds ?? []);
+  if (entityIds.size + dimensionIds.size + hatchIds.size === 0)
     return fail(document, 'INVALID_INPUT', 'No entities selected');
-  const ids = new Set(params.entityIds);
-  const selected: GeometryEntityData[] = [];
-  for (const id of ids) {
+  const checkLayer = (id: string, layerId: string): CommandFailure | null => {
+    const layer = document.layers.find((candidate) => candidate.id === layerId);
+    if (layer?.locked)
+      return fail(document, 'LAYER_LOCKED', `Layer is locked: ${layerId}`, id);
+    if (layer && !layer.visible)
+      return fail(document, 'LAYER_HIDDEN', `Layer is hidden: ${layerId}`, id);
+    return null;
+  };
+  const entities: GeometryEntityData[] = [];
+  for (const id of entityIds) {
     const entity = document.entities.find((candidate) => candidate.id === id);
     if (!entity)
       return fail(document, 'ENTITY_NOT_FOUND', `Entity not found: ${id}`, id);
-    const layer = document.layers.find(
-      (candidate) => candidate.id === entity.layerId,
-    );
-    if (layer?.locked)
-      return fail(
-        document,
-        'LAYER_LOCKED',
-        `Layer is locked: ${entity.layerId}`,
-        id,
-      );
-    if (layer && !layer.visible)
-      return fail(
-        document,
-        'LAYER_HIDDEN',
-        `Layer is hidden: ${entity.layerId}`,
-        id,
-      );
+    const layerError = checkLayer(id, entity.layerId);
+    if (layerError) return layerError;
     if (isSmartWall(entity))
       return fail(
         document,
@@ -451,20 +452,57 @@ export function setEntityLock(
         `Smart Walls cannot be locked individually: ${id}`,
         id,
       );
-    selected.push(entity);
+    entities.push(entity);
   }
-  const changedIds = selected
-    .filter((entity) => !!entity.locked !== params.locked)
-    .map((entity) => entity.id);
+  const dimensions: DimensionEntityData[] = [];
+  for (const id of dimensionIds) {
+    const dimension = document.dimensions.find(
+      (candidate) => candidate.id === id,
+    );
+    if (!dimension)
+      return fail(
+        document,
+        'DIMENSION_NOT_FOUND',
+        `Dimension not found: ${id}`,
+        id,
+      );
+    const layerError = checkLayer(id, dimension.layerId);
+    if (layerError) return layerError;
+    dimensions.push(dimension);
+  }
+  const hatches: HatchEntityData[] = [];
+  for (const id of hatchIds) {
+    const hatch = (document.hatches ?? []).find(
+      (candidate) => candidate.id === id,
+    );
+    if (!hatch)
+      return fail(document, 'HATCH_NOT_FOUND', `Hatch not found: ${id}`, id);
+    const layerError = checkLayer(id, hatch.layerId);
+    if (layerError) return layerError;
+    hatches.push(hatch);
+  }
+  const changedIds = [
+    ...entities
+      .filter((entity) => !!entity.locked !== params.locked)
+      .map((entity) => entity.id),
+    ...dimensions
+      .filter((dimension) => !!dimension.locked !== params.locked)
+      .map((dimension) => dimension.id),
+    ...hatches
+      .filter((hatch) => !!hatch.locked !== params.locked)
+      .map((hatch) => hatch.id),
+  ];
   if (changedIds.length === 0) return { ok: true, document, changedIds: [] };
   const changed = new Set(changedIds);
+  const withLock = <T extends { id: string; locked?: boolean }>(item: T): T =>
+    changed.has(item.id) ? { ...item, locked: params.locked } : item;
   return {
     ok: true,
     document: {
       ...document,
-      entities: document.entities.map((entity) =>
-        changed.has(entity.id) ? { ...entity, locked: params.locked } : entity,
-      ),
+      entities: document.entities.map(withLock),
+      dimensions: document.dimensions.map(withLock),
+      ...(document.hatches ? { hatches: document.hatches.map(withLock) } : {}),
     },
     changedIds,
   };
@@ -540,6 +578,8 @@ export function setLayer(
         id,
       );
     }
+    if (dim.locked)
+      return fail(document, 'ENTITY_LOCKED', `Dimension is locked: ${id}`, id);
   }
   for (const id of hatchIds) {
     const hatch = (document.hatches ?? []).find((h) => h.id === id);
@@ -555,6 +595,8 @@ export function setLayer(
         id,
       );
     }
+    if (hatch.locked)
+      return fail(document, 'ENTITY_LOCKED', `Hatch is locked: ${id}`, id);
   }
 
   const next = reassignToLayer(

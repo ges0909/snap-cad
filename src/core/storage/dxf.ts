@@ -149,10 +149,17 @@ export function exportDxf(
     if (trueColor !== null) lines.push('420', String(trueColor));
   }
   lines.push('0', 'ENDTAB', '0', 'ENDSEC', '0', 'SECTION', '2', 'ENTITIES');
-  if (document.hatches && document.hatches.length > 0)
+  if (document.hatches && document.hatches.length > 0) {
+    const lockedHatches = document.hatches.filter(
+      (hatch) => hatch.locked === true,
+    ).length;
     onWarning?.(
-      `DXF export skips ${document.hatches.length} hatch(es): hatches are not supported by the DXF exporter.`,
+      `DXF export skips ${document.hatches.length} hatch(es): hatches are not supported by the DXF exporter.` +
+        (lockedHatches > 0
+          ? ` ${lockedHatches} of them carry an entity lock that is dropped with them.`
+          : ''),
     );
+  }
   for (const entity of document.entities) {
     const layer =
       document.layers.find((candidate) => candidate.id === entity.layerId)
@@ -308,6 +315,13 @@ export function exportDxf(
   if (toleranced.length > 0)
     onWarning?.(
       `DXF export drops tolerances on ${toleranced.length} dimension(s): DXF text cannot round-trip them.`,
+    );
+  const lockedDimensions = document.dimensions.filter(
+    (dimension) => dimension.locked === true,
+  );
+  if (lockedDimensions.length > 0)
+    onWarning?.(
+      `DXF export drops the entity lock on ${lockedDimensions.length} dimension(s): locks are not supported by the DXF exporter.`,
     );
   for (const dimension of document.dimensions) {
     const layer =

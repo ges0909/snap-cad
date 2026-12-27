@@ -261,3 +261,136 @@ test('eye dropper explains a locked target', async ({ page }) => {
     'Locked objects cannot be changed; unlock them first.',
   );
 });
+
+test('dimension lock rejects delete and text edits but allows copy', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  const rect = await drawAndSelectRectangle(page, origin);
+  // Linear dimension of the bottom edge, placed well below the rectangle.
+  await page.keyboard.press('d');
+  await page.keyboard.press('d');
+  await page.mouse.click(rect.bl.x, rect.bl.y);
+  await page.mouse.click(rect.br.x, rect.br.y);
+  const dimLine = { x: origin.x, y: rect.bl.y + 120 };
+  // Snapping off, so the placement lands exactly on dimLine.
+  const snap = page
+    .locator('.topbar')
+    .getByRole('button', { name: 'Snap', exact: true });
+  await snap.click();
+  await page.mouse.click(dimLine.x, dimLine.y);
+  await snap.click();
+  await page.keyboard.press('v');
+  expect((await savedDrawing(page)).dimensions).toHaveLength(1);
+
+  // Right-click on the dimension line opens the dimension menu.
+  await page.mouse.click(dimLine.x, dimLine.y, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Lock', exact: true }).click();
+  expect((await savedDrawing(page)).dimensions[0]).toMatchObject({
+    locked: true,
+  });
+
+  // Delete is rejected without changes.
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.status-message')).toHaveText(
+    'Locked objects cannot be changed; unlock them first.',
+  );
+  expect((await savedDrawing(page)).dimensions).toHaveLength(1);
+
+  // The text HUD opens, but applying rejects the edit.
+  await page.mouse.click(dimLine.x, dimLine.y);
+  const textField = page.getByLabel('Text', { exact: true });
+  await expect(textField).toBeVisible();
+  await textField.fill('XX');
+  await textField.press('Enter');
+  await expect(page.locator('.status-message')).toHaveText(
+    'Locked objects cannot be changed; unlock them first.',
+  );
+  // Blur the HUD field so Ctrl+S reaches the app shortcut again.
+  await textField.blur();
+  expect(
+    (await savedDrawing(page)).dimensions[0]!.textOverride,
+  ).toBeUndefined();
+  await page.keyboard.press('Escape');
+
+  // Copy and paste keep the lock.
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  const copied = await savedDrawing(page);
+  expect(copied.dimensions).toHaveLength(2);
+  expect(
+    copied.dimensions.every((dimension) => dimension.locked === true),
+  ).toBe(true);
+  await page.keyboard.press('Control+z');
+  expect((await savedDrawing(page)).dimensions).toHaveLength(1);
+
+  // Unlock makes Delete work again; Undo restores the dimension.
+  await page.mouse.click(dimLine.x, dimLine.y, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Unlock', exact: true }).click();
+  expect((await savedDrawing(page)).dimensions[0]).toMatchObject({
+    locked: false,
+  });
+  await page.mouse.click(dimLine.x, dimLine.y);
+  await page.keyboard.press('Delete');
+  expect((await savedDrawing(page)).dimensions).toHaveLength(0);
+  await page.keyboard.press('Control+z');
+  expect((await savedDrawing(page)).dimensions).toHaveLength(1);
+});
+
+test('hatch lock rejects delete, fill and hatch editing but allows copy', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin, 40, 20);
+  await page.keyboard.press('Control+b');
+  expect((await savedDrawing(page)).hatches).toHaveLength(1);
+
+  // Right-click inside the hatch area opens the hatch menu.
+  await page.mouse.click(origin.x, origin.y, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Lock', exact: true }).click();
+  expect((await savedDrawing(page)).hatches![0]).toMatchObject({
+    locked: true,
+  });
+
+  // Delete is rejected without changes.
+  await page.keyboard.press('Delete');
+  await expect(page.locator('.status-message')).toHaveText(
+    'Locked objects cannot be changed; unlock them first.',
+  );
+  expect((await savedDrawing(page)).hatches).toHaveLength(1);
+
+  // Fill and Hatch… reject the locked hatch without opening the dialog.
+  await page.keyboard.press('Control+b');
+  await expect(page.locator('.status-message')).toHaveText(
+    'Locked objects cannot be changed; unlock them first.',
+  );
+  expect((await savedDrawing(page)).hatches![0]).toMatchObject({
+    kind: 'solid',
+  });
+  await page.keyboard.press('Control+h');
+  await expect(page.locator('.status-message')).toHaveText(
+    'Locked objects cannot be changed; unlock them first.',
+  );
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Copy and paste keep the lock.
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  const copied = await savedDrawing(page);
+  expect(copied.hatches).toHaveLength(2);
+  expect(copied.hatches!.every((hatch) => hatch.locked === true)).toBe(true);
+  await page.keyboard.press('Control+z');
+  expect((await savedDrawing(page)).hatches).toHaveLength(1);
+
+  // Unlock, delete, undo.
+  await page.mouse.click(origin.x, origin.y, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Unlock', exact: true }).click();
+  expect((await savedDrawing(page)).hatches![0]).toMatchObject({
+    locked: false,
+  });
+  await page.mouse.click(origin.x, origin.y);
+  await page.keyboard.press('Delete');
+  expect((await savedDrawing(page)).hatches ?? []).toEqual([]);
+  await page.keyboard.press('Control+z');
+  expect((await savedDrawing(page)).hatches).toHaveLength(1);
+});

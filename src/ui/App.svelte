@@ -1216,7 +1216,15 @@
   function deleteLayer(id: string) {
     if (isLocked(agentSession)) return;
     if (
-      drawing.entities.some((entity) => entity.layerId === id && entity.locked)
+      drawing.entities.some(
+        (entity) => entity.layerId === id && entity.locked,
+      ) ||
+      drawing.dimensions.some(
+        (dimension) => dimension.layerId === id && dimension.locked,
+      ) ||
+      (drawing.hatches ?? []).some(
+        (hatch) => hatch.layerId === id && hatch.locked,
+      )
     ) {
       setStatusMessage(tr('statusMessage.entityLocked'));
       return;
@@ -1234,7 +1242,7 @@
   }
   function moveSelectionToLayer(layerId: string) {
     if (isLocked(agentSession)) return;
-    if (rejectLockedSelection()) return;
+    if (rejectLockedSelection({ dimensions: true, hatches: true })) return;
     const target = drawing.layers.find((layer) => layer.id === layerId);
     if (!target || target.locked || !target.visible) return;
     const entityIds = new Set(selectedEntityIds);
@@ -1299,7 +1307,7 @@
   ) => T[];
   function reorderSelection(reorder: ZOrderFunction) {
     if (isLocked(agentSession)) return;
-    if (rejectLockedSelection()) return;
+    if (rejectLockedSelection({ dimensions: true })) return;
     if (selectedEntityIds.length === 0 && selectedDimensionIds.length === 0)
       return;
     const entities = reorder(drawing.entities, new Set(selectedEntityIds));
@@ -1438,8 +1446,28 @@
   function selectionHasLockedEntity(): boolean {
     return selectedEntityIds.some((id) => entityMap.get(id)?.locked);
   }
-  function rejectLockedSelection(): boolean {
-    if (!selectionHasLockedEntity()) return false;
+  function selectionHasLockedDimension(): boolean {
+    return selectedDimensionIds.some(
+      (id) =>
+        drawing.dimensions.find((dimension) => dimension.id === id)?.locked ===
+        true,
+    );
+  }
+  function selectionHasLockedHatch(): boolean {
+    return selectedHatchIds.some(
+      (id) =>
+        (drawing.hatches ?? []).find((hatch) => hatch.id === id)?.locked ===
+        true,
+    );
+  }
+  function rejectLockedSelection(
+    include: { dimensions?: boolean; hatches?: boolean } = {},
+  ): boolean {
+    const locked =
+      selectionHasLockedEntity() ||
+      (include.dimensions === true && selectionHasLockedDimension()) ||
+      (include.hatches === true && selectionHasLockedHatch());
+    if (!locked) return false;
     setStatusMessage(tr('statusMessage.entityLocked'));
     return true;
   }
@@ -2608,6 +2636,8 @@
     );
     if (!selectedDimensionIds.every((id) => selectableDimensions.has(id)))
       return false;
+    if (selectionHasLockedDimension() || selectionHasLockedHatch())
+      return false;
     return selectedHatchIds.every((id) => {
       const hatch = (drawing.hatches ?? []).find(
         (candidate) => candidate.id === id,
@@ -2680,6 +2710,7 @@
   }
 
   function cutSelectionToClipboard() {
+    if (rejectLockedSelection({ dimensions: true, hatches: true })) return;
     if (!canCutClipboardSelection()) return;
     if (!copySelectionToClipboard(true)) return;
     deleteSelected();
@@ -2793,6 +2824,8 @@
     }
     const outcome = commands.setEntityLock(drawing, {
       entityIds: selectedEntityIds,
+      dimensionIds: selectedDimensionIds,
+      hatchIds: selectedHatchIds,
       locked,
     });
     if (!outcome.ok) {
@@ -2836,8 +2869,14 @@
   function applyDimensionText() {
     if (isLocked(agentSession)) return;
     const id = selectedDimensionIds[0];
-    if (!id || !drawing.dimensions.some((dimension) => dimension.id === id))
+    const dimension = drawing.dimensions.find(
+      (candidate) => candidate.id === id,
+    );
+    if (!id || !dimension) return;
+    if (dimension.locked) {
+      setStatusMessage(tr('statusMessage.entityLocked'));
       return;
+    }
     const parseTolerance = (raw: string): number | undefined | null => {
       const trimmed = raw.trim();
       if (!trimmed) return undefined;
@@ -2878,7 +2917,7 @@
   }
   function deleteSelected() {
     if (isLocked(agentSession)) return;
-    if (rejectLockedSelection()) return;
+    if (rejectLockedSelection({ dimensions: true, hatches: true })) return;
     if (
       !selectedEntityIds.length &&
       !selectedDimensionIds.length &&
@@ -3252,6 +3291,10 @@
     if (isLocked(agentSession)) return;
     const editTarget = singleSelectedHatch();
     if (editTarget) {
+      if (editTarget.locked) {
+        setStatusMessage(tr('statusMessage.entityLocked'));
+        return;
+      }
       recordChange();
       drawing.hatches = (drawing.hatches ?? []).map((hatch) =>
         hatch.id === editTarget.id ? { ...hatch, kind: 'solid' } : hatch,
@@ -3263,6 +3306,10 @@
   }
   function openHatchDialog() {
     const editTarget = singleSelectedHatch();
+    if (editTarget?.locked) {
+      setStatusMessage(tr('statusMessage.entityLocked'));
+      return;
+    }
     hatchEditId = editTarget?.id ?? null;
     if (!editTarget && selectedBoundaryIds().length === 0) {
       setStatusMessage(tr('statusMessage.selectClosedBoundaries'));
@@ -3289,6 +3336,13 @@
   ) {
     if (isLocked(agentSession)) return;
     if (hatchEditId) {
+      const edited = (drawing.hatches ?? []).find(
+        (hatch) => hatch.id === hatchEditId,
+      );
+      if (edited?.locked) {
+        setStatusMessage(tr('statusMessage.entityLocked'));
+        return;
+      }
       const pattern = getHatchPattern(patternId) ?? HATCH_PATTERNS[0]!;
       recordChange();
       drawing.hatches = (drawing.hatches ?? []).map((hatch) => {
@@ -7257,13 +7311,27 @@
     selectedEntityIds.some((id) => {
       const entity = entityMap.get(id);
       return !!entity && !isSmartWall(entity) && !entity.locked;
-    }),
+    }) ||
+      selectedDimensionIds.some((id) => {
+        const dimension = drawing.dimensions.find(
+          (candidate) => candidate.id === id,
+        );
+        return !!dimension && !dimension.locked;
+      }) ||
+      selectedHatchIds.some((id) => {
+        const hatch = (drawing.hatches ?? []).find(
+          (candidate) => candidate.id === id,
+        );
+        return !!hatch && !hatch.locked;
+      }),
   );
   let contextCanUnlock = $derived(
     selectedEntityIds.some((id) => {
       const entity = entityMap.get(id);
       return !!entity && !isSmartWall(entity) && !!entity.locked;
-    }),
+    }) ||
+      selectionHasLockedDimension() ||
+      selectionHasLockedHatch(),
   );
   let contextHasBoundaries = $derived(selectedBoundaryIds().length > 0);
   let maskColorOptions = $derived([
@@ -7352,6 +7420,8 @@
         language={locale}
         {activeTool}
         selectedEntityCount={selectedEntityIds.length}
+        selectedDimensionCount={selectedDimensionIds.length}
+        selectedHatchCount={selectedHatchIds.length}
         canTransform={canTransformSelection()}
         canCopy={canCopySelection()}
         canLock={contextCanLock}

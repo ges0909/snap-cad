@@ -47,10 +47,13 @@ export interface BaseEntityData {
   batchId?: string;
 }
 
-export interface GeometryEntityBaseData extends BaseEntityData {
-  /** Per-entity edit lock for plain geometry; smart walls reject this flag. */
+/** Per-entity edit lock for plain geometry, dimensions and hatches;
+ *  smart walls reject this flag. */
+export interface LockableEntityBaseData extends BaseEntityData {
   locked?: boolean;
 }
+
+export type GeometryEntityBaseData = LockableEntityBaseData;
 
 /**
  * Basic arrowheads (Graphite Ch. 11, "Arrowheads"): a filled triangle at the
@@ -174,7 +177,7 @@ export interface DimensionAnchorRef {
   fallbackPoint: Point2D; // used if referenced entity is deleted
 }
 
-export interface LinearDimensionData extends BaseEntityData {
+export interface LinearDimensionData extends LockableEntityBaseData {
   type: 'dimension_linear';
   orientation: 'horizontal' | 'vertical';
   anchor1: DimensionAnchorRef;
@@ -185,7 +188,7 @@ export interface LinearDimensionData extends BaseEntityData {
   toleranceLower?: number;
 }
 
-export interface AlignedDimensionData extends BaseEntityData {
+export interface AlignedDimensionData extends LockableEntityBaseData {
   type: 'dimension_aligned';
   anchor1: DimensionAnchorRef;
   anchor2: DimensionAnchorRef;
@@ -195,7 +198,7 @@ export interface AlignedDimensionData extends BaseEntityData {
   toleranceLower?: number;
 }
 
-interface RadialDimensionData extends BaseEntityData {
+interface RadialDimensionData extends LockableEntityBaseData {
   type: 'dimension_radial';
   mode: 'radius' | 'diameter';
   targetEntityId: string;
@@ -206,7 +209,7 @@ interface RadialDimensionData extends BaseEntityData {
   toleranceLower?: number;
 }
 
-interface AngularDimensionData extends BaseEntityData {
+interface AngularDimensionData extends LockableEntityBaseData {
   type: 'dimension_angular';
   line1EntityId: string;
   line2EntityId: string;
@@ -216,7 +219,7 @@ interface AngularDimensionData extends BaseEntityData {
   toleranceLower?: number;
 }
 
-interface ArcLengthDimensionData extends BaseEntityData {
+interface ArcLengthDimensionData extends LockableEntityBaseData {
   type: 'dimension_arcLength';
   targetEntityId: string;
   /** Radial distance of the dimension arc outside the measured arc. */
@@ -233,7 +236,7 @@ export type DimensionEntityData =
   | AngularDimensionData
   | ArcLengthDimensionData;
 
-export interface HatchEntityData extends BaseEntityData {
+export interface HatchEntityData extends LockableEntityBaseData {
   type: 'hatch';
   kind: 'pattern' | 'solid';
   pattern: string; // pattern id, e.g. from HATCH_PATTERNS

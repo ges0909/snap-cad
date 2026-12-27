@@ -158,7 +158,9 @@ export interface DeleteParams {
 }
 
 export interface SetEntityLockParams {
-  entityIds: string[];
+  entityIds?: string[];
+  dimensionIds?: string[];
+  hatchIds?: string[];
   locked: boolean;
 }
 

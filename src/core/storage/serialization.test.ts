@@ -224,6 +224,54 @@ describe('document serialization', () => {
     ).toThrow('invalid entity styling');
   });
 
+  it('round trips dimension and hatch locks and rejects invalid lock values', () => {
+    const document: SnapCadDocument = {
+      ...sample,
+      dimensions: sample.dimensions.map((dimension) => ({
+        ...dimension,
+        locked: true,
+      })),
+      hatches: [
+        {
+          id: 'hatch',
+          type: 'hatch',
+          kind: 'solid',
+          pattern: 'solid',
+          spacing: 1,
+          angle: 0,
+          layerId: 'layer-0',
+          boundaries: ['circle'],
+          locked: true,
+        },
+      ],
+    };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+    expect(() =>
+      serializeDocument({
+        ...sample,
+        dimensions: [{ ...sample.dimensions[0]!, locked: 'yes' }],
+      } as unknown as SnapCadDocument),
+    ).toThrow('invalid dimension or layer reference');
+    expect(() =>
+      serializeDocument({
+        ...sample,
+        hatches: [
+          {
+            id: 'hatch',
+            type: 'hatch',
+            kind: 'solid',
+            pattern: 'solid',
+            spacing: 1,
+            angle: 0,
+            layerId: 'layer-0',
+            boundaries: ['circle'],
+            locked: 1,
+          },
+        ],
+      } as unknown as SnapCadDocument),
+    ).toThrow('invalid hatch or layer reference');
+  });
+
   it('round trips arrowheads and rejects invalid arrowhead values', () => {
     const line: LineEntityData = {
       id: 'line',

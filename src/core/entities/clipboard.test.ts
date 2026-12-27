@@ -297,6 +297,47 @@ describe('clipboard', () => {
     expect(pasted).toMatchObject({ pattern: 'cross-45', spacing: 2 });
   });
 
+  it('keeps dimension and hatch locks on copy, paste and system exchange', () => {
+    const doc = document([rectangle('r')], {
+      dimensions: [{ ...linear('d', 'r'), locked: true }],
+      hatches: [
+        {
+          id: 'h',
+          layerId: 'layer-0',
+          type: 'hatch',
+          kind: 'solid',
+          pattern: 'solid',
+          spacing: 1,
+          angle: 0,
+          boundaries: ['r'],
+          locked: true,
+        },
+      ],
+    });
+    const clipboard = copyToClipboard(doc, {
+      entityIds: ['r'],
+      dimensionIds: ['d'],
+      hatchIds: ['h'],
+    })!;
+    expect(clipboard.dimensions[0]).toMatchObject({ locked: true });
+    expect(clipboard.hatches[0]).toMatchObject({ locked: true });
+
+    const result = pasteFromClipboard(doc, clipboard, { x: 30, y: 40 }, ids())!;
+    expect(result.document.dimensions[1]).toMatchObject({ locked: true });
+    expect(result.document.hatches![1]).toMatchObject({ locked: true });
+
+    const text = serializeClipboard(clipboard, 'mm')!;
+    const parsed = parseClipboard(text, 'mm')!;
+    expect(parsed.dimensions[0]).toMatchObject({ locked: true });
+    expect(parsed.hatches[0]).toMatchObject({ locked: true });
+
+    const tampered = JSON.parse(text) as {
+      dimensions: { locked: unknown }[];
+    };
+    tampered.dimensions[0]!.locked = 'yes';
+    expect(parseClipboard(JSON.stringify(tampered), 'mm')).toBeNull();
+  });
+
   it('uses the layer fallback and remaps groups for every pasted object type', () => {
     const target = { ...line('l'), layerId: 'missing', groupId: 'g' };
     const dimension = { ...linear('d'), layerId: 'missing', groupId: 'g' };
