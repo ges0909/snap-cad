@@ -441,8 +441,14 @@ export function cloneEntities(
     }
     // Clones start their own logical wall: fresh provenance from the cloned
     // geometry instead of the original's shared sources.
+    const clone = translateEntity(entity, delta, createId(), groupId);
+    // A clone is independent user geometry, not the corner treatment's own
+    // connector: strip the marker so re-treating a corner never matches (and
+    // deletes) a pasted or duplicated copy.
+    if (clone.type === 'line' || clone.type === 'arc')
+      delete clone.cornerConnector;
     return refreshWallProvenance({
-      ...translateEntity(entity, delta, createId(), groupId),
+      ...clone,
       layerId: resolveLayerId(entity.layerId),
     });
   });

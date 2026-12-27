@@ -3,7 +3,11 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './ui/App.svelte';
 import { BrowserStorage } from './adapters/BrowserStorage';
 import { IndexedDbRecoveryStorage } from './adapters/IndexedDbRecoveryStorage';
-import { AGENT_STORAGE_KEY, AgentBridge } from './adapters/AgentBridge';
+import {
+  AGENT_STORAGE_KEY,
+  AgentBridge,
+  INVALID_BRIDGE_URL_CODE,
+} from './adapters/AgentBridge';
 
 const storage = new BrowserStorage();
 const recoveryStorage = new IndexedDbRecoveryStorage();
@@ -34,7 +38,20 @@ if (agentUrl) {
   if (stored) {
     try {
       const { url, token } = JSON.parse(stored);
-      if (url) void agentBridge.connect(url, token ?? '').catch(() => {});
+      if (url)
+        void agentBridge.connect(url, token ?? '').catch((error: unknown) => {
+          // A stored URL the localhost allowlist rejects can never connect;
+          // drop it so every reload does not fail silently. Network/auth
+          // failures keep the entry for a later retry.
+          if (
+            typeof error === 'object' &&
+            error !== null &&
+            'code' in error &&
+            error.code === INVALID_BRIDGE_URL_CODE
+          ) {
+            localStorage.removeItem(AGENT_STORAGE_KEY);
+          }
+        });
     } catch {
       localStorage.removeItem(AGENT_STORAGE_KEY);
     }

@@ -55,6 +55,7 @@
     "filletUnsupported": "Polyline fillet needs two adjacent segments of the same polyline.",
     "filletSmartWall": "Smart Walls cannot be filleted.",
     "filletHatchBoundary": "An object bounding a hatch cannot be filleted.",
+    "filletSmartWall": "Smart Walls cannot be filleted.",
     "dxfExportIncomplete": "DXF export: some elements were skipped (not supported by DXF).",
     "dxfImportIncomplete": "DXF import: some elements were skipped or could not be read.",
     "pickTangentObject": "Pick an object to be tangent to the circle",
@@ -67,6 +68,8 @@
     "divideDegenerate": "Divide needs geometry with a length or angle above zero.",
     "divideTooManyParts": "Too many parts: divide creates at most 10000 fragments per run.",
     "divideDone": "Selection divided into equal parts.",
+    "duplicateLimitExceeded": "Too many copies: duplicate creates at most 10000 copies per run.",
+    "trimHatchBoundary": "An object bounding a hatch cannot be trimmed, split or extended.",
     "pointsUnsupported": "Unsupported point selection — drag one rectangle corner or all four.",
     "wallEditAmbiguous": "Smart Wall shares its source with other fragments — edit rejected.",
     "wallEditNonCanonical": "Smart Wall edit would leave the canonical wall shape — edit rejected."

@@ -566,36 +566,4 @@ test.describe('AutoSave and crash recovery', () => {
       await bridge.stop();
     }
   });
-
-  // F15 coverage (agent connect dialog localhost pre-validation). Lives in
-  // this granted spec file; agent.spec.ts is the thematic home if the main
-  // agent wants it moved there.
-  test('agent connect dialog explains the localhost-only policy before connecting', async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
-      const key = 'snapcad.preferences';
-      const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
-      localStorage.setItem(key, JSON.stringify({ introSeen: true, ...stored }));
-    });
-    await page.goto('/');
-    await expect(page.locator('canvas.scene')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Connect Agent' }).click();
-    await expect(page.getByText('Agent Connection')).toBeVisible();
-
-    // Non-localhost URL: the dialog shows the policy reason itself instead of
-    // the generic connection failure; no socket is opened.
-    await page.getByLabel('WebSocket URL').fill('ws://example.com:8765');
-    await page.getByLabel('Token').fill('secret');
-    await page.getByRole('button', { name: 'Connect', exact: true }).click();
-    await expect(page.getByRole('alert')).toHaveText(
-      'The agent bridge accepts localhost URLs only (ws://localhost, ws://127.0.0.1 or ws://[::1]).',
-    );
-    await expect(page.getByText('Agent Connection')).toBeVisible();
-
-    // Editing the URL clears the policy message.
-    await page.getByLabel('WebSocket URL').fill('ws://localhost:8765');
-    await expect(page.getByRole('alert')).toHaveCount(0);
-  });
 });

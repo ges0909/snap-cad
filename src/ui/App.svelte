@@ -201,6 +201,7 @@
     type AgentSession,
   } from '../core/commands/session';
   import * as commands from '../core/commands';
+  import { MAX_DUPLICATE_COPIES } from '../core/commands/edit';
   import type { Vector2 } from '../core/math/Vector2';
   import {
     tangentGestureConstraint,
@@ -1922,6 +1923,9 @@
 
   // What a click would remove: in trim mode the picked interval, in relimit mode
   // everything else. That is exactly the result of the opposite mode.
+  const hatchBoundaryIds = () =>
+    new Set((drawing.hatches ?? []).flatMap((hatch) => hatch.boundaries));
+
   function trimRemovalPreview(
     screen: { x: number; y: number },
     world: { x: number; y: number },
@@ -1932,7 +1936,8 @@
       (hit.type !== 'line' &&
         hit.type !== 'polyline' &&
         hit.type !== 'rectangle') ||
-      isSmartWall(hit)
+      isSmartWall(hit) ||
+      hatchBoundaryIds().has(hit.id)
     )
       return null;
     const relimit = trimRelimit !== (heldCtrl || heldAlt);
@@ -1951,7 +1956,7 @@
     world: { x: number; y: number },
   ) {
     const hit = scene.hitAt(screen);
-    if (!hit) return null;
+    if (!hit || hatchBoundaryIds().has(hit.id)) return null;
     const tolerance = 8 / scene.camera.scale;
     return activeTool === 'split'
       ? splitEntityAtPoint(hit, world, tolerance, () => 'split-preview')
@@ -2935,6 +2940,10 @@
         operationError = true;
         return;
       }
+      if (countX * countY * selected.length > MAX_DUPLICATE_COPIES) {
+        setStatusMessage(tr('statusMessage.duplicateLimitExceeded'));
+        return;
+      }
       copies = linearDuplicateEntities(
         selected,
         countX,
@@ -2953,6 +2962,10 @@
         !Number.isFinite(operationValues.totalAngle)
       ) {
         operationError = true;
+        return;
+      }
+      if (count * selected.length > MAX_DUPLICATE_COPIES) {
+        setStatusMessage(tr('statusMessage.duplicateLimitExceeded'));
         return;
       }
       copies = polarDuplicateEntities(
@@ -2996,6 +3009,10 @@
         operationValues.pathStep <= 0
       ) {
         operationError = true;
+        return;
+      }
+      if (count * selected.length > MAX_DUPLICATE_COPIES) {
+        setStatusMessage(tr('statusMessage.duplicateLimitExceeded'));
         return;
       }
       copies =
@@ -4915,6 +4932,10 @@
       const hit = scene.selectAt(screen);
       selectedEntityIds = scene.getSelectedIds();
       if (!hit) return;
+      if (hatchBoundaryIds().has(hit.id)) {
+        setStatusMessage(tr('statusMessage.trimHatchBoundary'));
+        return;
+      }
       const replacement = splitEntityAtPoint(
         hit,
         world,
@@ -4928,6 +4949,10 @@
       const hit = scene.selectAt(screen);
       selectedEntityIds = scene.getSelectedIds();
       if (!hit) return;
+      if (hatchBoundaryIds().has(hit.id)) {
+        setStatusMessage(tr('statusMessage.trimHatchBoundary'));
+        return;
+      }
       const replacement = extendEntityAtPoint(
         hit,
         trimCandidates(true),
@@ -5021,6 +5046,7 @@
           invalidDistance: 'statusMessage.chamferInvalidDistance',
           tooLarge: 'statusMessage.chamferTooLarge',
           unsupported: 'statusMessage.chamferUnsupported',
+          smartWall: 'statusMessage.chamferSmartWall',
         } as const;
         setStatusMessage(tr(reasonKeys[outcome.reason]));
         return;
@@ -5110,10 +5136,6 @@
         return;
       }
       const sides = [firstTarget, target];
-      if (sides.some((side) => isSmartWall(side))) {
-        setStatusMessage(tr('statusMessage.chamferSmartWall'));
-        return;
-      }
       const hatchBoundaries = new Set(
         (drawing.hatches ?? []).flatMap((hatch) => hatch.boundaries),
       );
@@ -5261,6 +5283,7 @@
           degenerate: 'statusMessage.filletDegenerate',
           tooLarge: 'statusMessage.filletTooLarge',
           unsupported: 'statusMessage.filletUnsupported',
+          smartWall: 'statusMessage.filletSmartWall',
         } as const;
         setStatusMessage(tr(reasonKeys[outcome.reason]));
         return;
@@ -5349,6 +5372,10 @@
       ) {
         if (isSmartWall(hit)) {
           setStatusMessage(tr('statusMessage.trimSmartWall'));
+          return;
+        }
+        if (hatchBoundaryIds().has(hit.id)) {
+          setStatusMessage(tr('statusMessage.trimHatchBoundary'));
           return;
         }
         const trimmed = trimEntityAtPoint(

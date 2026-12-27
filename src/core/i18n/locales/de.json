@@ -55,6 +55,7 @@
     "filletUnsupported": "Polylinien-Abrundung braucht zwei benachbarte Segmente derselben Polylinie.",
     "filletSmartWall": "Smart Walls können nicht abgerundet werden.",
     "filletHatchBoundary": "Ein Objekt mit Schraffur kann nicht abgerundet werden.",
+    "filletSmartWall": "Smart Walls können nicht abgerundet werden.",
     "dxfExportIncomplete": "DXF-Export: einige Elemente wurden übersprungen (von DXF nicht unterstützt).",
     "dxfImportIncomplete": "DXF-Import: einige Elemente wurden übersprungen oder konnten nicht gelesen werden.",
     "pickTangentObject": "Objekt wählen, das den Kreis tangieren soll",
@@ -67,6 +68,8 @@
     "divideDegenerate": "Gleichmäßig teilen braucht Geometrie mit Länge oder Winkel über null.",
     "divideTooManyParts": "Zu viele Teile: Gleichmäßig teilen erzeugt höchstens 10000 Fragmente pro Aufruf.",
     "divideDone": "Auswahl in gleich große Teile geteilt.",
+    "duplicateLimitExceeded": "Zu viele Kopien: Duplizieren erzeugt höchstens 10000 Kopien pro Aufruf.",
+    "trimHatchBoundary": "Ein Objekt mit Schraffur kann nicht getrimmt, geteilt oder verlängert werden.",
     "pointsUnsupported": "Nicht unterstützte Punktauswahl — eine Rechteckecke oder alle vier Ecken ziehen.",
     "wallEditAmbiguous": "Smart Wall teilt seine Quelle mit anderen Fragmenten — Bearbeitung abgelehnt.",
     "wallEditNonCanonical": "Smart-Wall-Bearbeitung würde die kanonische Wandform verlassen — Bearbeitung abgelehnt."

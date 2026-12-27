@@ -94,8 +94,8 @@ function checkFinitePoint(p: { x: number; y: number }): boolean {
   return Number.isFinite(p.x) && Number.isFinite(p.y);
 }
 
-/** Caps keep a single agent command from freezing the tab (LIMIT_EXCEEDED). */
-const MAX_DUPLICATE_COPIES = 10000;
+/** Caps keep a single duplicate operation (agent command or UI dialog) from freezing the tab. */
+export const MAX_DUPLICATE_COPIES = 10000;
 
 export function move(
   document: SnapCadDocument,
@@ -529,6 +529,11 @@ export function linearDuplicate(
       'Invalid linear duplicate parameters',
     );
   }
+  const result = getEntities(document, params.entityIds);
+  if (!result.ok) return result.error;
+  // Grid-only guard for the empty-selection case (the multiplied check below
+  // is 0 there and linearDuplicateEntities still loops countX*countY times).
+  // Runs after getEntities so ENTITY_NOT_FOUND/LAYER_LOCKED take precedence.
   if (params.countX * params.countY > MAX_DUPLICATE_COPIES) {
     return fail(
       document,
@@ -536,8 +541,6 @@ export function linearDuplicate(
       `Duplicate grid is limited to ${MAX_DUPLICATE_COPIES} copies`,
     );
   }
-  const result = getEntities(document, params.entityIds);
-  if (!result.ok) return result.error;
   // The cap applies to the total copy count, not just the grid size.
   if (
     params.countX * params.countY * result.entities.length >
@@ -583,6 +586,11 @@ export function polarDuplicate(
       'Invalid polar duplicate parameters',
     );
   }
+  const result = getEntities(document, params.entityIds);
+  if (!result.ok) return result.error;
+  // Count-only guard for the empty-selection case (the multiplied check below
+  // is 0 there). Runs after getEntities so ENTITY_NOT_FOUND/LAYER_LOCKED take
+  // precedence.
   if (params.count > MAX_DUPLICATE_COPIES) {
     return fail(
       document,
@@ -590,8 +598,6 @@ export function polarDuplicate(
       `Polar duplicate is limited to ${MAX_DUPLICATE_COPIES} copies`,
     );
   }
-  const result = getEntities(document, params.entityIds);
-  if (!result.ok) return result.error;
   // The cap applies to the total copy count, not just the count per entity.
   if (params.count * result.entities.length > MAX_DUPLICATE_COPIES) {
     return fail(

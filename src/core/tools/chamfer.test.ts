@@ -374,6 +374,33 @@ describe('planChamfer', () => {
       ),
     ).toEqual({ ok: false, reason: 'invalidDistance' });
   });
+
+  it('rejects smart-wall polylines at the core level', () => {
+    const wall: PolylineEntityData = {
+      id: 'w',
+      type: 'polyline',
+      layerId: 'layer-0',
+      closed: true,
+      wallThickness: 2,
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+        { x: 0, y: 10 },
+      ],
+    };
+    expect(
+      planChamfer(
+        { kind: 'polylineSegment', polyline: wall, segmentIndex: 0 },
+        { x: 5, y: 0 },
+        { kind: 'polylineSegment', polyline: wall, segmentIndex: 1 },
+        { x: 10, y: 5 },
+        2,
+        'layer-0',
+        ids(),
+      ),
+    ).toEqual({ ok: false, reason: 'smartWall' });
+  });
 });
 
 describe('polylineSegmentIndexAt', () => {

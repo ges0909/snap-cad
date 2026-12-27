@@ -134,6 +134,20 @@ function anchorCandidates(
   }
   if (!supportsAnchor(fragment, anchor.anchorType)) return [];
   const base = { ...anchor, entityId: fragment.id };
+  // An endpoint anchor's point can sit at any vertex of a split chain: a
+  // filleted closed polyline opens into one chain whose ends are tangent
+  // points, so match per vertex instead of assuming the fragment's ends.
+  if (
+    fragment.type === 'polyline' &&
+    (anchor.anchorType === 'endpoint_start' ||
+      anchor.anchorType === 'endpoint_end')
+  ) {
+    return fragment.vertices.map((_, vertexIndex) => ({
+      ...base,
+      anchorType: 'vertex',
+      vertexIndex,
+    }));
+  }
   if (anchor.anchorType === 'midpoint' && fragment.type === 'polyline') {
     const count = fragment.vertices.length - 1 + (fragment.closed ? 1 : 0);
     return Array.from({ length: count }, (_, segmentIndex) => ({

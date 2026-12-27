@@ -78,11 +78,15 @@ export function offsetEntity(
     const length = Math.hypot(dx, dy);
     if (length <= EPSILON) return null;
     const shift = { x: (-dy / length) * distance, y: (dx / length) * distance };
-    return {
+    const shifted = {
       ...entity,
       start: { x: entity.start.x + shift.x, y: entity.start.y + shift.y },
       end: { x: entity.end.x + shift.x, y: entity.end.y + shift.y },
     };
+    // An offset copy is independent user geometry: strip the connector marker
+    // like cloneEntities does, so re-treating a corner never deletes it.
+    delete shifted.cornerConnector;
+    return shifted;
   }
   if (entity.type === 'polyline') {
     const n = entity.vertices.length;
@@ -135,7 +139,10 @@ export function offsetEntity(
   }
   if (entity.type === 'circle' || entity.type === 'arc') {
     const radius = entity.radius + distance;
-    return radius <= 0 ? null : { ...entity, radius };
+    if (radius <= 0) return null;
+    const offset = { ...entity, radius };
+    if (offset.type === 'arc') delete offset.cornerConnector;
+    return offset;
   }
   if (entity.type === 'ellipse') {
     const radiusX = entity.radiusX + distance;

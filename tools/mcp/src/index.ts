@@ -102,6 +102,10 @@ wss.on('connection', (ws: WebSocket, req) => {
     // A stale socket (replaced by a newer connection) must not drop the
     // current PWA connection.
     if (pwaSocket !== ws) return;
+    // Deliberately no re-promotion: when the current socket closes while an
+    // older paired socket is still open, pwaSocket stays null. Re-promoting
+    // could command a background tab and edit a document the user is not
+    // looking at.
     pwaSocket = null;
     console.error(`[bridge] PWA disconnected`);
   });

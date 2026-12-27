@@ -245,6 +245,22 @@ test.describe('operations on a selected rectangle', () => {
     expect(types(await savedDrawing(page))).toEqual(['rectangle']);
   });
 
+  test('linear duplicate over the copy cap is rejected and leaves the drawing untouched', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    const dialog = await operation(page, origin, 'Linear Duplicate');
+    await dialog.getByLabel('Columns').fill('101');
+    await dialog.getByLabel('Rows').fill('100');
+    await dialog.getByLabel('Step X').fill('100');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.locator('.status-message')).toHaveText(
+      'Too many copies: duplicate creates at most 10000 copies per run.',
+    );
+    await page.keyboard.press('Escape');
+    expect(types(await savedDrawing(page))).toEqual(['rectangle']);
+  });
+
   test('polar duplicate proposes the selection centre', async ({ page }) => {
     const origin = await openApp(page);
     const dialog = await operation(

@@ -744,6 +744,81 @@ describe('edit commands', () => {
     );
     expect(atCap.ok).toBe(true);
   });
+
+  it('linearDuplicate reports ENTITY_NOT_FOUND before LIMIT_EXCEEDED for ghost ids', () => {
+    const doc = docWithLine();
+    // Ghost id + over-cap grid: the missing entity must be reported, not the cap.
+    const ghost = linearDuplicate(
+      doc,
+      { entityIds: ['ghost'], countX: 101, countY: 100, stepX: 10, stepY: 10 },
+      testId,
+    );
+    expect(ghost.ok).toBe(false);
+    if (!ghost.ok) expect(ghost.error.code).toBe('ENTITY_NOT_FOUND');
+    // Valid id + over-cap grid still reports LIMIT_EXCEEDED.
+    const lineId = doc.entities[0]!.id;
+    const over = linearDuplicate(
+      doc,
+      { entityIds: [lineId], countX: 101, countY: 100, stepX: 10, stepY: 10 },
+      testId,
+    );
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.error.code).toBe('LIMIT_EXCEEDED');
+    // Empty selection + huge grid: the grid-only guard still rejects.
+    const empty = linearDuplicate(
+      doc,
+      { entityIds: [], countX: 101, countY: 100, stepX: 10, stepY: 10 },
+      testId,
+    );
+    expect(empty.ok).toBe(false);
+    if (!empty.ok) expect(empty.error.code).toBe('LIMIT_EXCEEDED');
+  });
+
+  it('polarDuplicate reports ENTITY_NOT_FOUND before LIMIT_EXCEEDED for ghost ids', () => {
+    const doc = docWithLine();
+    const ghost = polarDuplicate(
+      doc,
+      {
+        entityIds: ['ghost'],
+        center: { x: 0, y: 0 },
+        count: 10001,
+        totalAngleRadians: Math.PI * 2,
+        rotateObjects: true,
+      },
+      testId,
+    );
+    expect(ghost.ok).toBe(false);
+    if (!ghost.ok) expect(ghost.error.code).toBe('ENTITY_NOT_FOUND');
+    // Valid id + over-cap count still reports LIMIT_EXCEEDED.
+    const lineId = doc.entities[0]!.id;
+    const over = polarDuplicate(
+      doc,
+      {
+        entityIds: [lineId],
+        center: { x: 0, y: 0 },
+        count: 10001,
+        totalAngleRadians: Math.PI * 2,
+        rotateObjects: true,
+      },
+      testId,
+    );
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.error.code).toBe('LIMIT_EXCEEDED');
+    // Empty selection + huge count: the count-only guard still rejects.
+    const empty = polarDuplicate(
+      doc,
+      {
+        entityIds: [],
+        center: { x: 0, y: 0 },
+        count: 10001,
+        totalAngleRadians: Math.PI * 2,
+        rotateObjects: true,
+      },
+      testId,
+    );
+    expect(empty.ok).toBe(false);
+    if (!empty.ok) expect(empty.error.code).toBe('LIMIT_EXCEEDED');
+  });
 });
 
 describe('dimension commands', () => {

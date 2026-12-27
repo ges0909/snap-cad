@@ -17,8 +17,16 @@ export class IndexedDbRecoveryStorage implements RecoveryStorage {
     if (typeof indexedDB === 'undefined')
       return Promise.reject(new Error('IndexedDB is not available'));
     if (!this.dbPromise) {
+      // Open outside the promise executor: a synchronous throw (e.g. a
+      // SecurityError) would otherwise be converted into a cached rejection
+      // that disables recovery for the whole session.
+      let request: IDBOpenDBRequest;
+      try {
+        request = indexedDB.open(DB_NAME, DB_VERSION);
+      } catch (error) {
+        return Promise.reject(error);
+      }
       this.dbPromise = new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, DB_VERSION);
         request.onupgradeneeded = () => {
           request.result.createObjectStore(STORE_NAME);
         };

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type {
+  DimensionEntityData,
   PolylineEntityData,
   RectangleEntityData,
 } from '../storage/DocumentSchema';
 import { expectPoint, makeIdFactory, makeLineFactory } from '../testHelpers';
 import { arcContainsAngle } from '../entities/geometry';
+import { resolveAnchor } from '../entities/dimensions';
+import { remapDimensionsForSplit } from '../entities/integrity';
 import { distance, projectPointToLine } from '../math/Vector2';
 import { defaultFilletRadius, filletLinePair, planFillet } from './fillet';
 
@@ -577,6 +580,86 @@ describe('planFillet', () => {
     expectPoint(fragment!.vertices[4]!, 8, 0);
     expect(result.fillet.center.x).toBeCloseTo(8);
     expect(result.fillet.center.y).toBeCloseTo(2);
+  });
+
+  it('keeps endpoint-anchored dimensions associative when a closed chain opens', () => {
+    const chain = polyline(
+      'p',
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+        { x: 0, y: 10 },
+      ],
+      true,
+    );
+    const result = planFillet(
+      { kind: 'polylineSegment', polyline: chain, segmentIndex: 0 },
+      { x: 5, y: 0 },
+      { kind: 'polylineSegment', polyline: chain, segmentIndex: 1 },
+      { x: 10, y: 5 },
+      2,
+      'layer-0',
+      ids(),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.kind !== 'polyline') return;
+    // The chain's first/last vertices survive inside the opened chain (at
+    // indices 3 and 2), so endpoint anchors must follow them instead of
+    // freezing at their fallback points.
+    const dimension: DimensionEntityData = {
+      id: 'd1',
+      type: 'dimension_aligned',
+      layerId: 'layer-0',
+      anchor1: {
+        entityId: 'p',
+        anchorType: 'endpoint_start',
+        fallbackPoint: { x: 0, y: 0 },
+      },
+      anchor2: {
+        entityId: 'p',
+        anchorType: 'endpoint_end',
+        fallbackPoint: { x: 0, y: 10 },
+      },
+      offsetDistance: 5,
+    };
+    const [remapped] = remapDimensionsForSplit(
+      [dimension],
+      chain,
+      result.fragments,
+    );
+    if (remapped.type !== 'dimension_aligned')
+      throw new Error('unexpected dimension type');
+    expect(remapped.anchor1.entityId).toBe(result.fragments[0]!.id);
+    expect(remapped.anchor2.entityId).toBe(result.fragments[0]!.id);
+    expectPoint(resolveAnchor(remapped.anchor1, result.fragments), 0, 0);
+    expectPoint(resolveAnchor(remapped.anchor2, result.fragments), 0, 10);
+  });
+
+  it('rejects smart-wall polylines at the core level', () => {
+    const wall = {
+      ...polyline(
+        'w',
+        [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 10 },
+          { x: 0, y: 10 },
+        ],
+        true,
+      ),
+      wallThickness: 2,
+    };
+    const result = planFillet(
+      { kind: 'polylineSegment', polyline: wall, segmentIndex: 0 },
+      { x: 5, y: 0 },
+      { kind: 'polylineSegment', polyline: wall, segmentIndex: 1 },
+      { x: 10, y: 5 },
+      2,
+      'layer-0',
+      ids(),
+    );
+    expect(result).toEqual({ ok: false, reason: 'smartWall' });
   });
 
   it('rejects radii reaching past a neighbouring vertex', () => {

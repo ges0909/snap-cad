@@ -277,6 +277,25 @@ export function planDivide(
 ): DividePlan {
   if (!Number.isInteger(count) || count < 2)
     return { ok: false, reason: 'invalidCount' };
+  // Selection rejections are more specific than the cap: report them even
+  // when count x selection size exceeds it. Fragment generation stays below
+  // the cap so an over-cap selection never spawns fragments.
+  for (const entity of entities) {
+    // Smart Wall marker: wallThickness set (same check as isSmartWall, but
+    // without its type predicate narrowing away plain polylines here).
+    if (entity.type === 'polyline' && entity.wallThickness !== undefined)
+      return { ok: false, reason: 'smartWall' };
+    switch (entity.type) {
+      case 'line':
+      case 'arc':
+      case 'circle':
+      case 'rectangle':
+      case 'polyline':
+        break;
+      default:
+        return { ok: false, reason: 'unsupported' };
+    }
+  }
   if (count * entities.length > MAX_DIVIDE_FRAGMENTS)
     return { ok: false, reason: 'tooManyParts' };
   const parts: {
@@ -284,10 +303,6 @@ export function planDivide(
     fragments: GeometryEntityData[];
   }[] = [];
   for (const entity of entities) {
-    // Smart Wall marker: wallThickness set (same check as isSmartWall, but
-    // without its type predicate narrowing away plain polylines here).
-    if (entity.type === 'polyline' && entity.wallThickness !== undefined)
-      return { ok: false, reason: 'smartWall' };
     let fragments: GeometryEntityData[] | null = null;
     if (entity.type === 'line') {
       fragments = divideLine(entity, count, createId);
@@ -302,6 +317,7 @@ export function planDivide(
         ? divideClosedPolyline(entity, count, createId)
         : dividePolyline(entity, count, createId);
     } else {
+      // Unreachable: unsupported types are rejected above.
       return { ok: false, reason: 'unsupported' };
     }
     if (!fragments) return { ok: false, reason: 'degenerate' };
@@ -330,16 +346,17 @@ export function applyDivide(
 ): DivideOutcome {
   const ids = new Set(entityIds);
   const selected = document.entities.filter((entity) => ids.has(entity.id));
-  const plan = planDivide(selected, count, createId);
-  if (!plan.ok) return plan;
   // Hatch boundaries must stay single closed entities; dividing one would
   // silently invalidate its hatch, so reject the whole selection instead of
-  // letting the hatch be pruned away.
+  // letting the hatch be pruned away. Checked before planning so this
+  // selection property wins over count-related rejections.
   const boundaryIds = new Set(
     (document.hatches ?? []).flatMap((hatch) => hatch.boundaries),
   );
   if (selected.some((entity) => boundaryIds.has(entity.id)))
     return { ok: false, reason: 'hatchBoundary' };
+  const plan = planDivide(selected, count, createId);
+  if (!plan.ok) return plan;
   const entitiesBefore = document.entities;
   const replacementById = new Map(
     plan.parts.map((part) => [part.original.id, part.fragments]),

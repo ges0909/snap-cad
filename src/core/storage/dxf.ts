@@ -207,8 +207,14 @@ export function exportDxf(
         String((endAngle * 180) / Math.PI),
       );
     } else if (entity.type === 'rectangle') {
+      // One combined warning per rectangle: flattening plus any per-entity
+      // overrides dropped with it (other types warn in the block above).
       onWarning?.(
-        `DXF export flattens rectangle ${entity.id} into a closed polyline: rectangle semantics are not supported by the DXF exporter.`,
+        `DXF export flattens rectangle ${entity.id} into a closed polyline: rectangle semantics${
+          hasDroppedOverrides(entity)
+            ? ' and per-entity overrides (color, lineWidth, lineStyle, groupId)'
+            : ''
+        } are not supported by the DXF exporter.`,
       );
       const points = [
         rotatePoint(entity.origin, 0, 0, entity.rotation),
@@ -255,10 +261,7 @@ export function exportDxf(
       if (
         entity.wallThickness !== undefined ||
         entity.wallSources !== undefined ||
-        entity.color !== undefined ||
-        entity.lineWidth !== undefined ||
-        entity.lineStyle !== undefined ||
-        entity.groupId !== undefined
+        hasDroppedOverrides(entity)
       )
         onWarning?.(
           `DXF export flattens polyline ${entity.id}: smart-wall data and per-entity overrides are not supported by the DXF exporter.`,

@@ -71,26 +71,24 @@ async function freePort(): Promise<number> {
   return port;
 }
 
-/** Waits until the port accepts TCP connections (the token is printed before the WS bind finishes). */
-async function waitForPort(port: number, log: () => string): Promise<void> {
-  const started = Date.now();
-  for (;;) {
-    const connected = await new Promise<boolean>((resolve) => {
-      const socket = net.connect(port, '127.0.0.1');
-      socket.once('connect', () => {
-        socket.end();
-        resolve(true);
-      });
-      socket.once('error', () => resolve(false));
+/** True when the port accepts a TCP connection right now. */
+async function portAccepts(port: number): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    const socket = net.connect(port, '127.0.0.1');
+    socket.once('connect', () => {
+      socket.end();
+      resolve(true);
     });
-    if (connected) return;
-    if (Date.now() - started > 20000)
-      throw new Error(`Port ${port} never accepted connections\n${log()}`);
-    await sleep(25);
-  }
+    socket.once('error', () => resolve(false));
+  });
 }
 
-async function startServer(): Promise<RunningServer> {
+/**
+ * Spawns the server once and waits until it prints its token and its WS port
+ * accepts connections. Throws quickly when the child dies during startup
+ * (e.g. EADDRINUSE after another process grabbed the probed port).
+ */
+async function startServerOnce(): Promise<RunningServer> {
   let buffer = '';
   const log = () => buffer;
   const replies: any[] = [];
@@ -136,31 +134,64 @@ async function startServer(): Promise<RunningServer> {
     buffer += `\nspawn error: ${err.message}`;
   });
 
-  await waitFor(
-    () => /Token: ([0-9a-f]{64})/.test(buffer),
-    'server startup',
-    log,
-  );
-  const token = /Token: ([0-9a-f]{64})/.exec(buffer)![1]!;
-  await waitForPort(wsPort, log);
+  try {
+    const started = Date.now();
+    for (;;) {
+      if (child.exitCode !== null || child.signalCode !== null)
+        throw new Error(
+          `server exited during startup (code ${child.exitCode})\n${buffer}`,
+        );
+      const tokenMatch = /Token: ([0-9a-f]{64})/.exec(buffer);
+      if (tokenMatch && (await portAccepts(wsPort))) {
+        // Give late bind errors (e.g. on the HTTP port) a moment to surface
+        // so a dying child is retried instead of handed to the test.
+        await sleep(100);
+        if (child.exitCode !== null || child.signalCode !== null)
+          throw new Error(`server exited during startup\n${buffer}`);
+        return {
+          child,
+          log,
+          token: tokenMatch[1]!,
+          wsUrl: `ws://127.0.0.1:${wsPort}/`,
+          stop: () => {
+            child.kill('SIGINT');
+            setTimeout(() => child.kill('SIGKILL'), 2000).unref();
+          },
+          reply: (id: number, timeoutMs = 5000) =>
+            waitFor(
+              () => replies.some((message) => message.id === id),
+              `RPC reply ${id}`,
+              log,
+              timeoutMs,
+            ).then(() => replies.find((message) => message.id === id)),
+        };
+      }
+      if (Date.now() - started > 20000)
+        throw new Error(`Timed out waiting for server startup\n${buffer}`);
+      await sleep(25);
+    }
+  } catch (error) {
+    child.kill('SIGKILL');
+    throw error;
+  }
+}
 
-  return {
-    child,
-    log,
-    token,
-    wsUrl: `ws://127.0.0.1:${wsPort}/`,
-    stop: () => {
-      child.kill('SIGINT');
-      setTimeout(() => child.kill('SIGKILL'), 2000).unref();
-    },
-    reply: (id: number, timeoutMs = 5000) =>
-      waitFor(
-        () => replies.some((message) => message.id === id),
-        `RPC reply ${id}`,
-        log,
-        timeoutMs,
-      ).then(() => replies.find((message) => message.id === id)),
-  };
+/**
+ * Starts the server, retrying with fresh ports when startup fails: freePort()
+ * binds and releases a probe port, so another process can grab it before the
+ * child binds (EADDRINUSE) — a bounded retry makes that race harmless instead
+ * of failing the test after a 20 s timeout.
+ */
+async function startServer(): Promise<RunningServer> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return await startServerOnce();
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError;
 }
 
 /** Resolves with the close code the server sent. */

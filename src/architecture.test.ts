@@ -16,13 +16,21 @@ const allowedAreas: Record<Area, Area[]> = {
   ui: ['core', 'canvas', 'ui', 'adapters'],
   main: ['core', 'canvas', 'adapters', 'ui'],
 };
-const allowedPackages: Record<Area, RegExp> = {
-  core: /^(rbush|vitest)$/,
-  canvas: /^vitest$/,
-  adapters: /^vitest$/,
-  ui: /^(svelte(\/.*)?|vitest|virtual:pwa-register(\/.*)?)$/,
+// Runtime packages each area may import. vitest is dev-only and handled
+// separately below: only test files and the shared test-helpers module may
+// import it, so production code can never pull it into the bundle.
+const allowedPackages: Record<Area, RegExp | null> = {
+  core: /^rbush$/,
+  canvas: null,
+  adapters: null,
+  ui: /^(svelte(\/.*)?|virtual:pwa-register(\/.*)?)$/,
   main: /^(svelte|virtual:pwa-register(\/.*)?)$/,
 };
+
+function vitestAllowed(path: string): boolean {
+  return path.endsWith('.test.ts') || path === 'core/testHelpers.ts';
+}
+
 // The UI reads preferences directly; files reach the UI only through FileStorageProvider.
 const uiAdapterImports = new Set(['adapters/UserPreferences']);
 
@@ -72,8 +80,11 @@ describe('architecture import rules', () => {
         // Tests may read docs as fixtures (e.g. the glossary).
         if (path.endsWith('.test.ts') && specifier.endsWith('?raw')) continue;
         if (!specifier.startsWith('.')) {
-          if (!allowedPackages[area].test(specifier))
-            violations.push(`${path} -> ${specifier}`);
+          const allowed =
+            specifier === 'vitest'
+              ? vitestAllowed(path)
+              : (allowedPackages[area]?.test(specifier) ?? false);
+          if (!allowed) violations.push(`${path} -> ${specifier}`);
           continue;
         }
         const target = resolve(path, specifier);

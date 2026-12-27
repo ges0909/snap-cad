@@ -18,6 +18,16 @@ import { PROTOCOL_VERSION } from '../core/commands/AgentPort';
 
 export const AGENT_STORAGE_KEY = 'snapcad.agent';
 
+/** Error `code` carried by rejections from AgentBridge.connect() when the URL
+ * itself is unusable (unparseable or non-localhost). Distinguishable from
+ * network/auth failures, which are retryable and must not drop a stored
+ * pairing. */
+export const INVALID_BRIDGE_URL_CODE = 'INVALID_BRIDGE_URL';
+
+function invalidBridgeUrlError(message: string): Error {
+  return Object.assign(new Error(message), { code: INVALID_BRIDGE_URL_CODE });
+}
+
 export class AgentBridge implements AgentPort {
   private ws: WebSocket | null = null;
   private isConnected = false;
@@ -48,14 +58,14 @@ export class AgentBridge implements AgentPort {
     try {
       hostname = new URL(url).hostname;
     } catch {
-      throw new Error(`Invalid agent bridge URL: ${url}`);
+      throw invalidBridgeUrlError(`Invalid agent bridge URL: ${url}`);
     }
     if (
       hostname !== 'localhost' &&
       hostname !== '127.0.0.1' &&
       hostname !== '[::1]'
     ) {
-      throw new Error(`Agent bridge URL must be localhost: ${url}`);
+      throw invalidBridgeUrlError(`Agent bridge URL must be localhost: ${url}`);
     }
     // Re-pairing may connect to a restarted bridge whose request IDs start
     // over; cached results from the previous run must not answer them.

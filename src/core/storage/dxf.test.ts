@@ -1330,7 +1330,7 @@ describe('DXF export dropped entity data warnings', () => {
     expect(warnings[1]).toContain('fillet-1');
   });
 
-  it('does not double-warn rectangles and polylines that already warn in their own branches', () => {
+  it('combines flattening and override loss into one warning per rectangle and does not double-warn polylines', () => {
     const warnings: string[] = [];
     const document = entityDocument([
       {
@@ -1341,6 +1341,14 @@ describe('DXF export dropped entity data warnings', () => {
         width: 10,
         height: 5,
         color: '#ff0000',
+      },
+      {
+        id: 'rect-2',
+        type: 'rectangle',
+        layerId: layer.id,
+        origin: { x: 20, y: 0 },
+        width: 4,
+        height: 4,
       },
       {
         id: 'poly-1',
@@ -1355,8 +1363,76 @@ describe('DXF export dropped entity data warnings', () => {
       },
     ]);
     exportDxf(document, (message) => warnings.push(message));
-    expect(warnings).toHaveLength(2);
+    expect(warnings).toHaveLength(3);
     expect(warnings[0]).toContain('rect-1');
-    expect(warnings[1]).toContain('poly-1');
+    expect(warnings[0]).toContain('overrides');
+    expect(warnings[1]).toContain('rect-2');
+    expect(warnings[1]).not.toContain('overrides');
+    expect(warnings[2]).toContain('poly-1');
+  });
+
+  it('warns once per polyline for each dropped data concern with identical wording, silent for plain polylines', () => {
+    const warnings: string[] = [];
+    const vertices = [
+      { x: 0, y: 0 },
+      { x: 5, y: 5 },
+    ];
+    const document = entityDocument([
+      {
+        id: 'p-color',
+        type: 'polyline',
+        layerId: layer.id,
+        vertices,
+        closed: false,
+        color: '#ff0000',
+      },
+      {
+        id: 'p-width',
+        type: 'polyline',
+        layerId: layer.id,
+        vertices,
+        closed: false,
+        lineWidth: 2,
+      },
+      {
+        id: 'p-style',
+        type: 'polyline',
+        layerId: layer.id,
+        vertices,
+        closed: false,
+        lineStyle: 'dashed',
+      },
+      {
+        id: 'p-group',
+        type: 'polyline',
+        layerId: layer.id,
+        vertices,
+        closed: false,
+        groupId: 'g1',
+      },
+      {
+        id: 'p-wall',
+        type: 'polyline',
+        layerId: layer.id,
+        vertices,
+        closed: false,
+        wallThickness: 2,
+      },
+      {
+        id: 'p-plain',
+        type: 'polyline',
+        layerId: layer.id,
+        vertices,
+        closed: false,
+      },
+    ]);
+    exportDxf(document, (message) => warnings.push(message));
+    expect(warnings).toHaveLength(5);
+    expect(warnings).toEqual(
+      ['p-color', 'p-width', 'p-style', 'p-group', 'p-wall'].map(
+        (id) =>
+          `DXF export flattens polyline ${id}: smart-wall data and per-entity overrides are not supported by the DXF exporter.`,
+      ),
+    );
   });
 });

@@ -581,6 +581,39 @@ describe('planDivide', () => {
     }
   });
 
+  it('reports selection rejections before the cap', () => {
+    const target = line('l', { x: 0, y: 5 }, { x: 10, y: 5 });
+    const wall = closedPolyline(
+      'w',
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+        { x: 0, y: 10 },
+      ],
+      { wallThickness: 2 },
+    );
+    // 2 entities x 6000 parts = 12000 fragments: over the cap, but the
+    // smart wall reason is more specific and wins.
+    expect(planDivide([wall, target], 6000, ids())).toEqual({
+      ok: false,
+      reason: 'smartWall',
+    });
+    // Same for an unsupported type.
+    const ellipse: GeometryEntityData = {
+      id: 'e',
+      layerId: 'layer-0',
+      type: 'ellipse',
+      center: { x: 0, y: 0 },
+      radiusX: 5,
+      radiusY: 3,
+    };
+    expect(planDivide([ellipse, target], 6000, ids())).toEqual({
+      ok: false,
+      reason: 'unsupported',
+    });
+  });
+
   it('rejects smart walls, ellipses and other unsupported types', () => {
     const wall = closedPolyline(
       'w',
@@ -1228,5 +1261,30 @@ describe('applyDivide', () => {
     if (!ok.ok) return;
     expect(ok.document.hatches).toEqual(doc.hatches);
     expect(ok.document.entities).toHaveLength(5);
+  });
+
+  it('reports hatchBoundary before the cap for over-cap counts', () => {
+    const boundary = line('b', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const target = line('l', { x: 0, y: 5 }, { x: 10, y: 5 });
+    const doc = document([boundary, target], {
+      hatches: [
+        {
+          id: 'h1',
+          layerId: 'layer-0',
+          type: 'hatch',
+          kind: 'solid',
+          pattern: 'solid',
+          spacing: 1,
+          angle: 0,
+          boundaries: ['b'],
+        },
+      ],
+    });
+    // 2 entities x 6000 parts = 12000 fragments: over the cap, but the hatch
+    // boundary reason is more specific and wins.
+    expect(applyDivide(doc, ['b', 'l'], 6000, ids())).toEqual({
+      ok: false,
+      reason: 'hatchBoundary',
+    });
   });
 });

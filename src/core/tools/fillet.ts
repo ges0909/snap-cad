@@ -25,7 +25,12 @@ import {
 } from '../math/Vector2';
 
 type FilletFailure =
-  'parallel' | 'invalidRadius' | 'degenerate' | 'tooLarge' | 'unsupported';
+  | 'parallel'
+  | 'invalidRadius'
+  | 'degenerate'
+  | 'tooLarge'
+  | 'unsupported'
+  | 'smartWall';
 
 type FilletOutcome =
   | {
@@ -285,6 +290,12 @@ function filletPolylineVertex(
 ):
   | { ok: true; fragments: PolylineEntityData[]; fillet: ArcEntityData }
   | { ok: false; reason: FilletFailure } {
+  // Smart Wall marker: wallThickness set (same check as isSmartWall, but
+  // without its type predicate narrowing the parameter to never here).
+  // Smart walls re-resolve from their sources; fillet fragments would carry
+  // stale provenance, so reject them here like planDivide does.
+  if (polyline.wallThickness !== undefined)
+    return { ok: false, reason: 'smartWall' };
   const vertices = polyline.vertices;
   const count = vertices.length;
   const closed = polyline.closed === true;

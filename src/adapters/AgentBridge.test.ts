@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { AgentBridge } from '../adapters/AgentBridge';
+import { AgentBridge, INVALID_BRIDGE_URL_CODE } from '../adapters/AgentBridge';
 import { PROTOCOL_VERSION } from '../core/commands/AgentPort';
 
 // ---------------------------------------------------------------------------
@@ -99,6 +99,54 @@ describe('AgentBridge protocol', () => {
     );
     expect(MockWebSocket.instances).toHaveLength(0);
     expect(bridge.connected).toBe(false);
+  });
+
+  it('tags URL-validation rejections with the INVALID_BRIDGE_URL code', async () => {
+    const bridge = new AgentBridge();
+    const nonLocal = await bridge
+      .connect('ws://attacker.example:8765', 'token')
+      .then(
+        () => null,
+        (error: unknown) => error,
+      );
+    expect(nonLocal).toBeInstanceOf(Error);
+    // Message text unchanged: the dialog path keys off it.
+    expect((nonLocal as Error).message).toBe(
+      'Agent bridge URL must be localhost: ws://attacker.example:8765',
+    );
+    expect((nonLocal as { code?: string }).code).toBe(INVALID_BRIDGE_URL_CODE);
+
+    const unparseable = await bridge.connect('not a url', 'token').then(
+      () => null,
+      (error: unknown) => error,
+    );
+    expect((unparseable as Error).message).toBe(
+      'Invalid agent bridge URL: not a url',
+    );
+    expect((unparseable as { code?: string }).code).toBe(
+      INVALID_BRIDGE_URL_CODE,
+    );
+    expect(MockWebSocket.instances).toHaveLength(0);
+  });
+
+  it('does not tag network rejections with the INVALID_BRIDGE_URL code', async () => {
+    vi.useFakeTimers();
+    try {
+      const bridge = new AgentBridge();
+      const promise = bridge.connect('ws://localhost:8765', 'token');
+      const ws = MockWebSocket.instances[0];
+      ws.simulateOpen();
+      ws.simulateClose(1006);
+      const error = await promise.then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(Error);
+      // Network failures are retryable: main.ts must keep the stored pairing.
+      expect((error as { code?: string }).code).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('accepts every loopback hostname', async () => {

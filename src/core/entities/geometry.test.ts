@@ -180,6 +180,39 @@ describe('entity geometry', () => {
     });
   });
 
+  it('strips the cornerConnector marker from line and arc clones', () => {
+    const taggedLine = {
+      ...base,
+      type: 'line' as const,
+      start: { x: 0, y: 0 },
+      end: { x: 10, y: 0 },
+      cornerConnector: true,
+    };
+    const taggedArc = {
+      ...base,
+      id: 'e2',
+      type: 'arc' as const,
+      center: { x: 0, y: 0 },
+      radius: 5,
+      startAngle: 0,
+      endAngle: 1,
+      cornerConnector: true,
+    };
+    const copies = cloneEntities(
+      [taggedLine, taggedArc],
+      { x: 1, y: 1 },
+      makeIdFactory('id'),
+    );
+    expect(copies).toHaveLength(2);
+    // The copies are independent user geometry: no connector marker, so
+    // re-treating a corner never matches (and deletes) them.
+    expect('cornerConnector' in copies[0]!).toBe(false);
+    expect('cornerConnector' in copies[1]!).toBe(false);
+    // Originals keep their marker.
+    expect(taggedLine.cornerConnector).toBe(true);
+    expect(taggedArc.cornerConnector).toBe(true);
+  });
+
   it('selects and moves position-based control points', () => {
     const line = {
       ...base,

@@ -75,6 +75,31 @@ describe('IndexedDbRecoveryStorage open retry', () => {
     await expect(second).resolves.toBe('"raw-envelope"');
   });
 
+  it('retries when indexedDB.open throws synchronously', async () => {
+    // A synchronous throw (e.g. a SecurityError) used to be converted by the
+    // promise executor into a cached rejection, disabling recovery for the
+    // whole session. It must reject this call without being cached.
+    let openCalls = 0;
+    const fake = {
+      open() {
+        openCalls += 1;
+        if (openCalls === 1) throw new Error('sync security error');
+        const request = new FakeOpenRequest();
+        queueMicrotask(() => {
+          request.result = fakeDb('"recovered"');
+          request.onsuccess?.();
+        });
+        return request;
+      },
+    };
+    vi.stubGlobal('indexedDB', fake);
+    const storage = new IndexedDbRecoveryStorage();
+
+    await expect(storage.read()).rejects.toThrow('sync security error');
+    await expect(storage.read()).resolves.toBe('"recovered"');
+    expect(openCalls).toBe(2);
+  });
+
   it('still caches the connection after a successful open', async () => {
     const fake = new FakeIndexedDB();
     vi.stubGlobal('indexedDB', fake);

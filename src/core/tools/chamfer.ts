@@ -21,7 +21,7 @@ import {
 } from '../math/Vector2';
 
 type ChamferFailure =
-  'parallel' | 'invalidDistance' | 'tooLarge' | 'unsupported';
+  'parallel' | 'invalidDistance' | 'tooLarge' | 'unsupported' | 'smartWall';
 
 type ChamferOutcome =
   | {
@@ -293,6 +293,12 @@ function chamferPolylineVertex(
 ):
   | { ok: true; updated: PolylineEntityData }
   | { ok: false; reason: ChamferFailure } {
+  // Smart Wall marker: wallThickness set (same check as isSmartWall, but
+  // without its type predicate narrowing the parameter to never here).
+  // Smart walls re-resolve from their sources; an in-chain chamfer would
+  // leave stale provenance, so reject them here like planDivide does.
+  if (polyline.wallThickness !== undefined)
+    return { ok: false, reason: 'smartWall' };
   const vertices = polyline.vertices;
   const count = vertices.length;
   const closed = polyline.closed === true;
