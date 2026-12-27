@@ -81,7 +81,7 @@
     "duplicateLimitExceeded": "Too many copies: duplicate creates at most 10000 copies per run.",
     "trimHatchBoundary": "An object bounding a hatch cannot be trimmed, split or extended.",
     "selectionPolygonDegenerate": "Selection polygon has no usable area; nothing was selected.",
-    "eyeDropperUnsupported": "Eye Dropper supports visible, unlocked plain geometry; nothing was changed.",
+    "eyeDropperUnsupported": "Eye Dropper supports visible, unlocked geometry, dimensions and hatches (no smart walls); nothing was changed.",
     "pointsUnsupported": "Unsupported point selection — drag one rectangle corner or all four.",
     "wallEditAmbiguous": "Smart Wall shares its source with other fragments — edit rejected.",
     "wallEditNonCanonical": "Smart Wall edit would leave the canonical wall shape — edit rejected.",

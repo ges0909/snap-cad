@@ -31,7 +31,10 @@
     pointsInArea,
     selectedLayerId,
   } from '../core/entities/selection';
-  import { copyEntityProperties } from '../core/entities/eyeDropper';
+  import {
+    copyEntityProperties,
+    type EyeDropperRef,
+  } from '../core/entities/eyeDropper';
   import { DEFAULT_ARROWHEAD_WIDTH } from '../core/entities/arrowheads';
   import {
     applySmartWall,
@@ -327,7 +330,7 @@
   let selectedPoints = $state<{ entityId: string; index: number }[]>([]);
   let polygonPoints = $state<Point2D[]>([]);
   let polygonDoubleClickBlockedUntil = 0;
-  let eyeDropperSourceId = $state<string | null>(null);
+  let eyeDropperSource = $state<EyeDropperRef | null>(null);
   let selectedDimensionIds = $state<string[]>([]);
   let selectedHatchIds = $state<string[]>([]);
   let dimensionTextDraft = $state('#');
@@ -1006,7 +1009,7 @@
     selectedPoints = [];
     polygonPoints = [];
     polygonDoubleClickBlockedUntil = 0;
-    eyeDropperSourceId = null;
+    eyeDropperSource = null;
     pointsDrag = null;
     selectedDimensionIds = [];
     selectedHatchIds = [];
@@ -1370,7 +1373,7 @@
     chainEntityIds = [];
     polygonPoints = [];
     polygonDoubleClickBlockedUntil = 0;
-    eyeDropperSourceId = null;
+    eyeDropperSource = null;
     if (wakeTimer) {
       clearTimeout(wakeTimer);
       wakeTimer = undefined;
@@ -2052,7 +2055,7 @@
     if (activeTool === 'selectLine') return 'selectLine';
     if (activeTool === 'selectPolygon') return 'selectPolygon';
     if (activeTool === 'eyeDropper')
-      return eyeDropperSourceId ? 'eyeDropperTarget' : 'eyeDropperSource';
+      return eyeDropperSource ? 'eyeDropperTarget' : 'eyeDropperSource';
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
     if (activeTool === 'cornerTrim')
@@ -5403,8 +5406,35 @@
       selectedPoints = [];
     };
     const eyeDropperAt = (screen: ScreenPoint) => {
-      const hit = scene.hitAt(screen);
-      if (!hit) {
+      const world = scene.camera.screenToWorld(screen);
+      // Same pick priority as the select tool: dimension label, geometry,
+      // dimension body, hatch area.
+      const labelDimension = dimensionTextAt(world);
+      const hit = labelDimension ? null : scene.hitAt(screen);
+      const dimensionId =
+        labelDimension ??
+        (hit
+          ? null
+          : dimensionHitAt(
+              drawing.dimensions,
+              drawing,
+              world,
+              8 / scene.camera.scale,
+            ));
+      const hatchId =
+        !hit && !dimensionId
+          ? hatchHitAt(drawing.hatches ?? [], drawing, world)
+          : null;
+      let pick: EyeDropperRef | null = null;
+      if (dimensionId) pick = { kind: 'dimension', id: dimensionId };
+      else if (hit) {
+        if (isSmartWall(hit)) {
+          setStatusMessage(tr('statusMessage.eyeDropperUnsupported'));
+          return;
+        }
+        pick = { kind: 'entity', id: hit.id };
+      } else if (hatchId) pick = { kind: 'hatch', id: hatchId };
+      if (!pick) {
         scene.clearSelection();
         selectedEntityIds = [];
         selectedDimensionIds = [];
@@ -5412,35 +5442,65 @@
         chooseTool('select');
         return;
       }
-      if (isSmartWall(hit)) {
-        setStatusMessage(tr('statusMessage.eyeDropperUnsupported'));
-        return;
-      }
-      if (!eyeDropperSourceId) {
-        eyeDropperSourceId = hit.id;
-        scene.setSelectedIds([hit.id]);
-        selectedEntityIds = scene.getSelectedIds();
+      if (!eyeDropperSource) {
+        eyeDropperSource = pick;
+        scene.clearSelection();
+        selectedEntityIds = [];
         selectedDimensionIds = [];
         selectedHatchIds = [];
+        if (pick.kind === 'entity') {
+          scene.setSelectedIds([pick.id]);
+          selectedEntityIds = scene.getSelectedIds();
+        } else if (pick.kind === 'dimension') {
+          selectedDimensionIds = [pick.id];
+        } else {
+          selectedHatchIds = [pick.id];
+        }
         selectedPoints = [];
         return;
       }
-      if (hit.id === eyeDropperSourceId) return;
-      if (rejectLockedEntity(hit)) return;
-      const entities = copyEntityProperties(
-        drawing.entities,
-        drawing.layers,
-        eyeDropperSourceId,
-        [hit.id],
+      if (
+        pick.kind === eyeDropperSource.kind &&
+        pick.id === eyeDropperSource.id
+      )
+        return;
+      const target =
+        pick.kind === 'entity'
+          ? drawing.entities.find((entity) => entity.id === pick.id)
+          : pick.kind === 'dimension'
+            ? drawing.dimensions.find((dimension) => dimension.id === pick.id)
+            : (drawing.hatches ?? []).find((hatch) => hatch.id === pick.id);
+      if (target?.locked) {
+        setStatusMessage(tr('statusMessage.entityLocked'));
+        return;
+      }
+      const hatches = drawing.hatches ?? [];
+      const result = copyEntityProperties(
+        {
+          entities: drawing.entities,
+          dimensions: drawing.dimensions,
+          hatches,
+          layers: drawing.layers,
+        },
+        eyeDropperSource,
+        [pick],
       );
-      if (!entities) {
+      if (!result) {
         setStatusMessage(tr('statusMessage.eyeDropperUnsupported'));
         return;
       }
-      if (entities.every((entity, index) => entity === drawing.entities[index]))
+      if (
+        result.entities === drawing.entities &&
+        result.dimensions === drawing.dimensions &&
+        result.hatches === hatches
+      )
         return;
       recordChange();
-      drawing.entities = entities;
+      if (result.entities !== drawing.entities)
+        drawing.entities = result.entities;
+      if (result.dimensions !== drawing.dimensions)
+        drawing.dimensions = result.dimensions;
+      if (result.hatches !== hatches) drawing.hatches = result.hatches;
       scene.setDocument(drawing);
     };
     const finishSelectLine = (event: PointerEvent, screen: ScreenPoint) => {
@@ -6826,11 +6886,13 @@
         return;
       }
       if (!textEntry && (event.key === 'Delete' || event.key === 'Backspace')) {
-        if (activeTool === 'eyeDropper' && eyeDropperSourceId !== null) {
+        if (activeTool === 'eyeDropper' && eyeDropperSource !== null) {
           event.preventDefault();
-          eyeDropperSourceId = null;
+          eyeDropperSource = null;
           scene.clearSelection();
           selectedEntityIds = [];
+          selectedDimensionIds = [];
+          selectedHatchIds = [];
           refreshCanvasText();
         } else if (activeTool === 'selectPolygon' && polygonPoints.length > 0) {
           event.preventDefault();
@@ -6946,7 +7008,7 @@
           cornerTrimFirst !== null ||
           chamferFirst !== null ||
           angularChamferFirst !== null ||
-          eyeDropperSourceId !== null;
+          eyeDropperSource !== null;
         assistant.reset();
         if (removingPolygonVertex) {
           polygonPoints = polygonPoints.slice(0, -1);
@@ -6982,9 +7044,11 @@
           chamferFirst = null;
           angularChamferFirst = null;
           if (activeTool === 'eyeDropper') {
-            eyeDropperSourceId = null;
+            eyeDropperSource = null;
             scene.clearSelection();
             selectedEntityIds = [];
+            selectedDimensionIds = [];
+            selectedHatchIds = [];
           }
           constructionGuidesSuppressed = false;
           guideSuppressionPosition = null;
