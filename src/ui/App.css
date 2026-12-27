@@ -162,11 +162,11 @@ body {
 .saved-dot.unsaved {
   background: #f0ad4e;
 }
-.file-menu-wrap,
-.edit-menu-wrap {
+.file-menu-wrap {
   position: relative;
   margin-left: var(--sl-space-15);
 }
+.edit-menu-wrap,
 .help-menu-wrap,
 .layer-menu-wrap {
   position: relative;
