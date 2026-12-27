@@ -167,6 +167,31 @@ export const TOOLS: ToolDefinition[] = [
     method: 'entity.addCircle',
   },
   {
+    name: 'add_ellipse',
+    description: 'Add an ellipse entity to the drawing.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        center: pointSchema,
+        radiusX: {
+          type: 'number',
+          description: 'Horizontal axis radius (must be positive)',
+        },
+        radiusY: {
+          type: 'number',
+          description: 'Vertical axis radius (must be positive)',
+        },
+        rotation: {
+          type: 'number',
+          description: 'Rotation of the X axis in radians (optional)',
+        },
+        layerId: { type: 'string', description: 'Target layer ID' },
+      },
+      required: ['center', 'radiusX', 'radiusY'],
+    },
+    method: 'entity.addEllipse',
+  },
+  {
     name: 'add_arc',
     description: 'Add an arc entity to the drawing.',
     inputSchema: {

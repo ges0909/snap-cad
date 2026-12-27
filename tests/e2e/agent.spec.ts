@@ -77,6 +77,51 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
     }
   });
 
+  test('entity.addEllipse creates a native ellipse and supports undo', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+
+      const result = (await bridge.send('entity.addEllipse', {
+        center: { x: 20, y: 30 },
+        radiusX: 80,
+        radiusY: 40,
+        rotation: Math.PI / 6,
+      })) as { ok: boolean; changedIds: string[] };
+      expect(result.ok).toBe(true);
+
+      const listed = (await bridge.send('query.listEntities', {
+        type: 'ellipse',
+      })) as {
+        entities: {
+          id: string;
+          type: string;
+          center: { x: number; y: number };
+          radiusX: number;
+          radiusY: number;
+          rotation: number;
+        }[];
+      };
+      expect(listed.entities).toHaveLength(1);
+      expect(listed.entities[0]).toMatchObject({
+        id: result.changedIds[0],
+        type: 'ellipse',
+        center: { x: 20, y: 30 },
+        radiusX: 80,
+        radiusY: 40,
+        rotation: Math.PI / 6,
+      });
+
+      await page.keyboard.press('Control+z');
+      expect((await documentInfo(bridge)).entityCount).toBe(0);
+    } finally {
+      await bridge.stop();
+    }
+  });
+
   test('explicit session turns the dot red; one undo reverts the session', async ({
     page,
   }) => {

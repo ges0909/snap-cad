@@ -90,6 +90,14 @@ export interface AddCircleParams {
   layerId?: string;
 }
 
+export interface AddEllipseParams {
+  center: Point2D;
+  radiusX: number;
+  radiusY: number;
+  rotation?: number;
+  layerId?: string;
+}
+
 export interface AddArcParams {
   center: Point2D;
   radius: number;

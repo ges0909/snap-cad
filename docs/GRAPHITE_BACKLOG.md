@@ -153,7 +153,7 @@ This document reconciles the SnapCAD backlog with `guides/Graphite_v13SE_UG.md`.
 | ---------------- | -------------------------- | -------------------------------------------------------------------------------------------------------- | ----------- | ----------------- |
 | —                | Browser test coverage      | Partial: E2E currently runs in Chromium only                                                             | Engineering | P2                |
 | —                | `App.svelte` unit coverage | Partial: most coverage is through E2E                                                                    | Engineering | P2                |
-| —                | Agent/UI command parity    | Missing: UI supports ellipse creation, but the agent create-command layer has no `addEllipse`            | Engineering | P2                |
+| —                | Agent/UI command parity    | Implemented: `entity.addEllipse` and MCP `add_ellipse` support center, radii, rotation and layer         | Engineering | Done              |
 | —                | Trim/Relimit documentation | Partial: code toggles with Ctrl **or Alt** (`App.svelte:1738`, `:4989`); `AGENTS.md` says Ctrl alone     | Engineering | P3                |
 | —                | Corner Trim documentation  | Partial: `cornerTrimAtPoint()` exists (`src/core/tools/trim.ts:312`) but is not described in `AGENTS.md` | Engineering | P3                |
 | —                | Draw-order documentation   | Implemented: all four actions, block semantics and no-op history are documented in `AGENTS.md`           | Engineering | Done              |

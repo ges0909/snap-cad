@@ -96,7 +96,7 @@ single undo step.
 
 ### Create
 
-- `add_line`, `add_polyline`, `add_rectangle`, `add_circle`, `add_arc`
+- `add_line`, `add_polyline`, `add_rectangle`, `add_circle`, `add_ellipse`, `add_arc`
 - `add_layer`
 
 ### Edit

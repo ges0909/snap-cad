@@ -4,6 +4,7 @@ import { createEmptyDocument } from '../layers/LayerManager';
 import {
   addArc,
   addCircle,
+  addEllipse,
   addLayer,
   addLine,
   addPolyline,
@@ -120,6 +121,68 @@ describe('create commands', () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addEllipse creates an ellipse with rotation', () => {
+    const doc = makeDocument();
+    const result = addEllipse(
+      doc,
+      {
+        center: { x: 5, y: 5 },
+        radiusX: 8,
+        radiusY: 3,
+        rotation: Math.PI / 6,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.document.entities[0]).toMatchObject({
+        type: 'ellipse',
+        center: { x: 5, y: 5 },
+        radiusX: 8,
+        radiusY: 3,
+        rotation: Math.PI / 6,
+      });
+    }
+  });
+
+  it('addEllipse rejects non-positive radii', () => {
+    const doc = makeDocument();
+    for (const [radiusX, radiusY] of [
+      [0, 3],
+      [8, 0],
+      [-1, 3],
+      [8, -1],
+    ]) {
+      const result = addEllipse(
+        doc,
+        { center: { x: 0, y: 0 }, radiusX, radiusY },
+        testId,
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('INVALID_INPUT');
+      }
+    }
+  });
+
+  it('addEllipse rejects a non-finite rotation', () => {
+    const doc = makeDocument();
+    const result = addEllipse(
+      doc,
+      {
+        center: { x: 0, y: 0 },
+        radiusX: 8,
+        radiusY: 3,
+        rotation: Infinity,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('NON_FINITE_NUMBER');
     }
   });
 

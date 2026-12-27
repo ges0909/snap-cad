@@ -9,6 +9,7 @@ import { createDefaultLayer, dimensionLayerId } from '../layers/LayerManager';
 import type {
   AddArcParams,
   AddCircleParams,
+  AddEllipseParams,
   AddLayerParams,
   AddLineParams,
   AddPolylineParams,
@@ -223,6 +224,47 @@ export function addCircle(
     layerId: layerResult.layerId,
     center: { ...params.center },
     radius: params.radius,
+  };
+  return {
+    ok: true,
+    document: { ...document, entities: [...document.entities, entity] },
+    changedIds: [entity.id],
+    data: { entity },
+  };
+}
+
+export function addEllipse(
+  document: SnapCadDocument,
+  params: AddEllipseParams,
+  generateId: IdGenerator = defaultIdGenerator,
+): CommandOutcome<{ entity: GeometryEntityData }> {
+  if (
+    !checkFinite(
+      params.center.x,
+      params.center.y,
+      params.radiusX,
+      params.radiusY,
+    )
+  ) {
+    return fail(document, 'NON_FINITE_NUMBER', 'Ellipse values must be finite');
+  }
+  if (params.radiusX <= 0 || params.radiusY <= 0) {
+    return fail(document, 'INVALID_INPUT', 'Ellipse radii must be positive');
+  }
+  if (params.rotation !== undefined && !Number.isFinite(params.rotation)) {
+    return fail(document, 'NON_FINITE_NUMBER', 'Rotation must be finite');
+  }
+  const layerResult = resolveLayerId(document, params.layerId);
+  if (!layerResult.ok) return layerResult.error;
+
+  const entity: GeometryEntityData = {
+    id: generateId(),
+    type: 'ellipse',
+    layerId: layerResult.layerId,
+    center: { ...params.center },
+    radiusX: params.radiusX,
+    radiusY: params.radiusY,
+    ...(params.rotation !== undefined ? { rotation: params.rotation } : {}),
   };
   return {
     ok: true,

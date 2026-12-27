@@ -906,6 +906,7 @@
       'entity.addPolyline': commands.addPolyline,
       'entity.addRectangle': commands.addRectangle,
       'entity.addCircle': commands.addCircle,
+      'entity.addEllipse': commands.addEllipse,
       'entity.addArc': commands.addArc,
       'layer.add': commands.addLayer,
     };
