@@ -62,6 +62,12 @@
     translateEntity,
   } from '../core/entities/geometry';
   import {
+    clipboardFallbackLayer,
+    copyToClipboard,
+    pasteFromClipboard,
+    type ClipboardData,
+  } from '../core/entities/clipboard';
+  import {
     copyEntitiesAlongPath,
     linearDuplicateEntities,
     offsetEntity,
@@ -334,7 +340,7 @@
     start: Vector2;
     originalContent: string;
   } | null>(null);
-  let clipboardEntities: GeometryEntityData[] = [];
+  let clipboard: ClipboardData | null = null;
   let dimensionPoints = $state<Vector2[]>([]);
   let dimensionAnchors = $state<DimensionAnchorRef[]>([]);
   let dimensionRadialTargetId = $state<string | null>(null);
@@ -2438,44 +2444,101 @@
     hudValues = {};
   }
 
-  function copySelectionToClipboard() {
-    if (!selectedEntityIds.length) return;
-    const ids = new Set(selectedEntityIds);
-    clipboardEntities = drawing.entities
-      .filter((entity) => ids.has(entity.id))
-      // $state proxies cannot be cloned with structuredClone.
-      .map((entity) => $state.snapshot(entity));
+  function canCutClipboardSelection(): boolean {
+    if (
+      !selectedEntityIds.length &&
+      !selectedDimensionIds.length &&
+      !selectedHatchIds.length
+    )
+      return false;
+    if (selectedEntityIds.length && !canTransformSelection()) return false;
+    const selectableDimensions = new Set(
+      selectableDimensionIds(drawing.dimensions, drawing),
+    );
+    if (!selectedDimensionIds.every((id) => selectableDimensions.has(id)))
+      return false;
+    return selectedHatchIds.every((id) => {
+      const hatch = (drawing.hatches ?? []).find(
+        (candidate) => candidate.id === id,
+      );
+      return !!hatch && isHatchSelectable(hatch, drawing);
+    });
+  }
+
+  function copySelectionToClipboard(
+    requireExplicitDependencies = false,
+  ): boolean {
+    if (
+      !selectedEntityIds.length &&
+      !selectedDimensionIds.length &&
+      !selectedHatchIds.length
+    )
+      return false;
+    const data = copyToClipboard(
+      drawing,
+      {
+        entityIds: selectedEntityIds,
+        dimensionIds: selectedDimensionIds,
+        hatchIds: selectedHatchIds,
+      },
+      requireExplicitDependencies,
+    );
+    if (!data) {
+      setStatusMessage(
+        tr(
+          requireExplicitDependencies
+            ? 'statusMessage.clipboardCutFailed'
+            : 'statusMessage.clipboardCopyFailed',
+        ),
+      );
+      return false;
+    }
+    clipboard = $state.snapshot(data);
+    return true;
   }
 
   function cutSelectionToClipboard() {
-    if (!canTransformSelection()) return;
-    copySelectionToClipboard();
+    if (!canCutClipboardSelection()) return;
+    if (!copySelectionToClipboard(true)) return;
     deleteSelected();
   }
 
   function pasteClipboard() {
-    if (isLocked(agentSession)) return;
-    if (!clipboardEntities.length) return;
-    const bounds = combinedBounds(clipboardEntities);
-    if (!bounds) return;
+    if (isLocked(agentSession) || !clipboard) return;
+    const fallbackLayer = clipboardFallbackLayer(
+      drawing.layers,
+      drawing.activeLayerId,
+    );
+    if (!fallbackLayer) {
+      setStatusMessage(tr('statusMessage.clipboardNoLayer'));
+      return;
+    }
     const { width, height } = scene.camera.viewportSize;
     const target = scene.camera.screenToWorld({ x: width / 2, y: height / 2 });
+    const bounds = clipboard.bounds;
     const delta = {
       x: target.x - (bounds.minX + bounds.maxX) / 2,
       y: target.y - (bounds.minY + bounds.maxY) / 2,
     };
-    const layerIds = new Set(drawing.layers.map((layer) => layer.id));
-    const pasted = cloneEntities(
-      clipboardEntities,
+    const outcome = pasteFromClipboard(
+      drawing,
+      clipboard,
       delta,
       createId,
-      (layerId) => (layerIds.has(layerId) ? layerId : drawing.activeLayerId),
+      (layerId) => {
+        const layer = layerMap.get(layerId);
+        return layer?.visible && !layer.locked ? layerId : fallbackLayer.id;
+      },
     );
+    if (!outcome) {
+      setStatusMessage(tr('statusMessage.clipboardPasteFailed'));
+      return;
+    }
     recordChange();
-    drawing.entities = [...drawing.entities, ...pasted];
-    selectedEntityIds = pasted.map((entity) => entity.id);
-    selectedDimensionIds = [];
-    selectedHatchIds = [];
+    drawing = outcome.document;
+    selectedEntityIds = outcome.entityIds;
+    selectedDimensionIds = outcome.dimensionIds;
+    selectedHatchIds = outcome.hatchIds;
     selectedPoints = [];
     scene.setDocument(drawing);
     scene.setSelectedIds(selectedEntityIds);

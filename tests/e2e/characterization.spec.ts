@@ -385,6 +385,50 @@ test.describe('hatch selection and editing', () => {
     expect((await savedDrawing(page)).hatches).toHaveLength(1);
   });
 
+  test('cut and paste moves a hatch together with its boundary', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin, 40, 20);
+    await page.keyboard.press('Control+b');
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Control+x');
+
+    const afterCut = await savedDrawing(page);
+    expect(afterCut.entities).toEqual([]);
+    expect(afterCut.hatches ?? []).toEqual([]);
+
+    await page.keyboard.press('Control+v');
+    const afterPaste = await savedDrawing(page);
+    expect(afterPaste.entities).toHaveLength(1);
+    expect(afterPaste.hatches).toHaveLength(1);
+    expect(afterPaste.hatches![0]!.boundaries).toEqual([
+      afterPaste.entities[0]!.id,
+    ]);
+
+    await page.keyboard.press('Control+z');
+    const afterUndo = await savedDrawing(page);
+    expect(afterUndo.entities).toEqual([]);
+    expect(afterUndo.hatches ?? []).toEqual([]);
+  });
+
+  test('cut rejects a hatch without its boundary in the selection', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin, 40, 20);
+    await page.keyboard.press('Control+b');
+    await page.mouse.click(origin.x, origin.y);
+    await page.keyboard.press('Control+x');
+
+    await expect(page.locator('.status-message')).toHaveText(
+      'Cut needs all referenced geometry in the selection; nothing was cut.',
+    );
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities).toHaveLength(1);
+    expect(drawing.hatches).toHaveLength(1);
+  });
+
   test('Hatch… on a selected hatch edits it instead of creating a new one', async ({
     page,
   }) => {
@@ -846,6 +890,37 @@ test.describe('clicks that finish a tool step', () => {
     expect(drawing.dimensions).toMatchObject([
       { type: 'dimension_radial', targetEntityId: drawing.entities[0]!.id },
     ]);
+  });
+
+  test('copy and paste keeps a radial dimension attached to its copied circle', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawCircle(page, origin, 50);
+    await dimensionTool(page, 4);
+    await page.mouse.click(origin.x + 50, origin.y);
+    await page.mouse.click(origin.x + 100, origin.y - 60);
+    await page.keyboard.press('v');
+
+    await page.mouse.move(origin.x - 100, origin.y - 100);
+    await page.mouse.down();
+    await page.mouse.move(origin.x + 180, origin.y + 100, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.press('Control+c');
+    await page.keyboard.press('Control+v');
+
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities).toHaveLength(2);
+    expect(drawing.dimensions).toHaveLength(2);
+    const pasted = drawing.dimensions[1]!;
+    if (pasted.type !== 'dimension_radial') throw new Error('wrong type');
+    expect(pasted.targetEntityId).toBe(drawing.entities[1]!.id);
+    expect(pasted.targetEntityId).not.toBe(drawing.entities[0]!.id);
+
+    await page.keyboard.press('Control+z');
+    const undone = await savedDrawing(page);
+    expect(undone.entities).toHaveLength(1);
+    expect(undone.dimensions).toHaveLength(1);
   });
 
   test('the angular tool dimensions two picked lines', async ({ page }) => {

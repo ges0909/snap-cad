@@ -128,7 +128,7 @@ export function unionBounds(
   };
 }
 
-function boundsOf(points: readonly Point2D[]): Bounds {
+export function boundsOf(points: readonly Point2D[]): Bounds {
   if (points.length === 0) return { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   return points.reduce(
     (bounds, p) => ({
