@@ -7,6 +7,9 @@
     lineWidth: number;
     lineStyle: LineStyle;
     locked: boolean;
+    arrowStart: boolean;
+    arrowEnd: boolean;
+    arrowWidth: number;
   }
 </script>
 
@@ -22,6 +25,7 @@
     language,
     layers,
     lockable,
+    arrowheads,
     onapply,
     values = $bindable(),
   }: {
@@ -30,6 +34,7 @@
     language: Locale;
     layers: LayerData[];
     lockable: boolean;
+    arrowheads: boolean;
     onapply: () => void;
     values: EditValues;
   } = $props();
@@ -70,6 +75,28 @@
             {tr(`layers.styles.${style}` as TranslationKey)}
           </option>{/each}
       </select>
+      {#if arrowheads}
+        <span>{tr('arrowheads.start')}</span>
+        <input
+          type="checkbox"
+          bind:checked={values.arrowStart}
+          aria-label={tr('arrowheads.start')}
+        />
+        <span>{tr('arrowheads.end')}</span>
+        <input
+          type="checkbox"
+          bind:checked={values.arrowEnd}
+          aria-label={tr('arrowheads.end')}
+        />
+        <span>{tr('arrowheads.width')}</span>
+        <input
+          type="number"
+          min="0.1"
+          step="0.1"
+          bind:value={values.arrowWidth}
+          aria-label={tr('arrowheads.width')}
+        />
+      {/if}
     </div>
   </fieldset>
   {#if lockable}

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { parseDocument, serializeDocument } from './serialization';
 import { exportDxf, importDxf } from './dxf';
-import type { SnapCadDocument } from './DocumentSchema';
+import type {
+  ArcEntityData,
+  LineEntityData,
+  SnapCadDocument,
+} from './DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 
 const sample: SnapCadDocument = {
@@ -218,6 +222,56 @@ describe('document serialization', () => {
         entities: [{ ...sample.entities[0]!, locked: 'yes' }],
       } as unknown as SnapCadDocument),
     ).toThrow('invalid entity styling');
+  });
+
+  it('round trips arrowheads and rejects invalid arrowhead values', () => {
+    const line: LineEntityData = {
+      id: 'line',
+      type: 'line',
+      layerId: 'layer-0',
+      start: { x: 1, y: 2 },
+      end: { x: 3, y: 4 },
+      arrowStart: true,
+      arrowEnd: true,
+      arrowWidth: 3,
+    };
+    const arc: ArcEntityData = {
+      id: 'arc',
+      type: 'arc',
+      layerId: 'layer-0',
+      center: { x: 7, y: 8 },
+      radius: 3,
+      startAngle: 0,
+      endAngle: Math.PI,
+      arrowEnd: true,
+      arrowWidth: 2,
+    };
+    const document: SnapCadDocument = { ...sample, entities: [line, arc] };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+    expect(() =>
+      serializeDocument({
+        ...sample,
+        entities: [{ ...line, arrowStart: 'yes' }],
+      } as unknown as SnapCadDocument),
+    ).toThrow('invalid geometry');
+    expect(() =>
+      serializeDocument({
+        ...sample,
+        entities: [{ ...arc, arrowEnd: 1 }],
+      } as unknown as SnapCadDocument),
+    ).toThrow('invalid geometry');
+    expect(() =>
+      serializeDocument({
+        ...sample,
+        entities: [{ ...line, arrowWidth: 0 }],
+      } as unknown as SnapCadDocument),
+    ).toThrow('invalid geometry');
+    expect(() =>
+      serializeDocument({
+        ...sample,
+        entities: [{ ...line, arrowWidth: -2 }],
+      } as unknown as SnapCadDocument),
+    ).toThrow('invalid geometry');
   });
 
   it('rejects individually locked smart walls', () => {

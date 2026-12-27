@@ -36,6 +36,9 @@ function createDocument(
         lineWidth: 2,
         start: { x: 0, y: 0 },
         end: { x: 100, y: 50 },
+        arrowStart: true,
+        arrowEnd: true,
+        arrowWidth: 4,
       },
       {
         id: 'circle',
@@ -52,6 +55,8 @@ function createDocument(
         radius: 10,
         startAngle: 0,
         endAngle: 1,
+        arrowEnd: true,
+        arrowWidth: 6,
       },
       {
         id: 'rect',
@@ -154,6 +159,9 @@ describe('convertDocumentUnits', () => {
     expectPoint(line.start, 0, 0);
     expectPoint(line.end, 10, 5);
     expect(line.lineWidth).toBeCloseTo(0.2, 12);
+    expect(line.arrowStart).toBe(true);
+    expect(line.arrowEnd).toBe(true);
+    expect(line.arrowWidth).toBeCloseTo(0.4, 12);
 
     const circle = result.entities.find((entity) => entity.id === 'circle');
     if (circle?.type !== 'circle') throw new Error('expected circle');
@@ -166,6 +174,8 @@ describe('convertDocumentUnits', () => {
     expect(arc.radius).toBeCloseTo(1, 12);
     expect(arc.startAngle).toBe(0);
     expect(arc.endAngle).toBe(1);
+    expect(arc.arrowEnd).toBe(true);
+    expect(arc.arrowWidth).toBeCloseTo(0.6, 12);
 
     const rect = result.entities.find((entity) => entity.id === 'rect');
     if (rect?.type !== 'rectangle') throw new Error('expected rectangle');

@@ -172,6 +172,13 @@ export function exportDxf(
         onWarning?.(
           `DXF export drops the cornerConnector marker on ${entity.type} ${entity.id}: re-treating the corner after re-import will not replace the old connector.`,
         );
+      if (
+        (entity.type === 'line' || entity.type === 'arc') &&
+        (entity.arrowStart || entity.arrowEnd)
+      )
+        onWarning?.(
+          `DXF export drops the arrowheads on ${entity.type} ${entity.id}: arrowheads are not supported by the DXF exporter.`,
+        );
     }
     if (entity.type === 'line') {
       lines.push(

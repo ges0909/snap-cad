@@ -6,6 +6,7 @@ import type {
   SnapCadDocument,
 } from '../core/storage/DocumentSchema';
 import { arcContainsAngle, rectangleCorners } from '../core/entities/geometry';
+import { arrowheadTriangles } from '../core/entities/arrowheads';
 import { SpatialIndex } from '../core/spatial/SpatialIndex';
 import { entityBounds, marqueeMatches } from '../core/entities/geometry';
 import { distance, projectPointToSegment } from '../core/math/Vector2';
@@ -554,6 +555,24 @@ export class SceneCanvas {
       if (entity.closed) context.closePath();
     }
     context.stroke();
+    if (entity.type === 'line' || entity.type === 'arc') {
+      // Filled arrowhead triangles in the same resolved color as the stroke
+      // (entity/layer color, or the selection color when selected).
+      const heads = arrowheadTriangles(entity);
+      context.fillStyle = context.strokeStyle;
+      for (const head of [heads.start, heads.end]) {
+        if (!head) continue;
+        const tip = this.camera.worldToScreen(head.tip);
+        const left = this.camera.worldToScreen(head.baseLeft);
+        const right = this.camera.worldToScreen(head.baseRight);
+        context.beginPath();
+        context.moveTo(tip.x, tip.y);
+        context.lineTo(left.x, left.y);
+        context.lineTo(right.x, right.y);
+        context.closePath();
+        context.fill();
+      }
+    }
     context.restore();
   }
 

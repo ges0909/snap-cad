@@ -600,3 +600,54 @@ describe('polarDuplicateEntities validation', () => {
     expect(copies).toHaveLength(0);
   });
 });
+
+describe('arrowhead copies', () => {
+  const arrowLine = (): LineEntityData => ({
+    ...line({ x: 0, y: 0 }, { x: 10, y: 0 }),
+    arrowStart: true,
+    arrowEnd: true,
+    arrowWidth: 3,
+  });
+
+  it('keeps arrowheads on offset copies', () => {
+    const copy = offsetEntity(arrowLine(), 5);
+    expect(copy).toMatchObject({
+      type: 'line',
+      arrowStart: true,
+      arrowEnd: true,
+      arrowWidth: 3,
+    });
+  });
+
+  it('keeps arrowheads on linear and polar duplicates', () => {
+    const createId = makeIdFactory('copy');
+    const linear = linearDuplicateEntities(
+      [arrowLine()],
+      2,
+      1,
+      10,
+      0,
+      createId,
+    );
+    expect(linear).toHaveLength(1);
+    expect(linear[0]).toMatchObject({
+      arrowStart: true,
+      arrowEnd: true,
+      arrowWidth: 3,
+    });
+    const polar = polarDuplicateEntities(
+      [arrowLine()],
+      { x: 0, y: 0 },
+      2,
+      Math.PI,
+      true,
+      createId,
+    );
+    expect(polar).toHaveLength(1);
+    expect(polar[0]).toMatchObject({
+      arrowStart: true,
+      arrowEnd: true,
+      arrowWidth: 3,
+    });
+  });
+});

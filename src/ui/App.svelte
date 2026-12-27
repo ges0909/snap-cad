@@ -32,6 +32,7 @@
     selectedLayerId,
   } from '../core/entities/selection';
   import { copyEntityProperties } from '../core/entities/eyeDropper';
+  import { DEFAULT_ARROWHEAD_WIDTH } from '../core/entities/arrowheads';
   import {
     applySmartWall,
     isSmartWall,
@@ -45,6 +46,7 @@
     DrawingSettings,
     GeometryEntityData,
     LineEntityData,
+    ArcEntityData,
     LayerData,
     LayerStyleData,
     Point2D,
@@ -508,8 +510,12 @@
     lineWidth: 1,
     lineStyle: 'solid',
     locked: false,
+    arrowStart: false,
+    arrowEnd: false,
+    arrowWidth: DEFAULT_ARROWHEAD_WIDTH,
   });
   let editLockable = $state(true);
+  let editArrowheads = $state(false);
   let operationValues = $state<OperationValues>({
     countX: 2,
     countY: 1,
@@ -3037,14 +3043,65 @@
     editValues.color = entity.color ?? layer?.color ?? '#e2e8f0';
     editValues.lineWidth = entity.lineWidth ?? layer?.lineWidth ?? 1;
     editValues.lineStyle = entity.lineStyle ?? layer?.lineStyle ?? 'solid';
+    const arrowSource = drawing.entities.find(
+      (candidate): candidate is LineEntityData | ArcEntityData =>
+        selectedEntityIds.includes(candidate.id) &&
+        (candidate.type === 'line' || candidate.type === 'arc'),
+    );
+    editArrowheads = !!arrowSource;
+    editValues.arrowStart = !!arrowSource?.arrowStart;
+    editValues.arrowEnd = !!arrowSource?.arrowEnd;
+    editValues.arrowWidth = arrowSource?.arrowWidth ?? DEFAULT_ARROWHEAD_WIDTH;
     editOpen = true;
   }
 
   function applyEditObjects() {
-    if (isLocked(agentSession)) return;
     if (!selectedEntityIds.length) return;
     const ids = new Set(selectedEntityIds);
     const selected = drawing.entities.filter((entity) => ids.has(entity.id));
+    // Arrowhead controls edit lines and arcs atomically: unsupported types,
+    // locked entities/layers and agent_running reject the whole apply.
+    const arrowWidth = Math.max(
+      0.1,
+      Number(editValues.arrowWidth) || DEFAULT_ARROWHEAD_WIDTH,
+    );
+    const wantsArrows = editValues.arrowStart || editValues.arrowEnd;
+    const arrowChangeRequested =
+      editArrowheads &&
+      selected.some((entity) => {
+        if (entity.type !== 'line' && entity.type !== 'arc') return false;
+        if (!!entity.arrowStart !== editValues.arrowStart) return true;
+        if (!!entity.arrowEnd !== editValues.arrowEnd) return true;
+        return wantsArrows
+          ? (entity.arrowWidth ?? DEFAULT_ARROWHEAD_WIDTH) !== arrowWidth
+          : entity.arrowWidth !== undefined;
+      });
+    if (arrowChangeRequested) {
+      if (isLocked(agentSession)) {
+        setStatusMessage(tr('statusMessage.agentRunning'));
+        return;
+      }
+      if (
+        selected.some(
+          (entity) => entity.type !== 'line' && entity.type !== 'arc',
+        )
+      ) {
+        setStatusMessage(tr('statusMessage.arrowheadsUnsupported'));
+        return;
+      }
+      if (
+        selected.some((entity) => {
+          if (entity.locked && (!editLockable || editValues.locked))
+            return true;
+          return !!drawing.layers.find((layer) => layer.id === entity.layerId)
+            ?.locked;
+        })
+      ) {
+        setStatusMessage(tr('statusMessage.entityLocked'));
+        return;
+      }
+    }
+    if (isLocked(agentSession)) return;
     const lockChangeRequested =
       editLockable &&
       selected.some((entity) => !!entity.locked !== editValues.locked);
@@ -3063,18 +3120,60 @@
         (entity.locked && (!editLockable || editValues.locked))
       )
         return entity;
-      const updated = {
-        ...entity,
+      const style = {
         layerId: canMoveToTarget ? editValues.layerId : entity.layerId,
         color: editValues.color,
         lineWidth: Math.max(0.1, Number(editValues.lineWidth) || 0.1),
         lineStyle: editValues.lineStyle,
       };
+      let updated: GeometryEntityData;
+      if (
+        arrowChangeRequested &&
+        (entity.type === 'line' || entity.type === 'arc')
+      ) {
+        const arrowed = { ...entity, ...style };
+        for (const key of ['arrowStart', 'arrowEnd'] as const) {
+          if (editValues[key]) arrowed[key] = true;
+          else delete arrowed[key];
+        }
+        if (wantsArrows) arrowed.arrowWidth = arrowWidth;
+        else delete arrowed.arrowWidth;
+        updated = arrowed;
+      } else {
+        updated = { ...entity, ...style };
+      }
       return lockChangeRequested && editLockable
         ? { ...updated, locked: editValues.locked }
         : updated;
     });
-    if (entities.every((entity, index) => entity === drawing.entities[index]))
+    // Value-based no-op check: an apply that changes nothing creates no
+    // history entry (references always differ after the spread above).
+    const sameEditEntity = (
+      a: GeometryEntityData,
+      b: GeometryEntityData,
+    ): boolean => {
+      if (
+        a.layerId !== b.layerId ||
+        a.color !== b.color ||
+        a.lineWidth !== b.lineWidth ||
+        a.lineStyle !== b.lineStyle ||
+        a.locked !== b.locked
+      )
+        return false;
+      if (a.type !== 'line' && a.type !== 'arc') return true;
+      if (b.type !== 'line' && b.type !== 'arc') return true;
+      return (
+        !!a.arrowStart === !!b.arrowStart &&
+        !!a.arrowEnd === !!b.arrowEnd &&
+        (a.arrowWidth ?? DEFAULT_ARROWHEAD_WIDTH) ===
+          (b.arrowWidth ?? DEFAULT_ARROWHEAD_WIDTH)
+      );
+    };
+    if (
+      entities.every((entity, index) =>
+        sameEditEntity(entity, drawing.entities[index]!),
+      )
+    )
       return;
     recordChange();
     drawing.entities = entities;
@@ -7362,6 +7461,7 @@
     language={locale}
     layers={drawing.layers}
     lockable={editLockable}
+    arrowheads={editArrowheads}
     onapply={applyEditObjects}
     bind:values={editValues}
   />

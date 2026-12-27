@@ -84,7 +84,9 @@
     "eyeDropperUnsupported": "Eigenschaften übernehmen unterstützt sichtbare, entsperrte Standardgeometrie; nichts wurde geändert.",
     "pointsUnsupported": "Nicht unterstützte Punktauswahl — eine Rechteckecke oder alle vier Ecken ziehen.",
     "wallEditAmbiguous": "Smart Wall teilt seine Quelle mit anderen Fragmenten — Bearbeitung abgelehnt.",
-    "wallEditNonCanonical": "Smart-Wall-Bearbeitung würde die kanonische Wandform verlassen — Bearbeitung abgelehnt."
+    "wallEditNonCanonical": "Smart-Wall-Bearbeitung würde die kanonische Wandform verlassen — Bearbeitung abgelehnt.",
+    "arrowheadsUnsupported": "Pfeilspitzen unterstützen nur Linien und Kreisbögen; nichts wurde geändert.",
+    "agentRunning": "Der Agent läuft; Dokumentänderungen sind gesperrt."
   },
   "dimensionMenu": {
     "radius": "Radius bemaßen",
@@ -215,6 +217,11 @@
     "ccw": "Gegen den Uhrzeigersinn",
     "cw": "Im Uhrzeigersinn",
     "sides": "Seiten"
+  },
+  "arrowheads": {
+    "start": "Pfeil am Anfang",
+    "end": "Pfeil am Ende",
+    "width": "Pfeilspitzenbreite"
   },
   "layers": {
     "title": "Layer",

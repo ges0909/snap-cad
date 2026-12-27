@@ -145,6 +145,13 @@ export function validateDocument(
           isPoint(source.offset) &&
           (source.offset.x !== 0 || source.offset.y !== 0),
       ));
+  const validArrowheads = (item: Record<string, unknown>): boolean =>
+    (item.arrowStart === undefined || typeof item.arrowStart === 'boolean') &&
+    (item.arrowEnd === undefined || typeof item.arrowEnd === 'boolean') &&
+    (item.arrowWidth === undefined ||
+      (typeof item.arrowWidth === 'number' &&
+        Number.isFinite(item.arrowWidth) &&
+        item.arrowWidth > 0));
   const entityIds = new Set<string>();
   for (const value of document.entities as unknown[]) {
     if (
@@ -165,6 +172,7 @@ export function validateDocument(
       validGeometry =
         isPoint(value.start) &&
         isPoint(value.end) &&
+        validArrowheads(value) &&
         (value.cornerConnector === undefined ||
           typeof value.cornerConnector === 'boolean');
     else if (value.type === 'circle')
@@ -184,6 +192,7 @@ export function validateDocument(
         typeof value.endAngle === 'number' &&
         Number.isFinite(value.endAngle) &&
         !anglesCoincide(value.startAngle, value.endAngle) &&
+        validArrowheads(value) &&
         (value.counterClockwise === undefined ||
           typeof value.counterClockwise === 'boolean') &&
         (value.cornerConnector === undefined ||

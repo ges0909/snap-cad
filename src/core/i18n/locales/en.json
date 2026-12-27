@@ -84,7 +84,9 @@
     "eyeDropperUnsupported": "Eye Dropper supports visible, unlocked plain geometry; nothing was changed.",
     "pointsUnsupported": "Unsupported point selection — drag one rectangle corner or all four.",
     "wallEditAmbiguous": "Smart Wall shares its source with other fragments — edit rejected.",
-    "wallEditNonCanonical": "Smart Wall edit would leave the canonical wall shape — edit rejected."
+    "wallEditNonCanonical": "Smart Wall edit would leave the canonical wall shape — edit rejected.",
+    "arrowheadsUnsupported": "Arrowheads support only lines and arcs; nothing was changed.",
+    "agentRunning": "The agent is running; document edits are locked."
   },
   "dimensionMenu": {
     "radius": "Dimension radius",
@@ -215,6 +217,11 @@
     "ccw": "Counterclockwise",
     "cw": "Clockwise",
     "sides": "Sides"
+  },
+  "arrowheads": {
+    "start": "Arrow at start",
+    "end": "Arrow at end",
+    "width": "Arrowhead width"
   },
   "layers": {
     "title": "Layers",

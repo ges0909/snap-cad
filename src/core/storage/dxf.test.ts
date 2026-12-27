@@ -769,6 +769,42 @@ describe('DXF export warnings', () => {
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('dim-al');
   });
+
+  it('warns about dropped arrowheads while still exporting the geometry', () => {
+    const warnings: string[] = [];
+    const document: SnapCadDocument = {
+      ...linearDocument([]),
+      entities: [
+        {
+          id: 'line',
+          type: 'line',
+          layerId: layer.id,
+          start: { x: 0, y: 0 },
+          end: { x: 10, y: 0 },
+          arrowStart: true,
+          arrowWidth: 2,
+        },
+        {
+          id: 'arc',
+          type: 'arc',
+          layerId: layer.id,
+          center: { x: 0, y: 0 },
+          radius: 5,
+          startAngle: 0,
+          endAngle: 1,
+          arrowEnd: true,
+          arrowWidth: 2,
+        },
+      ],
+    };
+    const dxf = exportDxf(document, (message) => warnings.push(message));
+    expect(dxf).toContain('LINE');
+    expect(dxf).toContain('ARC');
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toContain('arrowheads');
+    expect(warnings[0]).toContain('line');
+    expect(warnings[1]).toContain('arc');
+  });
 });
 
 describe('DXF units', () => {

@@ -52,7 +52,21 @@ export interface GeometryEntityBaseData extends BaseEntityData {
   locked?: boolean;
 }
 
-export interface LineEntityData extends GeometryEntityBaseData {
+/**
+ * Basic arrowheads (Graphite Ch. 11, "Arrowheads"): a filled triangle at the
+ * start and/or end of a line or circular arc. Dimensions keep their own
+ * terminators and never carry these fields.
+ */
+export interface ArrowheadData {
+  /** Filled triangle at the start point (line) or start-angle end (arc). */
+  arrowStart?: boolean;
+  /** Filled triangle at the end point (line) or end-angle end (arc). */
+  arrowEnd?: boolean;
+  /** Base width of the arrowhead triangle in document units. */
+  arrowWidth?: number;
+}
+
+export interface LineEntityData extends GeometryEntityBaseData, ArrowheadData {
   type: 'line';
   start: Point2D;
   end: Point2D;
@@ -68,7 +82,7 @@ export interface CircleEntityData extends GeometryEntityBaseData {
   radius: number;
 }
 
-export interface ArcEntityData extends GeometryEntityBaseData {
+export interface ArcEntityData extends GeometryEntityBaseData, ArrowheadData {
   type: 'arc';
   center: Point2D;
   radius: number;

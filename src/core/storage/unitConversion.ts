@@ -30,6 +30,10 @@ export function convertDocumentUnits(
     item.lineWidth === undefined
       ? item
       : { ...item, lineWidth: item.lineWidth * factor };
+  const scaleArrowWidth = <T extends { arrowWidth?: number }>(item: T): T =>
+    item.arrowWidth === undefined
+      ? item
+      : { ...item, arrowWidth: item.arrowWidth * factor };
   const scaledTolerances = (dimension: {
     toleranceUpper?: number;
     toleranceLower?: number;
@@ -45,7 +49,7 @@ export function convertDocumentUnits(
     switch (entity.type) {
       case 'line':
         return {
-          ...scaleLineWidth(entity),
+          ...scaleArrowWidth(scaleLineWidth(entity)),
           start: point(entity.start),
           end: point(entity.end),
         };
@@ -57,7 +61,7 @@ export function convertDocumentUnits(
         };
       case 'arc':
         return {
-          ...scaleLineWidth(entity),
+          ...scaleArrowWidth(scaleLineWidth(entity)),
           center: point(entity.center),
           radius: entity.radius * factor,
         };

@@ -122,6 +122,36 @@ describe('clipboard', () => {
     expect(JSON.stringify(clipboard)).toBe(clipboardBefore);
   });
 
+  it('keeps arrowheads on paste and scales the width through the system clipboard', () => {
+    const original = {
+      ...line('l'),
+      arrowStart: true,
+      arrowEnd: true,
+      arrowWidth: 10,
+    };
+    const doc = document([original]);
+    const clipboard = copyToClipboard(doc, {
+      ...emptySelection,
+      entityIds: ['l'],
+    })!;
+    const result = pasteFromClipboard(doc, clipboard, { x: 20, y: 30 }, ids())!;
+    expect(result.document.entities[1]).toMatchObject({
+      type: 'line',
+      arrowStart: true,
+      arrowEnd: true,
+      arrowWidth: 10,
+    });
+
+    // System clipboard exchange converts units, arrowhead width included.
+    const text = serializeClipboard(clipboard, 'mm')!;
+    const parsed = parseClipboard(text, 'cm')!;
+    expect(parsed.entities[0]).toMatchObject({
+      arrowStart: true,
+      arrowEnd: true,
+      arrowWidth: 1,
+    });
+  });
+
   it('includes line geometry referenced by a linear dimension and remaps its anchors', () => {
     const doc = document([line('l')], { dimensions: [linear('d')] });
     const clipboard = copyToClipboard(doc, {
