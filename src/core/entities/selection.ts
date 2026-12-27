@@ -1,4 +1,6 @@
 import type {
+  ArcEntityData,
+  CircleEntityData,
   DimensionEntityData,
   EllipseEntityData,
   GeometryEntityData,
@@ -12,6 +14,7 @@ import {
   dot,
   EPSILON,
   lengthSquared,
+  scale,
   segmentCircleIntersections,
   segmentIntersection,
   subtract,
@@ -19,7 +22,6 @@ import {
 } from '../math/Vector2';
 import {
   arcContainsAngle,
-  entityBounds,
   entityPoints,
   point,
   rectangleCorners,
@@ -283,10 +285,201 @@ function pointInUsablePolygon(
   return inside;
 }
 
+/** True when every point of the finite segment is inside or on the polygon. */
+function segmentEnclosedByPolygon(
+  a: Vector2,
+  b: Vector2,
+  polygon: readonly Vector2[],
+): boolean {
+  if (!pointInUsablePolygon(a, polygon) || !pointInUsablePolygon(b, polygon))
+    return false;
+  const direction = subtract(b, a);
+  const lengthSq = lengthSquared(direction);
+  if (lengthSq <= EPSILON) return true;
+  const cuts = [0, 1];
+  const addCut = (p: Vector2) => {
+    const t = dot(subtract(p, a), direction) / lengthSq;
+    if (t >= -EPSILON && t <= 1 + EPSILON)
+      cuts.push(Math.max(0, Math.min(1, t)));
+  };
+  for (let index = 0; index < polygon.length; index++) {
+    const c = polygon[index]!;
+    const d = polygon[(index + 1) % polygon.length]!;
+    const hit = segmentIntersection(a, b, c, d);
+    if (hit) addCut(hit);
+    // Collinear overlaps have no single segmentIntersection. Their endpoints
+    // still delimit the intervals whose midpoints decide inside versus outside.
+    if (pointOnSegment(c, a, b)) addCut(c);
+    if (pointOnSegment(d, a, b)) addCut(d);
+  }
+  cuts.sort((first, second) => first - second);
+  let previous = cuts[0]!;
+  for (const cut of cuts.slice(1)) {
+    if (Math.abs(cut - previous) <= EPSILON) continue;
+    const middle = (previous + cut) / 2;
+    if (
+      !pointInUsablePolygon(
+        {
+          x: a.x + direction.x * middle,
+          y: a.y + direction.y * middle,
+        },
+        polygon,
+      )
+    )
+      return false;
+    previous = cut;
+  }
+  return true;
+}
+
+function chainEnclosedByPolygon(
+  vertices: readonly Vector2[],
+  closed: boolean,
+  polygon: readonly Vector2[],
+): boolean {
+  if (vertices.length === 0) return false;
+  if (vertices.length === 1) return pointInUsablePolygon(vertices[0]!, polygon);
+  const segments = closed ? vertices.length : vertices.length - 1;
+  for (let index = 0; index < segments; index++) {
+    if (
+      !segmentEnclosedByPolygon(
+        vertices[index]!,
+        vertices[(index + 1) % vertices.length]!,
+        polygon,
+      )
+    )
+      return false;
+  }
+  return true;
+}
+
+type CurvedEntity = CircleEntityData | ArcEntityData | EllipseEntityData;
+
 /**
- * Ids whose four entityBounds corners are inside or on the selection polygon,
- * in document order. This is deliberately bounds-based, not exact curve
- * enclosure. Layer, line-style and predicate filtering matches segment selection.
+ * Exact curve enclosure after an affine transform to a unit circle. Polygon
+ * edges stay straight under that transform. Intersection angles split the
+ * curve into intervals; one midpoint per interval decides its inside state.
+ */
+function curveEnclosedByPolygon(
+  entity: CurvedEntity,
+  polygon: readonly Vector2[],
+): boolean {
+  const TAU = Math.PI * 2;
+  const norm = (value: number) => ((value % TAU) + TAU) % TAU;
+  let toLocal: (p: Vector2) => Vector2;
+  let start = 0;
+  let sweep = TAU;
+  let sign = 1;
+  if (entity.type === 'ellipse') {
+    if (entity.radiusX <= EPSILON || entity.radiusY <= EPSILON) {
+      // Valid positive radii may be below EPSILON. A vanishing minor axis is
+      // the major-axis segment within the same tolerance; a vanishing major
+      // axis is just the center point.
+      const center = point(entity.center);
+      const majorRadius = Math.max(entity.radiusX, entity.radiusY);
+      if (majorRadius <= EPSILON) return pointInUsablePolygon(center, polygon);
+      const rotation = entity.rotation ?? 0;
+      const alongX = entity.radiusX >= entity.radiusY;
+      const axis = alongX
+        ? {
+            x: Math.cos(rotation) * majorRadius,
+            y: Math.sin(rotation) * majorRadius,
+          }
+        : {
+            x: -Math.sin(rotation) * majorRadius,
+            y: Math.cos(rotation) * majorRadius,
+          };
+      return segmentEnclosedByPolygon(
+        { x: center.x - axis.x, y: center.y - axis.y },
+        { x: center.x + axis.x, y: center.y + axis.y },
+        polygon,
+      );
+    }
+    toLocal = (p) => ellipseLocal(p, entity);
+  } else {
+    if (entity.radius <= EPSILON)
+      return pointInUsablePolygon(point(entity.center), polygon);
+    toLocal = (p) =>
+      scale(subtract(p, point(entity.center)), 1 / entity.radius);
+    if (entity.type === 'arc') {
+      const counterClockwise = entity.counterClockwise !== false;
+      start = entity.startAngle;
+      sweep = counterClockwise
+        ? norm(entity.endAngle - entity.startAngle)
+        : norm(entity.startAngle - entity.endAngle);
+      if (sweep <= EPSILON) return false;
+      sign = counterClockwise ? 1 : -1;
+    }
+  }
+  const localPolygon = polygon.map(toLocal);
+  const atOffset = (offset: number): Vector2 => {
+    const radians = start + sign * offset;
+    return { x: Math.cos(radians), y: Math.sin(radians) };
+  };
+  if (
+    !pointInUsablePolygon(atOffset(0), localPolygon) ||
+    !pointInUsablePolygon(atOffset(sweep), localPolygon)
+  )
+    return false;
+  const cuts = [0, sweep];
+  for (let index = 0; index < localPolygon.length; index++) {
+    const hits = segmentCircleIntersections(
+      localPolygon[index]!,
+      localPolygon[(index + 1) % localPolygon.length]!,
+      { x: 0, y: 0 },
+      1,
+    );
+    for (const hit of hits) {
+      const hitAngle = angle(hit);
+      const offset =
+        sign === 1 ? norm(hitAngle - start) : norm(start - hitAngle);
+      if (offset >= -EPSILON && offset <= sweep + EPSILON)
+        cuts.push(Math.max(0, Math.min(sweep, offset)));
+    }
+  }
+  cuts.sort((first, second) => first - second);
+  let previous = cuts[0]!;
+  for (const cut of cuts.slice(1)) {
+    if (Math.abs(cut - previous) <= EPSILON) continue;
+    if (!pointInUsablePolygon(atOffset((previous + cut) / 2), localPolygon))
+      return false;
+    previous = cut;
+  }
+  return true;
+}
+
+function entityEnclosedByPolygon(
+  entity: GeometryEntityData,
+  polygon: readonly Vector2[],
+): boolean {
+  if (entity.type === 'line')
+    return chainEnclosedByPolygon(
+      [point(entity.start), point(entity.end)],
+      false,
+      polygon,
+    );
+  if (entity.type === 'polyline')
+    return chainEnclosedByPolygon(
+      entity.vertices.map(point),
+      entity.closed,
+      polygon,
+    );
+  if (entity.type === 'rectangle') {
+    const corners = rectangleCorners(
+      entity.origin,
+      entity.width,
+      entity.height,
+      entity.rotation,
+    );
+    return chainEnclosedByPolygon(corners, true, polygon);
+  }
+  return curveEnclosedByPolygon(entity, polygon);
+}
+
+/**
+ * Ids whose complete geometry is inside or on the selection polygon, in
+ * document order. Layer, line-style and predicate filtering matches segment
+ * selection. Dimensions and hatches are filtered by the UI predicate.
  */
 export function entitiesEnclosedByPolygon(
   entities: readonly GeometryEntityData[],
@@ -299,15 +492,7 @@ export function entitiesEnclosedByPolygon(
   const ids: string[] = [];
   for (const entity of entities) {
     if (!isSelectableEntity(entity, layers, predicate)) continue;
-    const bounds = entityBounds(entity);
-    const corners = [
-      { x: bounds.minX, y: bounds.minY },
-      { x: bounds.maxX, y: bounds.minY },
-      { x: bounds.maxX, y: bounds.maxY },
-      { x: bounds.minX, y: bounds.maxY },
-    ];
-    if (corners.every((corner) => pointInUsablePolygon(corner, vertices)))
-      ids.push(entity.id);
+    if (entityEnclosedByPolygon(entity, vertices)) ids.push(entity.id);
   }
   return ids;
 }

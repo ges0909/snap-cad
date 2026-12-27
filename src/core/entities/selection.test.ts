@@ -541,6 +541,7 @@ describe('entitiesEnclosedByPolygon', () => {
       line('notch', { x: 4.5, y: 5 }, { x: 5.5, y: 6 }),
       line('bottom', { x: 1, y: 1 }, { x: 9, y: 2 }),
       line('crosses-notch', { x: 3, y: 5 }, { x: 5, y: 6 }),
+      line('crosses-notch-through', { x: 3, y: 5 }, { x: 7, y: 5 }),
     ];
     expect(select(entities, concave)).toEqual(['left-arm', 'bottom']);
   });
@@ -618,7 +619,7 @@ describe('entitiesEnclosedByPolygon', () => {
     ).toEqual(['override']);
   });
 
-  it('uses bounds corners rather than exact curve enclosure', () => {
+  it('uses exact curve enclosure rather than bounds corners', () => {
     // This circle is tangent to all three triangle sides and therefore exactly
     // enclosed, but its top two bounding-box corners lie outside the triangle.
     const radius = 10 / (1 + Math.sqrt(5));
@@ -638,7 +639,7 @@ describe('entitiesEnclosedByPolygon', () => {
           { x: 5, y: 10 },
         ],
       ),
-    ).toEqual([]);
+    ).toEqual(['inscribed-circle']);
 
     // Conversely all four bounds corners are in the arms/bottom of this concave
     // polygon although the top of the circle protrudes into the central notch.
@@ -649,20 +650,123 @@ describe('entitiesEnclosedByPolygon', () => {
       center: { x: 5, y: 3 },
       radius: 1.5,
     };
+    const concave = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 6, y: 10 },
+      { x: 6, y: 4 },
+      { x: 4, y: 4 },
+      { x: 4, y: 10 },
+      { x: 0, y: 10 },
+    ];
+    expect(select([protruding], concave)).toEqual([]);
+  });
+
+  it('checks only the actual sweep of an arc', () => {
+    const concave = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 6, y: 10 },
+      { x: 6, y: 4 },
+      { x: 4, y: 4 },
+      { x: 4, y: 10 },
+      { x: 0, y: 10 },
+    ];
+    const arc = (
+      id: string,
+      startAngle: number,
+      endAngle: number,
+      counterClockwise = true,
+    ): GeometryEntityData => ({
+      id,
+      type: 'arc',
+      layerId: 'layer-1',
+      center: { x: 5, y: 3 },
+      radius: 1.5,
+      startAngle,
+      endAngle,
+      counterClockwise,
+    });
     expect(
       select(
-        [protruding],
+        [
+          arc('bottom', Math.PI, Math.PI * 2),
+          arc('top', 0, Math.PI),
+          arc('bottom-cw', 0, -Math.PI, false),
+          arc('top-cw', Math.PI, 0, false),
+        ],
+        concave,
+      ),
+    ).toEqual(['bottom', 'bottom-cw']);
+  });
+
+  it('handles valid sub-epsilon radii without ignoring a long ellipse axis', () => {
+    const tinyCircle: GeometryEntityData = {
+      id: 'tiny-circle',
+      type: 'circle',
+      layerId: 'layer-1',
+      center: { x: 5, y: 5 },
+      radius: 1e-10,
+    };
+    const tinyArc: GeometryEntityData = {
+      id: 'tiny-arc',
+      type: 'arc',
+      layerId: 'layer-1',
+      center: { x: 5, y: 5 },
+      radius: 1e-10,
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+    };
+    const ellipse = (id: string, radiusY: number): GeometryEntityData => ({
+      id,
+      type: 'ellipse',
+      layerId: 'layer-1',
+      center: { x: 5, y: 5 },
+      radiusX: 1e-10,
+      radiusY,
+    });
+    expect(
+      select([
+        tinyCircle,
+        tinyArc,
+        ellipse('tiny-ellipse', 1e-10),
+        ellipse('skinny-inside', 4),
+        ellipse('skinny-outside', 6),
+      ]),
+    ).toEqual(['tiny-circle', 'tiny-arc', 'tiny-ellipse', 'skinny-inside']);
+  });
+
+  it('checks rotated ellipse enclosure in normalized local coordinates', () => {
+    // Affine x-scaling of the inscribed-circle case above, then a rotation of
+    // the complete configuration: the ellipse stays tangent to all three sides.
+    const radius = 10 / (1 + Math.sqrt(5));
+    const rotation = Math.PI / 7;
+    const cos = Math.cos(rotation);
+    const sin = Math.sin(rotation);
+    const rotatePoint = (p: { x: number; y: number }) => ({
+      x: p.x * cos - p.y * sin,
+      y: p.x * sin + p.y * cos,
+    });
+    const ellipse: GeometryEntityData = {
+      id: 'inscribed-ellipse',
+      type: 'ellipse',
+      layerId: 'layer-1',
+      center: rotatePoint({ x: 10, y: radius }),
+      radiusX: radius * 2,
+      radiusY: radius,
+      rotation,
+    };
+    expect(
+      select(
+        [ellipse],
         [
           { x: 0, y: 0 },
-          { x: 10, y: 0 },
+          { x: 20, y: 0 },
           { x: 10, y: 10 },
-          { x: 6, y: 10 },
-          { x: 6, y: 4 },
-          { x: 4, y: 4 },
-          { x: 4, y: 10 },
-          { x: 0, y: 10 },
-        ],
+        ].map(rotatePoint),
       ),
-    ).toEqual(['protruding-circle']);
+    ).toEqual(['inscribed-ellipse']);
   });
 });

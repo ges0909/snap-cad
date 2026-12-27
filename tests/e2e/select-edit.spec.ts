@@ -264,6 +264,39 @@ test('Select by Polygon previews, applies and clears the chain', async ({
   await expect(field(page, 'Height')).toHaveValue('100.00');
 });
 
+test('Select by Polygon requires complete curve enclosure', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  for (const circle of [
+    { center: origin, radius: 30 },
+    { center: { x: origin.x, y: origin.y + 30 }, radius: 20 },
+  ]) {
+    await page.keyboard.press('c');
+    await page.mouse.click(circle.center.x, circle.center.y);
+    await page.mouse.click(circle.center.x + circle.radius, circle.center.y);
+  }
+
+  await selectRailTool(page, 'select', 'selectPolygon');
+  // World-space concave fence with a notch at the top centre. The radius-30
+  // circle protrudes into the notch; the radius-20 circle below it is enclosed.
+  const points = [
+    [-60, -60],
+    [60, -60],
+    [60, 60],
+    [10, 60],
+    [10, 10],
+    [-10, 10],
+    [-10, 60],
+    [-60, 60],
+  ].map(([x, y]) => ({ x: origin.x + x!, y: origin.y - y! }));
+  await drawSelectionPolygon(page, points);
+  await page.keyboard.press('v');
+
+  // Only the lower circle is selected; bounds-corner selection would select both.
+  await expect(field(page, 'Radius')).toHaveValue('20.00');
+});
+
 test('Select by Polygon Shift extends the selection and can draw again', async ({
   page,
 }) => {
