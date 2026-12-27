@@ -5,7 +5,8 @@ export type DimensionTool =
   | 'dimensionLinear'
   | 'dimensionAligned'
   | 'dimensionRadial'
-  | 'dimensionAngular';
+  | 'dimensionAngular'
+  | 'dimensionArcLength';
 export type ActiveTool =
   | 'select'
   | 'selectLine'
@@ -34,6 +35,7 @@ export const DIMENSION_TOOLS = [
   'dimensionAligned',
   'dimensionRadial',
   'dimensionAngular',
+  'dimensionArcLength',
 ] as const satisfies readonly DimensionTool[];
 
 const TRANSFORM_TOOLS: readonly ActiveTool[] = [

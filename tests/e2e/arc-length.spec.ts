@@ -1,0 +1,100 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
+import { openApp, selectRailTool, type Point } from './helpers';
+
+test.beforeEach(async ({ page }) => {
+  // Without the File System Access API, saving falls back to a download.
+  await page.addInitScript(() => {
+    delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
+    delete (window as { showOpenFilePicker?: unknown }).showOpenFilePicker;
+  });
+});
+
+async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.keyboard.press('Control+s'),
+  ]);
+  return JSON.parse(readFileSync((await download.path())!, 'utf8'));
+}
+
+/**
+ * Draws a semicircle arc with radius 100 around the world origin (screen
+ * center) through the 3-point mode: world (100,0) -> (0,100) -> (-100,0).
+ */
+async function drawSemicircleArc(page: Page, origin: Point): Promise<void> {
+  await selectRailTool(page, 'arc', 'arc-threePoint');
+  await page.mouse.click(origin.x + 100, origin.y);
+  await page.mouse.click(origin.x, origin.y - 100);
+  await page.mouse.click(origin.x - 100, origin.y);
+  await page.keyboard.press('v');
+}
+
+const onlyArc = (drawing: SnapCadDocument) => {
+  const arc = drawing.entities.find((entity) => entity.type === 'arc');
+  if (!arc || arc.type !== 'arc') throw new Error('expected arc');
+  return arc;
+};
+
+test('arc length dimension picks an arc and places an offset dimension arc', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawSemicircleArc(page, origin);
+  const arc = onlyArc(await savedDrawing(page));
+  expect(arc.radius).toBeCloseTo(100);
+
+  await selectRailTool(page, 'dimension', 'dimensionArcLength');
+  // Pick the arc at its top point (world (0, 100)).
+  await page.mouse.click(origin.x, origin.y - 100);
+  // Place the dimension arc at world (0, 160): offset 60 outside the arc.
+  await page.mouse.click(origin.x, origin.y - 160);
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.dimensions).toHaveLength(1);
+  const dimension = drawing.dimensions[0]!;
+  if (dimension.type !== 'dimension_arcLength')
+    throw new Error('expected arc length dimension');
+  expect(dimension.targetEntityId).toBe(arc.id);
+  expect(dimension.arcOffset).toBeCloseTo(60);
+
+  // One undo step removes the dimension.
+  await page.keyboard.press('Control+z');
+  expect((await savedDrawing(page)).dimensions).toHaveLength(0);
+});
+
+test('arc length dimension accepts a typed distance as the offset', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawSemicircleArc(page, origin);
+  const arc = onlyArc(await savedDrawing(page));
+
+  await selectRailTool(page, 'dimension', 'dimensionArcLength');
+  await page.mouse.click(origin.x, origin.y - 100);
+  await page.keyboard.type('25');
+  await page.keyboard.press('Enter');
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.dimensions).toHaveLength(1);
+  const dimension = drawing.dimensions[0]!;
+  if (dimension.type !== 'dimension_arcLength')
+    throw new Error('expected arc length dimension');
+  expect(dimension.targetEntityId).toBe(arc.id);
+  expect(dimension.arcOffset).toBeCloseTo(25);
+});
+
+test('arc length dimension ignores circles', async ({ page }) => {
+  const origin = await openApp(page);
+  await page.keyboard.press('c');
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.click(origin.x + 80, origin.y);
+  await page.keyboard.press('v');
+
+  await selectRailTool(page, 'dimension', 'dimensionArcLength');
+  await page.mouse.click(origin.x + 80, origin.y);
+  await page.mouse.click(origin.x, origin.y - 160);
+
+  expect((await savedDrawing(page)).dimensions).toHaveLength(0);
+});

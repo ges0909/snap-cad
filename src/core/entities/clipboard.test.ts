@@ -35,6 +35,16 @@ const circle = (id: string) => ({
   radius: 5,
 });
 
+const arc = (id: string) => ({
+  id,
+  layerId: 'layer-0',
+  type: 'arc' as const,
+  center: { x: 5, y: 5 },
+  radius: 5,
+  startAngle: 0,
+  endAngle: 1,
+});
+
 const rectangle = (id: string) => ({
   id,
   layerId: 'layer-0',
@@ -179,6 +189,28 @@ describe('clipboard', () => {
     expect(pastedCircle).toMatchObject({ center: { x: 15, y: 25 } });
     expect(pasted.targetEntityId).toBe(pastedCircle.id);
     expect(pasted.leaderAngle).toBe(Math.PI / 4);
+  });
+
+  it('includes an arc referenced by an arc length dimension', () => {
+    const arcLength: DimensionEntityData = {
+      id: 'al',
+      layerId: 'layer-0',
+      type: 'dimension_arcLength',
+      targetEntityId: 'arc',
+      arcOffset: 4,
+    };
+    const doc = document([arc('arc')], { dimensions: [arcLength] });
+    const clipboard = copyToClipboard(doc, {
+      ...emptySelection,
+      dimensionIds: ['al'],
+    })!;
+    const result = pasteFromClipboard(doc, clipboard, { x: 10, y: 20 }, ids())!;
+    const pastedArc = result.document.entities[1]!;
+    const pasted = result.document.dimensions[1]!;
+    if (pasted.type !== 'dimension_arcLength') throw new Error('wrong type');
+    expect(pastedArc).toMatchObject({ center: { x: 15, y: 25 } });
+    expect(pasted.targetEntityId).toBe(pastedArc.id);
+    expect(pasted.arcOffset).toBe(4);
   });
 
   it('includes both lines referenced by an angular dimension', () => {

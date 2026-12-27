@@ -376,6 +376,12 @@ export function exportDxf(
       );
       continue;
     }
+    if (dimension.type === 'dimension_arcLength') {
+      onWarning?.(
+        `DXF export skips dimension ${dimension.id} (${dimension.type}): arc length dimensions are not supported by the export.`,
+      );
+      continue;
+    }
     const first = resolveAnchor(dimension.anchor1, document.entities);
     const second = resolveAnchor(dimension.anchor2, document.entities);
     lines.push(

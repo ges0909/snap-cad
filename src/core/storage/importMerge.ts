@@ -102,7 +102,10 @@ export function mergeImportedDocument(
         },
       };
     }
-    if (dimension.type === 'dimension_radial') {
+    if (
+      dimension.type === 'dimension_radial' ||
+      dimension.type === 'dimension_arcLength'
+    ) {
       return {
         ...dimension,
         ...groupId,

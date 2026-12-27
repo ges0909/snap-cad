@@ -202,11 +202,22 @@ interface AngularDimensionData extends BaseEntityData {
   toleranceLower?: number;
 }
 
+interface ArcLengthDimensionData extends BaseEntityData {
+  type: 'dimension_arcLength';
+  targetEntityId: string;
+  /** Radial distance of the dimension arc outside the measured arc. */
+  arcOffset: number;
+  textOverride?: string;
+  toleranceUpper?: number;
+  toleranceLower?: number;
+}
+
 export type DimensionEntityData =
   | LinearDimensionData
   | AlignedDimensionData
   | RadialDimensionData
-  | AngularDimensionData;
+  | AngularDimensionData
+  | ArcLengthDimensionData;
 
 export interface HatchEntityData extends BaseEntityData {
   type: 'hatch';

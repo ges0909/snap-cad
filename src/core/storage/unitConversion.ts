@@ -118,6 +118,12 @@ export function convertDocumentUnits(
           ...scaledTolerances(dimension),
           arcRadius: dimension.arcRadius * factor,
         };
+      case 'dimension_arcLength':
+        return {
+          ...scaleLineWidth(dimension),
+          ...scaledTolerances(dimension),
+          arcOffset: dimension.arcOffset * factor,
+        };
     }
   });
   return {

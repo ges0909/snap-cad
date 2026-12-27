@@ -377,6 +377,7 @@
   let dimensionAnchors = $state<DimensionAnchorRef[]>([]);
   let dimensionRadialTargetId = $state<string | null>(null);
   let dimensionRadialMode = $state<'radius' | 'diameter'>('radius');
+  let dimensionArcLengthTargetId = $state<string | null>(null);
   let dimensionAngularLines = $state<string[]>([]);
   let dimensionAutoStage = $state<'select' | 'secondLine' | 'place'>('select');
   let dimensionAutoFirstLineId = $state<string | null>(null);
@@ -1003,6 +1004,7 @@
     dimensionPoints = [];
     dimensionAnchors = [];
     dimensionRadialTargetId = null;
+    dimensionArcLengthTargetId = null;
     dimensionAngularLines = [];
     dimensionAutoTool = null;
     dimensionAutoStage = 'select';
@@ -1359,6 +1361,7 @@
     dimensionPoints = [];
     dimensionAnchors = [];
     dimensionRadialTargetId = null;
+    dimensionArcLengthTargetId = null;
     dimensionAngularLines = [];
     dimensionAutoTool = null;
     dimensionAutoStage = 'select';
@@ -2549,6 +2552,8 @@
       return dimensionPoints.length === 2 && dimensionAnchors.length === 2;
     if (activeTool === 'dimensionRadial')
       return dimensionRadialTargetId !== null;
+    if (activeTool === 'dimensionArcLength')
+      return dimensionArcLengthTargetId !== null;
     if (activeTool === 'dimensionAngular')
       return dimensionAngularLines.length === 2;
     if (activeTool === 'dimensionAuto')
@@ -2575,6 +2580,7 @@
     dimensionPoints = [];
     dimensionAnchors = [];
     dimensionRadialTargetId = null;
+    dimensionArcLengthTargetId = null;
     dimensionAngularLines = [];
     dimensionAutoTool = null;
     dimensionAutoStage = 'select';
@@ -3455,6 +3461,7 @@
       dimensionAnchors,
       dimensionRadialTargetId,
       dimensionRadialMode,
+      dimensionArcLengthTargetId,
       dimensionAngularLines,
       layers: drawing.layers,
       activeLayerId: drawing.activeLayerId,
@@ -3474,6 +3481,8 @@
     }
     if (activeTool === 'dimensionRadial')
       return dimensionRadialTargetId ? 'dimRadialPlace' : 'dimRadial';
+    if (activeTool === 'dimensionArcLength')
+      return dimensionArcLengthTargetId ? 'dimArcLengthPlace' : 'dimArcLength';
     if (activeTool === 'dimensionAngular') {
       if (dimensionAngularLines.length === 0) return 'dimAngularFirst';
       if (dimensionAngularLines.length === 1) return 'dimAngularSecond';
@@ -6068,6 +6077,15 @@
           dimensionRadialTargetId = hit.id;
       }
     };
+    const arcLengthDimensionClick = (screen: ScreenPoint, world: Vector2) => {
+      if (dimensionArcLengthTargetId) {
+        addActiveDimension(world);
+        dimensionArcLengthTargetId = null;
+      } else {
+        const hit = scene.hitAt(screen);
+        if (hit?.type === 'arc') dimensionArcLengthTargetId = hit.id;
+      }
+    };
     const angularDimensionClick = (screen: ScreenPoint, world: Vector2) => {
       if (dimensionAngularLines.length === 2) {
         addActiveDimension(world);
@@ -6104,6 +6122,7 @@
         dimensionPoints = [];
         dimensionAnchors = [];
         dimensionRadialTargetId = null;
+        dimensionArcLengthTargetId = null;
         dimensionAngularLines = [];
         dimensionAutoTool = null;
         dimensionAutoStage = 'select';
@@ -6311,6 +6330,8 @@
           linearDimensionClick(event, world);
         } else if (!moved && activeTool === 'dimensionRadial') {
           radialDimensionClick(screen, world);
+        } else if (!moved && activeTool === 'dimensionArcLength') {
+          arcLengthDimensionClick(screen, world);
         } else if (!moved && activeTool === 'dimensionAngular') {
           angularDimensionClick(screen, world);
         } else if (!moved && activeTool === 'dimensionAuto') {
@@ -6703,6 +6724,7 @@
           dimensionPoints = [];
           dimensionAnchors = [];
           dimensionRadialTargetId = null;
+          dimensionArcLengthTargetId = null;
           dimensionAngularLines = [];
           dimensionAutoTool = null;
           dimensionAutoStage = 'select';

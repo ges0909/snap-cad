@@ -113,6 +113,14 @@ function createDocument(
         arcRadius: 30,
         toleranceUpper: 2,
       },
+      {
+        id: 'dim-arc-length',
+        type: 'dimension_arcLength',
+        layerId: 'layer',
+        targetEntityId: 'arc',
+        arcOffset: 8,
+        toleranceLower: 1,
+      },
     ],
     hatches: [
       {
@@ -193,6 +201,12 @@ describe('convertDocumentUnits', () => {
       throw new Error('expected angular dimension');
     expect(angular.arcRadius).toBeCloseTo(3, 12);
     expect(angular.toleranceUpper).toBeCloseTo(0.2, 12);
+
+    const arcLength = result.dimensions.find((d) => d.id === 'dim-arc-length');
+    if (arcLength?.type !== 'dimension_arcLength')
+      throw new Error('expected arc length dimension');
+    expect(arcLength.arcOffset).toBeCloseTo(0.8, 12);
+    expect(arcLength.toleranceLower).toBeCloseTo(0.1, 12);
 
     const hatch = result.hatches?.[0];
     expect(hatch?.spacing).toBeCloseTo(0.2, 12);

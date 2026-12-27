@@ -220,6 +220,90 @@ describe('associative dimensions', () => {
     expect(resolveDimension(angular, document).text).toBe('53.13°');
   });
 
+  it('measures arc length as radius times sweep on an offset dimension arc', () => {
+    const arc: GeometryEntityData = {
+      id: 'arc',
+      type: 'arc',
+      layerId: 'layer-0',
+      center: { x: 0, y: 0 },
+      radius: 10,
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+    };
+    const geometry = resolveDimension(
+      {
+        id: 'arc-length',
+        layerId: 'layer-0',
+        type: 'dimension_arcLength' as const,
+        targetEntityId: 'arc',
+        arcOffset: 5,
+      },
+      { ...document, entities: [arc] },
+    );
+    // 10 * pi/2 = 15.71
+    expect(geometry.text).toBe('15.71');
+    expect(geometry.arc).toEqual({
+      center: { x: 0, y: 0 },
+      radius: 15,
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+    });
+    const points = geometry.terminators.map((t) => t.point);
+    expect(points).toHaveLength(2);
+    expect(points[0]!.x).toBeCloseTo(15);
+    expect(points[0]!.y).toBeCloseTo(0);
+    expect(points[1]!.x).toBeCloseTo(0);
+    expect(points[1]!.y).toBeCloseTo(15);
+    expect(geometry.textPosition.x).toBeCloseTo(15 * Math.cos(Math.PI / 4));
+    expect(geometry.textPosition.y).toBeCloseTo(15 * Math.sin(Math.PI / 4));
+  });
+
+  it('measures clockwise arcs over their actual sweep', () => {
+    const arc: GeometryEntityData = {
+      id: 'arc',
+      type: 'arc',
+      layerId: 'layer-0',
+      center: { x: 0, y: 0 },
+      radius: 10,
+      startAngle: Math.PI / 2,
+      endAngle: 0,
+      counterClockwise: false,
+    };
+    const geometry = resolveDimension(
+      {
+        id: 'arc-length',
+        layerId: 'layer-0',
+        type: 'dimension_arcLength' as const,
+        targetEntityId: 'arc',
+        arcOffset: 5,
+      },
+      { ...document, entities: [arc] },
+    );
+    expect(geometry.text).toBe('15.71');
+    // Drawn counterclockwise from the arc end angle to its start angle.
+    expect(geometry.arc?.startAngle).toBe(0);
+    expect(geometry.arc?.endAngle).toBe(Math.PI / 2);
+  });
+
+  it('resolves arc length dimensions without phantom geometry when the target is missing or not an arc', () => {
+    for (const targetEntityId of ['missing', 'circle']) {
+      const geometry = resolveDimension(
+        {
+          id: 'arc-length',
+          layerId: 'layer-0',
+          type: 'dimension_arcLength' as const,
+          targetEntityId,
+          arcOffset: 5,
+        },
+        document,
+      );
+      expect(geometry.segments).toEqual([]);
+      expect(geometry.arc).toBeUndefined();
+      expect(geometry.terminators).toEqual([]);
+      expect(geometry.text).toBe('');
+    }
+  });
+
   it('resolves rectangle and polyline segment midpoints by their segment index', () => {
     const entities: GeometryEntityData[] = [
       {
@@ -827,6 +911,54 @@ describe('buildActiveDimension', () => {
     });
     expect(result?.type).toBe('dimension_angular');
     expect(result?.layerId).toBe('layer-dimensions');
+  });
+
+  it('builds arc length dimensions from an arc target and rejects other types', () => {
+    const arc: GeometryEntityData = {
+      id: 'arc-1',
+      type: 'arc',
+      layerId: 'layer-0',
+      center: { x: 0, y: 0 },
+      radius: 5,
+      startAngle: 0,
+      endAngle: 1,
+    };
+    const result = buildActiveDimension({
+      activeTool: 'dimensionArcLength',
+      dimensionPoints: [],
+      dimensionAnchors: [],
+      dimensionArcLengthTargetId: 'arc-1',
+      layers,
+      activeLayerId: 'layer-dimensions',
+      entities: [arc],
+      place: { x: 12, y: 0 },
+      id: 'dim-al',
+    });
+    if (result?.type !== 'dimension_arcLength')
+      throw new Error('expected arc length dimension');
+    expect(result.layerId).toBe('layer-dimensions');
+    expect(result.targetEntityId).toBe('arc-1');
+    expect(result.arcOffset).toBeCloseTo(7);
+
+    const circle: GeometryEntityData = {
+      id: 'circle-1',
+      type: 'circle',
+      layerId: 'layer-0',
+      center: { x: 0, y: 0 },
+      radius: 5,
+    };
+    expect(
+      buildActiveDimension({
+        activeTool: 'dimensionArcLength',
+        dimensionPoints: [],
+        dimensionAnchors: [],
+        dimensionArcLengthTargetId: 'circle-1',
+        layers,
+        activeLayerId: 'layer-dimensions',
+        entities: [circle],
+        place: { x: 12, y: 0 },
+      }),
+    ).toBeNull();
   });
 
   it('falls back to the dimensions layer without entity references', () => {

@@ -51,6 +51,8 @@ export function dimensionsWithTargets(
   return dimensions.flatMap((dimension): DimensionEntityData[] => {
     if (dimension.type === 'dimension_radial')
       return entityIds.has(dimension.targetEntityId) ? [dimension] : [];
+    if (dimension.type === 'dimension_arcLength')
+      return entityIds.has(dimension.targetEntityId) ? [dimension] : [];
     if (dimension.type === 'dimension_angular')
       return entityIds.has(dimension.line1EntityId) &&
         entityIds.has(dimension.line2EntityId)
@@ -291,6 +293,12 @@ export function remapDimensionsForSplit(
         ...(second ? { line2EntityId: second.id } : {}),
       };
     }
+    if (dimension.type === 'dimension_arcLength') {
+      // No fragment carries the original full sweep, so the dimension cannot
+      // re-target; it stays unchanged and the orphan prune downstream removes
+      // it when its arc was the split original.
+      return dimension;
+    }
     const anchor1 = remapAnchor(dimension.anchor1, original, fragments);
     const anchor2 = remapAnchor(dimension.anchor2, original, fragments);
     return anchor1 === dimension.anchor1 && anchor2 === dimension.anchor2
@@ -358,7 +366,8 @@ export function remapDimensionsForPolylineChamfer(
   return dimensions.map((dimension) => {
     if (
       dimension.type === 'dimension_radial' ||
-      dimension.type === 'dimension_angular'
+      dimension.type === 'dimension_angular' ||
+      dimension.type === 'dimension_arcLength'
     )
       return dimension;
     const anchor1 = remap(dimension.anchor1);

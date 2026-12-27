@@ -347,6 +347,53 @@ function computeDimensionGeometry(
       textPosition: leaderEnd,
     };
   }
+  if (dimension.type === 'dimension_arcLength') {
+    const entity = document.entities.find(
+      (candidate) => candidate.id === dimension.targetEntityId,
+    );
+    if (!entity || entity.type !== 'arc') {
+      // Missing target: no phantom geometry, mirroring the radial fallback.
+      return {
+        dimensionId: dimension.id,
+        segments: [],
+        terminators: [],
+        text: dimensionText(dimension.textOverride, ''),
+        textPosition: { x: 0, y: 0 },
+      };
+    }
+    const center = asVector(entity.center);
+    const tau = Math.PI * 2;
+    const norm = (value: number) => ((value % tau) + tau) % tau;
+    // The measured sweep follows the arc direction; the dimension arc itself
+    // is always drawn counterclockwise from startAngle to endAngle.
+    const clockwise = entity.counterClockwise === false;
+    const sweep = clockwise
+      ? norm(entity.startAngle - entity.endAngle)
+      : norm(entity.endAngle - entity.startAngle);
+    const startAngle = clockwise ? entity.endAngle : entity.startAngle;
+    let endAngle = clockwise ? entity.startAngle : entity.endAngle;
+    while (endAngle < startAngle) endAngle += tau;
+    const radius = entity.radius + dimension.arcOffset;
+    const measured = entity.radius * sweep;
+    return {
+      dimensionId: dimension.id,
+      segments: [],
+      terminators: [startAngle, endAngle].map((arcAngle) => ({
+        point: pointAt(center, radius, arcAngle),
+        direction: fromAngle(arcAngle + Math.PI / 2, 1),
+      })),
+      arc: { center, radius, startAngle, endAngle },
+      text: withTolerances(
+        dimensionText(
+          dimension.textOverride,
+          measured.toFixed(document.precision),
+        ),
+        dimension,
+        document.precision,
+      ),
+      textPosition: pointAt(center, radius, (startAngle + endAngle) / 2),
+    };
+  }
 
   const first = document.entities.find(
     (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>

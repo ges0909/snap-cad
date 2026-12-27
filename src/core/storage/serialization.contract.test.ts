@@ -150,6 +150,15 @@ const full: SnapCadDocument = {
       anchor2: anchor('rect', 0, 0),
       offsetDistance: 1,
     },
+    {
+      id: 'arc-length',
+      type: 'dimension_arcLength',
+      layerId: 'layer-0',
+      targetEntityId: 'arc',
+      arcOffset: 1.5,
+      textOverride: '# cm',
+      toleranceUpper: 0.1,
+    },
   ],
   hatches: [
     {
@@ -345,6 +354,11 @@ describe('.snap contract', () => {
       'angular dimension without second line',
       (d) => delete d.dimensions[2].line2EntityId,
       'Dimension angular contains invalid geometry',
+    ],
+    [
+      'arc length dimension with negative offset',
+      (d) => (d.dimensions[5].arcOffset = -1),
+      'Dimension arc-length contains invalid geometry',
     ],
     [
       'unknown dimension type',

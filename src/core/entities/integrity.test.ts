@@ -113,6 +113,20 @@ describe('dimensionsWithTargets', () => {
         leaderLength: 1,
       },
       {
+        id: 'arc-length-kept',
+        type: 'dimension_arcLength',
+        layerId: 'layer',
+        targetEntityId: 'l1',
+        arcOffset: 1,
+      },
+      {
+        id: 'arc-length-dropped',
+        type: 'dimension_arcLength',
+        layerId: 'layer',
+        targetEntityId: 'gone',
+        arcOffset: 1,
+      },
+      {
         id: 'angular-kept',
         type: 'dimension_angular',
         layerId: 'layer',
@@ -133,7 +147,13 @@ describe('dimensionsWithTargets', () => {
       dimensionsWithTargets(dimensions, [line('l1'), line('l2')]).map(
         (dimension) => dimension.id,
       ),
-    ).toEqual(['linear', 'aligned', 'radial-kept', 'angular-kept']);
+    ).toEqual([
+      'linear',
+      'aligned',
+      'radial-kept',
+      'arc-length-kept',
+      'angular-kept',
+    ]);
   });
 });
 

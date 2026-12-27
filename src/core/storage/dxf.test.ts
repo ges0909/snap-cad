@@ -738,6 +738,37 @@ describe('DXF export warnings', () => {
     exportDxf(linearDocument([]), (message) => warnings.push(message));
     expect(warnings).toHaveLength(0);
   });
+
+  it('warns and skips arc length dimensions', () => {
+    const warnings: string[] = [];
+    const document: SnapCadDocument = {
+      ...linearDocument([
+        {
+          id: 'dim-al',
+          type: 'dimension_arcLength',
+          layerId: layer.id,
+          targetEntityId: 'arc',
+          arcOffset: 3,
+        },
+      ]),
+      entities: [
+        {
+          id: 'arc',
+          type: 'arc',
+          layerId: layer.id,
+          center: { x: 0, y: 0 },
+          radius: 5,
+          startAngle: 0,
+          endAngle: 1,
+        },
+      ],
+    };
+    const dxf = exportDxf(document, (message) => warnings.push(message));
+    expect(dxf).toContain('EOF');
+    expect(dxf).not.toContain('dim-al');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('dim-al');
+  });
 });
 
 describe('DXF units', () => {

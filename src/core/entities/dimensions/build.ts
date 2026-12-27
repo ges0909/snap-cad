@@ -51,6 +51,7 @@ export function buildActiveDimension(input: {
   dimensionAnchors: DimensionAnchorRef[];
   dimensionRadialTargetId?: string | null;
   dimensionRadialMode?: 'radius' | 'diameter';
+  dimensionArcLengthTargetId?: string | null;
   dimensionAngularLines?: string[];
   layers: readonly LayerData[];
   activeLayerId: string;
@@ -65,6 +66,7 @@ export function buildActiveDimension(input: {
     dimensionAnchors,
     dimensionRadialTargetId,
     dimensionRadialMode = 'radius',
+    dimensionArcLengthTargetId,
     dimensionAngularLines = [],
     layers,
     activeLayerId,
@@ -126,6 +128,22 @@ export function buildActiveDimension(input: {
       targetEntityId: entity.id,
       leaderAngle: Math.atan2(dy, dx),
       leaderLength:
+        distanceOverride ?? Math.max(0, Math.hypot(dx, dy) - entity.radius),
+    };
+  }
+  if (activeTool === 'dimensionArcLength' && dimensionArcLengthTargetId) {
+    const entity = entities.find(
+      (candidate) => candidate.id === dimensionArcLengthTargetId,
+    );
+    if (!entity || entity.type !== 'arc') return null;
+    const dx = place.x - entity.center.x,
+      dy = place.y - entity.center.y;
+    return {
+      id,
+      type: 'dimension_arcLength',
+      layerId,
+      targetEntityId: entity.id,
+      arcOffset:
         distanceOverride ?? Math.max(0, Math.hypot(dx, dy) - entity.radius),
     };
   }
