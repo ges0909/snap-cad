@@ -254,7 +254,7 @@ test.describe('operations on a selected rectangle', () => {
     await dialog.getByLabel('Rows').fill('100');
     await dialog.getByLabel('Step X').fill('100');
     await dialog.getByRole('button', { name: 'Apply' }).click();
-    await expect(page.locator('.status-message')).toHaveText(
+    await expect(page.locator('.operation-error')).toHaveText(
       'Too many copies: duplicate creates at most 10000 copies per run.',
     );
     await page.keyboard.press('Escape');

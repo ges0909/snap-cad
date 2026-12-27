@@ -15,6 +15,7 @@ import {
   remapDimensionsForSplit,
 } from '../entities/integrity';
 import { rectangleCorners } from '../entities/geometry';
+import { hatchBoundaryIds } from '../entities/hatch';
 import { distance, EPSILON } from '../math/Vector2';
 
 /** Why a divide request was rejected; the UI maps each reason to a localized message. */
@@ -350,9 +351,7 @@ export function applyDivide(
   // silently invalidate its hatch, so reject the whole selection instead of
   // letting the hatch be pruned away. Checked before planning so this
   // selection property wins over count-related rejections.
-  const boundaryIds = new Set(
-    (document.hatches ?? []).flatMap((hatch) => hatch.boundaries),
-  );
+  const boundaryIds = hatchBoundaryIds(document.hatches);
   if (selected.some((entity) => boundaryIds.has(entity.id)))
     return { ok: false, reason: 'hatchBoundary' };
   const plan = planDivide(selected, count, createId);

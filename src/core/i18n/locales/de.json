@@ -55,7 +55,6 @@
     "filletUnsupported": "Polylinien-Abrundung braucht zwei benachbarte Segmente derselben Polylinie.",
     "filletSmartWall": "Smart Walls können nicht abgerundet werden.",
     "filletHatchBoundary": "Ein Objekt mit Schraffur kann nicht abgerundet werden.",
-    "filletSmartWall": "Smart Walls können nicht abgerundet werden.",
     "dxfExportIncomplete": "DXF-Export: einige Elemente wurden übersprungen (von DXF nicht unterstützt).",
     "dxfImportIncomplete": "DXF-Import: einige Elemente wurden übersprungen oder konnten nicht gelesen werden.",
     "pickTangentObject": "Objekt wählen, das den Kreis tangieren soll",

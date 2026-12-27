@@ -641,7 +641,7 @@ describe('edit commands', () => {
     }
   });
 
-  it('linearDuplicate accepts a grid of exactly 10000 copies', () => {
+  it('linearDuplicate accepts a grid at the copy cap', () => {
     const doc = docWithLine();
     const lineId = doc.entities[0]!.id;
     const result = linearDuplicate(
@@ -692,7 +692,7 @@ describe('edit commands', () => {
   it('linearDuplicate caps the total copies across the selection', () => {
     const doc = docWithTwoLines();
     const entityIds = doc.entities.map((entity) => entity.id);
-    // 2 entities x 100x100 grid = 20000 copies: over the cap.
+    // 2 entities x 100x100 grid = 19998 actual copies: over the cap.
     const over = linearDuplicate(
       doc,
       { entityIds, countX: 100, countY: 100, stepX: 10, stepY: 10 },
@@ -702,7 +702,7 @@ describe('edit commands', () => {
     if (!over.ok) {
       expect(over.error.code).toBe('LIMIT_EXCEEDED');
     }
-    // 2 entities x 50x100 grid = 10000 copies: exactly at the cap, accepted.
+    // 2 entities x 50x100 grid = 9998 actual copies: under the cap, accepted.
     const atCap = linearDuplicate(
       doc,
       { entityIds, countX: 50, countY: 100, stepX: 10, stepY: 10 },
@@ -714,7 +714,7 @@ describe('edit commands', () => {
   it('polarDuplicate caps the total copies across the selection', () => {
     const doc = docWithTwoLines();
     const entityIds = doc.entities.map((entity) => entity.id);
-    // 2 entities x 6000 = 12000 copies: over the cap.
+    // 2 entities x 6000 = 11998 actual copies: over the cap.
     const over = polarDuplicate(
       doc,
       {
@@ -730,7 +730,7 @@ describe('edit commands', () => {
     if (!over.ok) {
       expect(over.error.code).toBe('LIMIT_EXCEEDED');
     }
-    // 2 entities x 5000 = 10000 copies: exactly at the cap, accepted.
+    // 2 entities x 5000 = 9998 actual copies: under the cap, accepted.
     const atCap = polarDuplicate(
       doc,
       {
@@ -743,6 +743,60 @@ describe('edit commands', () => {
       testId,
     );
     expect(atCap.ok).toBe(true);
+  });
+
+  it('linearDuplicate accepts exactly 10000 actual copies at the boundary', () => {
+    const doc = docWithTwoLines();
+    const entityIds = doc.entities.map((entity) => entity.id);
+    // (5001 cells - 1) x 2 entities = 10000 copies: exactly at the cap.
+    const atCap = linearDuplicate(
+      doc,
+      { entityIds, countX: 5001, countY: 1, stepX: 10, stepY: 10 },
+      testId,
+    );
+    expect(atCap.ok).toBe(true);
+    if (atCap.ok) expect(atCap.data?.entities).toHaveLength(10000);
+    // One more cell: 10002 copies, over the cap.
+    const over = linearDuplicate(
+      doc,
+      { entityIds, countX: 5002, countY: 1, stepX: 10, stepY: 10 },
+      testId,
+    );
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.error.code).toBe('LIMIT_EXCEEDED');
+  });
+
+  it('polarDuplicate accepts exactly 10000 actual copies at the boundary', () => {
+    const doc = docWithTwoLines();
+    const entityIds = doc.entities.map((entity) => entity.id);
+    // (5001 - 1) x 2 entities = 10000 copies: exactly at the cap.
+    const atCap = polarDuplicate(
+      doc,
+      {
+        entityIds,
+        center: { x: 0, y: 0 },
+        count: 5001,
+        totalAngleRadians: Math.PI * 2,
+        rotateObjects: true,
+      },
+      testId,
+    );
+    expect(atCap.ok).toBe(true);
+    if (atCap.ok) expect(atCap.data?.entities).toHaveLength(10000);
+    // One more: 10002 copies, over the cap.
+    const over = polarDuplicate(
+      doc,
+      {
+        entityIds,
+        center: { x: 0, y: 0 },
+        count: 5002,
+        totalAngleRadians: Math.PI * 2,
+        rotateObjects: true,
+      },
+      testId,
+    );
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.error.code).toBe('LIMIT_EXCEEDED');
   });
 
   it('linearDuplicate reports ENTITY_NOT_FOUND before LIMIT_EXCEEDED for ghost ids', () => {

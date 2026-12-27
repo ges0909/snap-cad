@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "tsc --noEmit && tsc --noEmit -p tests && svelte-check --tsconfig ./tsconfig.json",
+    "check": "tsc --noEmit && tsc --noEmit -p tests && svelte-check --tsconfig ./tsconfig.json && npm --prefix tools/mcp run typecheck",
     "format:check": "prettier --check .",
     "format": "prettier --write .",
     "test": "vitest",

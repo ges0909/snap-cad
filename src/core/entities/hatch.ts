@@ -55,6 +55,13 @@ export function closedBoundaryIds(
   });
 }
 
+/** The ids of all entities that bound any hatch, closed or not. */
+export function hatchBoundaryIds(
+  hatches: readonly HatchEntityData[] | undefined,
+): Set<string> {
+  return new Set((hatches ?? []).flatMap((hatch) => hatch.boundaries));
+}
+
 /** Flattens a closed boundary entity into a polygon loop; circles are approximated. */
 export function boundaryLoop(entity: GeometryEntityData): Point2D[] | null {
   if (

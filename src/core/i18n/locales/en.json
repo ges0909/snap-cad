@@ -55,7 +55,6 @@
     "filletUnsupported": "Polyline fillet needs two adjacent segments of the same polyline.",
     "filletSmartWall": "Smart Walls cannot be filleted.",
     "filletHatchBoundary": "An object bounding a hatch cannot be filleted.",
-    "filletSmartWall": "Smart Walls cannot be filleted.",
     "dxfExportIncomplete": "DXF export: some elements were skipped (not supported by DXF).",
     "dxfImportIncomplete": "DXF import: some elements were skipped or could not be read.",
     "pickTangentObject": "Pick an object to be tangent to the circle",

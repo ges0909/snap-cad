@@ -542,8 +542,9 @@ export function linearDuplicate(
     );
   }
   // The cap applies to the total copy count, not just the grid size.
+  // Linear duplicate skips the (0,0) cell: actual copies are (cells - 1) per entity.
   if (
-    params.countX * params.countY * result.entities.length >
+    (params.countX * params.countY - 1) * result.entities.length >
     MAX_DUPLICATE_COPIES
   ) {
     return fail(
@@ -599,7 +600,8 @@ export function polarDuplicate(
     );
   }
   // The cap applies to the total copy count, not just the count per entity.
-  if (params.count * result.entities.length > MAX_DUPLICATE_COPIES) {
+  // Polar duplicate creates count - 1 copies per entity (the original stays).
+  if ((params.count - 1) * result.entities.length > MAX_DUPLICATE_COPIES) {
     return fail(
       document,
       'LIMIT_EXCEEDED',

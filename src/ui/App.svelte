@@ -13,6 +13,7 @@
   import {
     closedBoundaryIds,
     getHatchPattern,
+    hatchBoundaryIds,
     hatchHitAt,
     isHatchSelectable,
     selectableHatchIds,
@@ -460,6 +461,7 @@
   type OperationKind = 'linear' | 'polar' | 'offset' | 'path';
   let operationKind = $state<OperationKind>('linear');
   let operationError = $state(false);
+  let operationLimitExceeded = $state(false);
   let editValues = $state<EditValues>({
     layerId: '',
     color: '#e2e8f0',
@@ -1923,9 +1925,6 @@
 
   // What a click would remove: in trim mode the picked interval, in relimit mode
   // everything else. That is exactly the result of the opposite mode.
-  const hatchBoundaryIds = () =>
-    new Set((drawing.hatches ?? []).flatMap((hatch) => hatch.boundaries));
-
   function trimRemovalPreview(
     screen: { x: number; y: number },
     world: { x: number; y: number },
@@ -1937,7 +1936,7 @@
         hit.type !== 'polyline' &&
         hit.type !== 'rectangle') ||
       isSmartWall(hit) ||
-      hatchBoundaryIds().has(hit.id)
+      hatchBoundaryIds(drawing.hatches).has(hit.id)
     )
       return null;
     const relimit = trimRelimit !== (heldCtrl || heldAlt);
@@ -1956,7 +1955,7 @@
     world: { x: number; y: number },
   ) {
     const hit = scene.hitAt(screen);
-    if (!hit || hatchBoundaryIds().has(hit.id)) return null;
+    if (!hit || hatchBoundaryIds(drawing.hatches).has(hit.id)) return null;
     const tolerance = 8 / scene.camera.scale;
     return activeTool === 'split'
       ? splitEntityAtPoint(hit, world, tolerance, () => 'split-preview')
@@ -2890,6 +2889,7 @@
     contextMenu = null;
     operationKind = kind;
     operationError = false;
+    operationLimitExceeded = false;
     if (kind === 'polar') {
       const ids = new Set(selectedEntityIds);
       const selected = drawing.entities.filter((entity) => ids.has(entity.id));
@@ -2915,6 +2915,7 @@
   function applyOperation() {
     if (isLocked(agentSession)) return;
     operationError = false;
+    operationLimitExceeded = false;
     if (!canTransformSelection()) {
       operationOpen = false;
       return;
@@ -2940,8 +2941,11 @@
         operationError = true;
         return;
       }
-      if (countX * countY * selected.length > MAX_DUPLICATE_COPIES) {
-        setStatusMessage(tr('statusMessage.duplicateLimitExceeded'));
+      if (
+        countX * countY > MAX_DUPLICATE_COPIES ||
+        (countX * countY - 1) * selected.length > MAX_DUPLICATE_COPIES
+      ) {
+        operationLimitExceeded = true;
         return;
       }
       copies = linearDuplicateEntities(
@@ -2964,8 +2968,11 @@
         operationError = true;
         return;
       }
-      if (count * selected.length > MAX_DUPLICATE_COPIES) {
-        setStatusMessage(tr('statusMessage.duplicateLimitExceeded'));
+      if (
+        count > MAX_DUPLICATE_COPIES ||
+        (count - 1) * selected.length > MAX_DUPLICATE_COPIES
+      ) {
+        operationLimitExceeded = true;
         return;
       }
       copies = polarDuplicateEntities(
@@ -3011,8 +3018,8 @@
         operationError = true;
         return;
       }
-      if (count * selected.length > MAX_DUPLICATE_COPIES) {
-        setStatusMessage(tr('statusMessage.duplicateLimitExceeded'));
+      if ((count - 1) * selected.length > MAX_DUPLICATE_COPIES) {
+        operationLimitExceeded = true;
         return;
       }
       copies =
@@ -4932,7 +4939,7 @@
       const hit = scene.selectAt(screen);
       selectedEntityIds = scene.getSelectedIds();
       if (!hit) return;
-      if (hatchBoundaryIds().has(hit.id)) {
+      if (hatchBoundaryIds(drawing.hatches).has(hit.id)) {
         setStatusMessage(tr('statusMessage.trimHatchBoundary'));
         return;
       }
@@ -4949,7 +4956,7 @@
       const hit = scene.selectAt(screen);
       selectedEntityIds = scene.getSelectedIds();
       if (!hit) return;
-      if (hatchBoundaryIds().has(hit.id)) {
+      if (hatchBoundaryIds(drawing.hatches).has(hit.id)) {
         setStatusMessage(tr('statusMessage.trimHatchBoundary'));
         return;
       }
@@ -5014,9 +5021,7 @@
         setStatusMessage(tr('statusMessage.chamferSmartWall'));
         return;
       }
-      const hatchBoundaries = new Set(
-        (drawing.hatches ?? []).flatMap((hatch) => hatch.boundaries),
-      );
+      const hatchBoundaries = hatchBoundaryIds(drawing.hatches);
       if (
         sides.some((side) => {
           if (side.kind === 'rectangleEdge')
@@ -5136,9 +5141,7 @@
         return;
       }
       const sides = [firstTarget, target];
-      const hatchBoundaries = new Set(
-        (drawing.hatches ?? []).flatMap((hatch) => hatch.boundaries),
-      );
+      const hatchBoundaries = hatchBoundaryIds(drawing.hatches);
       if (sides.some((side) => hatchBoundaries.has(side.id))) {
         setStatusMessage(tr('statusMessage.chamferHatchBoundary'));
         return;
@@ -5241,18 +5244,7 @@
       // Guards before any change: smart walls and hatch boundaries cannot be
       // filleted (hatch boundaries must be single closed entities).
       const sides = [firstTarget, target];
-      if (
-        sides.some(
-          (side) =>
-            side.kind === 'polylineSegment' && isSmartWall(side.polyline),
-        )
-      ) {
-        setStatusMessage(tr('statusMessage.filletSmartWall'));
-        return;
-      }
-      const hatchBoundaries = new Set(
-        (drawing.hatches ?? []).flatMap((hatch) => hatch.boundaries),
-      );
+      const hatchBoundaries = hatchBoundaryIds(drawing.hatches);
       if (
         sides.some((side) => {
           if (side.kind === 'rectangleEdge')
@@ -5374,7 +5366,7 @@
           setStatusMessage(tr('statusMessage.trimSmartWall'));
           return;
         }
-        if (hatchBoundaryIds().has(hit.id)) {
+        if (hatchBoundaryIds(drawing.hatches).has(hit.id)) {
           setStatusMessage(tr('statusMessage.trimHatchBoundary'));
           return;
         }
@@ -6627,6 +6619,7 @@
     {operationKind}
     titleKey={operationTitleKey(operationKind)}
     {operationError}
+    {operationLimitExceeded}
     entities={drawing.entities}
     {entityLabel}
     onapply={applyOperation}

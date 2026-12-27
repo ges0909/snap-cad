@@ -29,6 +29,7 @@
     operationKind,
     titleKey,
     operationError,
+    operationLimitExceeded,
     entities,
     entityLabel,
     onapply,
@@ -40,6 +41,7 @@
     operationKind: 'linear' | 'polar' | 'offset' | 'path';
     titleKey: TranslationKey;
     operationError: boolean;
+    operationLimitExceeded: boolean;
     entities: GeometryEntityData[];
     entityLabel: (type: GeometryEntityData['type']) => string;
     onapply: () => void;
@@ -152,6 +154,9 @@
   </div>
   {#if operationError}<p class="operation-error">
       {tr('operations.invalid')}
+    </p>{/if}
+  {#if operationLimitExceeded}<p class="operation-error">
+      {tr('statusMessage.duplicateLimitExceeded')}
     </p>{/if}
   {#snippet actions()}
     <button onclick={onapply}>{tr('menu.apply')}</button>
