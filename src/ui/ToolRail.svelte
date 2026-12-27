@@ -37,6 +37,7 @@
     | 'arc3Point'
     | 'arcTangent'
     | 'dimension'
+    | 'dimensionHorizontalBaseline'
     | 'trim'
     | 'cornerTrim'
     | 'split'
@@ -207,7 +208,14 @@
     {
       id: 'dimension',
       label: 'toolGroups.dimensions',
-      entries: DIMENSION_TOOLS.map((tool) => toolEntry(tool, 'dimension')),
+      entries: DIMENSION_TOOLS.map((tool) =>
+        toolEntry(
+          tool,
+          tool === 'dimensionHorizontalBaseline'
+            ? 'dimensionHorizontalBaseline'
+            : 'dimension',
+        ),
+      ),
     },
     // Graphite order: Fillet and Chamfer tools sit before the Trim tools.
     {

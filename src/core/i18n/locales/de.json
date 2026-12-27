@@ -88,6 +88,7 @@
     "arrowheadsUnsupported": "Pfeilspitzen unterstützen nur Linien und Kreisbögen; nichts wurde geändert.",
     "arcLengthPickOnArc": "Gegenenden auf demselben Bogen wählen.",
     "arcLengthInvalidPick": "Unterschiedliche Punkte in Bogenrichtung nacheinander wählen.",
+    "horizontalBaselineZeroLength": "Horizontale Basislinienbemaßung braucht zwei verschiedene X-Positionen; nichts wurde hinzugefügt.",
     "agentRunning": "Der Agent läuft; Dokumentänderungen sind gesperrt."
   },
   "dimensionMenu": {
@@ -140,6 +141,7 @@
     "arcTangent": "Tangentialer Bogen",
     "dimensionAuto": "Geführte Bemaßung",
     "dimensionLinear": "Bemaßung Linear",
+    "dimensionHorizontalBaseline": "Horizontale Basislinienbemaßung",
     "dimensionAligned": "Bemaßung Ausgerichtet",
     "dimensionRadial": "Radius / Durchmesser",
     "dimensionAngular": "Winkelbemaßung",
@@ -403,6 +405,7 @@
       "radiusPoint": "Radiuspunkt setzen",
       "endPoint": "Endpunkt setzen",
       "finishChain": "beenden",
+      "finishDimensionChain": "Bemaßungskette beenden",
       "enterXY": "X/Y eingeben",
       "enterLengthAngle": "Länge / Winkel eingeben",
       "enterWidthHeight": "Breite / Höhe eingeben",

@@ -3,6 +3,7 @@ import type { DrawingTool } from './DrawingToolMachine';
 export type DimensionTool =
   | 'dimensionAuto'
   | 'dimensionLinear'
+  | 'dimensionHorizontalBaseline'
   | 'dimensionAligned'
   | 'dimensionRadial'
   | 'dimensionAngular'
@@ -29,6 +30,7 @@ export type ActiveTool =
   | 'scale'
   | 'stretch';
 
+// Append variants so existing D-cycle pick counts keep their meaning.
 export const DIMENSION_TOOLS = [
   'dimensionAuto',
   'dimensionLinear',
@@ -36,6 +38,7 @@ export const DIMENSION_TOOLS = [
   'dimensionRadial',
   'dimensionAngular',
   'dimensionArcLength',
+  'dimensionHorizontalBaseline',
 ] as const satisfies readonly DimensionTool[];
 
 const TRANSFORM_TOOLS: readonly ActiveTool[] = [

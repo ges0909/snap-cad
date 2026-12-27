@@ -88,6 +88,7 @@
     "arrowheadsUnsupported": "Arrowheads support only lines and arcs; nothing was changed.",
     "arcLengthPickOnArc": "Pick the opposite end point on the same arc.",
     "arcLengthInvalidPick": "Pick distinct points in order along the arc.",
+    "horizontalBaselineZeroLength": "Horizontal base line dimensions need two distinct X positions; nothing was added.",
     "agentRunning": "The agent is running; document edits are locked."
   },
   "dimensionMenu": {
@@ -140,6 +141,7 @@
     "arcTangent": "Tangent-Point Arc",
     "dimensionAuto": "Guided Dimension",
     "dimensionLinear": "Linear Dimension",
+    "dimensionHorizontalBaseline": "Horizontal Base Line Dimension",
     "dimensionAligned": "Aligned Dimension",
     "dimensionRadial": "Radius / Diameter",
     "dimensionAngular": "Angular Dimension",
@@ -403,6 +405,7 @@
       "radiusPoint": "set radius point",
       "endPoint": "set end point",
       "finishChain": "end polyline",
+      "finishDimensionChain": "end dimension chain",
       "enterXY": "enter X/Y",
       "enterLengthAngle": "enter length / angle",
       "enterWidthHeight": "enter width / height",
