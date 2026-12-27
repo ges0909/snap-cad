@@ -57,6 +57,22 @@ export function baselineOffset(
 }
 
 /**
+ * Signed offset for one horizontal chain segment. The first segment fixes the
+ * side from its pick direction; later segments keep that offset even when the
+ * pick direction reverses, so the whole chain stays on one dimension line.
+ */
+export function chainOffset(
+  first: Point2D,
+  second: Point2D,
+  spacing: number,
+  fixedOffset: number | null,
+): number | null {
+  const deltaX = second.x - first.x;
+  if (Math.abs(deltaX) <= 1e-9) return null;
+  return fixedOffset ?? Math.sign(deltaX) * spacing;
+}
+
+/**
  * Builds a dimension entity for the currently active dimension tool.
  * Pure function: no DOM, no UI dependencies.
  */
@@ -73,6 +89,7 @@ export function buildActiveDimension(input: {
   dimensionAngularLines?: string[];
   dimensionBaselineIndex?: number;
   dimensionBaselineSpacing?: number;
+  dimensionChainOffset?: number | null;
   layers: readonly LayerData[];
   activeLayerId: string;
   entities: readonly GeometryEntityData[];
@@ -93,6 +110,7 @@ export function buildActiveDimension(input: {
     dimensionAngularLines = [],
     dimensionBaselineIndex = 0,
     dimensionBaselineSpacing = 10,
+    dimensionChainOffset = null,
     layers,
     activeLayerId,
     entities,
@@ -146,6 +164,30 @@ export function buildActiveDimension(input: {
       anchor1: dimensionAnchors[0]!,
       anchor2: dimensionAnchors[1]!,
       offsetDistance: distanceOverride ?? stackedOffset,
+    };
+  }
+  if (
+    activeTool === 'dimensionHorizontalChain' &&
+    dimensionPoints.length === 2 &&
+    dimensionAnchors.length === 2
+  ) {
+    const first = dimensionPoints[0]!,
+      second = dimensionPoints[1]!;
+    const offset = chainOffset(
+      first,
+      second,
+      dimensionBaselineSpacing,
+      dimensionChainOffset,
+    );
+    if (offset === null) return null;
+    return {
+      id,
+      type: 'dimension_linear',
+      layerId,
+      orientation: 'horizontal',
+      anchor1: dimensionAnchors[0]!,
+      anchor2: dimensionAnchors[1]!,
+      offsetDistance: offset,
     };
   }
   if (

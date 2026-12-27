@@ -173,6 +173,7 @@ test('D cycles through the expanded dimension tool order', async ({ page }) => {
     'dimensionArcLength',
     'dimensionHorizontalBaseline',
     'dimensionVerticalBaseline',
+    'dimensionHorizontalChain',
   ];
 
   for (const tool of order) {

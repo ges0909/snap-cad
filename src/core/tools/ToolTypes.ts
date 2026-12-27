@@ -6,6 +6,7 @@ export type DimensionTool =
   | 'dimensionAuto'
   | 'dimensionLinear'
   | BaselineDimensionTool
+  | 'dimensionHorizontalChain'
   | 'dimensionAligned'
   | 'dimensionRadial'
   | 'dimensionAngular'
@@ -42,6 +43,7 @@ export const DIMENSION_TOOLS = [
   'dimensionArcLength',
   'dimensionHorizontalBaseline',
   'dimensionVerticalBaseline',
+  'dimensionHorizontalChain',
 ] as const satisfies readonly DimensionTool[];
 
 export function isBaselineDimensionTool(

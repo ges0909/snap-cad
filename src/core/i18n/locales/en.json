@@ -90,6 +90,7 @@
     "arcLengthInvalidPick": "Pick distinct points in order along the arc.",
     "horizontalBaselineZeroLength": "Horizontal base line dimensions need two distinct X positions; nothing was added.",
     "verticalBaselineZeroLength": "Vertical base line dimensions need two distinct Y positions; nothing was added.",
+    "horizontalChainZeroLength": "Horizontal chain dimensions need two distinct X positions; nothing was added.",
     "agentRunning": "The agent is running; document edits are locked."
   },
   "dimensionMenu": {
@@ -144,6 +145,7 @@
     "dimensionLinear": "Linear Dimension",
     "dimensionHorizontalBaseline": "Horizontal Base Line Dimension",
     "dimensionVerticalBaseline": "Vertical Base Line Dimension",
+    "dimensionHorizontalChain": "Horizontal Chain Dimension",
     "dimensionAligned": "Aligned Dimension",
     "dimensionRadial": "Radius / Diameter",
     "dimensionAngular": "Angular Dimension",

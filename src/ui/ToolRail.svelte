@@ -43,6 +43,7 @@
     | 'dimension'
     | 'dimensionHorizontalBaseline'
     | 'dimensionVerticalBaseline'
+    | 'dimensionHorizontalChain'
     | 'trim'
     | 'cornerTrim'
     | 'split'
@@ -214,7 +215,12 @@
       id: 'dimension',
       label: 'toolGroups.dimensions',
       entries: DIMENSION_TOOLS.map((tool) =>
-        toolEntry(tool, isBaselineDimensionTool(tool) ? tool : 'dimension'),
+        toolEntry(
+          tool,
+          isBaselineDimensionTool(tool) || tool === 'dimensionHorizontalChain'
+            ? tool
+            : 'dimension',
+        ),
       ),
     },
     // Graphite order: Fillet and Chamfer tools sit before the Trim tools.

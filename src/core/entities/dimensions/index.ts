@@ -21,5 +21,6 @@ export {
   alignedOffsetDistance,
   baselineOffset,
   buildActiveDimension,
+  chainOffset,
   linearOrientationForPlacement,
 } from './build';
