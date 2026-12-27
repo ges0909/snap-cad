@@ -8,7 +8,10 @@ import type {
 } from '../../storage/DocumentSchema';
 import { normalize, rotate, subtract, type Vector2 } from '../../math/Vector2';
 import { dimensionLayerId } from '../../layers/LayerManager';
-import { isBaselineDimensionTool } from '../../tools/ToolTypes';
+import {
+  isBaselineDimensionTool,
+  isChainDimensionTool,
+} from '../../tools/ToolTypes';
 import { asVector, lineIntersection, selectArcLengthSubArc } from './resolve';
 
 export function linearOrientationForPlacement(
@@ -57,19 +60,20 @@ export function baselineOffset(
 }
 
 /**
- * Signed offset for one horizontal chain segment. The first segment fixes the
- * side from its pick direction; later segments keep that offset even when the
- * pick direction reverses, so the whole chain stays on one dimension line.
+ * Signed offset for one chain segment. The first segment fixes the side from
+ * its pick direction; later segments keep that offset even when the pick
+ * direction reverses, so the whole chain stays on one dimension line.
  */
 export function chainOffset(
   first: Point2D,
   second: Point2D,
   spacing: number,
   fixedOffset: number | null,
+  axis: 'horizontal' | 'vertical',
 ): number | null {
-  const deltaX = second.x - first.x;
-  if (Math.abs(deltaX) <= 1e-9) return null;
-  return fixedOffset ?? Math.sign(deltaX) * spacing;
+  const delta = axis === 'horizontal' ? second.x - first.x : second.y - first.y;
+  if (Math.abs(delta) <= 1e-9) return null;
+  return fixedOffset ?? Math.sign(delta) * spacing;
 }
 
 /**
@@ -167,24 +171,27 @@ export function buildActiveDimension(input: {
     };
   }
   if (
-    activeTool === 'dimensionHorizontalChain' &&
+    isChainDimensionTool(activeTool) &&
     dimensionPoints.length === 2 &&
     dimensionAnchors.length === 2
   ) {
     const first = dimensionPoints[0]!,
       second = dimensionPoints[1]!;
+    const orientation =
+      activeTool === 'dimensionVerticalChain' ? 'vertical' : 'horizontal';
     const offset = chainOffset(
       first,
       second,
       dimensionBaselineSpacing,
       dimensionChainOffset,
+      orientation,
     );
     if (offset === null) return null;
     return {
       id,
       type: 'dimension_linear',
       layerId,
-      orientation: 'horizontal',
+      orientation,
       anchor1: dimensionAnchors[0]!,
       anchor2: dimensionAnchors[1]!,
       offsetDistance: offset,

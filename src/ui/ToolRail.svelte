@@ -4,6 +4,7 @@
   import {
     DIMENSION_TOOLS,
     isBaselineDimensionTool,
+    isChainDimensionTool,
     type ActiveTool,
   } from '../core/tools/ToolTypes';
   import type {
@@ -44,6 +45,7 @@
     | 'dimensionHorizontalBaseline'
     | 'dimensionVerticalBaseline'
     | 'dimensionHorizontalChain'
+    | 'dimensionVerticalChain'
     | 'trim'
     | 'cornerTrim'
     | 'split'
@@ -217,7 +219,7 @@
       entries: DIMENSION_TOOLS.map((tool) =>
         toolEntry(
           tool,
-          isBaselineDimensionTool(tool) || tool === 'dimensionHorizontalChain'
+          isBaselineDimensionTool(tool) || isChainDimensionTool(tool)
             ? tool
             : 'dimension',
         ),

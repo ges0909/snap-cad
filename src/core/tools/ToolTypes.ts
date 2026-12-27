@@ -2,11 +2,13 @@ import type { DrawingTool } from './DrawingToolMachine';
 
 export type BaselineDimensionTool =
   'dimensionHorizontalBaseline' | 'dimensionVerticalBaseline';
+export type ChainDimensionTool =
+  'dimensionHorizontalChain' | 'dimensionVerticalChain';
 export type DimensionTool =
   | 'dimensionAuto'
   | 'dimensionLinear'
   | BaselineDimensionTool
-  | 'dimensionHorizontalChain'
+  | ChainDimensionTool
   | 'dimensionAligned'
   | 'dimensionRadial'
   | 'dimensionAngular'
@@ -44,6 +46,7 @@ export const DIMENSION_TOOLS = [
   'dimensionHorizontalBaseline',
   'dimensionVerticalBaseline',
   'dimensionHorizontalChain',
+  'dimensionVerticalChain',
 ] as const satisfies readonly DimensionTool[];
 
 export function isBaselineDimensionTool(
@@ -52,6 +55,12 @@ export function isBaselineDimensionTool(
   return (
     tool === 'dimensionHorizontalBaseline' ||
     tool === 'dimensionVerticalBaseline'
+  );
+}
+
+export function isChainDimensionTool(tool: string): tool is ChainDimensionTool {
+  return (
+    tool === 'dimensionHorizontalChain' || tool === 'dimensionVerticalChain'
   );
 }
 
