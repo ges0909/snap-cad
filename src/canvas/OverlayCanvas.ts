@@ -526,6 +526,21 @@ export class OverlayCanvas {
       );
     }
     context.stroke();
+    if (geometry.perpendicular) {
+      const { target, projection } = geometry.perpendicular;
+      const targetScreen = toScreen(target);
+      const projectionScreen = toScreen(projection);
+      context.beginPath();
+      context.moveTo(targetScreen.x, targetScreen.y);
+      context.lineTo(projectionScreen.x, projectionScreen.y);
+      context.stroke();
+      context.fillStyle = this.theme.tokens.preview;
+      for (const point of [targetScreen, projectionScreen]) {
+        context.beginPath();
+        context.arc(point.x, point.y, 3, 0, Math.PI * 2);
+        context.fill();
+      }
+    }
     context.setLineDash([]);
     drawTerminators(context, geometry.terminators, toScreen);
     const text = toScreen(geometry.textPosition);

@@ -6,7 +6,7 @@ import type {
   Point2D,
   PolylineEntityData,
 } from '../storage/DocumentSchema';
-import { resolveAnchor } from './dimensions';
+import { makeLineParameterAnchor, resolveAnchor } from './dimensions';
 import { arcContainsAngle } from './geometry';
 import { closedBoundaryIds } from './hatch';
 import { distance, projectPointToSegment } from '../math/Vector2';
@@ -49,6 +49,18 @@ export function dimensionsWithTargets(
           fallbackPoint: { ...resolveAnchor(anchor, entitiesBefore) },
         };
   return dimensions.flatMap((dimension): DimensionEntityData[] => {
+    if (dimension.type === 'dimension_perpendicularBaseline') {
+      const baseline = entities.find(
+        (entity) =>
+          entity.id === dimension.baselineEntityId && entity.type === 'line',
+      );
+      if (!baseline || dimension.anchor1.entityId !== baseline.id) return [];
+      const anchor1 = freeze(dimension.anchor1),
+        anchor2 = freeze(dimension.anchor2);
+      return anchor1 === dimension.anchor1 && anchor2 === dimension.anchor2
+        ? [dimension]
+        : [{ ...dimension, anchor1, anchor2 }];
+    }
     if (dimension.type === 'dimension_radial')
       return entityIds.has(dimension.targetEntityId) ? [dimension] : [];
     if (dimension.type === 'dimension_arcLength')
@@ -84,6 +96,8 @@ function supportsAnchor(
   anchorType: DimensionAnchorRef['anchorType'],
 ): boolean {
   switch (anchorType) {
+    case 'line_parameter':
+      return entity.type === 'line';
     case 'endpoint_start':
     case 'endpoint_end':
       return (
@@ -192,15 +206,29 @@ function remapAnchor(
   if (anchor.entityId !== original.id || fragments.length === 0) return anchor;
   const originalPoint = resolveAnchor(anchor, [original]);
   let best: { anchor: DimensionAnchorRef; distance: number } | null = null;
-  for (const fragment of fragments) {
-    for (const candidate of anchorCandidates(anchor, fragment)) {
-      const point = resolveAnchor(candidate, [fragment]);
-      const currentDistance = distance(originalPoint, point);
-      if (
-        currentDistance <= remapTolerance(originalPoint, point) &&
-        (!best || currentDistance < best.distance)
-      )
-        best = { anchor: candidate, distance: currentDistance };
+  const consider = (
+    candidate: DimensionAnchorRef,
+    point: Point2D,
+    current: { anchor: DimensionAnchorRef; distance: number } | null,
+  ) => {
+    const currentDistance = distance(originalPoint, point);
+    return currentDistance <= remapTolerance(originalPoint, point) &&
+      (!current || currentDistance < current.distance)
+      ? { anchor: candidate, distance: currentDistance }
+      : current;
+  };
+  if (anchor.anchorType === 'line_parameter' && original.type === 'line') {
+    for (const fragment of fragments) {
+      if (fragment.type !== 'line') continue;
+      const candidate = makeLineParameterAnchor(originalPoint, fragment);
+      if (candidate)
+        best = consider(candidate, resolveAnchor(candidate, [fragment]), best);
+    }
+  } else {
+    for (const fragment of fragments) {
+      for (const candidate of anchorCandidates(anchor, fragment)) {
+        best = consider(candidate, resolveAnchor(candidate, [fragment]), best);
+      }
     }
   }
   return (
@@ -265,17 +293,26 @@ export function remapDimensionsForSplit(
   original: GeometryEntityData,
   fragments: readonly GeometryEntityData[],
 ): DimensionEntityData[] {
-  return dimensions.map((dimension) => {
+  return dimensions.flatMap((dimension): DimensionEntityData[] => {
+    if (dimension.type === 'dimension_perpendicularBaseline') {
+      // A perpendicular baseline must remain one independent line. Splitting
+      // it removes the dimension instead of leaving a stale or phantom reference.
+      if (dimension.baselineEntityId === original.id) return [];
+      const anchor2 = remapAnchor(dimension.anchor2, original, fragments);
+      return [
+        anchor2 === dimension.anchor2 ? dimension : { ...dimension, anchor2 },
+      ];
+    }
     if (dimension.type === 'dimension_radial') {
-      if (dimension.targetEntityId !== original.id) return dimension;
+      if (dimension.targetEntityId !== original.id) return [dimension];
       const fragment = radialFragment(
         original,
         fragments,
         dimension.leaderAngle,
       );
-      return fragment
-        ? { ...dimension, targetEntityId: fragment.id }
-        : dimension;
+      return [
+        fragment ? { ...dimension, targetEntityId: fragment.id } : dimension,
+      ];
     }
     if (dimension.type === 'dimension_angular') {
       const first =
@@ -286,24 +323,28 @@ export function remapDimensionsForSplit(
         dimension.line2EntityId === original.id
           ? lineFragment(original, fragments)
           : null;
-      if (!first && !second) return dimension;
-      return {
-        ...dimension,
-        ...(first ? { line1EntityId: first.id } : {}),
-        ...(second ? { line2EntityId: second.id } : {}),
-      };
+      if (!first && !second) return [dimension];
+      return [
+        {
+          ...dimension,
+          ...(first ? { line1EntityId: first.id } : {}),
+          ...(second ? { line2EntityId: second.id } : {}),
+        },
+      ];
     }
     if (dimension.type === 'dimension_arcLength') {
       // No fragment carries the original full sweep, so the dimension cannot
       // re-target; it stays unchanged and the orphan prune downstream removes
       // it when its arc was the split original.
-      return dimension;
+      return [dimension];
     }
     const anchor1 = remapAnchor(dimension.anchor1, original, fragments);
     const anchor2 = remapAnchor(dimension.anchor2, original, fragments);
-    return anchor1 === dimension.anchor1 && anchor2 === dimension.anchor2
-      ? dimension
-      : { ...dimension, anchor1, anchor2 };
+    return [
+      anchor1 === dimension.anchor1 && anchor2 === dimension.anchor2
+        ? dimension
+        : { ...dimension, anchor1, anchor2 },
+    ];
   });
 }
 

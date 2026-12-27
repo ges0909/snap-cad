@@ -94,6 +94,8 @@
     "verticalChainZeroLength": "Vertikale Kettenbemaßung braucht zwei verschiedene Y-Positionen; nichts wurde hinzugefügt.",
     "obliqueBaselineZeroLength": "Schräge Basislinienbemaßung braucht zwei verschiedene Punkte; nichts wurde hinzugefügt.",
     "obliqueChainZeroLength": "Schräge Kettenbemaßung braucht zwei verschiedene Punkte; nichts wurde hinzugefügt.",
+    "perpendicularBaselineZeroLength": "Senkrechte Basislinienbemaßung braucht ein Ziel außerhalb der Baseline; nichts wurde hinzugefügt.",
+    "perpendicularBaselinePickLine": "Linienkörper einer unabhängigen Linie wählen, nicht einen Endpunkt.",
     "agentRunning": "Der Agent läuft; Dokumentänderungen sind gesperrt."
   },
   "dimensionMenu": {
@@ -152,6 +154,7 @@
     "dimensionVerticalChain": "Vertikale Kettenbemaßung",
     "dimensionObliqueBaseline": "Schräge Basislinienbemaßung",
     "dimensionObliqueChain": "Schräge Kettenbemaßung",
+    "dimensionPerpendicularBaseline": "Senkrechte Basislinienbemaßung",
     "dimensionAligned": "Bemaßung Ausgerichtet",
     "dimensionRadial": "Radius / Durchmesser",
     "dimensionAngular": "Winkelbemaßung",
@@ -448,6 +451,7 @@
       "pickObject": "Objekt wählen",
       "pickFirstLine": "erste Linie wählen",
       "pickSecondLine": "zweite Linie wählen",
+      "pickBaselineLine": "Linienkörper der Baseline wählen, nicht Endpunkt",
       "pickLineToDuplicate": "Linie zum Duplizieren anklicken",
       "setParallelPosition": "Position für Parallele klicken",
       "enterThickness": "Dicke eingeben",

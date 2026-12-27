@@ -110,6 +110,14 @@ export function convertDocumentUnits(
           anchor1: anchor(dimension.anchor1),
           anchor2: anchor(dimension.anchor2),
         };
+      case 'dimension_perpendicularBaseline':
+        return {
+          ...scaleLineWidth(dimension),
+          ...scaledTolerances(dimension),
+          offsetDistance: dimension.offsetDistance * factor,
+          anchor1: anchor(dimension.anchor1),
+          anchor2: anchor(dimension.anchor2),
+        };
       case 'dimension_radial':
         return {
           ...scaleLineWidth(dimension),

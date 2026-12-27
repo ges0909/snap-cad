@@ -70,6 +70,12 @@ export function clipboardFallbackLayer(
 }
 
 function dimensionReferences(dimension: DimensionEntityData): string[] {
+  if (dimension.type === 'dimension_perpendicularBaseline')
+    return [
+      dimension.baselineEntityId,
+      dimension.anchor1.entityId,
+      dimension.anchor2.entityId,
+    ].filter((id) => id !== '');
   if (dimension.type === 'dimension_radial') return [dimension.targetEntityId];
   if (dimension.type === 'dimension_arcLength')
     return [dimension.targetEntityId];
@@ -238,6 +244,13 @@ export function pasteFromClipboard(
   });
 
   const dimensions = clipboard.dimensions.map((dimension) => {
+    if (dimension.type === 'dimension_perpendicularBaseline')
+      return {
+        ...withFreshBase(dimension),
+        baselineEntityId: entityIdMap.get(dimension.baselineEntityId)!,
+        anchor1: moveAnchor(dimension.anchor1),
+        anchor2: moveAnchor(dimension.anchor2),
+      };
     if (dimension.type === 'dimension_radial')
       return {
         ...withFreshBase(dimension),

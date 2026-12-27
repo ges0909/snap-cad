@@ -2,11 +2,37 @@
 import type {
   DimensionAnchorRef,
   GeometryEntityData,
+  LineEntityData,
 } from '../../storage/DocumentSchema';
 import { rectangleCorners } from '../geometry';
-import { angle, subtract } from '../../math/Vector2';
+import {
+  angle,
+  dot,
+  lengthSquared,
+  projectPointToSegment,
+  subtract,
+} from '../../math/Vector2';
 import type { SnapResult } from '../../assistant/SnapTypes';
 import { asVector } from './resolve';
+
+/** Creates an associative normalized-position anchor on an independent line. */
+export function makeLineParameterAnchor(
+  point: { x: number; y: number },
+  entity: LineEntityData,
+): DimensionAnchorRef | null {
+  const direction = subtract(entity.end, entity.start);
+  const denominator = lengthSquared(direction);
+  if (denominator <= 1e-9) return null;
+  const parameter = dot(subtract(point, entity.start), direction) / denominator;
+  if (parameter < -1e-9 || parameter > 1 + 1e-9) return null;
+  const lineParameter = Math.max(0, Math.min(1, parameter));
+  return {
+    entityId: entity.id,
+    anchorType: 'line_parameter',
+    lineParameter,
+    fallbackPoint: projectPointToSegment(point, entity.start, entity.end),
+  };
+}
 
 /**
  * Creates a dimension anchor reference from a snap result and the target point.
@@ -25,6 +51,10 @@ export function makeDimensionAnchor(
       anchorType: 'endpoint_start',
       fallbackPoint: { ...point },
     };
+  if (snap.type === 'on' && entity.type === 'line') {
+    const anchor = makeLineParameterAnchor(point, entity);
+    if (anchor) return anchor;
+  }
   if (snap.type === 'center')
     return { entityId, anchorType: 'center', fallbackPoint: { ...point } };
   if (snap.type === 'midpoint') {

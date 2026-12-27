@@ -102,6 +102,29 @@ export function mergeImportedDocument(
         },
       };
     }
+    if (dimension.type === 'dimension_perpendicularBaseline') {
+      return {
+        ...dimension,
+        ...groupId,
+        id: createId(),
+        layerId,
+        baselineEntityId:
+          entityMap.get(dimension.baselineEntityId) ??
+          dimension.baselineEntityId,
+        anchor1: {
+          ...dimension.anchor1,
+          entityId:
+            entityMap.get(dimension.anchor1.entityId) ??
+            dimension.anchor1.entityId,
+        },
+        anchor2: {
+          ...dimension.anchor2,
+          entityId:
+            entityMap.get(dimension.anchor2.entityId) ??
+            dimension.anchor2.entityId,
+        },
+      };
+    }
     if (
       dimension.type === 'dimension_radial' ||
       dimension.type === 'dimension_arcLength'

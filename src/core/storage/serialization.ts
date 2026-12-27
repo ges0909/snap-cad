@@ -1,4 +1,4 @@
-import type { SnapCadDocument } from './DocumentSchema';
+import type { DimensionAnchorRef, SnapCadDocument } from './DocumentSchema';
 import { ANCHOR_TYPES, LINE_STYLES } from './DocumentSchema';
 import { SNAP_PRIORITY } from '../assistant/SnapTypes';
 import { EPSILON } from '../math/Vector2';
@@ -238,7 +238,7 @@ export function validateDocument(
     entityIds.add(value.id);
   }
   const dimensionIds = new Set<string>();
-  const validAnchor = (anchor: unknown): boolean =>
+  const validAnchor = (anchor: unknown): anchor is DimensionAnchorRef =>
     isRecord(anchor) &&
     typeof anchor.entityId === 'string' &&
     (ANCHOR_TYPES as readonly string[]).includes(String(anchor.anchorType)) &&
@@ -256,7 +256,12 @@ export function validateDocument(
     (anchor.quadrantIndex === undefined ||
       (Number.isInteger(anchor.quadrantIndex) &&
         Number(anchor.quadrantIndex) >= 0 &&
-        Number(anchor.quadrantIndex) <= 3));
+        Number(anchor.quadrantIndex) <= 3)) &&
+    (anchor.lineParameter === undefined ||
+      (typeof anchor.lineParameter === 'number' &&
+        Number.isFinite(anchor.lineParameter) &&
+        anchor.lineParameter >= 0 &&
+        anchor.lineParameter <= 1));
   for (const value of document.dimensions as unknown[]) {
     if (
       !isRecord(value) ||
@@ -297,6 +302,20 @@ export function validateDocument(
       validDimension =
         validAnchor(value.anchor1) &&
         validAnchor(value.anchor2) &&
+        typeof value.offsetDistance === 'number' &&
+        Number.isFinite(value.offsetDistance);
+    else if (value.type === 'dimension_perpendicularBaseline')
+      validDimension =
+        typeof value.baselineEntityId === 'string' &&
+        value.baselineEntityId.length > 0 &&
+        validAnchor(value.anchor1) &&
+        validAnchor(value.anchor2) &&
+        value.anchor1.entityId === value.baselineEntityId &&
+        value.anchor1.anchorType === 'line_parameter' &&
+        typeof value.anchor1.lineParameter === 'number' &&
+        Number.isFinite(value.anchor1.lineParameter) &&
+        value.anchor1.lineParameter >= 0 &&
+        value.anchor1.lineParameter <= 1 &&
         typeof value.offsetDistance === 'number' &&
         Number.isFinite(value.offsetDistance);
     else if (value.type === 'dimension_radial')

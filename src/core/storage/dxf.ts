@@ -397,6 +397,12 @@ export function exportDxf(
       );
       continue;
     }
+    if (dimension.type === 'dimension_perpendicularBaseline') {
+      onWarning?.(
+        `DXF export skips dimension ${dimension.id} (${dimension.type}): perpendicular baseline dimensions are not supported by the export.`,
+      );
+      continue;
+    }
     if (dimension.type === 'dimension_arcLength') {
       onWarning?.(
         `DXF export skips dimension ${dimension.id} (${dimension.type}): arc length dimensions are not supported by the export.`,

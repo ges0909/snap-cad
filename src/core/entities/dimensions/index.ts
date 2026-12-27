@@ -16,7 +16,12 @@ export {
   isOnDimensionText,
   selectableDimensionIds,
 } from './hit';
-export { makeDimensionAnchor } from './anchors';
+export { makeDimensionAnchor, makeLineParameterAnchor } from './anchors';
+export {
+  measurePerpendicularBaseline,
+  perpendicularBaselineOffset,
+  type PerpendicularBaselineMeasurement,
+} from './perpendicularBaseline';
 export {
   alignedOffsetDistance,
   baselineOffset,

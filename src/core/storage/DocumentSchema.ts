@@ -164,6 +164,7 @@ export const ANCHOR_TYPES = [
   'quadrant',
   'corner',
   'vertex',
+  'line_parameter',
 ] as const;
 export type AnchorType = (typeof ANCHOR_TYPES)[number];
 
@@ -174,6 +175,8 @@ export interface DimensionAnchorRef {
   vertexIndex?: number; // polyline vertex index
   segmentIndex?: number; // segment whose midpoint is referenced
   quadrantIndex?: number; // 0..3 = 0°, 90°, 180°, 270° on a circle or arc
+  /** Normalized position on a line, 0 = start and 1 = end. */
+  lineParameter?: number;
   fallbackPoint: Point2D; // used if referenced entity is deleted
 }
 
@@ -190,6 +193,20 @@ export interface LinearDimensionData extends LockableEntityBaseData {
 
 export interface AlignedDimensionData extends LockableEntityBaseData {
   type: 'dimension_aligned';
+  anchor1: DimensionAnchorRef;
+  anchor2: DimensionAnchorRef;
+  offsetDistance: number;
+  textOverride?: string;
+  toleranceUpper?: number;
+  toleranceLower?: number;
+}
+
+/** Absolute perpendicular distance from a target to an independent line.
+ *  anchor1 is the associative base point on the baseline; anchor2 is the
+ *  target. offsetDistance is the signed stacking offset fixed at creation. */
+export interface PerpendicularBaselineDimensionData extends LockableEntityBaseData {
+  type: 'dimension_perpendicularBaseline';
+  baselineEntityId: string;
   anchor1: DimensionAnchorRef;
   anchor2: DimensionAnchorRef;
   offsetDistance: number;
@@ -240,6 +257,7 @@ interface ArcLengthDimensionData extends LockableEntityBaseData {
 export type DimensionEntityData =
   | LinearDimensionData
   | AlignedDimensionData
+  | PerpendicularBaselineDimensionData
   | RadialDimensionData
   | AngularDimensionData
   | ArcLengthDimensionData;

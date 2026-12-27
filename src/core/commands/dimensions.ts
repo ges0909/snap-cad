@@ -38,6 +38,7 @@ function resolveAnchorRef(
     vertexIndex?: number;
     segmentIndex?: number;
     quadrantIndex?: number;
+    lineParameter?: number;
     fallbackPoint: { x: number; y: number };
   },
 ):
@@ -83,6 +84,22 @@ function resolveAnchorRef(
       ),
     };
   }
+  if (
+    anchor.lineParameter !== undefined &&
+    (!Number.isFinite(anchor.lineParameter) ||
+      anchor.lineParameter < 0 ||
+      anchor.lineParameter > 1)
+  ) {
+    return {
+      ok: false,
+      error: fail(
+        document,
+        'INVALID_INPUT',
+        'Line parameter must be between 0 and 1',
+        anchor.entityId,
+      ),
+    };
+  }
   const entity = document.entities.find((e) => e.id === anchor.entityId);
   if (!entity) {
     return {
@@ -110,6 +127,9 @@ function resolveAnchorRef(
       : {}),
     ...(anchor.quadrantIndex !== undefined
       ? { quadrantIndex: anchor.quadrantIndex }
+      : {}),
+    ...(anchor.lineParameter !== undefined
+      ? { lineParameter: anchor.lineParameter }
       : {}),
   };
   return { ok: true, ref };

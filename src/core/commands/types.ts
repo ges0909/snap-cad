@@ -198,6 +198,7 @@ interface DimensionAnchorInput {
   vertexIndex?: number;
   segmentIndex?: number;
   quadrantIndex?: number;
+  lineParameter?: number;
   fallbackPoint: Point2D;
 }
 

@@ -110,6 +110,7 @@
     buildActiveDimension,
     selectArcLengthSubArc,
     makeDimensionAnchor,
+    makeLineParameterAnchor,
   } from '../core/entities/dimensions';
   import {
     planForDimensionOption,
@@ -240,7 +241,12 @@
   } from '../core/commands/session';
   import * as commands from '../core/commands';
   import { MAX_DUPLICATE_COPIES } from '../core/commands/edit';
-  import { normalize, subtract, type Vector2 } from '../core/math/Vector2';
+  import {
+    normalize,
+    projectPointToSegment,
+    subtract,
+    type Vector2,
+  } from '../core/math/Vector2';
   import {
     tangentGestureConstraint,
     type GestureConstraint,
@@ -389,6 +395,7 @@
   let dimensionPoints = $state<Vector2[]>([]);
   let dimensionAnchors = $state<DimensionAnchorRef[]>([]);
   let dimensionBaselineCount = $state(0);
+  let dimensionPerpendicularBaselineId = $state<string | null>(null);
   // Chain dimensions: the previous target point becomes anchor1 of the next
   // segment, and the first segment fixes the shared signed offset.
   let dimensionChainPoint = $state<Vector2 | null>(null);
@@ -1027,6 +1034,7 @@
     dimensionPoints = [];
     dimensionAnchors = [];
     dimensionBaselineCount = 0;
+    dimensionPerpendicularBaselineId = null;
   }
   function resetDimensionChain() {
     dimensionChainPoint = null;
@@ -3704,6 +3712,11 @@
       nextStep: 'dimObliqueBaselineNext',
       zeroLengthKey: 'statusMessage.obliqueBaselineZeroLength',
     },
+    dimensionPerpendicularBaseline: {
+      baseStep: 'dimPerpendicularBaselineBase',
+      nextStep: 'dimPerpendicularBaselineNext',
+      zeroLengthKey: 'statusMessage.perpendicularBaselineZeroLength',
+    },
   } as const satisfies Record<
     BaselineDimensionTool,
     {
@@ -3782,6 +3795,7 @@
       dimensionArcLengthMidAngle,
       dimensionArcLengthEndAngle,
       dimensionAngularLines,
+      dimensionPerpendicularBaselineId,
       layers: drawing.layers,
       activeLayerId: drawing.activeLayerId,
       entities: drawing.entities,
@@ -6498,6 +6512,60 @@
       constructionGuidesSuppressed = true;
       guideSuppressionPosition = { x: event.clientX, y: event.clientY };
     };
+    const perpendicularBaselineDimensionClick = (
+      event: PointerEvent,
+      screen: ScreenPoint,
+      world: Vector2,
+    ) => {
+      if (dimensionPoints.length === 0) {
+        const raw = scene.camera.screenToWorld(screen);
+        const baseline = scene
+          .hitAll(screen)
+          .find((entity): entity is LineEntityData => entity.type === 'line');
+        const snappedToBaseline =
+          !!baseline && currentSnap?.entityIds?.includes(baseline.id) === true;
+        if (
+          !baseline ||
+          (snappedToBaseline && currentSnap?.type === 'endpoint')
+        ) {
+          setStatusMessage(tr('statusMessage.perpendicularBaselinePickLine'));
+          return;
+        }
+        const picked = snappedToBaseline ? currentSnap!.point : raw;
+        const point = projectPointToSegment(
+          picked,
+          baseline.start,
+          baseline.end,
+        );
+        const anchor = makeLineParameterAnchor(point, baseline);
+        if (
+          !anchor ||
+          anchor.lineParameter === undefined ||
+          anchor.lineParameter <= 1e-9 ||
+          anchor.lineParameter >= 1 - 1e-9
+        ) {
+          setStatusMessage(tr('statusMessage.perpendicularBaselinePickLine'));
+          return;
+        }
+        dimensionPerpendicularBaselineId = baseline.id;
+        dimensionPoints = [{ ...anchor.fallbackPoint }];
+        dimensionAnchors = [anchor];
+        dimensionBaselineCount = 0;
+      } else {
+        const anchor = makeDimensionAnchor(
+          world,
+          currentSnap,
+          drawing.entities,
+        );
+        if (!addActiveDimension(world, anchor)) {
+          setStatusMessage(tr('statusMessage.perpendicularBaselineZeroLength'));
+          return;
+        }
+        dimensionBaselineCount += 1;
+      }
+      constructionGuidesSuppressed = true;
+      guideSuppressionPosition = { x: event.clientX, y: event.clientY };
+    };
     const baselineDimensionClick = (
       event: PointerEvent,
       world: Vector2,
@@ -6879,6 +6947,8 @@
           chamferAt(screen, world);
         } else if (!moved && activeTool === 'chamferAngular') {
           angularChamferAt(screen, world);
+        } else if (!moved && activeTool === 'dimensionPerpendicularBaseline') {
+          perpendicularBaselineDimensionClick(event, screen, world);
         } else if (!moved && isBaselineDimensionTool(activeTool)) {
           baselineDimensionClick(event, world, activeTool);
         } else if (!moved && isChainDimensionTool(activeTool)) {

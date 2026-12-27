@@ -12,7 +12,16 @@ import {
   isBaselineDimensionTool,
   isChainDimensionTool,
 } from '../../tools/ToolTypes';
-import { asVector, lineIntersection, selectArcLengthSubArc } from './resolve';
+import {
+  asVector,
+  lineIntersection,
+  resolveAnchor,
+  selectArcLengthSubArc,
+} from './resolve';
+import {
+  measurePerpendicularBaseline,
+  perpendicularBaselineOffset,
+} from './perpendicularBaseline';
 
 export function linearOrientationForPlacement(
   first: Point2D,
@@ -134,6 +143,7 @@ export function buildActiveDimension(input: {
   dimensionArcLengthMidAngle?: number | null;
   dimensionArcLengthEndAngle?: number | null;
   dimensionAngularLines?: string[];
+  dimensionPerpendicularBaselineId?: string | null;
   dimensionBaselineIndex?: number;
   dimensionBaselineSpacing?: number;
   dimensionChainOffset?: number | null;
@@ -156,6 +166,7 @@ export function buildActiveDimension(input: {
     dimensionArcLengthMidAngle,
     dimensionArcLengthEndAngle,
     dimensionAngularLines = [],
+    dimensionPerpendicularBaselineId = null,
     dimensionBaselineIndex = 0,
     dimensionBaselineSpacing = 10,
     dimensionChainOffset = null,
@@ -189,6 +200,44 @@ export function buildActiveDimension(input: {
     };
   }
   if (
+    activeTool === 'dimensionPerpendicularBaseline' &&
+    dimensionPoints.length === 2 &&
+    dimensionAnchors.length === 2
+  ) {
+    const baselineId =
+      dimensionPerpendicularBaselineId ?? dimensionAnchors[0]!.entityId;
+    const baseline = entities.find(
+      (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
+        entity.id === baselineId && entity.type === 'line',
+    );
+    if (
+      !baseline ||
+      dimensionAnchors[0]!.entityId !== baseline.id ||
+      dimensionAnchors[0]!.anchorType !== 'line_parameter'
+    )
+      return null;
+    const base = resolveAnchor(dimensionAnchors[0]!, entities);
+    const target = resolveAnchor(dimensionAnchors[1]!, entities);
+    const measurement = measurePerpendicularBaseline(baseline, target);
+    if (!measurement || measurement.distance <= 1e-9) return null;
+    const stackedOffset = perpendicularBaselineOffset(
+      base,
+      measurement.projection,
+      dimensionBaselineIndex,
+      dimensionBaselineSpacing,
+      measurement.direction,
+    );
+    return {
+      id,
+      type: 'dimension_perpendicularBaseline',
+      layerId,
+      baselineEntityId: baseline.id,
+      anchor1: dimensionAnchors[0]!,
+      anchor2: dimensionAnchors[1]!,
+      offsetDistance: distanceOverride ?? stackedOffset,
+    };
+  }
+  if (
     activeTool === 'dimensionObliqueBaseline' &&
     dimensionPoints.length === 2 &&
     dimensionAnchors.length === 2
@@ -212,6 +261,7 @@ export function buildActiveDimension(input: {
   if (
     isBaselineDimensionTool(activeTool) &&
     activeTool !== 'dimensionObliqueBaseline' &&
+    activeTool !== 'dimensionPerpendicularBaseline' &&
     dimensionPoints.length === 2 &&
     dimensionAnchors.length === 2
   ) {

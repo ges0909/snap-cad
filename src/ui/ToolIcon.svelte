@@ -31,6 +31,7 @@
     | 'dimensionVerticalChain'
     | 'dimensionObliqueBaseline'
     | 'dimensionObliqueChain'
+    | 'dimensionPerpendicularBaseline'
     | 'trim'
     | 'cornerTrim'
     | 'split'
@@ -243,6 +244,10 @@
   {:else if name === 'dimensionObliqueChain'}
     <path d="M4 18 10 12 16 6" /><path d="M6 20 12 14 18 8" /><path
       d="M10 12 12 14M16 6 18 8"
+    />
+  {:else if name === 'dimensionPerpendicularBaseline'}
+    <path d="M3 21h18M6 21V9M11 21V4M16 21v-7" /><path
+      d="M6 9h5M11 4h5M16 14h5"
     />
   {:else if name === 'trim'}
     <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path

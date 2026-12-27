@@ -17,6 +17,7 @@ import {
   subtract,
   type Vector2,
 } from '../../math/Vector2';
+import { measurePerpendicularBaseline } from './perpendicularBaseline';
 
 /** End mark on a dimension line: its position and the unit direction of the line it terminates. */
 export interface DimensionTerminator {
@@ -35,6 +36,8 @@ export interface DimensionGeometry {
   };
   text: string;
   textPosition: Vector2;
+  /** Original points shown only by the perpendicular-baseline overlay preview. */
+  perpendicular?: { target: Vector2; projection: Vector2 };
 }
 export const asVector = (value: Point2D): Vector2 => ({
   x: value.x,
@@ -49,6 +52,15 @@ export function resolveAnchor(
   );
   if (!entity) return asVector(reference.fallbackPoint);
   switch (reference.anchorType) {
+    case 'line_parameter':
+      if (entity.type === 'line' && reference.lineParameter !== undefined) {
+        const t = reference.lineParameter;
+        return {
+          x: entity.start.x + (entity.end.x - entity.start.x) * t,
+          y: entity.start.y + (entity.end.y - entity.start.y) * t,
+        };
+      }
+      break;
     case 'endpoint_start':
       if (entity.type === 'line') return asVector(entity.start);
       if (entity.type === 'arc')
@@ -317,6 +329,69 @@ function computeDimensionGeometry(
         document.precision,
       ),
       textPosition: midpoint(offsetA, offsetB),
+    };
+  }
+  if (dimension.type === 'dimension_perpendicularBaseline') {
+    const baseline = document.entities.find(
+      (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
+        entity.id === dimension.baselineEntityId && entity.type === 'line',
+    );
+    if (!baseline) {
+      return {
+        dimensionId: dimension.id,
+        segments: [],
+        terminators: [],
+        text: dimensionText(dimension.textOverride, ''),
+        textPosition: { x: 0, y: 0 },
+      };
+    }
+    const target = resolveAnchor(dimension.anchor2, document.entities);
+    const measurement = measurePerpendicularBaseline(baseline, target);
+    if (!measurement) {
+      return {
+        dimensionId: dimension.id,
+        segments: [],
+        terminators: [],
+        text: dimensionText(dimension.textOverride, ''),
+        textPosition: { x: 0, y: 0 },
+      };
+    }
+    const offset = {
+      x: measurement.direction.x * dimension.offsetDistance,
+      y: measurement.direction.y * dimension.offsetDistance,
+    };
+    const dimensionStart = {
+      x: measurement.projection.x + offset.x,
+      y: measurement.projection.y + offset.y,
+    };
+    const dimensionEnd = { x: target.x + offset.x, y: target.y + offset.y };
+    return {
+      dimensionId: dimension.id,
+      segments: [
+        [
+          extensionStart(measurement.projection, dimensionStart),
+          extensionEnd(measurement.projection, dimensionStart),
+        ],
+        [
+          extensionStart(target, dimensionEnd),
+          extensionEnd(target, dimensionEnd),
+        ],
+        [dimensionStart, dimensionEnd],
+      ],
+      terminators: lineTerminators(dimensionStart, dimensionEnd),
+      text: withTolerances(
+        dimensionText(
+          dimension.textOverride,
+          measurement.distance.toFixed(document.precision),
+        ),
+        dimension,
+        document.precision,
+      ),
+      textPosition: midpoint(dimensionStart, dimensionEnd),
+      perpendicular: {
+        target,
+        projection: measurement.projection,
+      },
     };
   }
   if (dimension.type === 'dimension_radial') {
