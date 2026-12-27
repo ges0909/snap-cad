@@ -42,6 +42,8 @@ export interface HeldModifiers {
 export type HelpStep =
   | 'selectLine'
   | 'selectPolygon'
+  | 'eyeDropperSource'
+  | 'eyeDropperTarget'
   | 'lineStart'
   | 'lineNext'
   | 'polylineNext'
@@ -217,6 +219,8 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
       action: 'help.action.addToSelection',
     },
   ],
+  eyeDropperSource: [click('help.action.pickEyeDropperSource')],
+  eyeDropperTarget: [click('help.action.pickEyeDropperTarget')],
   lineStart: [
     click('help.action.setStart'),
     type('help.action.enterXY'),
@@ -432,6 +436,8 @@ export const HELP_STEPS = Object.keys(STEP_ITEMS) as HelpStep[];
 export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   selectLine: 'tools.selectLine',
   selectPolygon: 'tools.selectPolygon',
+  eyeDropperSource: 'tools.eyeDropper',
+  eyeDropperTarget: 'tools.eyeDropper',
   lineStart: 'tools.line',
   lineNext: 'tools.line',
   polylineNext: 'tools.polyline',

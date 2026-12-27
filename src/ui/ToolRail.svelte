@@ -13,6 +13,7 @@
   type OperationKind = 'linear' | 'polar' | 'offset' | 'path';
   type RailIcon =
     | 'select'
+    | 'eyeDropper'
     | 'line'
     | 'polyline'
     | 'midPointLine'
@@ -121,6 +122,7 @@
         toolEntry('select', 'select'),
         toolEntry('selectLine', 'line'),
         toolEntry('selectPolygon', 'polyline'),
+        toolEntry('eyeDropper', 'eyeDropper'),
       ],
     },
     {

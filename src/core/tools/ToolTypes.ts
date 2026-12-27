@@ -10,6 +10,7 @@ export type ActiveTool =
   | 'select'
   | 'selectLine'
   | 'selectPolygon'
+  | 'eyeDropper'
   | DrawingTool
   | 'parallelLine'
   | 'trim'

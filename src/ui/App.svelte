@@ -26,6 +26,7 @@
     pointsInArea,
     selectedLayerId,
   } from '../core/entities/selection';
+  import { copyEntityProperties } from '../core/entities/eyeDropper';
   import {
     applySmartWall,
     isSmartWall,
@@ -315,6 +316,7 @@
   let selectedPoints = $state<{ entityId: string; index: number }[]>([]);
   let polygonPoints = $state<Point2D[]>([]);
   let polygonDoubleClickBlockedUntil = 0;
+  let eyeDropperSourceId = $state<string | null>(null);
   let selectedDimensionIds = $state<string[]>([]);
   let selectedHatchIds = $state<string[]>([]);
   let dimensionTextDraft = $state('#');
@@ -977,6 +979,7 @@
     selectedPoints = [];
     polygonPoints = [];
     polygonDoubleClickBlockedUntil = 0;
+    eyeDropperSourceId = null;
     pointsDrag = null;
     selectedDimensionIds = [];
     selectedHatchIds = [];
@@ -1305,6 +1308,7 @@
     chainEntityIds = [];
     polygonPoints = [];
     polygonDoubleClickBlockedUntil = 0;
+    eyeDropperSourceId = null;
     if (wakeTimer) {
       clearTimeout(wakeTimer);
       wakeTimer = undefined;
@@ -1912,6 +1916,8 @@
   function helpStep(): HelpStep | null {
     if (activeTool === 'selectLine') return 'selectLine';
     if (activeTool === 'selectPolygon') return 'selectPolygon';
+    if (activeTool === 'eyeDropper')
+      return eyeDropperSourceId ? 'eyeDropperTarget' : 'eyeDropperSource';
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
     if (activeTool === 'split' || activeTool === 'extend') return activeTool;
@@ -2911,6 +2917,13 @@
         : entity,
     );
     scene.setDocument(drawing);
+    const layerId = selectedLayerId(
+      drawing.entities,
+      drawing.dimensions,
+      selectedEntityIds,
+      selectedDimensionIds,
+    );
+    if (layerId) setActiveLayer(layerId, false);
   }
 
   function entityLabel(type: GeometryEntityData['type']) {
@@ -4015,14 +4028,18 @@
   });
 
   // Selecting objects activates their layer when the selection unambiguously
-  // belongs to one layer. untrack keeps manual layer changes from being
-  // reverted while the same selection remains active.
+  // belongs to one layer. Track selection ids, but not entity edits: they must
+  // not revert a manual layer choice while the same selection remains active.
   $effect(() => {
-    const layerId = selectedLayerId(
-      drawing.entities,
-      drawing.dimensions,
-      selectedEntityIds,
-      selectedDimensionIds,
+    const entityIds = selectedEntityIds;
+    const dimensionIds = selectedDimensionIds;
+    const layerId = untrack(() =>
+      selectedLayerId(
+        drawing.entities,
+        drawing.dimensions,
+        entityIds,
+        dimensionIds,
+      ),
     );
     // Active layer is serialized document state: never switch it while an
     // agent session holds the lock.
@@ -4994,6 +5011,46 @@
       }
       selectedPoints = [];
     };
+    const eyeDropperAt = (screen: ScreenPoint) => {
+      const hit = scene.hitAt(screen);
+      if (!hit) {
+        scene.clearSelection();
+        selectedEntityIds = [];
+        selectedDimensionIds = [];
+        selectedHatchIds = [];
+        chooseTool('select');
+        return;
+      }
+      if (isSmartWall(hit)) {
+        setStatusMessage(tr('statusMessage.eyeDropperUnsupported'));
+        return;
+      }
+      if (!eyeDropperSourceId) {
+        eyeDropperSourceId = hit.id;
+        scene.setSelectedIds([hit.id]);
+        selectedEntityIds = scene.getSelectedIds();
+        selectedDimensionIds = [];
+        selectedHatchIds = [];
+        selectedPoints = [];
+        return;
+      }
+      if (hit.id === eyeDropperSourceId) return;
+      const entities = copyEntityProperties(
+        drawing.entities,
+        drawing.layers,
+        eyeDropperSourceId,
+        [hit.id],
+      );
+      if (!entities) {
+        setStatusMessage(tr('statusMessage.eyeDropperUnsupported'));
+        return;
+      }
+      if (entities.every((entity, index) => entity === drawing.entities[index]))
+        return;
+      recordChange();
+      drawing.entities = entities;
+      scene.setDocument(drawing);
+    };
     const finishSelectLine = (event: PointerEvent, screen: ScreenPoint) => {
       if (!moved || !pointerStartScreen) return;
       const start = scene.camera.screenToWorld(pointerStartScreen);
@@ -5891,6 +5948,8 @@
             constructionGuidesSuppressed = true;
             guideSuppressionPosition = { x: event.clientX, y: event.clientY };
           }
+        } else if (activeTool === 'eyeDropper') {
+          if (!moved) eyeDropperAt(screen);
         } else if (activeTool === 'selectPolygon') {
           if (!moved) addSelectPolygonPoint(world);
         } else if (activeTool === 'selectLine') {
@@ -6168,7 +6227,13 @@
         return;
       }
       if (!textEntry && (event.key === 'Delete' || event.key === 'Backspace')) {
-        if (activeTool === 'selectPolygon' && polygonPoints.length > 0) {
+        if (activeTool === 'eyeDropper' && eyeDropperSourceId !== null) {
+          event.preventDefault();
+          eyeDropperSourceId = null;
+          scene.clearSelection();
+          selectedEntityIds = [];
+          refreshCanvasText();
+        } else if (activeTool === 'selectPolygon' && polygonPoints.length > 0) {
           event.preventDefault();
           polygonPoints = [];
           polygonDoubleClickBlockedUntil = 0;
@@ -6279,7 +6344,8 @@
           dimensionAutoFirstLineId !== null ||
           filletFirst !== null ||
           chamferFirst !== null ||
-          angularChamferFirst !== null;
+          angularChamferFirst !== null ||
+          eyeDropperSourceId !== null;
         assistant.reset();
         if (removingPolygonVertex) {
           polygonPoints = polygonPoints.slice(0, -1);
@@ -6309,6 +6375,11 @@
           filletFirst = null;
           chamferFirst = null;
           angularChamferFirst = null;
+          if (activeTool === 'eyeDropper') {
+            eyeDropperSourceId = null;
+            scene.clearSelection();
+            selectedEntityIds = [];
+          }
           constructionGuidesSuppressed = false;
           guideSuppressionPosition = null;
         } else {
