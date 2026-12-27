@@ -3,21 +3,13 @@ import type {
   ArcEntityData,
   EllipseEntityData,
   GeometryEntityData,
-  LineEntityData,
   PolylineEntityData,
 } from '../storage/DocumentSchema';
+import { makeIdFactory, makeLineFactory } from '../testHelpers';
 import { extendEntityAtPoint, splitEntityAtPoint } from './trim';
 
-const ids = () => {
-  let next = 0;
-  return () => `split-${++next}`;
-};
-
-const line = (
-  id: string,
-  start: { x: number; y: number },
-  end: { x: number; y: number },
-): LineEntityData => ({ id, layerId: 'layer', type: 'line', start, end });
+const ids = () => makeIdFactory('split');
+const line = makeLineFactory('layer');
 
 describe('splitEntityAtPoint', () => {
   it('splits a line at an interior point with fresh ids', () => {

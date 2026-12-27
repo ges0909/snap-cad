@@ -60,7 +60,7 @@ interface HoverTarget {
   entityIds: string[];
   startedAt: number;
 }
-export interface SnapOptions {
+interface SnapOptions {
   anchor?: Vector2;
   filter?: SnapFilter;
   shiftHeld?: boolean;

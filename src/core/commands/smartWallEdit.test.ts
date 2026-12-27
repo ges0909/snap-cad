@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type {
+  DimensionAnchorRef,
+  DimensionEntityData,
   GeometryEntityData,
   PolylineEntityData,
   SnapCadDocument,
 } from '../storage/DocumentSchema';
+import { resolveAnchor } from '../entities/dimensions';
 import { applySmartWall } from '../entities/smartWall';
 import {
   cloneEntities,
@@ -16,9 +19,9 @@ import { convertDocumentUnits } from '../storage/unitConversion';
 import { parseDocument, serializeDocument } from '../storage/serialization';
 import { applySmartWallEdit, applySmartWallInsert } from './smartWallEdit';
 import { mirror, move, remove, rotate } from './edit';
+import { makeIdFactory } from '../testHelpers';
 
-let idCounter = 0;
-const createId = () => `new-${++idCounter}`;
+const createId = makeIdFactory('new');
 
 /** Builds a canonical wall: dragged line (x1,y1)-(x2,y2), body offset to the left of the drag direction. */
 function wall(
@@ -226,6 +229,54 @@ describe('applySmartWallEdit translate', () => {
       'a',
       'b',
     ]);
+  });
+
+  it('freezes anchors of a moved wall absorbed by a merge at its post-move position', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 100, 0, 10));
+    doc = drawWall(doc, wall('b', 150, 0, 250, 0, 10));
+    const docWithRefs: SnapCadDocument = {
+      ...doc,
+      dimensions: [
+        {
+          id: 'd1',
+          type: 'dimension_aligned',
+          layerId: 'L1',
+          anchor1: {
+            entityId: 'b',
+            anchorType: 'vertex',
+            vertexIndex: 0,
+            fallbackPoint: { x: 150, y: 0 },
+          },
+          anchor2: {
+            entityId: 'b',
+            anchorType: 'vertex',
+            vertexIndex: 1,
+            fallbackPoint: { x: 250, y: 0 },
+          },
+          offsetDistance: 5,
+        },
+      ],
+    };
+    // Moving B by (-120,0) puts it at (30,0)-(130,0), overlapping A; the
+    // merge keeps A's id and B disappears.
+    const moved = translate(docWithRefs, ['b'], { x: -120, y: 0 });
+    const result = walls(moved);
+    expect(result).toHaveLength(1);
+    expect(result[0]!.id).toBe('a');
+    // B's anchors freeze at its post-move corners (30,0)/(130,0), not at its
+    // pre-move corners (150,0)/(250,0).
+    expect(moved.dimensions).toHaveLength(1);
+    const dimension = moved.dimensions[0]!;
+    expect(dimension.type).toBe('dimension_aligned');
+    if (dimension.type === 'dimension_aligned') {
+      expect(dimension.anchor1.entityId).toBe('');
+      expect(dimension.anchor1.fallbackPoint.x).toBeCloseTo(30);
+      expect(dimension.anchor1.fallbackPoint.y).toBeCloseTo(0);
+      expect(dimension.anchor2.entityId).toBe('');
+      expect(dimension.anchor2.fallbackPoint.x).toBeCloseTo(130);
+      expect(dimension.anchor2.fallbackPoint.y).toBeCloseTo(0);
+    }
   });
 
   it('moves collinear walls apart after a merge: fragments become independent walls', () => {
@@ -582,12 +633,20 @@ describe('applySmartWallEdit delete', () => {
     const result = removeEntities(docWithRefs, carrierIds(docWithRefs, 'b'));
     // Hatch on the deleted wall is pruned, hatch on the surviving wall stays.
     expect(result.hatches?.map((hatch) => hatch.id)).toEqual(['h1']);
-    // The dimension on the surviving 'a' piece still resolves.
+    // The dimension on the surviving 'a' wall is kept. Its anchors pointed at
+    // the split piece's corners (9,0) and (9,2), which the re-merge removed,
+    // so they freeze at their old positions instead of silently jumping to
+    // the merged wall's corners (0,0) and (0,2).
     expect(result.dimensions).toHaveLength(1);
     const dimension = result.dimensions[0]!;
     expect(dimension.type).toBe('dimension_aligned');
     if (dimension.type === 'dimension_aligned') {
-      expect(dimension.anchor1.entityId).toBe('a');
+      expect(dimension.anchor1.entityId).toBe('');
+      expect(dimension.anchor1.fallbackPoint.x).toBeCloseTo(9);
+      expect(dimension.anchor1.fallbackPoint.y).toBeCloseTo(0);
+      expect(dimension.anchor2.entityId).toBe('');
+      expect(dimension.anchor2.fallbackPoint.x).toBeCloseTo(9);
+      expect(dimension.anchor2.fallbackPoint.y).toBeCloseTo(2);
     }
   });
 });
@@ -1142,5 +1201,106 @@ describe('agent path parity', () => {
     if (direct.ok && viaCommand.ok) {
       expect(viaCommand.document.entities).toEqual(direct.document.entities);
     }
+  });
+});
+
+describe('dimension anchors across wall re-resolution', () => {
+  const vertexAnchor = (entityId: string, vertexIndex: number) => ({
+    entityId,
+    anchorType: 'vertex' as const,
+    vertexIndex,
+    fallbackPoint: { x: 0, y: 0 },
+  });
+  const dimension = (
+    anchor1: DimensionAnchorRef,
+    anchor2: DimensionAnchorRef,
+  ): DimensionEntityData => ({
+    id: 'd',
+    type: 'dimension_aligned',
+    layerId: 'L1',
+    anchor1,
+    anchor2,
+    offsetDistance: 1,
+  });
+
+  it('delete re-merge: surviving corners follow, removed corners freeze', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 100, 0, 10));
+    doc = drawWall(doc, wall('b', 50, -50, 50, 50, 10));
+    // Wall 'a' kept its id on the larger piece (x in [45,100]).
+    const piece = walls(doc).find((entity) => entity.id === 'a')!;
+    expect(spanX(piece)[0]).toBeCloseTo(45);
+    expect(spanX(piece)[1]).toBeCloseTo(100);
+    doc = {
+      ...doc,
+      dimensions: [dimension(vertexAnchor('a', 0), vertexAnchor('a', 1))],
+    };
+
+    const result = removeEntities(doc, carrierIds(doc, 'b'));
+    // The pieces re-merge into the full wall under id 'a'.
+    const merged = walls(result).find((entity) => entity.id === 'a')!;
+    expect(spanX(merged)[0]).toBeCloseTo(0);
+    expect(spanX(merged)[1]).toBeCloseTo(100);
+    const dim = result.dimensions[0]!;
+    if (dim.type !== 'dimension_aligned') throw new Error('expected aligned');
+    // Anchor on the removed piece corner freezes at its old point...
+    expect(dim.anchor1.entityId).toBe('');
+    expect(dim.anchor1.fallbackPoint.x).toBeCloseTo(45);
+    expect(dim.anchor1.fallbackPoint.y).toBeCloseTo(0);
+    // ...while the surviving corner (100,0) keeps following wall 'a'.
+    expect(dim.anchor2).toMatchObject({ entityId: 'a', vertexIndex: 1 });
+    const point = resolveAnchor(dim.anchor2, result.entities);
+    expect(point.x).toBeCloseTo(100);
+    expect(point.y).toBeCloseTo(0);
+  });
+
+  it('insert merge: extended wall keeps id, absorbed corner freezes', () => {
+    let doc = makeDoc([wall('a', 100, 0, 200, 0, 10)]);
+    doc = {
+      ...doc,
+      dimensions: [dimension(vertexAnchor('a', 0), vertexAnchor('a', 1))],
+    };
+    const outcome = applySmartWallInsert(
+      doc,
+      [wall('b', 0, 0, 100, 0, 10)],
+      createId,
+    );
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    const merged = walls(outcome.document).find((entity) => entity.id === 'a')!;
+    expect(spanX(merged)[0]).toBeCloseTo(0);
+    expect(spanX(merged)[1]).toBeCloseTo(200);
+    const dim = outcome.document.dimensions[0]!;
+    if (dim.type !== 'dimension_aligned') throw new Error('expected aligned');
+    // The absorbed start corner (100,0) no longer exists: freeze there.
+    expect(dim.anchor1).toMatchObject({
+      entityId: '',
+      fallbackPoint: { x: 100, y: 0 },
+    });
+    // The far corner (200,0) survives and keeps following wall 'a'.
+    expect(dim.anchor2).toMatchObject({ entityId: 'a', vertexIndex: 1 });
+    const point = resolveAnchor(dim.anchor2, outcome.document.entities);
+    expect(point.x).toBeCloseTo(200);
+    expect(point.y).toBeCloseTo(0);
+  });
+
+  it('plain translate moves anchors with the wall instead of freezing them', () => {
+    let doc = makeDoc([wall('a', 0, 0, 100, 0, 10)]);
+    doc = {
+      ...doc,
+      dimensions: [dimension(vertexAnchor('a', 0), vertexAnchor('a', 1))],
+    };
+    const moved = translate(doc, ['a'], { x: 10, y: 5 });
+    const dim = moved.dimensions[0]!;
+    if (dim.type !== 'dimension_aligned') throw new Error('expected aligned');
+    // No re-resolution change: anchors stay attached and follow the move.
+    expect(dim.anchor1).toMatchObject({ entityId: 'a', vertexIndex: 0 });
+    expect(dim.anchor2).toMatchObject({ entityId: 'a', vertexIndex: 1 });
+    const first = resolveAnchor(dim.anchor1, moved.entities);
+    expect(first.x).toBeCloseTo(10);
+    expect(first.y).toBeCloseTo(5);
+    const second = resolveAnchor(dim.anchor2, moved.entities);
+    expect(second.x).toBeCloseTo(110);
+    expect(second.y).toBeCloseTo(5);
   });
 });

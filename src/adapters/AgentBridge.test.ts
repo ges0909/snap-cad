@@ -86,6 +86,32 @@ describe('AgentBridge protocol', () => {
     expect(bridge.connected).toBe(true);
   });
 
+  it('rejects non-localhost bridge URLs before opening a socket', async () => {
+    const bridge = new AgentBridge();
+    await expect(
+      bridge.connect('ws://attacker.example:8765', 'token'),
+    ).rejects.toThrow('localhost');
+    await expect(
+      bridge.connect('ws://localhost.evil.com:8765', 'token'),
+    ).rejects.toThrow('localhost');
+    await expect(bridge.connect('not a url', 'token')).rejects.toThrow(
+      'Invalid agent bridge URL',
+    );
+    expect(MockWebSocket.instances).toHaveLength(0);
+    expect(bridge.connected).toBe(false);
+  });
+
+  it('accepts every loopback hostname', async () => {
+    for (const url of ['ws://127.0.0.1:8765', 'ws://[::1]:8765']) {
+      MockWebSocket.instances = [];
+      const bridge = new AgentBridge();
+      const promise = bridge.connect(url, 'token');
+      MockWebSocket.instances[0]!.simulateReady();
+      await promise;
+      expect(bridge.connected).toBe(true);
+    }
+  });
+
   it('ignores messages with wrong protocol version', async () => {
     const bridge = new AgentBridge();
     const handler = vi.fn();
@@ -153,6 +179,33 @@ describe('AgentBridge protocol', () => {
     const replay = JSON.parse(ws.sent[1]);
     expect(replay.id).toBe('req-42');
     expect(replay.result).toEqual({ ok: true, count: 1 });
+  });
+
+  it('executes a repeated request ID again after re-pairing', async () => {
+    const bridge = new AgentBridge();
+    const handler = vi.fn().mockResolvedValue({ ok: true });
+    bridge.setCommandHandler(handler);
+    const ws1 = await connectBridge(bridge);
+    const msg = {
+      version: PROTOCOL_VERSION,
+      id: 'req-1',
+      method: 'entity.addLine',
+      params: {},
+    };
+    ws1.simulateMessage(msg);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(handler).toHaveBeenCalledTimes(1);
+
+    // Bridge restarted: the old socket dies with an auth error and the user
+    // re-pairs; the new run's request IDs start over at req-1.
+    ws1.simulateClose(4001, 'Invalid token');
+    const ws2 = await connectBridge(bridge);
+    ws2.simulateMessage(msg);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(handler).toHaveBeenCalledTimes(2);
+    const response = JSON.parse(ws2.sent[0]!);
+    expect(response.id).toBe('req-1');
+    expect(response.result).toEqual({ ok: true });
   });
 
   it('sends error response when handler throws', async () => {

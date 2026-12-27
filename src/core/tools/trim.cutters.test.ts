@@ -3,15 +3,13 @@ import type {
   GeometryEntityData,
   LineEntityData,
 } from '../storage/DocumentSchema';
+import { makeIdFactory } from '../testHelpers';
 import { trimEntityAtPoint } from './trim';
 
 // Characterization tests for which objects cut a line: rectangle and polyline
 // edges count as cutters, a pick off the line or at its ends does nothing.
 
-const ids = () => {
-  let next = 0;
-  return () => `new-${++next}`;
-};
+const ids = () => makeIdFactory('new');
 const target: LineEntityData = {
   id: 'target',
   layerId: 'layer',

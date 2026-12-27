@@ -15,6 +15,7 @@ import {
   resolveDimension,
 } from '../entities/dimensions';
 import { validateDocument, anglesCoincide } from './serialization';
+import { normalizeEllipseAxes } from '../entities/ellipse';
 
 const INSUNITS_BY_UNIT: Record<UnitSystem, string> = {
   mm: '4',
@@ -65,6 +66,16 @@ function fromDxfLineStyle(value: string): LayerData['lineStyle'] {
       : value === 'HIDDEN'
         ? 'hidden'
         : 'solid';
+}
+
+/** Per-entity style/group overrides the DXF exporter cannot represent. */
+function hasDroppedOverrides(entity: GeometryEntityData): boolean {
+  return (
+    entity.color !== undefined ||
+    entity.lineWidth !== undefined ||
+    entity.lineStyle !== undefined ||
+    entity.groupId !== undefined
+  );
 }
 
 export function exportDxf(
@@ -122,6 +133,22 @@ export function exportDxf(
     const layer =
       document.layers.find((candidate) => candidate.id === entity.layerId)
         ?.name ?? '0';
+    // Entity-level data the exporter drops: warn once per entity and concern,
+    // like the rectangle/polyline warnings in their own branches below (those
+    // two types are excluded here so they never double-warn).
+    if (entity.type !== 'rectangle' && entity.type !== 'polyline') {
+      if (hasDroppedOverrides(entity))
+        onWarning?.(
+          `DXF export drops per-entity overrides on ${entity.type} ${entity.id}: color, lineWidth, lineStyle and groupId are not supported by the DXF exporter.`,
+        );
+      if (
+        (entity.type === 'line' || entity.type === 'arc') &&
+        entity.cornerConnector !== undefined
+      )
+        onWarning?.(
+          `DXF export drops the cornerConnector marker on ${entity.type} ${entity.id}: re-treating the corner after re-import will not replace the old connector.`,
+        );
+    }
     if (entity.type === 'line') {
       lines.push(
         '0',
@@ -180,6 +207,9 @@ export function exportDxf(
         String((endAngle * 180) / Math.PI),
       );
     } else if (entity.type === 'rectangle') {
+      onWarning?.(
+        `DXF export flattens rectangle ${entity.id} into a closed polyline: rectangle semantics are not supported by the DXF exporter.`,
+      );
       const points = [
         rotatePoint(entity.origin, 0, 0, entity.rotation),
         rotatePoint(entity.origin, entity.width, 0, entity.rotation),
@@ -193,7 +223,14 @@ export function exportDxf(
       ];
       writePolyline(lines, layer, points, true);
     } else if (entity.type === 'ellipse') {
-      const rot = entity.rotation ?? 0;
+      // DXF requires the axis ratio (group 40) to be <= 1, so normalize the
+      // axes first: a file with radiusY > radiusX would otherwise export an
+      // invalid ratio that importers silently drop.
+      const axes = normalizeEllipseAxes({
+        radiusX: entity.radiusX,
+        radiusY: entity.radiusY,
+        rotation: entity.rotation ?? 0,
+      });
       lines.push(
         '0',
         'ELLIPSE',
@@ -206,22 +243,44 @@ export function exportDxf(
         '30',
         '0',
         '11',
-        String(entity.radiusX * Math.cos(rot)),
+        String(axes.radiusX * Math.cos(axes.rotation)),
         '21',
-        String(entity.radiusX * Math.sin(rot)),
+        String(axes.radiusX * Math.sin(axes.rotation)),
         '31',
         '0',
         '40',
-        String(entity.radiusY / entity.radiusX),
+        String(axes.radiusY / axes.radiusX),
       );
-    } else writePolyline(lines, layer, entity.vertices, entity.closed);
+    } else {
+      if (
+        entity.wallThickness !== undefined ||
+        entity.wallSources !== undefined ||
+        entity.color !== undefined ||
+        entity.lineWidth !== undefined ||
+        entity.lineStyle !== undefined ||
+        entity.groupId !== undefined
+      )
+        onWarning?.(
+          `DXF export flattens polyline ${entity.id}: smart-wall data and per-entity overrides are not supported by the DXF exporter.`,
+        );
+      writePolyline(lines, layer, entity.vertices, entity.closed);
+    }
   }
+  const toleranced = document.dimensions.filter(
+    (dimension) =>
+      dimension.toleranceUpper !== undefined ||
+      dimension.toleranceLower !== undefined,
+  );
+  if (toleranced.length > 0)
+    onWarning?.(
+      `DXF export drops tolerances on ${toleranced.length} dimension(s): DXF text cannot round-trip them.`,
+    );
   for (const dimension of document.dimensions) {
     const layer =
       document.layers.find((candidate) => candidate.id === dimension.layerId)
         ?.name ?? '0';
     const geometry = resolveDimension(dimension, document);
-    const text = dxfText(dimension, document.precision);
+    const text = dxfText(dimension);
     if (dimension.type === 'dimension_radial') {
       const target = document.entities.find(
         (entity) => entity.id === dimension.targetEntityId,
@@ -604,7 +663,12 @@ export function importDxf(
           majorY = number(21);
         const ratio = number(40, 1);
         const radiusX = Math.hypot(majorX, majorY);
-        if (radiusX <= 0 || ratio <= 0 || ratio > 1) continue;
+        if (radiusX <= 0 || ratio <= 0 || ratio > 1) {
+          // Invalid axis ratio: skipping loses the ellipse, so warn like
+          // every other skip path instead of staying silent.
+          onWarning?.();
+          continue;
+        }
         entities.push({
           id: entityId,
           type: 'ellipse',
@@ -717,19 +781,8 @@ function dxfPoint(code: number, point: Point2D): string[] {
 }
 
 /** DXF group 1: empty = measured value, `<>` stands for the measured value inside a text (our `#`). */
-function dxfText(dimension: DimensionEntityData, precision: number): string {
-  const tolerances = [
-    dimension.toleranceUpper === undefined
-      ? null
-      : `+${Math.abs(dimension.toleranceUpper).toFixed(precision)}`,
-    dimension.toleranceLower === undefined
-      ? null
-      : `-${Math.abs(dimension.toleranceLower).toFixed(precision)}`,
-  ].filter((part) => part !== null);
-  const text = [
-    (dimension.textOverride ?? '#').replaceAll('#', '<>'),
-    ...(tolerances.length > 0 ? [tolerances.join('/')] : []),
-  ].join(' ');
+function dxfText(dimension: DimensionEntityData): string {
+  const text = (dimension.textOverride ?? '#').replaceAll('#', '<>');
   return text === '<>' ? '' : text;
 }
 function textOverrideFromDxf(text: string): { textOverride?: string } {

@@ -1,7 +1,7 @@
 // Strictly typed theme definition shared by UI (CSS variables) and canvas renderers.
 // Theme definitions may omit any token; omitted tokens fall back to the dark preset.
 
-export interface ThemeTokens {
+interface ThemeTokens {
   // UI chrome
   bgPrimary: string;
   bgSecondary: string;
@@ -36,7 +36,7 @@ export interface ThemeTokens {
   dimensionTextBg: string;
 }
 
-export type ThemeTokenInput = Partial<ThemeTokens>;
+type ThemeTokenInput = Partial<ThemeTokens>;
 
 export interface ThemeDefinition {
   id: string;

@@ -139,10 +139,36 @@ describe('document serialization', () => {
           angle: Math.PI / 4,
           layerId: 'layer-0',
           boundaries: ['line'],
+          groupId: 'g1',
+          color: '#123456',
+          lineWidth: 0.5,
+          lineStyle: 'dashed',
         },
       ],
     };
     expect(parseDocument(serializeDocument(document))).toEqual(document);
+  });
+
+  it('refuses hatches with invalid style fields', () => {
+    const document = {
+      ...sample,
+      hatches: [
+        {
+          id: 'hatch',
+          type: 'hatch',
+          kind: 'solid',
+          pattern: 'solid',
+          spacing: 1,
+          angle: 0,
+          layerId: 'layer-0',
+          boundaries: ['line'],
+          lineWidth: 'abc',
+        },
+      ],
+    };
+    expect(() => parseDocument(JSON.stringify(document))).toThrow(
+      'invalid hatch or layer reference',
+    );
   });
 
   it('accepts all document units and rejects unknown ones', () => {

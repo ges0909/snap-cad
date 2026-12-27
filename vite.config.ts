@@ -29,7 +29,12 @@ export default defineConfig({
     }),
   ],
   test: {
-    exclude: [...configDefaults.exclude, 'tests/e2e/**', '.worktrees/**'],
+    exclude: [
+      ...configDefaults.exclude,
+      'tests/e2e/**',
+      '.worktrees/**',
+      'tools/mcp/**',
+    ],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{ts,svelte}'],

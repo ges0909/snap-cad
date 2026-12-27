@@ -1,41 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type {
-  LineEntityData,
   PolylineEntityData,
   RectangleEntityData,
 } from '../storage/DocumentSchema';
+import { expectPoint, makeIdFactory, makeLineFactory } from '../testHelpers';
 import { arcContainsAngle } from '../entities/geometry';
 import { distance, projectPointToLine } from '../math/Vector2';
 import { defaultFilletRadius, filletLinePair, planFillet } from './fillet';
 
-const ids = () => {
-  let next = 0;
-  return () => `fillet-${++next}`;
-};
-
-const line = (
-  id: string,
-  start: { x: number; y: number },
-  end: { x: number; y: number },
-  extra: Partial<LineEntityData> = {},
-): LineEntityData => ({
-  id,
-  layerId: 'layer-0',
-  type: 'line',
-  start,
-  end,
-  ...extra,
-});
-
-/** Trigonometry leaves float noise, so points compare with closeTo. */
-const expectPoint = (
-  actual: { x: number; y: number },
-  x: number,
-  y: number,
-): void => {
-  expect(actual.x).toBeCloseTo(x);
-  expect(actual.y).toBeCloseTo(y);
-};
+const ids = () => makeIdFactory('fillet');
+const line = makeLineFactory('layer-0');
 
 describe('defaultFilletRadius', () => {
   it('converts the Graphite default of 0.25 inch into document units', () => {
@@ -73,6 +47,8 @@ describe('filletLinePair', () => {
     expect(arc.id).toBe('fillet-1');
     expect(arc.layerId).toBe('layer-0');
     expect(arc.radius).toBe(2);
+    // Tagged as a corner treatment so re-filleting replaces it (F7).
+    expect(arc.cornerConnector).toBe(true);
     // Center on the bisector at r / sin(45°) = 2*sqrt(2) from (10,0).
     expect(arc.center.x).toBeCloseTo(8);
     expect(arc.center.y).toBeCloseTo(2);
@@ -500,12 +476,21 @@ describe('planFillet', () => {
     );
     expect(result.ok).toBe(true);
     if (!result.ok || result.kind !== 'polyline') return;
-    // The shared vertex (0,0) is replaced by the tangent points (-2,0), (0,2).
-    expect(result.updated.vertices).toHaveLength(4);
-    expectPoint(result.updated.vertices[1]!, -2, 0);
-    expectPoint(result.updated.vertices[2]!, 0, 2);
-    expect(result.updated.vertices[0]).toEqual({ x: -100, y: 0 });
-    expect(result.updated.vertices[3]).toEqual({ x: 0, y: 100 });
+    // The shared vertex (0,0) is replaced by the tangent points (-2,0), (0,2)
+    // and the chain splits there: no chord may remain across the arc.
+    expect(result.fragments).toHaveLength(2);
+    const [left, right] = result.fragments;
+    // The first chain keeps the original id (trim convention).
+    expect(left!.id).toBe('p');
+    expect(left!.closed).toBe(false);
+    expect(left!.vertices).toHaveLength(2);
+    expectPoint(left!.vertices[0]!, -100, 0);
+    expectPoint(left!.vertices[1]!, -2, 0);
+    expect(right!.id).not.toBe('p');
+    expect(right!.closed).toBe(false);
+    expect(right!.vertices).toHaveLength(2);
+    expectPoint(right!.vertices[0]!, 0, 2);
+    expectPoint(right!.vertices[1]!, 0, 100);
     // The arc bridges the gap as a separate entity on the active layer.
     expect(result.fillet.type).toBe('arc');
     expect(result.fillet.layerId).toBe('layer-0');
@@ -539,10 +524,58 @@ describe('planFillet', () => {
     );
     expect(result.ok).toBe(true);
     if (!result.ok || result.kind !== 'polyline') return;
-    expect(result.updated.vertices).toHaveLength(5);
-    expectPoint(result.updated.vertices[0]!, 0, 2);
-    expectPoint(result.updated.vertices[1]!, 2, 0);
+    // The ring opens at the corner: one open chain from the second tangent
+    // point (2,0) around to the first tangent point (0,2).
+    expect(result.fragments).toHaveLength(1);
+    const [fragment] = result.fragments;
+    expect(fragment!.id).toBe('p');
+    expect(fragment!.closed).toBe(false);
+    expect(fragment!.vertices).toHaveLength(5);
+    expectPoint(fragment!.vertices[0]!, 2, 0);
+    expectPoint(fragment!.vertices[1]!, 10, 0);
+    expectPoint(fragment!.vertices[2]!, 10, 10);
+    expectPoint(fragment!.vertices[3]!, 0, 10);
+    expectPoint(fragment!.vertices[4]!, 0, 2);
     expect(result.fillet.center.x).toBeCloseTo(2);
+    expect(result.fillet.center.y).toBeCloseTo(2);
+  });
+
+  it('rounds a non-wrap corner of a closed chain into one open chain', () => {
+    const chain = polyline(
+      'p',
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+        { x: 0, y: 10 },
+      ],
+      true,
+    );
+    // Segments 0 and 1 share vertex 1 at (10,0).
+    const result = planFillet(
+      { kind: 'polylineSegment', polyline: chain, segmentIndex: 0 },
+      { x: 5, y: 0 },
+      { kind: 'polylineSegment', polyline: chain, segmentIndex: 1 },
+      { x: 10, y: 5 },
+      2,
+      'layer-0',
+      ids(),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.kind !== 'polyline') return;
+    // One open chain from the second tangent point (10,2) around the ring
+    // to the first tangent point (8,0); the corner (10,0) is gone.
+    expect(result.fragments).toHaveLength(1);
+    const [fragment] = result.fragments;
+    expect(fragment!.id).toBe('p');
+    expect(fragment!.closed).toBe(false);
+    expect(fragment!.vertices).toHaveLength(5);
+    expectPoint(fragment!.vertices[0]!, 10, 2);
+    expectPoint(fragment!.vertices[1]!, 10, 10);
+    expectPoint(fragment!.vertices[2]!, 0, 10);
+    expectPoint(fragment!.vertices[3]!, 0, 0);
+    expectPoint(fragment!.vertices[4]!, 8, 0);
+    expect(result.fillet.center.x).toBeCloseTo(8);
     expect(result.fillet.center.y).toBeCloseTo(2);
   });
 

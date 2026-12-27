@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type {
-  LineEntityData,
   PolylineEntityData,
   RectangleEntityData,
 } from '../storage/DocumentSchema';
+import { makeIdFactory, makeLineFactory } from '../testHelpers';
 import {
   chamferLinePair,
   defaultChamferDistance,
@@ -12,24 +12,8 @@ import {
   rectangleEdgeIndexAt,
 } from './chamfer';
 
-const ids = () => {
-  let next = 0;
-  return () => `chamfer-${++next}`;
-};
-
-const line = (
-  id: string,
-  start: { x: number; y: number },
-  end: { x: number; y: number },
-  extra: Partial<LineEntityData> = {},
-): LineEntityData => ({
-  id,
-  layerId: 'layer-0',
-  type: 'line',
-  start,
-  end,
-  ...extra,
-});
+const ids = () => makeIdFactory('chamfer');
+const line = makeLineFactory('layer-0');
 
 describe('defaultChamferDistance', () => {
   it('converts the Graphite default of 0.25 inch into document units', () => {
@@ -69,6 +53,7 @@ describe('chamferLinePair', () => {
       type: 'line',
       start: { x: 8, y: 0 },
       end: { x: 10, y: 2 },
+      cornerConnector: true,
     });
   });
 

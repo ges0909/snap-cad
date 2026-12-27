@@ -13,10 +13,10 @@ import { pickedSide, trimToPoint } from './fillet';
 
 export const DEFAULT_ANGULAR_CHAMFER_ANGLE = 45;
 
-export type AngularChamferFailure =
+type AngularChamferFailure =
   'parallel' | 'invalidDistance' | 'invalidAngle' | 'degenerate';
 
-export type AngularChamferOutcome =
+type AngularChamferOutcome =
   | {
       ok: true;
       first: LineEntityData;
@@ -114,6 +114,7 @@ export function angularChamferLinePair(
       type: 'line',
       start: { x: firstPoint.x, y: firstPoint.y },
       end: { x: secondPoint.x, y: secondPoint.y },
+      cornerConnector: true,
     },
     cornerEnds: [firstTrim.previous, secondTrim.previous],
   };

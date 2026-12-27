@@ -9,6 +9,7 @@ import { translateEntity } from '../entities/geometry';
 import {
   dimensionsWithTargets,
   hatchesWithBoundaries,
+  remapChangedPolylineAnchors,
 } from '../entities/integrity';
 import {
   applySmartWall,
@@ -40,7 +41,7 @@ import { defaultIdGenerator } from './types';
  * trim/merge/split rules as the draw commit: unedited walls keep priority,
  * edited walls yield like the previously drawn wall.
  */
-export type SmartWallEdit =
+type SmartWallEdit =
   | { kind: 'translate'; entityIds: string[]; delta: Point2D }
   | { kind: 'delete'; entityIds: string[] }
   | {
@@ -54,7 +55,7 @@ export type SmartWallEdit =
       replacements: { entityId: string; entity: GeometryEntityData }[];
     };
 
-export type SmartWallEditOutcome =
+type SmartWallEditOutcome =
   | { ok: true; document: SnapCadDocument; changedIds: string[] }
   | {
       ok: false;
@@ -480,10 +481,27 @@ export function applySmartWallEdit(
     }
   }
 
+  // Anchors follow each wall's own edit transform; only re-resolution
+  // changes (splits, merges, trims of walls that keep their id) remap or
+  // freeze them. `expectedEntities` is the post-edit, pre-resolution
+  // geometry and doubles as the freeze snapshot: an edited wall absorbed by
+  // re-resolution freezes at its post-edit position; a deleted wall keeps
+  // its pre-delete position because a delete applies no transform.
+  const expectedEntities = document.entities.map((entity) => {
+    if (movedIds.has(entity.id)) return translateEntity(entity, delta);
+    if (transformIds.has(entity.id) && edit.kind === 'transform')
+      return edit.transform(entity);
+    if (replaced.has(entity.id)) return replaced.get(entity.id)!;
+    return entity;
+  });
   const dimensions = dimensionsWithTargets(
-    document.dimensions,
+    remapChangedPolylineAnchors(
+      document.dimensions,
+      expectedEntities,
+      nextEntities,
+    ),
     nextEntities,
-    document.entities,
+    expectedEntities,
   );
   const hatches = document.hatches
     ? hatchesWithBoundaries(document.hatches, nextEntities)
@@ -568,7 +586,11 @@ export function applySmartWallInsert(
   }
 
   const dimensions = dimensionsWithTargets(
-    document.dimensions,
+    remapChangedPolylineAnchors(
+      document.dimensions,
+      entitiesBefore,
+      nextEntities,
+    ),
     nextEntities,
     entitiesBefore,
   );

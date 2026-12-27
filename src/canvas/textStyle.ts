@@ -1,4 +1,4 @@
-export const CANVAS_FONT_FAMILY = 'Inter, ui-sans-serif, system-ui, sans-serif';
+const CANVAS_FONT_FAMILY = 'Inter, ui-sans-serif, system-ui, sans-serif';
 
 export interface CanvasTextStyle {
   font: string;

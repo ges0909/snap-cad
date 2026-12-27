@@ -6,7 +6,7 @@ import type {
 } from '../storage/DocumentSchema';
 import { entityPoints } from './geometry';
 
-export interface SelectedPoint {
+interface SelectedPoint {
   entityId: string;
   index: number;
 }

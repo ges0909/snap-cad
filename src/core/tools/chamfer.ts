@@ -20,10 +20,10 @@ import {
   type Vector2,
 } from '../math/Vector2';
 
-export type ChamferFailure =
+type ChamferFailure =
   'parallel' | 'invalidDistance' | 'tooLarge' | 'unsupported';
 
-export type ChamferOutcome =
+type ChamferOutcome =
   | {
       ok: true;
       first: LineEntityData;
@@ -127,6 +127,7 @@ export function chamferLinePair(
       type: 'line',
       start: { x: firstSide.point.x, y: firstSide.point.y },
       end: { x: secondSide.point.x, y: secondSide.point.y },
+      cornerConnector: true,
     },
     cornerEnds: [firstSide.previous, secondSide.previous],
   };
@@ -174,7 +175,7 @@ export interface DissolvedRectangle {
   edges: LineEntityData[];
 }
 
-export type ChamferPlanOutcome =
+type ChamferPlanOutcome =
   | {
       ok: true;
       kind: 'lines';

@@ -11,6 +11,7 @@ import {
   polarDuplicateEntities,
 } from './duplicate';
 import { rotate } from '../math/Vector2';
+import { makeIdFactory } from '../testHelpers';
 
 const base = { id: 'e1', layerId: 'layer-0' };
 
@@ -267,8 +268,7 @@ describe('offsetEntity', () => {
 });
 
 describe('linearDuplicateEntities', () => {
-  let next = 0;
-  const createId = () => `copy-${++next}`;
+  const createId = makeIdFactory('copy');
 
   it('creates one copy at x+10 for countX=2, countY=1, stepX=10', () => {
     const copies = linearDuplicateEntities(
@@ -370,8 +370,7 @@ describe('linearDuplicateEntities', () => {
 });
 
 describe('copyEntitiesAlongPath', () => {
-  let next = 0;
-  const createId = () => `path-copy-${++next}`;
+  const createId = makeIdFactory('path-copy');
   const path = line({ x: 0, y: 0 }, { x: 100, y: 0 });
 
   it('preserves selection layout and creates fresh ids for every path position', () => {
@@ -464,8 +463,7 @@ describe('copyEntitiesAlongPath', () => {
 });
 
 describe('polarDuplicateEntities', () => {
-  let next = 0;
-  const createId = () => `copy-${++next}`;
+  const createId = makeIdFactory('copy');
   const center = { x: 0, y: 0 };
 
   it('rotates position and orientation when rotateObjects is true', () => {

@@ -10,6 +10,7 @@ import { SpatialIndex } from '../core/spatial/SpatialIndex';
 import { entityBounds, marqueeMatches } from '../core/entities/geometry';
 import { distance, projectPointToSegment } from '../core/math/Vector2';
 import { resolveDimension } from '../core/entities/dimensions';
+import { invalidateDimensionResolveCache } from '../core/entities/dimensions/resolve';
 import {
   getHatchPattern,
   hatchLoops,
@@ -43,6 +44,12 @@ export class SceneCanvas {
   private readonly selected = new Set<string>();
   private readonly index = new SpatialIndex<GeometryEntityData>();
   private readonly entityOrder = new Map<string, number>();
+  // Last object indexed per entity id, so updateEntity can remove stale entries.
+  private readonly indexedEntities = new Map<string, GeometryEntityData>();
+  // CSS pixel size from the last resize(); render reads this instead of forcing
+  // a synchronous layout via getBoundingClientRect on every frame.
+  private viewportWidth = 0;
+  private viewportHeight = 0;
   private selectionFilter: ((entity: GeometryEntityData) => boolean) | null =
     null;
 
@@ -56,6 +63,10 @@ export class SceneCanvas {
     this.index.load(
       document.entities.map((value) => ({ ...entityBounds(value), value })),
     );
+    this.indexedEntities.clear();
+    for (const entity of document.entities) {
+      this.indexedEntities.set(entity.id, entity);
+    }
     this.entityOrder.clear();
     document.entities.forEach((entity, index) =>
       this.entityOrder.set(entity.id, index),
@@ -67,6 +78,33 @@ export class SceneCanvas {
       const entity = entities.get(id);
       if (!entity || !this.isSelectable(entity)) this.selected.delete(id);
     }
+    this.render();
+  }
+
+  /** Updates one entity in the hit-test index and re-renders. Use on drag paths
+   *  that change a single entity per pointermove instead of setDocument, which
+   *  reloads the whole index and the order map. Entity order and selection stay
+   *  unchanged, and the document given to setDocument must still be current
+   *  (render reads it). Accepts either a replaced object or the same object
+   *  mutated in place. */
+  updateEntity(entity: GeometryEntityData): void {
+    this.updateEntities([entity]);
+  }
+
+  /** Batch variant of updateEntity: re-indexes every entity, invalidates the
+   *  dimension-resolve memo once and renders once. Use when one pointermove
+   *  moves several entities (e.g. dragging multiple selected points). */
+  updateEntities(entities: readonly GeometryEntityData[]): void {
+    if (entities.length === 0) return;
+    for (const entity of entities) {
+      const previous = this.indexedEntities.get(entity.id);
+      if (previous && previous !== entity) this.index.remove(previous);
+      this.index.insert({ ...entityBounds(entity), value: entity });
+      this.indexedEntities.set(entity.id, entity);
+    }
+    // Dimensions may anchor to these entities; in-place edits are invisible to
+    // the identity-based resolve memo.
+    invalidateDimensionResolveCache();
     this.render();
   }
 
@@ -123,6 +161,8 @@ export class SceneCanvas {
     const ratio = window.devicePixelRatio || 1;
     this.canvas.width = Math.round(rect.width * ratio);
     this.canvas.height = Math.round(rect.height * ratio);
+    this.viewportWidth = rect.width;
+    this.viewportHeight = rect.height;
     this.context = this.canvas.getContext('2d');
     this.context?.setTransform(ratio, 0, 0, ratio, 0, 0);
     this.camera.resize(rect.width, rect.height);
@@ -322,7 +362,8 @@ export class SceneCanvas {
     const context = this.context;
     const document = this.document;
     if (!context) return;
-    const { width, height } = this.canvas.getBoundingClientRect();
+    const width = this.viewportWidth,
+      height = this.viewportHeight;
     context.clearRect(0, 0, width, height);
     if (!document) return;
     if (this.showOrigin) this.drawOrigin(context, width, height);

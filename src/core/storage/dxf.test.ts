@@ -1054,3 +1054,309 @@ describe('DXF radial and angular dimensions', () => {
     expect(warnings).toBe(2);
   });
 });
+
+describe('DXF export loss warnings', () => {
+  it('warns when a rectangle is flattened into a closed polyline', () => {
+    const warnings: string[] = [];
+    const document: SnapCadDocument = {
+      ...linearDocument([]),
+      entities: [
+        {
+          id: 'rect-1',
+          type: 'rectangle',
+          layerId: layer.id,
+          origin: { x: 0, y: 0 },
+          width: 10,
+          height: 5,
+        },
+      ],
+    };
+    const dxf = exportDxf(document, (message) => warnings.push(message));
+    expect(dxf).toContain('LWPOLYLINE');
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('rect-1');
+  });
+
+  it('warns when a smart-wall polyline loses wall data and overrides, but not for a plain polyline', () => {
+    const warnings: string[] = [];
+    const document: SnapCadDocument = {
+      ...linearDocument([]),
+      entities: [
+        {
+          id: 'wall-1',
+          type: 'polyline',
+          layerId: layer.id,
+          vertices: [
+            { x: 0, y: 0 },
+            { x: 10, y: 0 },
+            { x: 10, y: 2 },
+            { x: 0, y: 2 },
+          ],
+          closed: true,
+          wallThickness: 2,
+          wallSources: [
+            {
+              id: 'wall-1',
+              axisStart: { x: 0, y: 0 },
+              axisEnd: { x: 10, y: 0 },
+              offset: { x: 0, y: 2 },
+            },
+          ],
+          color: '#ff0000',
+          groupId: 'g1',
+        },
+        {
+          id: 'plain-1',
+          type: 'polyline',
+          layerId: layer.id,
+          vertices: [
+            { x: 0, y: 0 },
+            { x: 5, y: 5 },
+          ],
+          closed: false,
+        },
+      ],
+    };
+    exportDxf(document, (message) => warnings.push(message));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('wall-1');
+  });
+
+  it('warns once when dimensions carry tolerances and keeps them out of the group 1 text', () => {
+    const warnings: string[] = [];
+    const document = linearDocument([
+      {
+        id: 'dim-t',
+        type: 'dimension_linear',
+        layerId: layer.id,
+        orientation: 'horizontal',
+        offsetDistance: 3,
+        anchor1: {
+          entityId: '',
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: '',
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 4, y: 0 },
+        },
+        toleranceUpper: 0.5,
+        toleranceLower: 0.2,
+      },
+    ]);
+    const dxf = exportDxf(document, (message) => warnings.push(message));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('tolerance');
+    expect(dxf).not.toContain('+0.50');
+    // Round-trip: the tolerance is gone (warned about), the dimension
+    // itself survives with the measured value as text.
+    const imported = importDxf(dxf);
+    expect(imported.dimensions).toHaveLength(1);
+    expect(imported.dimensions[0]).not.toHaveProperty('textOverride');
+    expect(imported.dimensions[0]).not.toHaveProperty('toleranceUpper');
+  });
+});
+
+describe('DXF ellipse axes', () => {
+  it('normalizes radiusY > radiusX on export so the ratio stays <= 1 and the ellipse survives the round-trip', () => {
+    const warnings: string[] = [];
+    const document: SnapCadDocument = {
+      ...linearDocument([]),
+      entities: [
+        {
+          id: 'ell-1',
+          type: 'ellipse',
+          layerId: layer.id,
+          center: { x: 1, y: 2 },
+          radiusX: 5,
+          radiusY: 10,
+          rotation: 0,
+        },
+      ],
+    };
+    const dxf = exportDxf(document, (message) => warnings.push(message));
+    expect(warnings).toHaveLength(0);
+    const ratio = Number(/\n40\n([^\n]+)/.exec(dxf)?.[1]);
+    expect(ratio).toBeGreaterThan(0);
+    expect(ratio).toBeLessThanOrEqual(1);
+    const imported = importDxf(dxf);
+    expect(imported.entities).toHaveLength(1);
+    const ellipse = imported.entities[0];
+    expect(ellipse?.type).toBe('ellipse');
+    if (ellipse?.type === 'ellipse') {
+      expect(ellipse.center).toEqual({ x: 1, y: 2 });
+      expect(ellipse.radiusX).toBeCloseTo(10);
+      expect(ellipse.radiusY).toBeCloseTo(5);
+    }
+  });
+
+  it('warns when an imported ellipse has an invalid axis ratio instead of dropping it silently', () => {
+    let warnings = 0;
+    const dxf = entitiesDxf([
+      '0',
+      'ELLIPSE',
+      '8',
+      '0',
+      '10',
+      '0',
+      '20',
+      '0',
+      '11',
+      '5',
+      '21',
+      '0',
+      '40',
+      '2',
+    ]);
+    const imported = importDxf(dxf, () => {
+      warnings += 1;
+    });
+    expect(warnings).toBe(1);
+    expect(imported.entities).toHaveLength(0);
+  });
+});
+
+describe('DXF export dropped entity data warnings', () => {
+  const entityDocument = (
+    entities: SnapCadDocument['entities'],
+  ): SnapCadDocument => ({ ...linearDocument([]), entities });
+
+  it('warns for per-entity overrides on line/circle/arc/ellipse; plain entities stay silent', () => {
+    const warnings: string[] = [];
+    const document = entityDocument([
+      {
+        id: 'line-1',
+        type: 'line',
+        layerId: layer.id,
+        start: { x: 0, y: 0 },
+        end: { x: 10, y: 0 },
+        color: '#ff0000',
+      },
+      {
+        id: 'line-2',
+        type: 'line',
+        layerId: layer.id,
+        start: { x: 0, y: 1 },
+        end: { x: 10, y: 1 },
+      },
+      {
+        id: 'circle-1',
+        type: 'circle',
+        layerId: layer.id,
+        center: { x: 0, y: 0 },
+        radius: 5,
+        lineWidth: 2,
+      },
+      {
+        id: 'arc-1',
+        type: 'arc',
+        layerId: layer.id,
+        center: { x: 0, y: 0 },
+        radius: 5,
+        startAngle: 0,
+        endAngle: 1,
+        lineStyle: 'dashed',
+      },
+      {
+        id: 'ellipse-1',
+        type: 'ellipse',
+        layerId: layer.id,
+        center: { x: 0, y: 0 },
+        radiusX: 5,
+        radiusY: 3,
+        groupId: 'g1',
+      },
+      {
+        id: 'circle-2',
+        type: 'circle',
+        layerId: layer.id,
+        center: { x: 20, y: 20 },
+        radius: 2,
+      },
+    ]);
+    exportDxf(document, (message) => warnings.push(message));
+    expect(warnings).toHaveLength(4);
+    expect(warnings[0]).toContain('overrides');
+    expect(warnings[0]).toContain('line-1');
+    expect(warnings[1]).toContain('circle-1');
+    expect(warnings[2]).toContain('arc-1');
+    expect(warnings[3]).toContain('ellipse-1');
+  });
+
+  it('warns for the cornerConnector marker on lines and arcs; untagged entities stay silent', () => {
+    const warnings: string[] = [];
+    const document = entityDocument([
+      {
+        id: 'chamfer-1',
+        type: 'line',
+        layerId: layer.id,
+        start: { x: 0, y: 0 },
+        end: { x: 5, y: 5 },
+        cornerConnector: true,
+      },
+      {
+        id: 'fillet-1',
+        type: 'arc',
+        layerId: layer.id,
+        center: { x: 0, y: 0 },
+        radius: 3,
+        startAngle: 0,
+        endAngle: 1,
+        cornerConnector: true,
+      },
+      {
+        id: 'plain-1',
+        type: 'line',
+        layerId: layer.id,
+        start: { x: 0, y: 0 },
+        end: { x: 1, y: 1 },
+      },
+      {
+        id: 'plain-2',
+        type: 'arc',
+        layerId: layer.id,
+        center: { x: 9, y: 9 },
+        radius: 2,
+        startAngle: 0,
+        endAngle: 1,
+      },
+    ]);
+    exportDxf(document, (message) => warnings.push(message));
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toContain('cornerConnector');
+    expect(warnings[0]).toContain('chamfer-1');
+    expect(warnings[1]).toContain('cornerConnector');
+    expect(warnings[1]).toContain('fillet-1');
+  });
+
+  it('does not double-warn rectangles and polylines that already warn in their own branches', () => {
+    const warnings: string[] = [];
+    const document = entityDocument([
+      {
+        id: 'rect-1',
+        type: 'rectangle',
+        layerId: layer.id,
+        origin: { x: 0, y: 0 },
+        width: 10,
+        height: 5,
+        color: '#ff0000',
+      },
+      {
+        id: 'poly-1',
+        type: 'polyline',
+        layerId: layer.id,
+        vertices: [
+          { x: 0, y: 0 },
+          { x: 5, y: 5 },
+        ],
+        closed: false,
+        groupId: 'g1',
+      },
+    ]);
+    exportDxf(document, (message) => warnings.push(message));
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toContain('rect-1');
+    expect(warnings[1]).toContain('poly-1');
+  });
+});

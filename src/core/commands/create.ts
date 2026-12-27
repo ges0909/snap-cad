@@ -3,6 +3,8 @@ import type {
   LayerData,
   SnapCadDocument,
 } from '../storage/DocumentSchema';
+import { LINE_STYLES } from '../storage/DocumentSchema';
+import { anglesCoincide } from '../storage/serialization';
 import { createDefaultLayer, dimensionLayerId } from '../layers/LayerManager';
 import type {
   AddArcParams,
@@ -73,6 +75,9 @@ function checkFinite(...values: number[]): boolean {
   return values.every((v) => Number.isFinite(v));
 }
 
+/** Caps keep a single agent command from freezing the tab (LIMIT_EXCEEDED). */
+const MAX_POLYLINE_VERTICES = 10000;
+
 export function addLine(
   document: SnapCadDocument,
   params: AddLineParams,
@@ -110,11 +115,21 @@ export function addPolyline(
   params: AddPolylineParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
+  if (typeof params.closed !== 'boolean') {
+    return fail(document, 'INVALID_INPUT', 'Closed must be a boolean');
+  }
   if (params.vertices.length < 2) {
     return fail(
       document,
       'INVALID_INPUT',
       'Polyline requires at least 2 vertices',
+    );
+  }
+  if (params.vertices.length > MAX_POLYLINE_VERTICES) {
+    return fail(
+      document,
+      'LIMIT_EXCEEDED',
+      `Polyline supports at most ${MAX_POLYLINE_VERTICES} vertices`,
     );
   }
   for (const v of params.vertices) {
@@ -236,6 +251,24 @@ export function addArc(
   if (params.radius <= 0) {
     return fail(document, 'INVALID_INPUT', 'Arc radius must be positive');
   }
+  // serialization rejects zero-sweep arcs on save; match that rule exactly.
+  if (anglesCoincide(params.startAngle, params.endAngle)) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Arc start and end angles must not coincide',
+    );
+  }
+  if (
+    params.counterClockwise !== undefined &&
+    typeof params.counterClockwise !== 'boolean'
+  ) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Counterclockwise must be a boolean',
+    );
+  }
   const layerResult = resolveLayerId(document, params.layerId);
   if (!layerResult.ok) return layerResult.error;
 
@@ -266,6 +299,37 @@ export function addLayer(
 ): CommandOutcome<{ layer: LayerData }> {
   if (!params.name.trim()) {
     return fail(document, 'INVALID_INPUT', 'Layer name must not be empty');
+  }
+  // Secondary fields reach the document verbatim on the agent path; invalid
+  // values would make every later serializeDocument() throw.
+  if (params.color !== undefined && typeof params.color !== 'string') {
+    return fail(document, 'INVALID_INPUT', 'Layer color must be a string');
+  }
+  if (params.lineWidth !== undefined) {
+    if (!Number.isFinite(params.lineWidth)) {
+      return fail(
+        document,
+        'NON_FINITE_NUMBER',
+        'Layer line width must be finite',
+      );
+    }
+    if (params.lineWidth <= 0) {
+      return fail(
+        document,
+        'INVALID_INPUT',
+        'Layer line width must be positive',
+      );
+    }
+  }
+  if (
+    params.lineStyle !== undefined &&
+    !LINE_STYLES.includes(params.lineStyle)
+  ) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      `Invalid line style: ${params.lineStyle}`,
+    );
   }
   const id = generateId();
   const layer: LayerData = {

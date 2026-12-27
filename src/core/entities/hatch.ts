@@ -6,7 +6,7 @@ import type {
 } from '../storage/DocumentSchema';
 import { rectangleCorners } from './geometry';
 
-export interface HatchPattern {
+interface HatchPattern {
   id: string;
   name: string;
   angle: number; // radians

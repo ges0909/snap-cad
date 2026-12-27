@@ -3,7 +3,11 @@
   import { CONSTRUCTION_LAYER_ID } from '../core/assistant/PermanentConstruction';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import { GEOMETRY_LAYER_ID } from '../core/layers/LayerManager';
-  import type { LayerData, LineStyle } from '../core/storage/DocumentSchema';
+  import {
+    LINE_STYLES,
+    type LayerData,
+    type LineStyle,
+  } from '../core/storage/DocumentSchema';
   import ColorSelect from './ColorSelect.svelte';
   import ToolIcon from './ToolIcon.svelte';
 
@@ -347,9 +351,7 @@
                 lineStyle: event.currentTarget.value as LineStyle,
               })}
           >
-            {#each ['solid', 'dashed', 'center', 'hidden'] as style}<option
-                value={style}
-              >
+            {#each LINE_STYLES as style}<option value={style}>
                 {tr(`layers.styles.${style}` as TranslationKey)}
               </option>{/each}
           </select>

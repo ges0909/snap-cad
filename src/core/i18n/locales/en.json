@@ -60,10 +60,12 @@
     "pickTangentObject": "Pick an object to be tangent to the circle",
     "noTangentCircle": "No tangent circle possible for these objects and diameter",
     "wallAbsorbed": "Wall lies entirely within an existing wall - nothing added",
+    "trimSmartWall": "Smart Walls cannot be trimmed.",
     "divideSmartWall": "Smart Walls cannot be divided.",
     "divideUnsupported": "Divide supports lines, polylines, arcs, rectangles and circles. Ellipses cannot be divided.",
     "divideHatchBoundary": "Objects bounding a hatch cannot be divided.",
     "divideDegenerate": "Divide needs geometry with a length or angle above zero.",
+    "divideTooManyParts": "Too many parts: divide creates at most 10000 fragments per run.",
     "divideDone": "Selection divided into equal parts.",
     "pointsUnsupported": "Unsupported point selection — drag one rectangle corner or all four.",
     "wallEditAmbiguous": "Smart Wall shares its source with other fragments — edit rejected.",
@@ -261,6 +263,7 @@
     "connectToken": "Token",
     "connectAuthFailed": "Pairing rejected. Check the token.",
     "connectFailed": "Connection to the agent bridge failed.",
+    "localhostOnly": "The agent bridge accepts localhost URLs only (ws://localhost, ws://127.0.0.1 or ws://[::1]).",
     "connect": "Connect"
   },
   "status": {
@@ -307,7 +310,8 @@
     "restore": "Restore",
     "discard": "Discard",
     "discardConfirm": "Delete the stored recovery copy?",
-    "corruptWarning": "The stored recovery data is damaged or has an unsupported version and cannot be restored. It is not overwritten or deleted automatically."
+    "corruptWarning": "The stored recovery data is damaged or has an unsupported version and cannot be restored. It is not overwritten or deleted automatically.",
+    "reopenOffer": "A recovery copy is being kept. Click to restore or discard it."
   },
   "drawingSettings": {
     "title": "Drawing",

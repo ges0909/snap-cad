@@ -4,6 +4,7 @@ import type {
   DimensionEntityData,
   LineEntityData,
 } from '../storage/DocumentSchema';
+import { expectPoint, makeIdFactory, makeLineFactory } from '../testHelpers';
 import { resolveAnchor } from '../entities/dimensions';
 import { dimensionsWithTargets } from '../entities/integrity';
 import { DocumentHistory } from '../history/DocumentHistory';
@@ -15,29 +16,8 @@ import {
   angularChamferLinePair,
 } from './angularChamfer';
 
-const ids = () => {
-  let next = 0;
-  return () => `angular-chamfer-${++next}`;
-};
-
-const line = (
-  id: string,
-  start: { x: number; y: number },
-  end: { x: number; y: number },
-  extra: Partial<LineEntityData> = {},
-): LineEntityData => ({
-  id,
-  layerId: 'layer-0',
-  type: 'line',
-  start,
-  end,
-  ...extra,
-});
-
-const expectPoint = (actual: Vector2, x: number, y: number): void => {
-  expect(actual.x).toBeCloseTo(x);
-  expect(actual.y).toBeCloseTo(y);
-};
+const ids = () => makeIdFactory('angular-chamfer');
+const line = makeLineFactory('layer-0');
 
 const angleBetween = (a: Vector2, b: Vector2): number =>
   (Math.acos(
@@ -90,6 +70,8 @@ describe('angularChamferLinePair defaults', () => {
     if (!result.ok) return;
     expect(distance({ x: 0, y: 0 }, result.chamfer.end)).toBeCloseTo(6.35);
     expect(distance({ x: 0, y: 0 }, result.chamfer.start)).toBeCloseTo(6.35);
+    // Tagged as a corner treatment so re-chamfering replaces it (F7).
+    expect(result.chamfer.cornerConnector).toBe(true);
   });
 });
 
@@ -348,7 +330,14 @@ describe('angularChamferLinePair', () => {
   it('reports corner ends that replace an existing connector', () => {
     const first = line('a', { x: -100, y: 0 }, { x: -6, y: 0 });
     const second = line('b', { x: 0, y: 8 }, { x: 0, y: 100 });
-    const oldConnector = line('old', { x: -6, y: 0 }, { x: 0, y: 8 });
+    const oldConnector = line(
+      'old',
+      { x: -6, y: 0 },
+      { x: 0, y: 8 },
+      {
+        cornerConnector: true,
+      },
+    );
     const result = chamferCorner(first, second);
     expect(result.ok).toBe(true);
     if (!result.ok) return;

@@ -16,13 +16,13 @@ import {
   type Vector2,
 } from '../math/Vector2';
 
-export type DistanceDimensionPlan = {
+type DistanceDimensionPlan = {
   tool: 'dimensionLinear' | 'dimensionAligned';
   points: [Vector2, Vector2];
   anchors: [DimensionAnchorRef, DimensionAnchorRef];
 };
 
-export type AngularDimensionPlan = {
+type AngularDimensionPlan = {
   tool: 'dimensionAngular';
   lineIds: [string, string];
 };
@@ -175,7 +175,7 @@ export function rectangleSidePlan(
   };
 }
 
-export interface PolylineSegment {
+interface PolylineSegment {
   start: Vector2;
   end: Vector2;
   startIndex: number;
@@ -259,7 +259,7 @@ export type DimensionOption =
   | 'distance'
   | 'angle';
 
-export type DimensionOptionPlan =
+type DimensionOptionPlan =
   | {
       stage: 'place';
       tool: 'dimensionRadial';
@@ -305,7 +305,7 @@ export function planForDimensionOption(
   return null;
 }
 
-export type SecondLineResult =
+type SecondLineResult =
   | { stage: 'place'; tool: 'dimensionAngular'; lineIds: [string, string] }
   | ({ stage: 'place' } & DistanceDimensionPlan)
   | { stage: 'error'; reason: 'parallel' | 'crossing' };

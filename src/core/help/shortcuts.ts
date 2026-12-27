@@ -36,7 +36,7 @@ export function toolShortcutLabel(tool: ShortcutTool): TranslationKey {
     : (`tools.${tool}` as TranslationKey);
 }
 
-export interface Shortcut {
+interface Shortcut {
   label: TranslationKey;
   keys: string;
 }

@@ -1,21 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import type { LineEntityData } from '../storage/DocumentSchema';
+import { makeLineFactory } from '../testHelpers';
 import { cornerConnector, isCornerBridge } from './cornerConnector';
 
-const line = (
-  id: string,
-  start: { x: number; y: number },
-  end: { x: number; y: number },
-): LineEntityData => ({
-  id,
-  layerId: 'layer-0',
-  type: 'line',
-  start,
-  end,
-});
+const line = makeLineFactory('layer-0');
 
 describe('cornerConnector', () => {
-  const chamferLine = line('chamfer', { x: -6, y: 0 }, { x: 0, y: 6 });
+  const chamferLine = line(
+    'chamfer',
+    { x: -6, y: 0 },
+    { x: 0, y: 6 },
+    { cornerConnector: true },
+  );
   const first = line('a', { x: -100, y: 0 }, { x: -6, y: 0 });
   const second = line('b', { x: 0, y: 6 }, { x: 0, y: 100 });
 
@@ -50,6 +45,7 @@ describe('cornerConnector', () => {
       startAngle: -Math.PI / 2,
       endAngle: Math.PI,
       counterClockwise: true,
+      cornerConnector: true,
     };
     const connector = cornerConnector(
       [arc],
@@ -85,6 +81,38 @@ describe('cornerConnector', () => {
     expect(
       cornerConnector([circle], { x: -6, y: 0 }, { x: 0, y: 6 }, []),
     ).toBeNull();
+  });
+
+  it('never matches an untagged user line bridging the same points', () => {
+    // Regression: lines A (0,0)-(10,0) and B (5,-5)-(5,5) cross at (5,0); a
+    // user-drawn diagonal C (10,0)-(5,5) coincides with the corner ends a
+    // chamfer of A+B produces. C is not a treatment and must not be deleted.
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 5, y: -5 }, { x: 5, y: 5 });
+    const diagonal = line('c', { x: 10, y: 0 }, { x: 5, y: 5 });
+    expect(
+      cornerConnector(
+        [first, second, diagonal],
+        { x: 10, y: 0 },
+        { x: 5, y: 5 },
+        ['a', 'b'],
+      ),
+    ).toBeNull();
+    // The same diagonal tagged as a treatment is found.
+    const treated = line(
+      'c',
+      { x: 10, y: 0 },
+      { x: 5, y: 5 },
+      { cornerConnector: true },
+    );
+    expect(
+      cornerConnector(
+        [first, second, treated],
+        { x: 10, y: 0 },
+        { x: 5, y: 5 },
+        ['a', 'b'],
+      )?.id,
+    ).toBe('c');
   });
 });
 

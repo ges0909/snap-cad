@@ -558,6 +558,29 @@ describe('planDivide', () => {
     }
   });
 
+  it('rejects counts whose total fragments exceed the cap, atomically', () => {
+    const first = line('l1', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('l2', { x: 0, y: 5 }, { x: 10, y: 5 });
+    // 2 entities x 5001 parts = 10002 fragments > 10000 cap.
+    expect(planDivide([first, second], 5001, ids())).toEqual({
+      ok: false,
+      reason: 'tooManyParts',
+    });
+    // One huge count alone also exceeds the cap.
+    expect(planDivide([first], 10001, ids())).toEqual({
+      ok: false,
+      reason: 'tooManyParts',
+    });
+    // Exactly at the cap (2 x 5000 = 10000) is still accepted.
+    const atCap = planDivide([first, second], 5000, ids());
+    expect(atCap.ok).toBe(true);
+    if (atCap.ok) {
+      expect(atCap.parts).toHaveLength(2);
+      expect(atCap.parts[0]!.fragments).toHaveLength(5000);
+      expect(atCap.parts[1]!.fragments).toHaveLength(5000);
+    }
+  });
+
   it('rejects smart walls, ellipses and other unsupported types', () => {
     const wall = closedPolyline(
       'w',

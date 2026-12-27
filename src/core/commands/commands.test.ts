@@ -204,6 +204,117 @@ describe('create commands', () => {
       expect(result.error.code).toBe('INVALID_INPUT');
     }
   });
+
+  it('addLayer rejects an invalid line style', () => {
+    const doc = makeDocument();
+    const result = addLayer(
+      doc,
+      { name: 'L', lineStyle: 'banana' } as never,
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addLayer rejects a non-positive line width', () => {
+    const doc = makeDocument();
+    const result = addLayer(doc, { name: 'L', lineWidth: 0 }, testId);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addLayer rejects a non-finite line width', () => {
+    const doc = makeDocument();
+    const result = addLayer(doc, { name: 'L', lineWidth: Infinity }, testId);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('NON_FINITE_NUMBER');
+    }
+  });
+
+  it('addLayer rejects a non-string color', () => {
+    const doc = makeDocument();
+    const result = addLayer(doc, { name: 'L', color: 123 } as never, testId);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addPolyline rejects more than 10000 vertices', () => {
+    const doc = makeDocument();
+    const vertices = Array.from({ length: 10001 }, (_, i) => ({
+      x: i,
+      y: 0,
+    }));
+    const result = addPolyline(doc, { vertices, closed: false }, testId);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('LIMIT_EXCEEDED');
+    }
+  });
+
+  it('addPolyline rejects a non-boolean closed flag', () => {
+    const doc = makeDocument();
+    const result = addPolyline(
+      doc,
+      {
+        vertices: [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+        ],
+        closed: 'yes',
+      } as never,
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addArc rejects coincident start and end angles', () => {
+    const doc = makeDocument();
+    for (const endAngle of [0, Math.PI * 2]) {
+      const result = addArc(
+        doc,
+        {
+          center: { x: 0, y: 0 },
+          radius: 5,
+          startAngle: 0,
+          endAngle,
+        },
+        testId,
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('INVALID_INPUT');
+      }
+    }
+  });
+
+  it('addArc rejects a non-boolean counterClockwise flag', () => {
+    const doc = makeDocument();
+    const result = addArc(
+      doc,
+      {
+        center: { x: 0, y: 0 },
+        radius: 5,
+        startAngle: 0,
+        endAngle: Math.PI / 2,
+        counterClockwise: 'yes',
+      } as never,
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
 });
 
 describe('edit commands', () => {
@@ -508,6 +619,130 @@ describe('edit commands', () => {
       // count=4 means 3 copies + original = 4 total
       expect(result.document.entities).toHaveLength(4);
     }
+  });
+
+  it('linearDuplicate rejects grids over 10000 copies', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = linearDuplicate(
+      doc,
+      {
+        entityIds: [lineId],
+        countX: 101,
+        countY: 100,
+        stepX: 10,
+        stepY: 10,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('LIMIT_EXCEEDED');
+    }
+  });
+
+  it('linearDuplicate accepts a grid of exactly 10000 copies', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = linearDuplicate(
+      doc,
+      {
+        entityIds: [lineId],
+        countX: 100,
+        countY: 100,
+        stepX: 10,
+        stepY: 10,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it('polarDuplicate rejects counts over 10000', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = polarDuplicate(
+      doc,
+      {
+        entityIds: [lineId],
+        center: { x: 0, y: 0 },
+        count: 10001,
+        totalAngleRadians: Math.PI * 2,
+        rotateObjects: true,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('LIMIT_EXCEEDED');
+    }
+  });
+
+  function docWithTwoLines(): SnapCadDocument {
+    let doc = docWithLine();
+    const second = addLine(
+      doc,
+      { start: { x: 0, y: 5 }, end: { x: 10, y: 5 } },
+      testId,
+    );
+    if (!second.ok) throw new Error('Failed to create second line');
+    return second.document;
+  }
+
+  it('linearDuplicate caps the total copies across the selection', () => {
+    const doc = docWithTwoLines();
+    const entityIds = doc.entities.map((entity) => entity.id);
+    // 2 entities x 100x100 grid = 20000 copies: over the cap.
+    const over = linearDuplicate(
+      doc,
+      { entityIds, countX: 100, countY: 100, stepX: 10, stepY: 10 },
+      testId,
+    );
+    expect(over.ok).toBe(false);
+    if (!over.ok) {
+      expect(over.error.code).toBe('LIMIT_EXCEEDED');
+    }
+    // 2 entities x 50x100 grid = 10000 copies: exactly at the cap, accepted.
+    const atCap = linearDuplicate(
+      doc,
+      { entityIds, countX: 50, countY: 100, stepX: 10, stepY: 10 },
+      testId,
+    );
+    expect(atCap.ok).toBe(true);
+  });
+
+  it('polarDuplicate caps the total copies across the selection', () => {
+    const doc = docWithTwoLines();
+    const entityIds = doc.entities.map((entity) => entity.id);
+    // 2 entities x 6000 = 12000 copies: over the cap.
+    const over = polarDuplicate(
+      doc,
+      {
+        entityIds,
+        center: { x: 0, y: 0 },
+        count: 6000,
+        totalAngleRadians: Math.PI * 2,
+        rotateObjects: true,
+      },
+      testId,
+    );
+    expect(over.ok).toBe(false);
+    if (!over.ok) {
+      expect(over.error.code).toBe('LIMIT_EXCEEDED');
+    }
+    // 2 entities x 5000 = 10000 copies: exactly at the cap, accepted.
+    const atCap = polarDuplicate(
+      doc,
+      {
+        entityIds,
+        center: { x: 0, y: 0 },
+        count: 5000,
+        totalAngleRadians: Math.PI * 2,
+        rotateObjects: true,
+      },
+      testId,
+    );
+    expect(atCap.ok).toBe(true);
   });
 });
 
@@ -818,6 +1053,226 @@ describe('dimension commands', () => {
       const dim = result.document.dimensions[0]!;
       expect('toleranceUpper' in dim && dim.toleranceUpper).toBe(0.1);
       expect('toleranceLower' in dim && dim.toleranceLower).toBe(-0.1);
+    }
+  });
+
+  it('addDimensionLinear rejects an invalid orientation', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = addDimensionLinear(
+      doc,
+      {
+        anchor1: {
+          entityId: lineId,
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: lineId,
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'diagonal',
+        offsetDistance: 5,
+      } as never,
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addDimensionLinear rejects a non-finite anchor fallback point', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = addDimensionLinear(
+      doc,
+      {
+        anchor1: {
+          entityId: lineId,
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: NaN, y: 0 },
+        },
+        anchor2: {
+          entityId: lineId,
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('NON_FINITE_NUMBER');
+    }
+  });
+
+  it('addDimensionLinear rejects an invalid anchor type', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = addDimensionLinear(
+      doc,
+      {
+        anchor1: {
+          entityId: lineId,
+          anchorType: 'banana',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: lineId,
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      } as never,
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addDimensionLinear rejects an out-of-range corner index', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = addDimensionLinear(
+      doc,
+      {
+        anchor1: {
+          entityId: lineId,
+          anchorType: 'corner',
+          cornerIndex: 7,
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: lineId,
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addDimensionRadial rejects an invalid mode', () => {
+    let doc = makeDocument();
+    const circleResult = addCircle(
+      doc,
+      { center: { x: 0, y: 0 }, radius: 5 },
+      testId,
+    );
+    if (!circleResult.ok) throw new Error('Failed to create circle');
+    doc = circleResult.document;
+    const circleId = doc.entities[0]!.id;
+
+    const result = addDimensionRadial(
+      doc,
+      {
+        targetEntityId: circleId,
+        mode: 'banana',
+        leaderAngle: 0,
+        leaderLength: 10,
+      } as never,
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addDimensionRadial rejects a negative leader length', () => {
+    let doc = makeDocument();
+    const circleResult = addCircle(
+      doc,
+      { center: { x: 0, y: 0 }, radius: 5 },
+      testId,
+    );
+    if (!circleResult.ok) throw new Error('Failed to create circle');
+    doc = circleResult.document;
+    const circleId = doc.entities[0]!.id;
+
+    const result = addDimensionRadial(
+      doc,
+      {
+        targetEntityId: circleId,
+        mode: 'radius',
+        leaderAngle: 0,
+        leaderLength: -5,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('addDimensionAuto rejects a negative leader length on a circle', () => {
+    let doc = makeDocument();
+    const circleResult = addCircle(
+      doc,
+      { center: { x: 0, y: 0 }, radius: 5 },
+      testId,
+    );
+    if (!circleResult.ok) throw new Error('Failed to create circle');
+    doc = circleResult.document;
+    const circleId = doc.entities[0]!.id;
+
+    const result = addDimensionAuto(
+      doc,
+      { entityId: circleId, leaderLength: -5 },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+    }
+  });
+
+  it('setDimensionText rejects a non-string text override', () => {
+    let doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const dimResult = addDimensionLinear(
+      doc,
+      {
+        anchor1: {
+          entityId: lineId,
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: lineId,
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    if (!dimResult.ok) throw new Error('Failed to create dimension');
+    doc = dimResult.document;
+    const dimId = doc.dimensions[0]!.id;
+
+    const result = setDimensionText(doc, {
+      dimensionId: dimId,
+      textOverride: 42,
+    } as never);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
     }
   });
 });

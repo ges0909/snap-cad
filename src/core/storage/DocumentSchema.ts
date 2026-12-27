@@ -1,7 +1,9 @@
 import type { SnapFilter } from '../assistant/SnapTypes';
 
 export type UnitSystem = 'mm' | 'cm' | 'm' | 'inch';
-export type LineStyle = 'solid' | 'dashed' | 'center' | 'hidden';
+
+export const LINE_STYLES = ['solid', 'dashed', 'center', 'hidden'] as const;
+export type LineStyle = (typeof LINE_STYLES)[number];
 
 export interface Point2D {
   x: number;
@@ -49,6 +51,10 @@ export interface LineEntityData extends BaseEntityData {
   type: 'line';
   start: Point2D;
   end: Point2D;
+  /** Corner treatment marker: set on chamfer lines created by the corner
+   *  tools, so re-treating a corner replaces only its own previous
+   *  connector (cornerConnector in tools/cornerConnector.ts). */
+  cornerConnector?: boolean;
 }
 
 export interface CircleEntityData extends BaseEntityData {
@@ -64,6 +70,10 @@ export interface ArcEntityData extends BaseEntityData {
   startAngle: number; // radians
   endAngle: number; // radians
   counterClockwise?: boolean;
+  /** Corner treatment marker: set on fillet arcs created by the corner
+   *  tools, so re-treating a corner replaces only its own previous
+   *  connector (cornerConnector in tools/cornerConnector.ts). */
+  cornerConnector?: boolean;
 }
 
 export interface RectangleEntityData extends BaseEntityData {
@@ -124,16 +134,20 @@ export type GeometryEntityData =
   | PolylineEntityData
   | EllipseEntityData;
 
+export const ANCHOR_TYPES = [
+  'endpoint_start',
+  'endpoint_end',
+  'midpoint',
+  'center',
+  'quadrant',
+  'corner',
+  'vertex',
+] as const;
+export type AnchorType = (typeof ANCHOR_TYPES)[number];
+
 export interface DimensionAnchorRef {
   entityId: string;
-  anchorType:
-    | 'endpoint_start'
-    | 'endpoint_end'
-    | 'midpoint'
-    | 'center'
-    | 'quadrant'
-    | 'corner'
-    | 'vertex';
+  anchorType: AnchorType;
   cornerIndex?: number; // 0..3 for rectangle corners
   vertexIndex?: number; // polyline vertex index
   segmentIndex?: number; // segment whose midpoint is referenced
@@ -162,7 +176,7 @@ export interface AlignedDimensionData extends BaseEntityData {
   toleranceLower?: number;
 }
 
-export interface RadialDimensionData extends BaseEntityData {
+interface RadialDimensionData extends BaseEntityData {
   type: 'dimension_radial';
   mode: 'radius' | 'diameter';
   targetEntityId: string;
@@ -173,7 +187,7 @@ export interface RadialDimensionData extends BaseEntityData {
   toleranceLower?: number;
 }
 
-export interface AngularDimensionData extends BaseEntityData {
+interface AngularDimensionData extends BaseEntityData {
   type: 'dimension_angular';
   line1EntityId: string;
   line2EntityId: string;

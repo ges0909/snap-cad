@@ -179,7 +179,47 @@ export function resolveAnchor(
   }
   return asVector(reference.fallbackPoint);
 }
+interface ResolveCacheEntry {
+  entities: readonly GeometryEntityData[];
+  precision: number;
+  geometry: DimensionGeometry;
+}
+
+// Memoized per dimension object. Dimension edits always replace the dimension
+// object (a new WeakMap key); entity edits replace the document.entities array
+// and precision edits bump document.precision — both are checked per call, so
+// replaced inputs invalidate correctly. The returned geometry is shared between
+// callers: treat it as read-only.
+let resolveCache = new WeakMap<DimensionEntityData, ResolveCacheEntry>();
+
+/** Drops all memoized geometry. Required after mutating entities or dimensions
+ *  in place: identity-based invalidation cannot see in-place edits. */
+export function invalidateDimensionResolveCache(): void {
+  resolveCache = new WeakMap();
+}
+
 export function resolveDimension(
+  dimension: DimensionEntityData,
+  document: Pick<SnapCadDocument, 'entities' | 'precision'>,
+): DimensionGeometry {
+  const cached = resolveCache.get(dimension);
+  if (
+    cached &&
+    cached.entities === document.entities &&
+    cached.precision === document.precision
+  ) {
+    return cached.geometry;
+  }
+  const geometry = computeDimensionGeometry(dimension, document);
+  resolveCache.set(dimension, {
+    entities: document.entities,
+    precision: document.precision,
+    geometry,
+  });
+  return geometry;
+}
+
+function computeDimensionGeometry(
   dimension: DimensionEntityData,
   document: Pick<SnapCadDocument, 'entities' | 'precision'>,
 ): DimensionGeometry {

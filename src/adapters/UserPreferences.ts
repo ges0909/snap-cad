@@ -1,6 +1,7 @@
 import { LOCALES, type Locale } from '../core/i18n';
 import type { SnapFilter, SnapType } from '../core/assistant/SnapTypes';
 import type { LayerStyleData } from '../core/storage/DocumentSchema';
+import { LINE_STYLES } from '../core/storage/DocumentSchema';
 
 // Application preferences and defaults for new drawings live in localStorage.
 // Current drawing settings are stored separately in .snap files.
@@ -83,7 +84,7 @@ function parseLayerStyle(value: unknown): LayerStyleData | undefined {
     typeof lineWidth !== 'number' ||
     !Number.isFinite(lineWidth) ||
     lineWidth <= 0 ||
-    !['solid', 'dashed', 'center', 'hidden'].includes(String(lineStyle))
+    !(LINE_STYLES as readonly string[]).includes(String(lineStyle))
   )
     return;
   return {
@@ -173,7 +174,7 @@ export function loadUserPreferences(): UserPreferences {
   }
 }
 
-export interface AutoSaveSettings {
+interface AutoSaveSettings {
   enabled: boolean;
   intervalMinutes: number;
 }

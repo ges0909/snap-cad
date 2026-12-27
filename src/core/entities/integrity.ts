@@ -8,16 +8,23 @@ import type {
 } from '../storage/DocumentSchema';
 import { resolveAnchor } from './dimensions';
 import { arcContainsAngle } from './geometry';
+import { closedBoundaryIds } from './hatch';
 import { distance, projectPointToSegment } from '../math/Vector2';
 
-/** Hatches whose boundary entities all still exist. */
+/**
+ * Hatches whose boundary entities all still exist as closed loops. A boundary
+ * that was opened (e.g. a trimmed rectangle turned into an open chain) no
+ * longer bounds anything, so the hatch is pruned instead of lingering
+ * invisibly in the document.
+ */
 export function hatchesWithBoundaries(
   hatches: readonly HatchEntityData[],
   entities: readonly GeometryEntityData[],
 ): HatchEntityData[] {
-  const entityIds = new Set(entities.map((entity) => entity.id));
-  return hatches.filter((hatch) =>
-    hatch.boundaries.every((id) => entityIds.has(id)),
+  return hatches.filter(
+    (hatch) =>
+      closedBoundaryIds(hatch.boundaries, entities).length ===
+      hatch.boundaries.length,
   );
 }
 
@@ -346,4 +353,40 @@ export function remapDimensionsForPolylineChamfer(
       ? dimension
       : { ...dimension, anchor1, anchor2 };
   });
+}
+
+/**
+ * Remaps dimension anchors of polylines whose id survives with a changed
+ * vertex list (smart-wall splits, merges and trims during re-resolution).
+ * `before` must hold the geometry the anchors currently reference — for
+ * edited walls that is their post-edit geometry, so anchors follow the edit
+ * itself and only re-resolution changes remap or freeze. Matching is by
+ * point (like remapDimensionsForPolylineChamfer); anchors whose point no
+ * longer exists freeze at their old position instead of jumping to wrong
+ * geometry.
+ */
+export function remapChangedPolylineAnchors(
+  dimensions: readonly DimensionEntityData[],
+  before: readonly GeometryEntityData[],
+  after: readonly GeometryEntityData[],
+): readonly DimensionEntityData[] {
+  const beforeById = new Map(before.map((entity) => [entity.id, entity]));
+  let result: readonly DimensionEntityData[] = dimensions;
+  for (const entity of after) {
+    if (entity.type !== 'polyline') continue;
+    const prior = beforeById.get(entity.id);
+    if (!prior || prior.type !== 'polyline') continue;
+    if (sameVertices(prior.vertices, entity.vertices)) continue;
+    result = remapDimensionsForPolylineChamfer(result, prior, entity);
+  }
+  return result;
+}
+
+function sameVertices(a: readonly Point2D[], b: readonly Point2D[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every(
+      (point, index) => point.x === b[index]!.x && point.y === b[index]!.y,
+    )
+  );
 }

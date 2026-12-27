@@ -26,8 +26,10 @@ import {
 import { TOOLS } from './tools.js';
 
 const PROTOCOL_VERSION = 1;
-const WS_PORT = 8765;
-const HTTP_PORT = 8766;
+// Ports can be overridden so tests can run an isolated instance alongside a
+// live bridge (test/index.test.ts).
+const WS_PORT = Number(process.env.SNAPCAD_AGENT_WS_PORT ?? 8765);
+const HTTP_PORT = Number(process.env.SNAPCAD_AGENT_HTTP_PORT ?? 8766);
 const HOST = '127.0.0.1';
 
 // Generate a token for this server run
@@ -43,6 +45,8 @@ interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (error: Error) => void;
   method: string;
+  /** Socket the request was sent on, so its close can reject the orphans. */
+  socket: WebSocket;
 }
 const pending = new Map<string, PendingRequest>();
 let requestId = 0;
@@ -85,12 +89,21 @@ wss.on('connection', (ws: WebSocket, req) => {
   });
 
   ws.on('close', () => {
-    pwaSocket = null;
-    console.error(`[bridge] PWA disconnected`);
+    // Reject this socket's orphaned in-flight requests whether it is the
+    // current connection or a stale one (e.g. a second tab took over): its
+    // PWA will never answer, so the MCP client must not wait out the 30 s
+    // timeout. Requests of other, still-open sockets stay pending — those
+    // PWAs can still answer them.
     for (const [id, req] of pending) {
+      if (req.socket !== ws) continue;
       req.reject(new Error('PWA disconnected'));
       pending.delete(id);
     }
+    // A stale socket (replaced by a newer connection) must not drop the
+    // current PWA connection.
+    if (pwaSocket !== ws) return;
+    pwaSocket = null;
+    console.error(`[bridge] PWA disconnected`);
   });
 
   ws.on('error', (err) => {
@@ -139,15 +152,16 @@ function sendToPwa(
   params: Record<string, unknown>,
 ): Promise<unknown> {
   return new Promise((resolve, reject) => {
-    if (!pwaSocket || pwaSocket.readyState !== WebSocket.OPEN) {
+    const socket = pwaSocket;
+    if (!socket || socket.readyState !== WebSocket.OPEN) {
       reject(
         new Error('PWA not connected. Open the pairing URL in your browser.'),
       );
       return;
     }
     const id = `req-${++requestId}`;
-    pending.set(id, { resolve, reject, method });
-    pwaSocket.send(
+    pending.set(id, { resolve, reject, method, socket });
+    socket.send(
       JSON.stringify({ version: PROTOCOL_VERSION, id, method, params }),
     );
     setTimeout(() => {

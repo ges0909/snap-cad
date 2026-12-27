@@ -121,4 +121,25 @@ describe('OverlayCanvas', () => {
     expect(calls.filter((call) => call.method === 'moveTo')).toHaveLength(0);
     expect(calls.filter((call) => call.method === 'lineTo')).toHaveLength(0);
   });
+
+  it('reads the viewport rect only in resize, not per drawn frame', () => {
+    const calls: RecordedCall[] = [];
+    let rectReads = 0;
+    const base = createMockCanvas(calls);
+    const canvas = {
+      ...base,
+      getBoundingClientRect: () => {
+        rectReads += 1;
+        return base.getBoundingClientRect();
+      },
+    } as unknown as HTMLCanvasElement;
+    const overlay = new OverlayCanvas(canvas);
+    expect(rectReads).toBe(1); // constructor -> resize
+    overlay.clear();
+    overlay.drawAssistant(createCamera(), [], [], null, null);
+    overlay.drawAssistant(createCamera(), [], [], null, { x: 400, y: 300 });
+    expect(rectReads).toBe(1);
+    const clear = calls.filter((call) => call.method === 'clearRect').at(-1);
+    expect(clear?.args).toEqual([0, 0, 800, 600]);
+  });
 });

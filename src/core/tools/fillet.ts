@@ -24,10 +24,10 @@ import {
   type Vector2,
 } from '../math/Vector2';
 
-export type FilletFailure =
+type FilletFailure =
   'parallel' | 'invalidRadius' | 'degenerate' | 'tooLarge' | 'unsupported';
 
-export type FilletOutcome =
+type FilletOutcome =
   | {
       ok: true;
       first: LineEntityData;
@@ -100,6 +100,7 @@ function cornerArc(
       startAngle,
       endAngle,
       counterClockwise: ccwSweep <= Math.PI,
+      cornerConnector: true,
     },
     firstTangent,
     secondTangent,
@@ -239,7 +240,7 @@ export type FilletTarget =
       segmentIndex: number;
     };
 
-export type FilletPlanOutcome =
+type FilletPlanOutcome =
   | {
       ok: true;
       kind: 'lines';
@@ -254,15 +255,23 @@ export type FilletPlanOutcome =
       ok: true;
       kind: 'polyline';
       original: PolylineEntityData;
-      updated: PolylineEntityData;
+      /**
+       * Replacement chains after the corner is rounded: open chain(s) that
+       * end/start at the tangent points, so no straight chord is drawn across
+       * the arc. An open chain becomes two chains (the first keeps the
+       * original id, like trim), a closed chain one open chain running from
+       * the second tangent point around to the first.
+       */
+      fragments: PolylineEntityData[];
       fillet: ArcEntityData;
     }
   | { ok: false; reason: FilletFailure };
 
 /**
  * Rounds the corner shared by two adjacent segments of one polyline: the
- * shared vertex is replaced by the two tangent points and the tangent arc
- * becomes a separate entity on `layerId` (arcs cannot join a polyline chain).
+ * shared vertex is replaced by the two tangent points and the chain is split
+ * there, so the tangent arc (a separate entity on `layerId`, arcs cannot
+ * join a polyline chain) bridges a real gap instead of overlapping a chord.
  * Rejects non-adjacent segments ('unsupported'), radii reaching past a
  * neighbouring vertex ('tooLarge') and collinear segments ('degenerate').
  */
@@ -274,7 +283,7 @@ function filletPolylineVertex(
   layerId: string,
   createId: () => string,
 ):
-  | { ok: true; updated: PolylineEntityData; fillet: ArcEntityData }
+  | { ok: true; fragments: PolylineEntityData[]; fillet: ArcEntityData }
   | { ok: false; reason: FilletFailure } {
   const vertices = polyline.vertices;
   const count = vertices.length;
@@ -313,20 +322,33 @@ function filletPolylineVertex(
     arc.tangentDistance >= nextLength
   )
     return { ok: false, reason: 'tooLarge' };
-  const updated =
-    closed && corner === 0
-      ? [arc.firstTangent, arc.secondTangent, ...vertices.slice(1)]
-      : [
-          ...vertices.slice(0, corner),
-          arc.firstTangent,
-          arc.secondTangent,
+  const first = { x: arc.firstTangent.x, y: arc.firstTangent.y };
+  const second = { x: arc.secondTangent.x, y: arc.secondTangent.y };
+  // Split the chain at the tangent points: the arc bridges the gap, no
+  // straight chord may remain across the rounded corner. Closed chains keep
+  // one open chain running from the second tangent around to the first; at
+  // the wrap corner (corner = 0) the slices reduce to vertices.slice(1).
+  const chains: Point2D[][] = closed
+    ? [
+        [
+          second,
           ...vertices.slice(corner + 1),
-        ];
-  return {
-    ok: true,
-    updated: { ...polyline, vertices: updated },
-    fillet: arc.fillet,
-  };
+          ...vertices.slice(0, corner),
+          first,
+        ],
+      ]
+    : [
+        [...vertices.slice(0, corner), first],
+        [second, ...vertices.slice(corner + 1)],
+      ];
+  // First chain keeps the original id (same convention as trim).
+  const fragments = chains.map((chain, index) => ({
+    ...polyline,
+    id: index === 0 ? polyline.id : createId(),
+    vertices: chain,
+    closed: false,
+  }));
+  return { ok: true, fragments, fillet: arc.fillet };
 }
 
 /**
@@ -334,8 +356,9 @@ function filletPolylineVertex(
  * Two independent lines are rounded like `filletLinePair`. A picked rectangle
  * side dissolves its whole rectangle into four edge lines (fresh ids, layer,
  * group and style copied); the picked edges carry the filleted geometry. Two
- * adjacent segments of the SAME polyline round their shared vertex inside the
- * chain; mixed polyline combinations (polyline+line, different polylines,
+ * adjacent segments of the SAME polyline round their shared vertex by
+ * splitting the chain at the tangent points (the arc bridges the gap);
+ * mixed polyline combinations (polyline+line, different polylines,
  * non-adjacent segments) are rejected as 'unsupported'. The inputs are not
  * modified.
  */
@@ -370,7 +393,7 @@ export function planFillet(
       ok: true,
       kind: 'polyline',
       original: first.polyline,
-      updated: result.updated,
+      fragments: result.fragments,
       fillet: result.fillet,
     };
   }

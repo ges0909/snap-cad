@@ -4,9 +4,10 @@
   import ColorSelect from './ColorSelect.svelte';
   import type { ResolvedTheme } from '../core/theme/ThemeDefinition';
   import type { FontSizeSetting } from '../adapters/UserPreferences';
-  import type {
-    LayerStyleData,
-    LineStyle,
+  import {
+    LINE_STYLES,
+    type LayerStyleData,
+    type LineStyle,
   } from '../core/storage/DocumentSchema';
 
   let {
@@ -161,9 +162,7 @@
             lineStyle: event.currentTarget.value as LineStyle,
           })}
       >
-        {#each ['solid', 'dashed', 'center', 'hidden'] as style}<option
-            value={style}
-          >
+        {#each LINE_STYLES as style}<option value={style}>
             {tr(`layers.styles.${style}` as TranslationKey)}
           </option>{/each}
       </select>

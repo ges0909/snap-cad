@@ -2,7 +2,7 @@ import type { GeometryEntityData, Point2D } from '../storage/DocumentSchema';
 import { distance, projectPointToLine } from '../math/Vector2';
 import { arcContainsAngle } from './geometry';
 
-export interface TangentCircleResult {
+interface TangentCircleResult {
   center: Point2D;
   radius: number;
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   dimensionsWithTargets,
   hatchesWithBoundaries,
+  remapChangedPolylineAnchors,
   remapDimensionsForPolylineChamfer,
   remapDimensionsForSplit,
 } from './integrity';
@@ -21,6 +22,17 @@ const line = (id: string): LineEntityData => ({
   start: { x: 0, y: 0 },
   end: { x: 1, y: 0 },
 });
+const closedPolyline = (id: string): PolylineEntityData => ({
+  id,
+  type: 'polyline',
+  layerId: 'layer',
+  vertices: [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 10, y: 10 },
+  ],
+  closed: true,
+});
 const hatch = (id: string, boundaries: string[]): HatchEntityData => ({
   id,
   type: 'hatch',
@@ -38,10 +50,26 @@ const anchor = (entityId: string) => ({
 });
 
 describe('hatchesWithBoundaries', () => {
-  it('keeps only hatches whose boundaries all exist', () => {
-    const hatches = [hatch('a', ['l1']), hatch('b', ['l1', 'gone'])];
+  it('keeps only hatches whose boundaries all exist as closed loops', () => {
+    const hatches = [
+      hatch('a', ['p1']),
+      hatch('b', ['p1', 'gone']),
+      // A line cannot bound a hatch: no closed loop.
+      hatch('c', ['l1']),
+      // An opened boundary (trimmed rectangle turned into an open chain)
+      // no longer bounds anything: the hatch is pruned, not left invisible.
+      hatch('d', ['open']),
+    ];
+    const open: PolylineEntityData = {
+      ...closedPolyline('open'),
+      closed: false,
+    };
     expect(
-      hatchesWithBoundaries(hatches, [line('l1')]).map((h) => h.id),
+      hatchesWithBoundaries(hatches, [
+        closedPolyline('p1'),
+        line('l1'),
+        open,
+      ]).map((h) => h.id),
     ).toEqual(['a']);
   });
 });
@@ -429,5 +457,80 @@ describe('remapDimensionsForPolylineChamfer', () => {
       anchor1: { entityId: 'poly', vertexIndex: 0 },
       anchor2: { entityId: 'poly', vertexIndex: 0 },
     });
+  });
+});
+
+describe('remapChangedPolylineAnchors', () => {
+  const vertexAnchor = (entityId: string, vertexIndex: number) => ({
+    entityId,
+    anchorType: 'vertex' as const,
+    vertexIndex,
+    fallbackPoint: { x: 0, y: 0 },
+  });
+  const dimension = (
+    anchor1: DimensionAnchorRef,
+    anchor2: DimensionAnchorRef,
+  ): DimensionEntityData => ({
+    id: 'd',
+    type: 'dimension_aligned',
+    layerId: 'layer',
+    anchor1,
+    anchor2,
+    offsetDistance: 1,
+  });
+  const wall = (id: string, xs: number[]): PolylineEntityData => ({
+    id,
+    type: 'polyline',
+    layerId: 'layer',
+    vertices: [
+      { x: xs[0]!, y: 0 },
+      { x: xs[1]!, y: 0 },
+      { x: xs[1]!, y: 10 },
+      { x: xs[0]!, y: 10 },
+    ],
+    closed: true,
+    wallThickness: 10,
+  });
+
+  it('follows surviving vertices and freezes removed ones after a split', () => {
+    // Wall split at x=30; the larger (right) piece keeps the id.
+    const before = [wall('w', [0, 100])];
+    const after = [wall('w', [30, 100])];
+    const [result] = remapChangedPolylineAnchors(
+      [dimension(vertexAnchor('w', 1), vertexAnchor('w', 0))],
+      before,
+      after,
+    );
+    // (100,0) survives at index 1; the old start corner (0,0) is gone.
+    expect(result).toMatchObject({
+      anchor1: { entityId: 'w', vertexIndex: 1 },
+      anchor2: { entityId: '', fallbackPoint: { x: 0, y: 0 } },
+    });
+  });
+
+  it('follows surviving vertices and freezes absorbed ends after a merge', () => {
+    // Wall extended at its start from x=100 to x=0, keeping the id.
+    const before = [wall('w', [100, 200])];
+    const after = [wall('w', [0, 200])];
+    const [result] = remapChangedPolylineAnchors(
+      [dimension(vertexAnchor('w', 1), vertexAnchor('w', 0))],
+      before,
+      after,
+    );
+    // (200,0) survives at index 1; the absorbed corner (100,0) freezes.
+    expect(result).toMatchObject({
+      anchor1: { entityId: 'w', vertexIndex: 1 },
+      anchor2: { entityId: '', fallbackPoint: { x: 100, y: 0 } },
+    });
+  });
+
+  it('leaves dimensions untouched when no polyline changed vertices', () => {
+    const before = [wall('w', [0, 100])];
+    const dimensions = [dimension(vertexAnchor('w', 0), vertexAnchor('w', 1))];
+    const result = remapChangedPolylineAnchors(dimensions, before, [
+      wall('w', [0, 100]),
+      wall('fresh', [0, 50]),
+    ]);
+    expect(result[0]).toBe(dimensions[0]);
   });
 });

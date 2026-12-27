@@ -1,0 +1,438 @@
+import { afterEach, beforeEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { once } from 'node:events';
+import net from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { WebSocket } from 'ws';
+
+// Auth and connection tests for the agent bridge (src/index.ts). Each test
+// spawns the real server as a child process on free ports (tsx is already a
+// devDependency, no new dependency) and drives it over real WebSocket
+// connections, so the token and Origin checks are exercised exactly as
+// production runs them. Each server gets its own stderr buffer, so a dying
+// child from an earlier test cannot leak log lines into a later test.
+//
+// Run from tools/mcp:  npm test   (or: npx tsx --test test/index.test.ts)
+
+const mcpRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+);
+const TEST_TIMEOUT = { timeout: 30000 };
+
+interface RunningServer {
+  child: ChildProcessWithoutNullStreams;
+  log: () => string;
+  token: string;
+  wsUrl: string;
+  stop: () => void;
+  /** Next JSON-RPC response with this id from the server's stdout. */
+  reply: (id: number, timeoutMs?: number) => Promise<any>;
+}
+
+let srv: RunningServer;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function waitFor(
+  condition: () => boolean,
+  what: string,
+  log: () => string,
+  timeoutMs = 20000,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (condition()) {
+        clearInterval(timer);
+        resolve();
+      } else if (Date.now() - started > timeoutMs) {
+        clearInterval(timer);
+        reject(
+          new Error(
+            `Timed out waiting for ${what}\n--- server stderr ---\n${log()}`,
+          ),
+        );
+      }
+    }, 25);
+  });
+}
+
+/** A port that is free right now (bound and released by the OS). */
+async function freePort(): Promise<number> {
+  const probe = net.createServer();
+  probe.listen(0, '127.0.0.1');
+  await once(probe, 'listening');
+  const { port } = probe.address() as net.AddressInfo;
+  probe.close();
+  await once(probe, 'close');
+  return port;
+}
+
+/** Waits until the port accepts TCP connections (the token is printed before the WS bind finishes). */
+async function waitForPort(port: number, log: () => string): Promise<void> {
+  const started = Date.now();
+  for (;;) {
+    const connected = await new Promise<boolean>((resolve) => {
+      const socket = net.connect(port, '127.0.0.1');
+      socket.once('connect', () => {
+        socket.end();
+        resolve(true);
+      });
+      socket.once('error', () => resolve(false));
+    });
+    if (connected) return;
+    if (Date.now() - started > 20000)
+      throw new Error(`Port ${port} never accepted connections\n${log()}`);
+    await sleep(25);
+  }
+}
+
+async function startServer(): Promise<RunningServer> {
+  let buffer = '';
+  const log = () => buffer;
+  const replies: any[] = [];
+  let stdoutBuffer = '';
+  const wsPort = await freePort();
+  let httpPort = await freePort();
+  while (httpPort === wsPort) httpPort = await freePort();
+
+  const child = spawn(
+    path.join(mcpRoot, 'node_modules', '.bin', 'tsx'),
+    ['src/index.ts'],
+    {
+      cwd: mcpRoot,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        SNAPCAD_AGENT_WS_PORT: String(wsPort),
+        SNAPCAD_AGENT_HTTP_PORT: String(httpPort),
+      },
+    },
+  );
+  child.stderr.on('data', (chunk: Buffer) => {
+    buffer += chunk.toString();
+  });
+  // MCP responses are newline-delimited JSON on stdout.
+  child.stdout.on('data', (chunk: Buffer) => {
+    stdoutBuffer += chunk.toString();
+    let index = stdoutBuffer.indexOf('\n');
+    while (index >= 0) {
+      const line = stdoutBuffer.slice(0, index);
+      stdoutBuffer = stdoutBuffer.slice(index + 1);
+      if (line.trim()) {
+        try {
+          replies.push(JSON.parse(line));
+        } catch {
+          // Not JSON (should not happen); ignore.
+        }
+      }
+      index = stdoutBuffer.indexOf('\n');
+    }
+  });
+  child.on('error', (err) => {
+    buffer += `\nspawn error: ${err.message}`;
+  });
+
+  await waitFor(
+    () => /Token: ([0-9a-f]{64})/.test(buffer),
+    'server startup',
+    log,
+  );
+  const token = /Token: ([0-9a-f]{64})/.exec(buffer)![1]!;
+  await waitForPort(wsPort, log);
+
+  return {
+    child,
+    log,
+    token,
+    wsUrl: `ws://127.0.0.1:${wsPort}/`,
+    stop: () => {
+      child.kill('SIGINT');
+      setTimeout(() => child.kill('SIGKILL'), 2000).unref();
+    },
+    reply: (id: number, timeoutMs = 5000) =>
+      waitFor(
+        () => replies.some((message) => message.id === id),
+        `RPC reply ${id}`,
+        log,
+        timeoutMs,
+      ).then(() => replies.find((message) => message.id === id)),
+  };
+}
+
+/** Resolves with the close code the server sent. */
+async function closeCode(ws: WebSocket): Promise<number> {
+  const [code] = (await once(ws, 'close')) as [number, Buffer];
+  return code;
+}
+
+type FirstEvent =
+  { kind: 'message'; data: Buffer } | { kind: 'close' } | { kind: 'error' };
+
+/** First of message/close/error, so a rejected pairing fails fast, not by hanging. */
+function firstEvent(ws: WebSocket): Promise<FirstEvent> {
+  return Promise.race([
+    once(ws, 'message').then((args) => ({
+      kind: 'message' as const,
+      data: (args as [Buffer])[0],
+    })),
+    once(ws, 'close').then(() => ({ kind: 'close' as const })),
+    once(ws, 'error').then(() => ({ kind: 'error' as const })),
+  ]);
+}
+
+async function expectReady(ws: WebSocket): Promise<void> {
+  const event = await firstEvent(ws);
+  assert.equal(
+    event.kind,
+    'message',
+    `expected a ready message, got ${event.kind}`,
+  );
+  assert.deepEqual(JSON.parse((event as { data: Buffer }).data.toString()), {
+    version: 1,
+    type: 'ready',
+  });
+}
+
+// ---------------------------------------------------------------------------
+// MCP stdio driving: real JSON-RPC over the child's piped stdin/stdout, so
+// relay behavior is asserted behaviorally, not via log text.
+// ---------------------------------------------------------------------------
+
+let rpcId = 0;
+
+function sendRpc(message: Record<string, unknown>): void {
+  srv.child.stdin.write(JSON.stringify(message) + '\n');
+}
+
+/** MCP handshake: initialize + initialized notification. */
+async function mcpInitialize(): Promise<void> {
+  const id = ++rpcId;
+  sendRpc({
+    jsonrpc: '2.0',
+    id,
+    method: 'initialize',
+    params: {
+      protocolVersion: '2025-03-26',
+      capabilities: {},
+      clientInfo: { name: 'bridge-test', version: '0.0.0' },
+    },
+  });
+  const response = await srv.reply(id);
+  assert.ok(
+    response.result,
+    `initialize failed: ${JSON.stringify(response)}\n${srv.log()}`,
+  );
+  sendRpc({ jsonrpc: '2.0', method: 'notifications/initialized' });
+}
+
+/** Sends tools/call and resolves with the JSON-RPC response. */
+async function callTool(
+  name: string,
+  args: Record<string, unknown> = {},
+  timeoutMs = 5000,
+): Promise<any> {
+  const id = ++rpcId;
+  sendRpc({
+    jsonrpc: '2.0',
+    id,
+    method: 'tools/call',
+    params: { name, arguments: args },
+  });
+  return srv.reply(id, timeoutMs);
+}
+
+/** Records every message a fake PWA socket receives after this call. */
+function recordMessages(ws: WebSocket): any[] {
+  const messages: any[] = [];
+  ws.on('message', (data: Buffer) =>
+    messages.push(JSON.parse(data.toString())),
+  );
+  return messages;
+}
+
+beforeEach(async () => {
+  srv = await startServer();
+});
+
+afterEach(() => {
+  srv.stop();
+});
+
+test('rejects a wrong token with close code 4001', TEST_TIMEOUT, async () => {
+  const ws = new WebSocket(`${srv.wsUrl}?token=wrong-token`);
+  assert.equal(await closeCode(ws), 4001);
+});
+
+test(
+  'rejects a non-localhost Origin with close code 4002',
+  TEST_TIMEOUT,
+  async () => {
+    const ws = new WebSocket(`${srv.wsUrl}?token=${srv.token}`, {
+      origin: 'https://evil.example.com',
+    });
+    assert.equal(await closeCode(ws), 4002);
+  },
+);
+
+test(
+  'rejects an unparseable Origin with close code 4002',
+  TEST_TIMEOUT,
+  async () => {
+    const ws = new WebSocket(`${srv.wsUrl}?token=${srv.token}`, {
+      origin: 'not a url',
+    });
+    assert.equal(await closeCode(ws), 4002);
+  },
+);
+
+test(
+  'greets a correctly paired client without Origin header with ready',
+  TEST_TIMEOUT,
+  async () => {
+    const ws = new WebSocket(`${srv.wsUrl}?token=${srv.token}`);
+    await expectReady(ws);
+    ws.close();
+    await once(ws, 'close');
+  },
+);
+
+test(
+  'greets a correctly paired client with a localhost Origin with ready',
+  TEST_TIMEOUT,
+  async () => {
+    const ws = new WebSocket(`${srv.wsUrl}?token=${srv.token}`, {
+      origin: 'http://localhost:5173',
+    });
+    await expectReady(ws);
+    ws.close();
+    await once(ws, 'close');
+  },
+);
+
+test(
+  'a stale socket close does not drop the current PWA connection',
+  TEST_TIMEOUT,
+  async () => {
+    // Two tabs paired with the same stored token: the second connection takes
+    // over as pwaSocket. When the first (stale) socket closes, the bridge must
+    // keep the current connection instead of nulling pwaSocket and rejecting
+    // every pending request (observable here via the disconnect log line).
+    const stale = new WebSocket(`${srv.wsUrl}?token=${srv.token}`);
+    await expectReady(stale);
+    const current = new WebSocket(`${srv.wsUrl}?token=${srv.token}`);
+    await expectReady(current);
+
+    stale.close();
+    await once(stale, 'close');
+    await sleep(300);
+    assert.ok(
+      !srv.log().includes('PWA disconnected'),
+      `stale close must not disconnect the current socket, got:\n${srv.log()}`,
+    );
+
+    // The current socket closing is still handled normally.
+    current.close();
+    await once(current, 'close');
+    await waitFor(
+      () => srv.log().includes('PWA disconnected'),
+      'disconnect log for the current socket',
+      srv.log,
+    );
+  },
+);
+
+test(
+  'a stale socket close rejects its in-flight requests instead of hanging them',
+  TEST_TIMEOUT,
+  async () => {
+    // F9: tab A has an agent command in flight; tab B pairs (takes over
+    // pwaSocket); tab A closes. The orphaned request must be rejected
+    // immediately with 'PWA disconnected', not hang until the 30 s timeout.
+    await mcpInitialize();
+    const stale = new WebSocket(`${srv.wsUrl}?token=${srv.token}`);
+    await expectReady(stale);
+    const staleMessages = recordMessages(stale);
+
+    // Agent command in flight on the soon-to-be-stale socket; this fake PWA
+    // never answers it.
+    const inFlight = callTool('get_document_info');
+    await waitFor(
+      () => staleMessages.some((message) => message.method),
+      'request relayed to the first socket',
+      srv.log,
+    );
+
+    // A second tab pairs (takes over as pwaSocket), then the first closes.
+    const current = new WebSocket(`${srv.wsUrl}?token=${srv.token}`);
+    await expectReady(current);
+    stale.close();
+    await once(stale, 'close');
+
+    // Without the fix the reply never arrives and srv.reply times out.
+    const response = await inFlight;
+    assert.equal(
+      response.result?.isError,
+      true,
+      `expected an error result, got ${JSON.stringify(response)}`,
+    );
+    assert.match(response.result.content[0].text, /PWA disconnected/);
+
+    current.close();
+    await once(current, 'close');
+  },
+);
+
+test(
+  'after a stale close, new tool calls are relayed on the current socket',
+  TEST_TIMEOUT,
+  async () => {
+    // F14: behavioral proof (not log text) that the current connection still
+    // works after a stale socket closes: a real MCP tools/call must be
+    // relayed on the current socket and its answer returned to the client.
+    await mcpInitialize();
+    const stale = new WebSocket(`${srv.wsUrl}?token=${srv.token}`);
+    await expectReady(stale);
+    const current = new WebSocket(`${srv.wsUrl}?token=${srv.token}`);
+    await expectReady(current);
+    const currentMessages = recordMessages(current);
+
+    stale.close();
+    await once(stale, 'close');
+    await sleep(300);
+    // Secondary check: no false disconnect was logged for the stale socket.
+    assert.ok(
+      !srv.log().includes('PWA disconnected'),
+      `stale close must not disconnect the current socket, got:\n${srv.log()}`,
+    );
+
+    const callPromise = callTool('get_document_info');
+    await waitFor(
+      () => currentMessages.some((message) => message.method),
+      'request relayed to the current socket',
+      srv.log,
+    );
+    const request = currentMessages.find((message) => message.method)!;
+    // The current PWA answers; the MCP client must get that result back.
+    current.send(
+      JSON.stringify({
+        version: 1,
+        id: request.id,
+        result: { ok: true, marker: 'answered-by-current' },
+      }),
+    );
+    const response = await callPromise;
+    assert.notEqual(
+      response.result?.isError,
+      true,
+      `expected a successful relay, got ${JSON.stringify(response)}\n${srv.log()}`,
+    );
+    assert.match(response.result.content[0].text, /answered-by-current/);
+
+    current.close();
+    await once(current, 'close');
+  },
+);

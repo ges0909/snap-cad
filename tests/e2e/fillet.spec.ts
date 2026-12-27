@@ -266,7 +266,8 @@ test.describe('2-entity fillet', () => {
       // The two segments adjacent to their shared corner at the origin.
       await page.mouse.click(origin.x - 20, origin.y);
       await page.mouse.click(origin.x, origin.y - 20);
-      expect((await documentInfo(bridge)).entityCount).toBe(2);
+      // The chain splits at the tangent points: two open chains plus the arc.
+      expect((await documentInfo(bridge)).entityCount).toBe(3);
 
       const result = (await bridge.send('query.listEntities', {})) as {
         entities: Array<{
@@ -276,18 +277,24 @@ test.describe('2-entity fillet', () => {
           radius?: number;
         }>;
       };
-      const chain = result.entities.find(
+      const chains = result.entities.filter(
         (entity) => entity.type === 'polyline',
       );
       const arc = result.entities.find((entity) => entity.type === 'arc');
-      expect(chain).toBeDefined();
+      expect(chains).toHaveLength(2);
       expect(arc).toBeDefined();
-      // The corner (0,0) became the tangent points (-6.35,0), (0,6.35).
-      expect(chain!.vertices).toHaveLength(4);
-      expect(chain!.vertices![1]!.x).toBeCloseTo(-6.35);
-      expect(chain!.vertices![1]!.y).toBeCloseTo(0);
-      expect(chain!.vertices![2]!.x).toBeCloseTo(0);
-      expect(chain!.vertices![2]!.y).toBeCloseTo(6.35);
+      // The corner (0,0) became the tangent points (-6.35,0), (0,6.35); no
+      // straight chord may remain across the rounded corner.
+      const left = chains.find((chain) => chain.vertices![0]!.x < -50)!;
+      const right = chains.find((chain) => chain !== left)!;
+      expect(left.vertices).toHaveLength(2);
+      expect(left.vertices![1]!.x).toBeCloseTo(-6.35);
+      expect(left.vertices![1]!.y).toBeCloseTo(0);
+      expect(right.vertices).toHaveLength(2);
+      expect(right.vertices![0]!.x).toBeCloseTo(0);
+      expect(right.vertices![0]!.y).toBeCloseTo(6.35);
+      expect(right.vertices![1]!.x).toBeCloseTo(0);
+      expect(right.vertices![1]!.y).toBeCloseTo(100);
       // The arc bridges the gap with the default radius 6.35.
       expect(arc!.radius).toBeCloseTo(6.35);
       expect(arc!.center!.x).toBeCloseTo(-6.35);

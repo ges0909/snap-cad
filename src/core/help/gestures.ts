@@ -7,8 +7,8 @@ import type { TranslationKey } from '../i18n';
  * `copy` stands for Ctrl or Alt, which both mean "copy" throughout the app.
  * `ctrl` is for the few places where only Ctrl has a meaning (trim: relimit).
  */
-export type HelpModifier = 'shift' | 'copy' | 'ctrl';
-export type HelpGesture =
+type HelpModifier = 'shift' | 'copy' | 'ctrl';
+type HelpGesture =
   | 'click'
   | 'dblClick'
   | 'drag'

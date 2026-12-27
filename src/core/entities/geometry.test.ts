@@ -16,6 +16,8 @@ import {
   translateEntity,
 } from './geometry';
 
+import { makeIdFactory } from '../testHelpers';
+
 const base = { id: 'e1', layerId: 'layer-0' };
 
 describe('entity geometry', () => {
@@ -140,7 +142,6 @@ describe('entity geometry', () => {
   });
 
   it('clones entities with fresh ids, remapped group ids, and fallback layer resolution', () => {
-    let next = 0;
     const copies = cloneEntities(
       [
         {
@@ -161,7 +162,7 @@ describe('entity geometry', () => {
         },
       ],
       { x: 5, y: -1 },
-      () => `id-${++next}`,
+      makeIdFactory('id'),
       (layerId) => (layerId === 'missing' ? 'layer-0' : layerId),
     );
     expect(copies.map((entity) => entity.id)).not.toEqual(['a', 'b']);

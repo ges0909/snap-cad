@@ -23,8 +23,13 @@ export class IndexedDbRecoveryStorage implements RecoveryStorage {
           request.result.createObjectStore(STORE_NAME);
         };
         request.onsuccess = () => resolve(request.result);
-        request.onerror = () =>
+        request.onerror = () => {
+          // A transient failure must not poison the cached promise: drop it so
+          // the next read/write/clear retries the open instead of instantly
+          // rejecting with this stale error for the rest of the session.
+          this.dbPromise = null;
           reject(request.error ?? new Error('IndexedDB open failed'));
+        };
       });
     }
     return this.dbPromise;

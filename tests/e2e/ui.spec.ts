@@ -287,7 +287,7 @@ test('groups corner and trim tools like Graphite', async ({ page }) => {
       .evaluateAll((items) =>
         items.map((item) => item.getAttribute('data-tool')),
       ),
-  ).toEqual(['fillet', 'chamfer']);
+  ).toEqual(['fillet', 'chamfer', 'chamferAngular']);
   await page.keyboard.press('Escape');
 
   await selectRailTool(page, 'filletChamfer', 'chamfer');

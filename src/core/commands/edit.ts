@@ -94,6 +94,9 @@ function checkFinitePoint(p: { x: number; y: number }): boolean {
   return Number.isFinite(p.x) && Number.isFinite(p.y);
 }
 
+/** Caps keep a single agent command from freezing the tab (LIMIT_EXCEEDED). */
+const MAX_DUPLICATE_COPIES = 10000;
+
 export function move(
   document: SnapCadDocument,
   params: MoveParams,
@@ -526,8 +529,26 @@ export function linearDuplicate(
       'Invalid linear duplicate parameters',
     );
   }
+  if (params.countX * params.countY > MAX_DUPLICATE_COPIES) {
+    return fail(
+      document,
+      'LIMIT_EXCEEDED',
+      `Duplicate grid is limited to ${MAX_DUPLICATE_COPIES} copies`,
+    );
+  }
   const result = getEntities(document, params.entityIds);
   if (!result.ok) return result.error;
+  // The cap applies to the total copy count, not just the grid size.
+  if (
+    params.countX * params.countY * result.entities.length >
+    MAX_DUPLICATE_COPIES
+  ) {
+    return fail(
+      document,
+      'LIMIT_EXCEEDED',
+      `Duplicate grid is limited to ${MAX_DUPLICATE_COPIES} copies`,
+    );
+  }
 
   const copies = linearDuplicateEntities(
     result.entities,
@@ -562,8 +583,23 @@ export function polarDuplicate(
       'Invalid polar duplicate parameters',
     );
   }
+  if (params.count > MAX_DUPLICATE_COPIES) {
+    return fail(
+      document,
+      'LIMIT_EXCEEDED',
+      `Polar duplicate is limited to ${MAX_DUPLICATE_COPIES} copies`,
+    );
+  }
   const result = getEntities(document, params.entityIds);
   if (!result.ok) return result.error;
+  // The cap applies to the total copy count, not just the count per entity.
+  if (params.count * result.entities.length > MAX_DUPLICATE_COPIES) {
+    return fail(
+      document,
+      'LIMIT_EXCEEDED',
+      `Polar duplicate is limited to ${MAX_DUPLICATE_COPIES} copies`,
+    );
+  }
 
   const copies = polarDuplicateEntities(
     result.entities,

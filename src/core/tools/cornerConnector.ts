@@ -35,10 +35,14 @@ function entityEndpoints(entity: GeometryEntityData): Point2D[] {
 
 /**
  * Finds a previous corner treatment bridging `firstPoint` and `secondPoint`:
- * a line (chamfer) or arc (fillet), excluding `excludeIds`, whose two
- * endpoints coincide with them. Fillet and chamfer remove it so treating a
- * corner that was already chamfered or filleted replaces the old treatment
- * instead of leaving it over. Returns null when nothing matches.
+ * a line (chamfer) or arc (fillet) created by the corner tools (tagged
+ * `cornerConnector`), excluding `excludeIds`, whose two endpoints coincide
+ * with them. Fillet and chamfer remove it so treating a corner that was
+ * already chamfered or filleted replaces the old treatment instead of
+ * leaving it over. Untagged entities are never matched: a user-drawn line
+ * bridging the same points is not a treatment and must not be deleted.
+ * Connectors from older files carry no tag and are left in place.
+ * Returns null when nothing matches.
  */
 export function cornerConnector(
   entities: readonly GeometryEntityData[],
@@ -49,15 +53,15 @@ export function cornerConnector(
   const near = (a: Point2D, b: Point2D) => distance(a, b) <= 1e-6;
   for (const entity of entities) {
     if (excludeIds.includes(entity.id)) continue;
-    let endpoints: [Point2D, Point2D];
-    if (entity.type === 'line') endpoints = [entity.start, entity.end];
-    else if (entity.type === 'arc')
-      endpoints = [
-        arcEndpoint(entity, entity.startAngle),
-        arcEndpoint(entity, entity.endAngle),
-      ];
-    else continue;
-    const [a, b] = endpoints;
+    if (entity.type !== 'line' && entity.type !== 'arc') continue;
+    if (entity.cornerConnector !== true) continue;
+    const [a, b]: [Point2D, Point2D] =
+      entity.type === 'line'
+        ? [entity.start, entity.end]
+        : [
+            arcEndpoint(entity, entity.startAngle),
+            arcEndpoint(entity, entity.endAngle),
+          ];
     if (
       (near(a, firstPoint) && near(b, secondPoint)) ||
       (near(a, secondPoint) && near(b, firstPoint))

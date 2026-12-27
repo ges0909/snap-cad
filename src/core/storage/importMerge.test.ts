@@ -2,12 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { mergeImportedDocument } from './importMerge';
 import { importDxf } from './dxf';
 import { convertDocumentUnits } from './unitConversion';
+import { makeIdFactory } from '../testHelpers';
 import type { SnapCadDocument } from './DocumentSchema';
-
-function makeIdFactory() {
-  let counter = 0;
-  return () => `new-${++counter}`;
-}
 
 function makeDocument(overrides: Partial<SnapCadDocument>): SnapCadDocument {
   return {
@@ -96,7 +92,11 @@ describe('mergeImportedDocument', () => {
       ],
     });
 
-    const result = mergeImportedDocument(target, imported, makeIdFactory());
+    const result = mergeImportedDocument(
+      target,
+      imported,
+      makeIdFactory('new'),
+    );
 
     // All imported IDs are replaced, none collides with target IDs
     const allIds = [
@@ -151,7 +151,11 @@ describe('mergeImportedDocument', () => {
       ],
     });
 
-    const result = mergeImportedDocument(target, imported, makeIdFactory());
+    const result = mergeImportedDocument(
+      target,
+      imported,
+      makeIdFactory('new'),
+    );
 
     expect(result.layers[0].id).not.toBe('imported-layer');
     expect(result.entities[0].id).not.toBe('free-line');
@@ -183,7 +187,11 @@ describe('mergeImportedDocument', () => {
       ],
     });
 
-    const result = mergeImportedDocument(target, imported, makeIdFactory());
+    const result = mergeImportedDocument(
+      target,
+      imported,
+      makeIdFactory('new'),
+    );
 
     expect(result.entities[0].layerId).toBe('target-layer');
     expect(result.dimensions[0].layerId).toBe('target-layer');
@@ -226,7 +234,11 @@ describe('mergeImportedDocument', () => {
       ],
     });
 
-    const result = mergeImportedDocument(target, imported, makeIdFactory());
+    const result = mergeImportedDocument(
+      target,
+      imported,
+      makeIdFactory('new'),
+    );
 
     const dim = result.dimensions[0];
     expect(dim.type).toBe('dimension_angular');
@@ -308,7 +320,11 @@ describe('mergeImportedDocument', () => {
       ],
     });
 
-    const result = mergeImportedDocument(target, imported, makeIdFactory());
+    const result = mergeImportedDocument(
+      target,
+      imported,
+      makeIdFactory('new'),
+    );
 
     const [first, second, ungrouped] = result.entities;
     // Entities sharing an imported group stay together under one fresh id...
@@ -356,7 +372,11 @@ describe('mergeImportedDocument', () => {
     ].join('\n');
     const target = makeDocument({});
     const imported = convertDocumentUnits(importDxf(dxf), target.units);
-    const result = mergeImportedDocument(target, imported, makeIdFactory());
+    const result = mergeImportedDocument(
+      target,
+      imported,
+      makeIdFactory('new'),
+    );
     const line = result.entities[0];
     if (line?.type !== 'line') throw new Error('expected line');
     // 10 inches must become 254 mm, not 10 mm.
@@ -408,7 +428,11 @@ describe('mergeImportedDocument', () => {
       ],
     });
 
-    const result = mergeImportedDocument(target, imported, makeIdFactory());
+    const result = mergeImportedDocument(
+      target,
+      imported,
+      makeIdFactory('new'),
+    );
 
     // 'Walls' collides with the target ('Walls', 'Walls (2)') and with the
     // earlier imported layer, so it gets the next free numeric suffix.

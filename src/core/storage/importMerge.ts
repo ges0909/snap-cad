@@ -5,7 +5,7 @@ import type {
   SnapCadDocument,
 } from './DocumentSchema';
 
-export interface ImportMergeResult {
+interface ImportMergeResult {
   layers: LayerData[];
   entities: GeometryEntityData[];
   dimensions: DimensionEntityData[];

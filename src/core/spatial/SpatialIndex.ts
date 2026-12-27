@@ -1,7 +1,7 @@
 import RBush from 'rbush';
 import type { Bounds } from '../entities/geometry';
 
-export interface SpatialItem<T> extends Bounds {
+interface SpatialItem<T> extends Bounds {
   value: T;
 }
 

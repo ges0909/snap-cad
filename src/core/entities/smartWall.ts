@@ -31,7 +31,7 @@ export function isSmartWall(
   return entity.type === 'polyline' && entity.wallThickness !== undefined;
 }
 
-export interface SmartWallUpdate {
+interface SmartWallUpdate {
   /** New entities to append (surviving pieces of the drawn wall, split-off pieces). */
   additions: PolylineEntityData[];
   /** Existing entities to replace in place (same id): merged walls, largest split pieces. */
@@ -154,21 +154,6 @@ export function wallVerticesFromSource(source: WallSource): Point2D[] {
 }
 
 /**
- * Initializes missing provenance on canonical smart walls from their current
- * geometry. Non-canonical walls carry no provenance (cutter only, as before).
- */
-export function ensureWallSources(
-  entities: readonly GeometryEntityData[],
-): GeometryEntityData[] {
-  return entities.map((entity) => {
-    if (!isSmartWall(entity)) return entity;
-    if (entity.wallSources && entity.wallSources.length > 0) return entity;
-    const source = wallSourceFromWall(entity);
-    return source ? { ...entity, wallSources: [source] } : entity;
-  });
-}
-
-/**
  * Fresh provenance from the entity's current geometry under its own id
  * (clones, trim/split/offset results). Non-canonical walls lose provenance.
  */
@@ -183,7 +168,7 @@ export function refreshWallProvenance(
 }
 
 /** Union of source lists, deduplicated by source id (first entry wins). */
-export function unionSources(
+function unionSources(
   a: readonly WallSource[],
   b: readonly WallSource[],
 ): WallSource[] {

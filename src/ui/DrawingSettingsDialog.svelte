@@ -3,10 +3,11 @@
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import ColorSelect from './ColorSelect.svelte';
   import type { SnapType } from '../core/assistant/SnapTypes';
-  import type {
-    DrawingSettings,
-    LineStyle,
-    UnitSystem,
+  import {
+    LINE_STYLES,
+    type DrawingSettings,
+    type LineStyle,
+    type UnitSystem,
   } from '../core/storage/DocumentSchema';
 
   let {
@@ -224,9 +225,7 @@
             },
           })}
       >
-        {#each ['solid', 'dashed', 'center', 'hidden'] as style}<option
-            value={style}
-          >
+        {#each LINE_STYLES as style}<option value={style}>
             {tr(`layers.styles.${style}` as TranslationKey)}
           </option>{/each}
       </select>

@@ -60,10 +60,12 @@
     "pickTangentObject": "Objekt wählen, das den Kreis tangieren soll",
     "noTangentCircle": "Kein Tangentialkreis mit diesen Objekten und Durchmesser möglich",
     "wallAbsorbed": "Wand liegt vollständig innerhalb einer bestehenden Wand - nichts hinzugefügt",
+    "trimSmartWall": "Smart Walls können nicht getrimmt werden.",
     "divideSmartWall": "Smart Walls können nicht geteilt werden.",
     "divideUnsupported": "Gleichmäßig teilen unterstützt Linien, Polylinien, Bögen, Rechtecke und Kreise. Ellipsen können nicht geteilt werden.",
     "divideHatchBoundary": "Objekte, die eine Schraffur begrenzen, können nicht geteilt werden.",
     "divideDegenerate": "Gleichmäßig teilen braucht Geometrie mit Länge oder Winkel über null.",
+    "divideTooManyParts": "Zu viele Teile: Gleichmäßig teilen erzeugt höchstens 10000 Fragmente pro Aufruf.",
     "divideDone": "Auswahl in gleich große Teile geteilt.",
     "pointsUnsupported": "Nicht unterstützte Punktauswahl — eine Rechteckecke oder alle vier Ecken ziehen.",
     "wallEditAmbiguous": "Smart Wall teilt seine Quelle mit anderen Fragmenten — Bearbeitung abgelehnt.",
@@ -261,6 +263,7 @@
     "connectToken": "Token",
     "connectAuthFailed": "Pairing abgelehnt. Token prüfen.",
     "connectFailed": "Verbindung zur Agent-Bridge fehlgeschlagen.",
+    "localhostOnly": "Die Agent-Bridge akzeptiert nur Localhost-URLs (ws://localhost, ws://127.0.0.1 oder ws://[::1]).",
     "connect": "Verbinden"
   },
   "status": {
@@ -307,7 +310,8 @@
     "restore": "Wiederherstellen",
     "discard": "Verwerfen",
     "discardConfirm": "Gespeicherte Sicherungskopie löschen?",
-    "corruptWarning": "Die gespeicherten Wiederherstellungsdaten sind beschädigt oder haben eine nicht unterstützte Version und können nicht geladen werden. Sie werden nicht automatisch überschrieben oder gelöscht."
+    "corruptWarning": "Die gespeicherten Wiederherstellungsdaten sind beschädigt oder haben eine nicht unterstützte Version und können nicht geladen werden. Sie werden nicht automatisch überschrieben oder gelöscht.",
+    "reopenOffer": "Eine Sicherungskopie wird aufbewahrt. Klicken zum Wiederherstellen oder Verwerfen."
   },
   "drawingSettings": {
     "title": "Zeichnung",

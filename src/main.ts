@@ -14,10 +14,12 @@ const params = new URLSearchParams(window.location.search);
 const agentUrl = params.get('agent');
 const agentToken = params.get('token');
 if (agentUrl) {
-  // Connect and remove params from address bar
+  // Connect and remove the credentials from the address bar whatever the
+  // outcome: a failed attempt must not leave the token in the URL.
   void agentBridge
     .connect(agentUrl, agentToken ?? '')
-    .then(() => {
+    .catch(() => undefined)
+    .finally(() => {
       params.delete('agent');
       params.delete('token');
       const newUrl =
@@ -25,8 +27,7 @@ if (agentUrl) {
         (params.toString() ? `?${params.toString()}` : '') +
         window.location.hash;
       window.history.replaceState({}, '', newUrl);
-    })
-    .catch(() => undefined);
+    });
 } else {
   // No pairing params: reconnect with stored credentials if present
   const stored = localStorage.getItem(AGENT_STORAGE_KEY);

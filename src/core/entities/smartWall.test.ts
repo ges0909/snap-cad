@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { PolylineEntityData } from '../storage/DocumentSchema';
+import type {
+  DimensionEntityData,
+  PolylineEntityData,
+} from '../storage/DocumentSchema';
+import { resolveAnchor } from './dimensions';
+import { remapChangedPolylineAnchors } from './integrity';
 import { applySmartWall, isSmartWall } from './smartWall';
+import { makeIdFactory } from '../testHelpers';
 
-let idCounter = 0;
-const createId = () => `new-${++idCounter}`;
+const createId = makeIdFactory('new');
 
 /**
  * Builds a canonical wall: dragged line (x1,y1)-(x2,y2), body offset to the
@@ -258,5 +263,71 @@ describe('applySmartWall', () => {
     expect(update.replacements).toHaveLength(0);
     expect(update.additions).toHaveLength(1);
     expect(update.additions[0]!.vertices).toEqual(drawn.vertices);
+  });
+});
+
+describe('draw commit dimension anchors', () => {
+  it('split keeps the id: surviving corners follow, removed corners freeze', () => {
+    // Simulates the finishEntity draw commit: apply the update, then remap
+    // anchors of walls that kept their id with changed vertices.
+    const entitiesBefore = [wall('a', 0, 0, 100, 0, 10)];
+    const dimensions: DimensionEntityData[] = [
+      {
+        id: 'd',
+        type: 'dimension_aligned',
+        layerId: 'L1',
+        anchor1: {
+          entityId: 'a',
+          anchorType: 'vertex',
+          vertexIndex: 0,
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: 'a',
+          anchorType: 'vertex',
+          vertexIndex: 1,
+          fallbackPoint: { x: 100, y: 0 },
+        },
+        offsetDistance: 1,
+      },
+    ];
+    const update = applySmartWall(
+      entitiesBefore,
+      wall('b', 50, -50, 50, 50, 10),
+      createId,
+    )!;
+    const replacements = new Map(
+      update.replacements.map((replacement) => [replacement.id, replacement]),
+    );
+    const nextEntities = entitiesBefore
+      .filter((entity) => !update.removedIds.includes(entity.id))
+      .map((entity) => replacements.get(entity.id) ?? entity)
+      .concat(update.additions);
+
+    // Wall 'a' kept its id on the larger piece (x in [45,100]).
+    const piece = nextEntities.find(
+      (entity): entity is PolylineEntityData =>
+        entity.type === 'polyline' && entity.id === 'a',
+    )!;
+    const pieceXs = piece.vertices.map((v) => v.x);
+    expect(Math.min(...pieceXs)).toBeCloseTo(45);
+    expect(Math.max(...pieceXs)).toBeCloseTo(100);
+
+    const dim = remapChangedPolylineAnchors(
+      dimensions,
+      entitiesBefore,
+      nextEntities,
+    )[0]!;
+    if (dim.type !== 'dimension_aligned') throw new Error('expected aligned');
+    // The old start corner (0,0) is gone: the anchor freezes there instead of
+    // jumping to the split point.
+    expect(dim.anchor1.entityId).toBe('');
+    expect(dim.anchor1.fallbackPoint.x).toBeCloseTo(0);
+    expect(dim.anchor1.fallbackPoint.y).toBeCloseTo(0);
+    // The far corner (100,0) survives and keeps following wall 'a'.
+    expect(dim.anchor2).toMatchObject({ entityId: 'a', vertexIndex: 1 });
+    const point = resolveAnchor(dim.anchor2, nextEntities);
+    expect(point.x).toBeCloseTo(100);
+    expect(point.y).toBeCloseTo(0);
   });
 });

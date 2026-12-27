@@ -12,19 +12,15 @@ import {
   rectangleSidePlan,
 } from './dimensionAuto';
 import { buildActiveDimension } from './dimensions';
+import { makeLineFactory } from '../testHelpers';
 import type {
   ArcEntityData,
   LayerData,
-  LineEntityData,
   PolylineEntityData,
   RectangleEntityData,
 } from '../storage/DocumentSchema';
 
-const line = (
-  id: string,
-  start: { x: number; y: number },
-  end: { x: number; y: number },
-): LineEntityData => ({ id, type: 'line', layerId: 'layer', start, end });
+const line = makeLineFactory('layer');
 
 const layer: LayerData = {
   id: 'layer',

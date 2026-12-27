@@ -9,6 +9,7 @@
     openApplicationSettings: () => void;
     openDrawingSettings: () => void;
     toggleHelp: () => void;
+    openRecovery: () => void;
     newDrawing: () => void;
     openDrawing: () => void;
     saveDrawing: (saveAs: boolean) => void;
@@ -50,6 +51,7 @@
     isDirty,
     canUndo,
     canRedo,
+    recoveryPending,
     actions,
   }: {
     language: Locale;
@@ -70,6 +72,7 @@
     isDirty: boolean;
     canUndo: boolean;
     canRedo: boolean;
+    recoveryPending: boolean;
     actions: HeaderActions;
   } = $props();
 
@@ -272,6 +275,17 @@
     <span class="drawing-name-text">{currentName ?? tr('app.untitled')}</span>
     <span class={{ 'saved-dot': true, unsaved: isDirty }}></span>
   </div>
+  {#if recoveryPending}
+    <button
+      class="menu-trigger recovery-reopen"
+      style="color: var(--sl-danger, #e5484d)"
+      aria-label={tr('recovery.reopenOffer')}
+      title={tr('recovery.reopenOffer')}
+      onclick={actions.openRecovery}
+    >
+      <ToolIcon name="visible" />
+    </button>
+  {/if}
   <div class="view-toggles">
     <button
       class={{

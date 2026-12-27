@@ -1,6 +1,6 @@
 import type { Point2D } from '../storage/DocumentSchema';
 
-export interface EllipseAxes {
+interface EllipseAxes {
   radiusX: number;
   radiusY: number;
   rotation: number;

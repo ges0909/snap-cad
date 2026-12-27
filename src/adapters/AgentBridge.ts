@@ -11,29 +11,16 @@ import type {
   AgentEvent,
   AgentPort,
   CommandHandler,
-  ErrorMessage,
   ProtocolMessage,
   RequestMessage,
-  ResultMessage,
 } from '../core/commands/AgentPort';
 import { PROTOCOL_VERSION } from '../core/commands/AgentPort';
-import type { CommandOutcome } from '../core/commands/types';
 
 export const AGENT_STORAGE_KEY = 'snapcad.agent';
-
-interface PendingRequest {
-  resolve: (value: unknown) => void;
-  reject: (error: Error) => void;
-  method: string;
-  params: Record<string, unknown>;
-}
 
 export class AgentBridge implements AgentPort {
   private ws: WebSocket | null = null;
   private isConnected = false;
-  private requestId = 0;
-  private pending = new Map<string, PendingRequest>();
-  private eventHandlers = new Set<(event: AgentEvent) => void>();
   private connectionHandlers = new Set<
     (connected: boolean, error?: AgentConnectionError) => void
   >();
@@ -55,6 +42,24 @@ export class AgentBridge implements AgentPort {
   }
 
   async connect(url: string, token: string): Promise<void> {
+    // The bridge only ever runs on this machine: reject any other host
+    // before a socket is opened (drive-by ?agent= links).
+    let hostname: string;
+    try {
+      hostname = new URL(url).hostname;
+    } catch {
+      throw new Error(`Invalid agent bridge URL: ${url}`);
+    }
+    if (
+      hostname !== 'localhost' &&
+      hostname !== '127.0.0.1' &&
+      hostname !== '[::1]'
+    ) {
+      throw new Error(`Agent bridge URL must be localhost: ${url}`);
+    }
+    // Re-pairing may connect to a restarted bridge whose request IDs start
+    // over; cached results from the previous run must not answer them.
+    this.processedCommands.clear();
     this.url = url;
     this.token = token;
     return this.doConnect();
@@ -142,48 +147,6 @@ export class AgentBridge implements AgentPort {
     }
   }
 
-  sendCommand<T = unknown>(
-    method: string,
-    params: Record<string, unknown>,
-  ): Promise<CommandOutcome<T>> {
-    if (!this.isConnected || !this.ws) {
-      return Promise.resolve({
-        ok: false as const,
-        error: { code: 'INVALID_INPUT' as const, message: 'Not connected' },
-        document: {} as never,
-      });
-    }
-
-    const id = `req-${++this.requestId}`;
-    const message: RequestMessage = {
-      version: PROTOCOL_VERSION,
-      id,
-      method,
-      params,
-    };
-
-    return new Promise((resolve) => {
-      this.pending.set(id, {
-        resolve: (value) => resolve(value as CommandOutcome<T>),
-        reject: (error) => {
-          resolve({
-            ok: false as const,
-            error: { code: 'INVALID_INPUT' as const, message: error.message },
-            document: {} as never,
-          });
-        },
-        method,
-        params,
-      });
-      this.ws!.send(JSON.stringify(message));
-    });
-  }
-
-  onEvent(handler: (event: AgentEvent) => void): () => void {
-    this.eventHandlers.add(handler);
-    return () => this.eventHandlers.delete(handler);
-  }
-
   onConnectionChange(
     handler: (connected: boolean, error?: AgentConnectionError) => void,
   ): () => void {
@@ -213,20 +176,6 @@ export class AgentBridge implements AgentPort {
     // Incoming command from the MCP server (has 'method' field)
     if ('method' in message && message.method) {
       await this.handleIncomingCommand(message);
-      return;
-    }
-
-    // Response to a request we sent
-    const pending = this.pending.get(message.id);
-    if (!pending) return;
-    this.pending.delete(message.id);
-
-    if ('error' in message) {
-      const err = message as ErrorMessage;
-      pending.reject(new Error(err.error.message));
-    } else {
-      const result = message as ResultMessage;
-      pending.resolve(result.result);
     }
   }
 
@@ -299,13 +248,6 @@ export class AgentBridge implements AgentPort {
     this.connectionError = connected ? undefined : error;
     for (const handler of this.connectionHandlers) {
       handler(connected, this.connectionError);
-    }
-  }
-
-  /** Called by the app to handle incoming events from the server. */
-  handleServerEvent(event: AgentEvent): void {
-    for (const handler of this.eventHandlers) {
-      handler(event);
     }
   }
 }

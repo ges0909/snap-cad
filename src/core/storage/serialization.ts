@@ -1,4 +1,5 @@
 import type { SnapCadDocument } from './DocumentSchema';
+import { ANCHOR_TYPES, LINE_STYLES } from './DocumentSchema';
 import { SNAP_PRIORITY } from '../assistant/SnapTypes';
 import { EPSILON } from '../math/Vector2';
 
@@ -64,7 +65,7 @@ export function validateDocument(
       typeof layer.color !== 'string' ||
       !Number.isFinite(layer.lineWidth) ||
       layer.lineWidth <= 0 ||
-      !['solid', 'dashed', 'center', 'hidden'].includes(layer.lineStyle) ||
+      !LINE_STYLES.includes(layer.lineStyle) ||
       typeof layer.visible !== 'boolean' ||
       typeof layer.locked !== 'boolean'
     )
@@ -116,7 +117,7 @@ export function validateDocument(
       typeof style.lineWidth !== 'number' ||
       !Number.isFinite(style.lineWidth) ||
       style.lineWidth <= 0 ||
-      !['solid', 'dashed', 'center', 'hidden'].includes(String(style.lineStyle))
+      !(LINE_STYLES as readonly string[]).includes(String(style.lineStyle))
     )
       throw new Error('Document contains an invalid default layer style');
   }
@@ -129,7 +130,7 @@ export function validateDocument(
         Number.isFinite(item.lineWidth) &&
         item.lineWidth > 0)) &&
     (item.lineStyle === undefined ||
-      ['solid', 'dashed', 'center', 'hidden'].includes(String(item.lineStyle)));
+      (LINE_STYLES as readonly string[]).includes(String(item.lineStyle)));
   const validWallSources = (item: Record<string, unknown>): boolean =>
     item.wallSources === undefined ||
     (Array.isArray(item.wallSources) &&
@@ -158,7 +159,11 @@ export function validateDocument(
       throw new Error('Document contains invalid entity styling');
     let validGeometry = false;
     if (value.type === 'line')
-      validGeometry = isPoint(value.start) && isPoint(value.end);
+      validGeometry =
+        isPoint(value.start) &&
+        isPoint(value.end) &&
+        (value.cornerConnector === undefined ||
+          typeof value.cornerConnector === 'boolean');
     else if (value.type === 'circle')
       validGeometry =
         isPoint(value.center) &&
@@ -177,7 +182,9 @@ export function validateDocument(
         Number.isFinite(value.endAngle) &&
         !anglesCoincide(value.startAngle, value.endAngle) &&
         (value.counterClockwise === undefined ||
-          typeof value.counterClockwise === 'boolean');
+          typeof value.counterClockwise === 'boolean') &&
+        (value.cornerConnector === undefined ||
+          typeof value.cornerConnector === 'boolean');
     else if (value.type === 'rectangle')
       validGeometry =
         isPoint(value.origin) &&
@@ -223,15 +230,7 @@ export function validateDocument(
   const validAnchor = (anchor: unknown): boolean =>
     isRecord(anchor) &&
     typeof anchor.entityId === 'string' &&
-    [
-      'endpoint_start',
-      'endpoint_end',
-      'midpoint',
-      'center',
-      'quadrant',
-      'corner',
-      'vertex',
-    ].includes(String(anchor.anchorType)) &&
+    (ANCHOR_TYPES as readonly string[]).includes(String(anchor.anchorType)) &&
     isPoint(anchor.fallbackPoint) &&
     (anchor.cornerIndex === undefined ||
       (Number.isInteger(anchor.cornerIndex) &&
@@ -319,7 +318,8 @@ export function validateDocument(
         typeof value.id !== 'string' ||
         typeof value.layerId !== 'string' ||
         !layerIds.has(value.layerId) ||
-        hatchIds.has(value.id)
+        hatchIds.has(value.id) ||
+        !validOptionalStyle(value)
       ) {
         throw new Error(
           'Document contains an invalid hatch or layer reference',

@@ -19,7 +19,12 @@ import { distance, EPSILON } from '../math/Vector2';
 
 /** Why a divide request was rejected; the UI maps each reason to a localized message. */
 export type DivideRejection =
-  'invalidCount' | 'smartWall' | 'unsupported' | 'degenerate' | 'hatchBoundary';
+  | 'invalidCount'
+  | 'tooManyParts'
+  | 'smartWall'
+  | 'unsupported'
+  | 'degenerate'
+  | 'hatchBoundary';
 
 export type DividePlan =
   | {
@@ -35,6 +40,13 @@ const lerpPoint = (a: Point2D, b: Point2D, t: number): Point2D => ({
   x: a.x + (b.x - a.x) * t,
   y: a.y + (b.y - a.y) * t,
 });
+
+/**
+ * Caps the total fragments one divide creates (count x selection size), same
+ * semantics as MAX_DUPLICATE_COPIES in commands/edit.ts: a huge count would
+ * otherwise spawn fragments synchronously and freeze the tab.
+ */
+const MAX_DIVIDE_FRAGMENTS = 10000;
 
 /** N line fragments of equal length. All fragments get fresh ids, like splitEntityAtPoint. */
 function divideLine(
@@ -265,6 +277,8 @@ export function planDivide(
 ): DividePlan {
   if (!Number.isInteger(count) || count < 2)
     return { ok: false, reason: 'invalidCount' };
+  if (count * entities.length > MAX_DIVIDE_FRAGMENTS)
+    return { ok: false, reason: 'tooManyParts' };
   const parts: {
     original: GeometryEntityData;
     fragments: GeometryEntityData[];

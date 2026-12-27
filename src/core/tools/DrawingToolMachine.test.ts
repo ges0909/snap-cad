@@ -852,4 +852,41 @@ describe('Graphite arc modes', () => {
     // Third point collinear with first two
     expect(machine.click({ x: 10, y: 0 }, 'layer-0', 'para-1')).toBeNull();
   });
+
+  it('retries the third point of a 3-point circle after a collinear triple', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('circle');
+    machine.setCircleMode('threePoint');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'circle-1');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'circle-1');
+    // Collinear third point: rejected and dropped, not kept forever.
+    expect(machine.click({ x: 20, y: 0 }, 'layer-0', 'circle-1')).toBeNull();
+    expect(machine.pointCount).toBe(2);
+    // The next click retries as the third point and builds the circumcircle.
+    const result = machine.click({ x: 0, y: 10 }, 'layer-0', 'circle-1');
+    expect(result).toMatchObject({ type: 'circle' });
+    if (result?.type === 'circle') {
+      // Circumcenter of (0,0), (10,0), (0,10) is (5,5), radius sqrt(50).
+      expect(result.center.x).toBeCloseTo(5);
+      expect(result.center.y).toBeCloseTo(5);
+      expect(result.radius).toBeCloseTo(Math.sqrt(50));
+    }
+    expect(machine.isActive).toBe(false);
+  });
+
+  it('retries the third corner of a parallelogram after a collinear triple', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('parallelogram');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'para-1');
+    machine.click({ x: 5, y: 0 }, 'layer-0', 'para-1');
+    expect(machine.click({ x: 10, y: 0 }, 'layer-0', 'para-1')).toBeNull();
+    expect(machine.pointCount).toBe(2);
+    const result = machine.click({ x: 5, y: 5 }, 'layer-0', 'para-1');
+    expect(result).toMatchObject({ type: 'polyline', closed: true });
+    if (result?.type === 'polyline') {
+      // D = A + C - B = (0,0) + (5,5) - (5,0) = (0,5)
+      expect(result.vertices[3]!.x).toBeCloseTo(0);
+      expect(result.vertices[3]!.y).toBeCloseTo(5);
+    }
+  });
 });

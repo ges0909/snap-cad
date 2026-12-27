@@ -13,7 +13,7 @@
   import Dialog from './Dialog.svelte';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import ColorSelect from './ColorSelect.svelte';
-  import type { LayerData } from '../core/storage/DocumentSchema';
+  import { LINE_STYLES, type LayerData } from '../core/storage/DocumentSchema';
 
   let {
     open,
@@ -62,9 +62,7 @@
     />
     <span>{tr('layers.lineStyle')}</span>
     <select bind:value={values.lineStyle} aria-label={tr('layers.lineStyle')}>
-      {#each ['solid', 'dashed', 'center', 'hidden'] as style}<option
-          value={style}
-        >
+      {#each LINE_STYLES as style}<option value={style}>
           {tr(`layers.styles.${style}` as TranslationKey)}
         </option>{/each}
     </select>

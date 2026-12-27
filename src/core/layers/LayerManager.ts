@@ -7,13 +7,13 @@ import type {
   SnapCadDocument,
 } from '../storage/DocumentSchema';
 
-export const DEFAULT_LAYER_STYLE: LayerStyleData = {
+const DEFAULT_LAYER_STYLE: LayerStyleData = {
   color: '#e2e8f0',
   lineWidth: 1,
   lineStyle: 'solid',
 };
 
-export const DEFAULT_SNAP_FILTER: SnapFilter = {
+const DEFAULT_SNAP_FILTER: SnapFilter = {
   intersection: true,
   endpoint: true,
   vertex: true,
@@ -59,7 +59,7 @@ export function createDefaultLayer(id = 'layer-0'): LayerData {
 export const GEOMETRY_LAYER_ID = 'layer-0';
 export const DIMENSIONS_LAYER_ID = 'layer-dimensions';
 
-export function createDefaultLayers(names: {
+function createDefaultLayers(names: {
   geometry: string;
   dimensions: string;
 }): LayerData[] {

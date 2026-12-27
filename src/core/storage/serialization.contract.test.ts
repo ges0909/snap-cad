@@ -67,6 +67,7 @@ const full: SnapCadDocument = {
       layerId: 'layer-0',
       start: { x: 0, y: 0 },
       end: { x: 4, y: 0 },
+      cornerConnector: true,
     },
     {
       id: 'b',
@@ -160,6 +161,10 @@ const full: SnapCadDocument = {
       angle: 0,
       layerId: 'layer-0',
       boundaries: ['rect'],
+      groupId: 'g1',
+      color: '#00ff00',
+      lineWidth: 0.5,
+      lineStyle: 'dashed',
     },
   ],
 };
@@ -361,6 +366,21 @@ describe('.snap contract', () => {
       'hatch with a non-text boundary',
       (d) => (d.hatches[0].boundaries = [1]),
       'invalid hatch boundaries',
+    ],
+    [
+      'hatch with a non-numeric line width',
+      (d) => (d.hatches[0].lineWidth = 'abc'),
+      'invalid hatch or layer reference',
+    ],
+    [
+      'hatch with an unknown line style',
+      (d) => (d.hatches[0].lineStyle = 'dotted'),
+      'invalid hatch or layer reference',
+    ],
+    [
+      'line with a non-boolean connector marker',
+      (d) => (d.entities[3].cornerConnector = 'yes'),
+      'Entity a contains invalid geometry',
     ],
     [
       'default layer style with zero width',

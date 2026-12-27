@@ -7,7 +7,7 @@
  * session is a single undo step.
  */
 
-export type LockState = 'idle' | 'agent_running';
+type LockState = 'idle' | 'agent_running';
 
 export interface AgentSession {
   state: LockState;

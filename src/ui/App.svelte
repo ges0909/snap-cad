@@ -209,6 +209,7 @@
   import {
     dimensionsWithTargets,
     hatchesWithBoundaries,
+    remapChangedPolylineAnchors,
     remapDimensionsForPolylineChamfer,
     remapDimensionsForSplit,
   } from '../core/entities/integrity';
@@ -355,14 +356,6 @@
     return agentBridge.onConnectionChange((connected, error) => {
       agentConnected = connected;
       agentConnectionError = error;
-    });
-  });
-  // Subscribe to events from the bridge
-  $effect(() => {
-    return agentBridge.onEvent((event) => {
-      if (event.type === 'sessionStopped') {
-        agentSession = stopAgentSession(agentSession);
-      }
     });
   });
   // Emit events to the agent when selection or document revision changes.
@@ -645,6 +638,10 @@
       return false;
     }
     recoveryDataExists = false;
+    // The offer is resolved together with the copy: no phantom pending state
+    // may survive a delete triggered by New/Open/save.
+    pendingRecovery = null;
+    recoveryCorrupt = false;
     autoSave.markClean(serializeDocument(drawing));
     autoSave.unblock();
     return true;
@@ -663,6 +660,9 @@
     recoveryDataExists = true;
     try {
       pendingRecovery = parseRecoveryEnvelope(raw);
+      // A kept recovery copy must never be overwritten by AutoSave; the block
+      // lifts only on explicit restore or discard.
+      autoSave.block();
     } catch {
       // Damaged or unsupported data: warn, keep it, never overwrite silently.
       recoveryCorrupt = true;
@@ -701,10 +701,8 @@
   function discardRecovery(): void {
     if (!globalThis.confirm(tr('recovery.discardConfirm'))) return;
     void clearRecoveryData().then((cleared) => {
-      if (!cleared) return;
-      pendingRecovery = null;
-      recoveryCorrupt = false;
-      recoveryDialogOpen = false;
+      // clearRecoveryData already resolved the offer state on success.
+      if (cleared) recoveryDialogOpen = false;
     });
   }
   // ---------------------------------------------------------------------------
@@ -974,6 +972,9 @@
     angularChamferAngle = null;
     filletFirst = null;
     filletRadius = null;
+    parallelSourceLine = null;
+    tangentSourceA = null;
+    tangentSourceB = null;
     scene.setSelectionFilter(null);
     cachedSnapSource = null;
     toolMachine.cancel();
@@ -1123,7 +1124,8 @@
     editingLayerId = null;
   }
   function setActiveLayer(id: string, markDirty = true) {
-    // Selection-driven activation (markDirty=false) stays allowed while locked.
+    // Manual changes are locked during agent sessions; the selection-driven
+    // caller checks the lock itself (see the selection $effect).
     if (markDirty && isLocked(agentSession)) return;
     const target = drawing.layers.find((layer) => layer.id === id);
     if (
@@ -1929,7 +1931,8 @@
       !hit ||
       (hit.type !== 'line' &&
         hit.type !== 'polyline' &&
-        hit.type !== 'rectangle')
+        hit.type !== 'rectangle') ||
+      isSmartWall(hit)
     )
       return null;
     const relimit = trimRelimit !== (heldCtrl || heldAlt);
@@ -3039,6 +3042,7 @@
     unsupported: 'statusMessage.divideUnsupported',
     degenerate: 'statusMessage.divideDegenerate',
     hatchBoundary: 'statusMessage.divideHatchBoundary',
+    tooManyParts: 'statusMessage.divideTooManyParts',
   };
 
   function applyDivideCommand() {
@@ -3154,6 +3158,14 @@
           .filter((candidate) => !update.removedIds.includes(candidate.id))
           .map((candidate) => replacements.get(candidate.id) ?? candidate)
           .concat(update.additions);
+        // Walls that kept their id with changed vertices remap their anchors.
+        drawing.dimensions = [
+          ...remapChangedPolylineAnchors(
+            drawing.dimensions,
+            entitiesBefore,
+            drawing.entities,
+          ),
+        ];
         pruneOrphanedHatches();
         pruneOrphanedDimensions(entitiesBefore);
         added = update.primary;
@@ -3615,8 +3627,16 @@
           // Edits made while the write was in flight are not on disk yet.
           isDirty = serializeDocument(drawing) !== content;
           setStatusMessage(tr('statusMessage.saved'));
-          // A confirmed save without newer edits retires the recovery copy.
-          if (!isDirty && recoveryDataExists) void clearRecoveryData();
+          // A confirmed save without newer edits retires the recovery copy,
+          // unless an offer is still pending or the stored copy is damaged:
+          // discarding those requires explicit confirmation.
+          if (
+            !isDirty &&
+            recoveryDataExists &&
+            !pendingRecovery &&
+            !recoveryCorrupt
+          )
+            void clearRecoveryData();
         } else {
           setStatusMessage(tr('statusMessage.downloadStarted'));
         }
@@ -3830,7 +3850,10 @@
       selectedEntityIds,
       selectedDimensionIds,
     );
-    if (layerId) untrack(() => setActiveLayer(layerId, false));
+    // Active layer is serialized document state: never switch it while an
+    // agent session holds the lock.
+    if (layerId && !isLocked(agentSession))
+      untrack(() => setActiveLayer(layerId, false));
   });
 
   function setTheme(id: string) {
@@ -4587,7 +4610,9 @@
         drawing.entities = drawing.entities.map((candidate) =>
           candidate.id === updated.id ? updated : candidate,
         );
-        scene.setDocument(drawing);
+        // Single-entity update: keep the array replacement (SnapEngine caches
+        // by array identity) but skip the full index reload of setDocument.
+        scene.updateEntity(updated);
       }
     };
     /** Moves the dragged control points by the cursor offset. */
@@ -4606,7 +4631,8 @@
       drawing.entities = drawing.entities.map(
         (entity) => updates.get(entity.id) ?? entity,
       );
-      scene.setDocument(drawing);
+      // One batched index update + one render per pointermove, not one per point.
+      scene.updateEntities([...updates.values()]);
     };
     /**
      * Commits a finished grip/point drag that involved smart walls: the whole
@@ -5242,18 +5268,18 @@
       recordChange();
       const entitiesBefore = drawing.entities;
       if (outcome.kind === 'polyline') {
-        // Vertex fillet inside one polyline; the arc bridges the gap as a
-        // separate entity (arcs cannot join a polyline chain).
+        // Vertex fillet: the chain splits at the tangent points; the arc bridges
+        // the gap as a separate entity (arcs cannot join a polyline chain).
         drawing.entities = [
-          ...drawing.entities.map((entity) =>
-            entity.id === outcome.updated.id ? outcome.updated : entity,
+          ...drawing.entities.flatMap((entity) =>
+            entity.id === outcome.original.id ? outcome.fragments : [entity],
           ),
           outcome.fillet,
         ];
-        drawing.dimensions = remapDimensionsForPolylineChamfer(
+        drawing.dimensions = remapDimensionsForSplit(
           drawing.dimensions,
           outcome.original,
-          outcome.updated,
+          outcome.fragments,
         );
       } else {
         // Two plain lines: a previous chamfer line or fillet arc bridging the
@@ -5321,6 +5347,10 @@
           hit.type === 'polyline' ||
           hit.type === 'rectangle')
       ) {
+        if (isSmartWall(hit)) {
+          setStatusMessage(tr('statusMessage.trimSmartWall'));
+          return;
+        }
         const trimmed = trimEntityAtPoint(
           hit,
           trimEntities,
@@ -5336,6 +5366,15 @@
             ...drawing.entities.filter((entity) => entity.id !== hit.id),
             ...trimmed,
           ];
+          // A split keeps the id on one fragment only: remap anchors that
+          // belonged to the other fragments before pruning orphans.
+          if (trimmed.length > 1) {
+            drawing.dimensions = remapDimensionsForSplit(
+              drawing.dimensions,
+              hit,
+              trimmed,
+            );
+          }
           pruneOrphanedHatches();
           pruneOrphanedDimensions(entitiesBefore);
           scene.clearSelection();
@@ -5690,6 +5729,9 @@
         new PointerEvent('pointermove', {
           clientX: event.clientX,
           clientY: event.clientY,
+          shiftKey: event.shiftKey,
+          ctrlKey: event.ctrlKey,
+          altKey: event.altKey,
         }),
       );
     };
@@ -6179,6 +6221,9 @@
       fileMenuOpen = false;
     },
     toggleHelp: () => toggleHeaderMenu('help'),
+    openRecovery: () => {
+      recoveryDialogOpen = true;
+    },
     toggleGrid: () => {
       gridEnabled = !gridEnabled;
     },
@@ -6398,6 +6443,7 @@
     {isDirty}
     {canUndo}
     {canRedo}
+    recoveryPending={pendingRecovery !== null || recoveryCorrupt}
     actions={headerActions}
   />
 
@@ -6528,7 +6574,15 @@
     ondisconnect={() => agentBridge.disconnect()}
     onconnect={(url, token) => {
       agentConnectionError = undefined;
-      return agentBridge.connect(url, token);
+      return agentBridge.connect(url, token).catch((error: unknown) => {
+        // Immediate rejections (invalid or non-localhost URL) happen before
+        // any socket opens, so the bridge never reports them through its
+        // connection-change callback. Surface them through the dialog's
+        // existing error path unless the bridge already reported a reason.
+        if (agentConnectionError === undefined)
+          agentConnectionError = 'connection';
+        throw error;
+      });
     }}
   />
   <EditObjectsDialog

@@ -68,6 +68,10 @@ export class OverlayCanvas {
   private theme: ResolvedTheme = getBuiltInTheme('dark')!;
   private context: CanvasRenderingContext2D | null;
   private visibleGuideIds = new Set<string>();
+  // CSS pixel size from the last resize(); drawn frames read this instead of
+  // forcing a synchronous layout via getBoundingClientRect every pointermove.
+  private viewportWidth = 0;
+  private viewportHeight = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.context = canvas.getContext('2d');
@@ -79,14 +83,15 @@ export class OverlayCanvas {
     const ratio = window.devicePixelRatio || 1;
     this.canvas.width = Math.round(rect.width * ratio);
     this.canvas.height = Math.round(rect.height * ratio);
+    this.viewportWidth = rect.width;
+    this.viewportHeight = rect.height;
     this.context = this.canvas.getContext('2d');
     this.context?.setTransform(ratio, 0, 0, ratio, 0, 0);
     this.clear();
   }
 
   clear(): void {
-    const rect = this.canvas.getBoundingClientRect();
-    this.context?.clearRect(0, 0, rect.width, rect.height);
+    this.context?.clearRect(0, 0, this.viewportWidth, this.viewportHeight);
   }
 
   setTheme(theme: ResolvedTheme): void {
@@ -134,7 +139,8 @@ export class OverlayCanvas {
     this.clear();
     const context = this.context;
     if (!context) return;
-    const { width, height } = this.canvas.getBoundingClientRect();
+    const width = this.viewportWidth,
+      height = this.viewportHeight;
     const activeGuideIds = new Set(lines.map((line) => line.id));
     for (const id of this.visibleGuideIds) {
       if (!activeGuideIds.has(id)) this.visibleGuideIds.delete(id);

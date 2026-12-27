@@ -1,7 +1,9 @@
 import type {
+  AnchorType,
   DimensionEntityData,
   GeometryEntityData,
   LayerData,
+  LineStyle,
   Point2D,
   SnapCadDocument,
   UnitSystem,
@@ -23,7 +25,7 @@ export type CommandErrorCode =
   | 'WALL_AMBIGUOUS_SOURCE'
   | 'WALL_NON_CANONICAL';
 
-export interface CommandError {
+interface CommandError {
   code: CommandErrorCode;
   message: string;
   entityId?: string;
@@ -100,7 +102,7 @@ export interface AddLayerParams {
   name: string;
   color?: string;
   lineWidth?: number;
-  lineStyle?: 'solid' | 'dashed' | 'center' | 'hidden';
+  lineStyle?: LineStyle;
 }
 
 // ---------------------------------------------------------------------------
@@ -173,16 +175,9 @@ export interface PolarDuplicateParams {
 // Dimension command params
 // ---------------------------------------------------------------------------
 
-export interface DimensionAnchorInput {
+interface DimensionAnchorInput {
   entityId: string;
-  anchorType:
-    | 'endpoint_start'
-    | 'endpoint_end'
-    | 'midpoint'
-    | 'center'
-    | 'quadrant'
-    | 'corner'
-    | 'vertex';
+  anchorType: AnchorType;
   cornerIndex?: number;
   vertexIndex?: number;
   segmentIndex?: number;
@@ -319,7 +314,7 @@ export interface GetDocumentInfoResult {
 // Validation command
 // ---------------------------------------------------------------------------
 
-export type ValidationIssueType =
+type ValidationIssueType =
   | 'open_contour'
   | 'duplicate_entity'
   | 'dangling_dimension_reference'

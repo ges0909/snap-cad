@@ -24,17 +24,42 @@
   let url = $state('ws://localhost:8765');
   let token = $state('');
   let connecting = $state(false);
+  // Set when the URL was rejected locally as non-localhost: the bridge refuses
+  // it before opening a socket, so the reason is shown here directly instead
+  // of surfacing as the generic connection failure.
+  let urlRejected = $state(false);
 
   function tr(key: TranslationKey): string {
     void language;
     return t(key);
   }
 
+  /** Mirrors the pre-socket hostname check in AgentBridge.connect. */
+  function isLocalhostUrl(raw: string): boolean {
+    let hostname: string;
+    try {
+      hostname = new URL(raw).hostname;
+    } catch {
+      return false;
+    }
+    return (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '[::1]'
+    );
+  }
+
   async function connect() {
-    if (!url.trim() || !token.trim()) return;
+    const target = url.trim();
+    if (!target || !token.trim()) return;
+    if (!isLocalhostUrl(target)) {
+      urlRejected = true;
+      return;
+    }
+    urlRejected = false;
     connecting = true;
     try {
-      await onconnect(url.trim(), token.trim());
+      await onconnect(target, token.trim());
       onclose();
     } catch {
       // The bridge supplies the localized error through the error prop.
@@ -48,7 +73,12 @@
   <div class="agent-connect-form">
     <label>
       {tr('agent.connectUrl')}
-      <input bind:value={url} type="text" spellcheck="false" />
+      <input
+        bind:value={url}
+        oninput={() => (urlRejected = false)}
+        type="text"
+        spellcheck="false"
+      />
     </label>
     <label>
       {tr('agent.connectToken')}
@@ -59,7 +89,11 @@
         spellcheck="false"
       />
     </label>
-    {#if error}
+    {#if urlRejected}
+      <p class="agent-connect-error" role="alert">
+        {tr('agent.localhostOnly')}
+      </p>
+    {:else if error}
       <p class="agent-connect-error" role="alert">
         {error === 'auth'
           ? tr('agent.connectAuthFailed')

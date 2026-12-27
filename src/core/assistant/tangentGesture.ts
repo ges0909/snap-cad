@@ -8,7 +8,7 @@ export interface GestureConstraint {
   entityId: string;
 }
 
-export interface TangentGestureStart {
+interface TangentGestureStart {
   point: Point2D; // on the curve
   center: Point2D;
   entityId: string;

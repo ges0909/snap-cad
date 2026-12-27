@@ -4,6 +4,7 @@ import type {
   GeometryEntityData,
   SnapCadDocument,
 } from '../storage/DocumentSchema';
+import { ANCHOR_TYPES } from '../storage/DocumentSchema';
 import { dimensionLayerId } from '../layers/LayerManager';
 import type {
   AddDimensionAlignedParams,
@@ -41,6 +42,47 @@ function resolveAnchorRef(
   },
 ):
   { ok: true; ref: DimensionAnchorRef } | { ok: false; error: CommandFailure } {
+  // Anchor fields are stored verbatim in the document; invalid values would
+  // make every later serializeDocument() throw, so validate them here.
+  if (!ANCHOR_TYPES.includes(anchor.anchorType)) {
+    return {
+      ok: false,
+      error: fail(
+        document,
+        'INVALID_INPUT',
+        `Invalid anchor type: ${anchor.anchorType}`,
+        anchor.entityId,
+      ),
+    };
+  }
+  const fallback = anchor.fallbackPoint;
+  if (!fallback || !checkFinite(fallback.x, fallback.y)) {
+    return {
+      ok: false,
+      error: fail(
+        document,
+        'NON_FINITE_NUMBER',
+        'Anchor fallback point must be finite',
+        anchor.entityId,
+      ),
+    };
+  }
+  if (
+    !checkIndex(anchor.cornerIndex, 3) ||
+    !checkIndex(anchor.vertexIndex, Infinity) ||
+    !checkIndex(anchor.segmentIndex, Infinity) ||
+    !checkIndex(anchor.quadrantIndex, 3)
+  ) {
+    return {
+      ok: false,
+      error: fail(
+        document,
+        'INVALID_INPUT',
+        'Anchor index must be a non-negative integer in range',
+        anchor.entityId,
+      ),
+    };
+  }
   const entity = document.entities.find((e) => e.id === anchor.entityId);
   if (!entity) {
     return {
@@ -109,11 +151,29 @@ function checkFinite(...values: number[]): boolean {
   return values.every((v) => Number.isFinite(v));
 }
 
+/** undefined passes; otherwise an integer in [0, max] (max = Infinity = unbounded). */
+function checkIndex(value: number | undefined, max: number): boolean {
+  return (
+    value === undefined ||
+    (Number.isInteger(value) && value >= 0 && value <= max)
+  );
+}
+
 export function addDimensionLinear(
   document: SnapCadDocument,
   params: AddDimensionLinearParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
+  if (
+    params.orientation !== 'horizontal' &&
+    params.orientation !== 'vertical'
+  ) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      `Invalid orientation: ${params.orientation}`,
+    );
+  }
   if (!checkFinite(params.offsetDistance)) {
     return fail(
       document,
@@ -185,6 +245,9 @@ export function addDimensionRadial(
   params: AddDimensionRadialParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
+  if (params.mode !== 'radius' && params.mode !== 'diameter') {
+    return fail(document, 'INVALID_INPUT', `Invalid mode: ${params.mode}`);
+  }
   const target = document.entities.find((e) => e.id === params.targetEntityId);
   if (!target) {
     return fail(
@@ -204,6 +267,15 @@ export function addDimensionRadial(
   }
   if (!checkFinite(params.leaderAngle, params.leaderLength)) {
     return fail(document, 'NON_FINITE_NUMBER', 'Leader values must be finite');
+  }
+  // serialization requires leaderLength >= 0; match that rule exactly.
+  if (params.leaderLength < 0) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Leader length must not be negative',
+      params.targetEntityId,
+    );
   }
   const layerResult = resolveDimensionLayer(document, params.layerId);
   if (!layerResult.ok) return layerResult.error;
@@ -370,6 +442,17 @@ export function setDimensionText(
   document: SnapCadDocument,
   params: SetDimensionTextParams,
 ): CommandOutcome {
+  if (
+    params.textOverride !== undefined &&
+    typeof params.textOverride !== 'string'
+  ) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Text override must be a string',
+      params.dimensionId,
+    );
+  }
   const index = document.dimensions.findIndex(
     (d) => d.id === params.dimensionId,
   );

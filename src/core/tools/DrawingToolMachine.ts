@@ -327,7 +327,10 @@ export class DrawingToolMachine {
     const entity = this.build(this.points, this.activeTool, layerId, id);
     if (entity) {
       this.cancel();
-    } else if (this.activeTool === 'arc') {
+    } else {
+      // A failed build drops the last point so the next click retries it.
+      // Three-point tools read only the first points, so keeping the failed
+      // point would leave the tool stuck until Esc or a tool change.
       this.points.pop();
     }
     return entity;

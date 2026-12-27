@@ -383,4 +383,124 @@ describe('SceneCanvas', () => {
       invisibleLayerScene.camera.worldToScreen({ x: 500, y: 500 }).x,
     ).toBeGreaterThan(800);
   });
+
+  it('reads the viewport rect only in resize, not per rendered frame', () => {
+    const calls: RecordedCall[] = [];
+    let rectReads = 0;
+    const base = createMockCanvas(calls);
+    const canvas = {
+      ...base,
+      getBoundingClientRect: () => {
+        rectReads += 1;
+        return base.getBoundingClientRect();
+      },
+    } as unknown as HTMLCanvasElement;
+    const scene = new SceneCanvas(canvas);
+    expect(rectReads).toBe(1); // constructor -> resize
+    scene.setDocument(createDocument([createLine('a')]));
+    scene.render();
+    scene.panBy(5, 5);
+    scene.zoomAt({ x: 400, y: 300 }, 1.2);
+    expect(rectReads).toBe(1);
+    const clear = calls.filter((call) => call.method === 'clearRect').at(-1);
+    expect(clear?.args).toEqual([0, 0, 800, 600]);
+  });
+
+  it('updateEntity moves a replaced entity in the hit-test index', () => {
+    const scene = new SceneCanvas(createMockCanvas([]));
+    const lineA = createLine('a'); // world y=0 -> screen y=300
+    const lineB = createLine('b', {
+      start: { x: -10, y: 50 },
+      end: { x: 10, y: 50 },
+    }); // screen y=250
+    const document = createDocument([lineA, lineB]);
+    scene.setDocument(document);
+    expect(scene.hitAt({ x: 400, y: 300 })?.id).toBe('a');
+
+    // The App drag pattern: replace the array entry, then update one entity.
+    const movedA = {
+      ...lineA,
+      start: { x: -10, y: 200 },
+      end: { x: 10, y: 200 },
+    };
+    document.entities = [movedA, lineB];
+    scene.updateEntity(movedA);
+
+    expect(scene.hitAt({ x: 400, y: 300 })).toBeNull(); // no stale entry
+    expect(scene.hitAt({ x: 400, y: 100 })?.id).toBe('a'); // world y=200
+    expect(scene.hitAt({ x: 400, y: 250 })?.id).toBe('b'); // untouched entry
+  });
+
+  it('updateEntity accepts the same object mutated in place', () => {
+    const scene = new SceneCanvas(createMockCanvas([]));
+    const lineA = createLine('a');
+    const document = createDocument([lineA]);
+    scene.setDocument(document);
+    expect(scene.hitAt({ x: 400, y: 300 })?.id).toBe('a');
+
+    lineA.start = { x: -10, y: 200 };
+    lineA.end = { x: 10, y: 200 };
+    scene.updateEntity(lineA);
+
+    expect(scene.hitAt({ x: 400, y: 300 })).toBeNull();
+    expect(scene.hitAt({ x: 400, y: 100 })?.id).toBe('a');
+  });
+
+  it('updateEntities moves a whole batch in the index and renders once', () => {
+    const calls: RecordedCall[] = [];
+    const scene = new SceneCanvas(createMockCanvas(calls));
+    const lineA = createLine('a'); // world y=0 -> screen y=300
+    const lineB = createLine('b', {
+      start: { x: -10, y: 50 },
+      end: { x: 10, y: 50 },
+    }); // screen y=250
+    const lineC = createLine('c', {
+      start: { x: -10, y: -100 },
+      end: { x: 10, y: -100 },
+    }); // screen y=400
+    const document = createDocument([lineA, lineB, lineC]);
+    scene.setDocument(document);
+
+    // The App dragSelectedPoints pattern: replace the array entries, then
+    // update all moved entities in one batch.
+    const movedA = {
+      ...lineA,
+      start: { x: -10, y: 200 },
+      end: { x: 10, y: 200 },
+    }; // screen y=100
+    const movedB = {
+      ...lineB,
+      start: { x: -10, y: 150 },
+      end: { x: 10, y: 150 },
+    }; // screen y=150
+    document.entities = [movedA, movedB, lineC];
+
+    const rendersBefore = calls.filter(
+      (call) => call.method === 'clearRect',
+    ).length;
+    scene.updateEntities([movedA, movedB]);
+    const rendersAfter = calls.filter(
+      (call) => call.method === 'clearRect',
+    ).length;
+    expect(rendersAfter - rendersBefore).toBe(1); // one render per batch
+
+    expect(scene.hitAt({ x: 400, y: 300 })).toBeNull(); // stale a gone
+    expect(scene.hitAt({ x: 400, y: 250 })).toBeNull(); // stale b gone
+    expect(scene.hitAt({ x: 400, y: 100 })?.id).toBe('a');
+    expect(scene.hitAt({ x: 400, y: 150 })?.id).toBe('b');
+    expect(scene.hitAt({ x: 400, y: 400 })?.id).toBe('c'); // untouched entry
+  });
+
+  it('updateEntities with an empty batch renders nothing', () => {
+    const calls: RecordedCall[] = [];
+    const scene = new SceneCanvas(createMockCanvas(calls));
+    scene.setDocument(createDocument([createLine('a')]));
+    const rendersBefore = calls.filter(
+      (call) => call.method === 'clearRect',
+    ).length;
+    scene.updateEntities([]);
+    expect(calls.filter((call) => call.method === 'clearRect')).toHaveLength(
+      rendersBefore,
+    );
+  });
 });

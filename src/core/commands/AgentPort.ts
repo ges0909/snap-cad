@@ -7,14 +7,9 @@
  * the implementation relays messages over WebSocket to the MCP server.
  */
 
-import type { SnapCadDocument } from '../storage/DocumentSchema';
-import type { CommandOutcome } from './types';
-import type { AgentSession } from './session';
-
 // ---------------------------------------------------------------------------
 // Protocol types
 // ---------------------------------------------------------------------------
-
 export const PROTOCOL_VERSION = 1 as const;
 
 export interface RequestMessage {
@@ -24,19 +19,19 @@ export interface RequestMessage {
   params: Record<string, unknown>;
 }
 
-export interface ResultMessage {
+interface ResultMessage {
   version: typeof PROTOCOL_VERSION;
   id: string;
   result: unknown;
 }
 
-export interface ErrorMessage {
+interface ErrorMessage {
   version: typeof PROTOCOL_VERSION;
   id: string;
   error: { code: string; message: string };
 }
 
-export interface ReadyMessage {
+interface ReadyMessage {
   version: typeof PROTOCOL_VERSION;
   type: 'ready';
 }
@@ -84,15 +79,6 @@ export interface AgentPort {
   /** Disconnect from the agent bridge. */
   disconnect(): void;
 
-  /** Send a command to the agent and wait for the result. */
-  sendCommand<T = unknown>(
-    method: string,
-    params: Record<string, unknown>,
-  ): Promise<CommandOutcome<T>>;
-
-  /** Subscribe to events from the app. */
-  onEvent(handler: (event: AgentEvent) => void): () => void;
-
   /** Emit an event from the app to the agent. */
   emitEvent(event: AgentEvent): void;
 
@@ -101,56 +87,3 @@ export interface AgentPort {
     handler: (connected: boolean, error?: AgentConnectionError) => void,
   ): () => void;
 }
-
-// ---------------------------------------------------------------------------
-// Well-known command methods
-// ---------------------------------------------------------------------------
-
-export const AgentMethods = {
-  // Session
-  BEGIN_SESSION: 'agent.beginSession',
-  END_SESSION: 'agent.endSession',
-  STOP_SESSION: 'agent.stopSession',
-
-  // Create
-  ADD_LINE: 'entity.addLine',
-  ADD_POLYLINE: 'entity.addPolyline',
-  ADD_RECTANGLE: 'entity.addRectangle',
-  ADD_CIRCLE: 'entity.addCircle',
-  ADD_ARC: 'entity.addArc',
-  ADD_LAYER: 'layer.add',
-
-  // Edit
-  MOVE: 'entity.move',
-  COPY: 'entity.copy',
-  ROTATE: 'entity.rotate',
-  MIRROR: 'entity.mirror',
-  SCALE: 'entity.scale',
-  OFFSET: 'entity.offset',
-  DELETE: 'entity.delete',
-  SET_LAYER: 'entity.setLayer',
-  LINEAR_DUPLICATE: 'entity.linearDuplicate',
-  POLAR_DUPLICATE: 'entity.polarDuplicate',
-
-  // Dimensions
-  ADD_DIMENSION_LINEAR: 'dimension.addLinear',
-  ADD_DIMENSION_ALIGNED: 'dimension.addAligned',
-  ADD_DIMENSION_RADIAL: 'dimension.addRadial',
-  ADD_DIMENSION_ANGULAR: 'dimension.addAngular',
-  ADD_DIMENSION_AUTO: 'dimension.addAuto',
-  SET_DIMENSION_TEXT: 'dimension.setText',
-  SET_DIMENSION_TOLERANCE: 'dimension.setTolerance',
-
-  // Queries
-  LIST_ENTITIES: 'query.listEntities',
-  GET_ENTITY: 'query.getEntity',
-  GET_BOUNDS: 'query.getBounds',
-  GET_ANCHORS: 'query.getAnchors',
-  MEASURE: 'query.measure',
-  INTERSECTIONS: 'query.intersections',
-  SNAP_POINTS: 'query.snapPoints',
-  GET_DOCUMENT_INFO: 'query.getDocumentInfo',
-
-  // Validation
-  VALIDATE: 'query.validate',
-} as const;
