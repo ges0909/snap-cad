@@ -411,6 +411,22 @@ body {
   line-height: 1.5;
   white-space: nowrap;
 }
+@media (max-height: 800px) {
+  .workspace .keyboard-dialog.shortcuts-dialog {
+    padding-top: var(--sl-space-8);
+    padding-bottom: var(--sl-space-8);
+  }
+  .shortcuts-dialog .keyboard-dialog-heading {
+    margin-bottom: var(--sl-space-4);
+  }
+  .shortcut-section {
+    margin-bottom: var(--sl-space-4);
+  }
+  .shortcut-columns .shortcut-grid {
+    row-gap: 0;
+    line-height: 1.25;
+  }
+}
 @media (max-width: 960px) {
   .shortcut-columns {
     column-count: 2;
