@@ -134,6 +134,7 @@
     "circleOpposite": "Kreis über Durchmesser",
     "circle3Point": "Kreis über 3 Punkte",
     "arc": "Bogen",
+    "hatch": "Schraffur",
     "arcCenter": "Bogen über Mittelpunkt",
     "arc3Point": "Bogen über 3 Punkte",
     "arcTangent": "Tangentialer Bogen",

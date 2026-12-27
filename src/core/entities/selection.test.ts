@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import type {
   DimensionEntityData,
   GeometryEntityData,
+  HatchEntityData,
   LayerData,
   LineStyle,
+  SnapCadDocument,
 } from '../storage/DocumentSchema';
 import {
   computeSelectedGroup,
   entitiesEnclosedByPolygon,
   entitiesIntersectingSegment,
+  hatchesEnclosedByPolygon,
   isSelectionPolygonUsable,
   pointsInArea,
   selectedLayerId,
@@ -768,5 +771,262 @@ describe('entitiesEnclosedByPolygon', () => {
         ].map(rotatePoint),
       ),
     ).toEqual(['inscribed-ellipse']);
+  });
+});
+
+describe('hatchesEnclosedByPolygon', () => {
+  const polygon = [
+    { x: 0, y: 0 },
+    { x: 10, y: 0 },
+    { x: 10, y: 10 },
+    { x: 0, y: 10 },
+  ];
+  const layer = (
+    id: string,
+    visible = true,
+    locked = false,
+    lineStyle: LineStyle = 'solid',
+  ): LayerData => ({
+    id,
+    name: id,
+    color: '#000000',
+    lineWidth: 1,
+    lineStyle,
+    visible,
+    locked,
+  });
+  const box = (
+    id: string,
+    minX: number,
+    minY: number,
+    maxX: number,
+    maxY: number,
+    layerId = 'layer-1',
+  ): GeometryEntityData => ({
+    id,
+    type: 'polyline',
+    layerId,
+    closed: true,
+    vertices: [
+      { x: minX, y: minY },
+      { x: maxX, y: minY },
+      { x: maxX, y: maxY },
+      { x: minX, y: maxY },
+    ],
+  });
+  const circle = (
+    id: string,
+    center: { x: number; y: number },
+    radius: number,
+  ): GeometryEntityData => ({
+    id,
+    type: 'circle',
+    layerId: 'layer-1',
+    center,
+    radius,
+  });
+  const hatch = (
+    id: string,
+    boundaries: string[],
+    layerId = 'layer-1',
+    overrides: Partial<HatchEntityData> = {},
+  ): HatchEntityData => ({
+    id,
+    type: 'hatch',
+    kind: 'pattern',
+    pattern: 'lines-45',
+    spacing: 2,
+    angle: Math.PI / 4,
+    layerId,
+    boundaries,
+    ...overrides,
+  });
+  const makeDocument = (
+    entities: GeometryEntityData[],
+    hatches: HatchEntityData[],
+    layers: LayerData[] = [layer('layer-1')],
+  ): SnapCadDocument => ({
+    format: 'snapcad',
+    version: 1,
+    units: 'mm',
+    precision: 2,
+    activeLayerId: layers[0]!.id,
+    layers,
+    entities,
+    dimensions: [],
+    hatches,
+  });
+  const select = (
+    document: SnapCadDocument,
+    fence = polygon,
+    predicate: ((hatch: HatchEntityData) => boolean) | null = null,
+  ) =>
+    hatchesEnclosedByPolygon(
+      document.hatches ?? [],
+      document,
+      fence,
+      predicate,
+    );
+
+  it('selects complete enclosures in document order and rejects partial ones', () => {
+    const document = makeDocument(
+      [
+        box('inside-a', 1, 1, 2, 2),
+        box('inside-b', 3, 3, 4, 4),
+        box('partial', 8, 8, 12, 12),
+      ],
+      [
+        hatch('second', ['inside-b']),
+        hatch('partial', ['partial']),
+        hatch('first', ['inside-a']),
+      ],
+    );
+    expect(select(document)).toEqual(['second', 'first']);
+  });
+
+  it('checks every segment against concave polygon notches', () => {
+    const concave = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 6, y: 10 },
+      { x: 6, y: 4 },
+      { x: 4, y: 4 },
+      { x: 4, y: 10 },
+      { x: 0, y: 10 },
+    ];
+    const document = makeDocument(
+      [
+        box('left-arm', 1, 5, 2, 6),
+        box('notch', 4.5, 5, 5.5, 6),
+        box('bottom', 1, 1, 9, 2),
+        box('crosses-notch', 3, 5, 7, 6),
+      ],
+      [
+        hatch('left-arm', ['left-arm']),
+        hatch('notch', ['notch']),
+        hatch('bottom', ['bottom']),
+        hatch('crosses-notch', ['crosses-notch']),
+      ],
+    );
+    expect(select(document, concave)).toEqual(['left-arm', 'bottom']);
+  });
+
+  it('counts the polygon edge as inside', () => {
+    const boundary: GeometryEntityData = {
+      id: 'edge',
+      type: 'rectangle',
+      layerId: 'layer-1',
+      origin: { x: 0, y: 0 },
+      width: 10,
+      height: 10,
+    };
+    const document = makeDocument([boundary], [hatch('edge-hatch', ['edge'])]);
+    expect(select(document)).toEqual(['edge-hatch']);
+  });
+
+  it('uses exact circle enclosure rather than a 64-segment approximation', () => {
+    const radius = 10 / (1 + Math.sqrt(5));
+    const inscribed = makeDocument(
+      [circle('inscribed', { x: 5, y: radius }, radius)],
+      [hatch('inscribed-hatch', ['inscribed'])],
+    );
+    expect(
+      select(inscribed, [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 5, y: 10 },
+      ]),
+    ).toEqual(['inscribed-hatch']);
+
+    // The actual unit circle protrudes through this edge at angle PI/64.
+    // All 64 approximation vertices are inside or on the edge, so an
+    // approximation-based selection would incorrectly accept the hatch.
+    const theta = Math.PI / 64;
+    const normal = { x: Math.cos(theta), y: Math.sin(theta) };
+    const tangent = { x: -Math.sin(theta), y: Math.cos(theta) };
+    const at = (u: number, v: number) => ({
+      x: u * normal.x + v * tangent.x,
+      y: u * normal.y + v * tangent.y,
+    });
+    const edge = Math.cos(theta);
+    const approximatedInside = makeDocument(
+      [circle('circle', { x: 0, y: 0 }, 1)],
+      [hatch('circle-hatch', ['circle'])],
+    );
+    expect(
+      select(approximatedInside, [
+        at(-10, -10),
+        at(edge, -10),
+        at(edge, 10),
+        at(-10, 10),
+      ]),
+    ).toEqual([]);
+  });
+
+  it('requires every boundary, including holes, to be enclosed', () => {
+    const document = makeDocument(
+      [
+        box('outer', 1, 1, 9, 9),
+        box('hole', 4, 4, 6, 6),
+        box('outside', 20, 20, 21, 21),
+      ],
+      [
+        hatch('with-hole', ['outer', 'hole']),
+        hatch('with-outside-boundary', ['outer', 'outside']),
+      ],
+    );
+    expect(select(document)).toEqual(['with-hole']);
+  });
+
+  it('rejects missing, empty and invalid boundaries', () => {
+    const open = { ...box('open', 1, 1, 2, 2), closed: false };
+    const line: GeometryEntityData = {
+      id: 'line',
+      type: 'line',
+      layerId: 'layer-1',
+      start: { x: 1, y: 1 },
+      end: { x: 2, y: 2 },
+    };
+    const document = makeDocument(
+      [box('valid', 1, 1, 2, 2), open, line],
+      [
+        hatch('missing', ['gone']),
+        hatch('open', ['open']),
+        hatch('line', ['line']),
+        hatch('empty', []),
+        hatch('valid', ['valid']),
+      ],
+    );
+    expect(select(document)).toEqual(['valid']);
+    expect(select(document, [])).toEqual([]);
+  });
+
+  it('filters the hatch itself but not its boundary selectability', () => {
+    const layers = [
+      layer('visible'),
+      layer('hidden', false),
+      layer('locked', true, true),
+      layer('hidden-style', true, false, 'hidden'),
+      layer('boundary', true, true),
+    ];
+    const document = makeDocument(
+      [box('boundary', 1, 1, 9, 9, 'boundary')],
+      [
+        hatch('locked-hatch', ['boundary'], 'visible', { locked: true }),
+        hatch('hidden-layer', ['boundary'], 'hidden'),
+        hatch('locked-layer', ['boundary'], 'locked'),
+        hatch('hidden-style', ['boundary'], 'hidden-style'),
+        hatch('hidden-override', ['boundary'], 'visible', {
+          lineStyle: 'hidden',
+        }),
+        hatch('masked', ['boundary'], 'visible'),
+      ],
+      layers,
+    );
+    expect(select(document)).toEqual(['locked-hatch', 'masked']);
+    expect(select(document, polygon, (item) => item.id === 'masked')).toEqual([
+      'masked',
+    ]);
   });
 });

@@ -134,6 +134,7 @@
     "circleOpposite": "Opposite-Point Circle",
     "circle3Point": "3-Point Circle",
     "arc": "Arc",
+    "hatch": "Hatch",
     "arcCenter": "Center-Point Arc",
     "arc3Point": "3-Point Arc",
     "arcTangent": "Tangent-Point Arc",

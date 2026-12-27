@@ -39,7 +39,7 @@
   <div class="shortcut-grid">
     <span>{tr('shortcuts.maskTypes')}</span>
     <div style="display:flex;flex-wrap:wrap;gap:8px;">
-      {#each ['line', 'polyline', 'rectangle', 'circle', 'arc'] as type}
+      {#each ['line', 'polyline', 'rectangle', 'circle', 'arc', 'hatch'] as type}
         <label style="display:flex;align-items:center;gap:4px;">
           <input
             type="checkbox"

@@ -4,8 +4,10 @@ import type {
   DimensionEntityData,
   EllipseEntityData,
   GeometryEntityData,
+  HatchEntityData,
   LayerData,
   Point2D,
+  SnapCadDocument,
 } from '../storage/DocumentSchema';
 import {
   angle,
@@ -26,6 +28,7 @@ import {
   point,
   rectangleCorners,
 } from './geometry';
+import { isClosedBoundary, isHatchSelectable } from './hatch';
 
 interface SelectedPoint {
   entityId: string;
@@ -479,7 +482,7 @@ function entityEnclosedByPolygon(
 /**
  * Ids whose complete geometry is inside or on the selection polygon, in
  * document order. Layer, line-style and predicate filtering matches segment
- * selection. Dimensions and hatches are filtered by the UI predicate.
+ * selection. Dimensions and hatches are handled separately by the UI.
  */
 export function entitiesEnclosedByPolygon(
   entities: readonly GeometryEntityData[],
@@ -493,6 +496,39 @@ export function entitiesEnclosedByPolygon(
   for (const entity of entities) {
     if (!isSelectableEntity(entity, layers, predicate)) continue;
     if (entityEnclosedByPolygon(entity, vertices)) ids.push(entity.id);
+  }
+  return ids;
+}
+
+/**
+ * Ids of hatches whose every boundary is completely inside or on the polygon,
+ * in document order. Filters apply to the hatch itself; boundary geometry is
+ * checked without layer, lock, style or mask filtering. Missing, empty and
+ * invalid boundaries reject the hatch.
+ */
+export function hatchesEnclosedByPolygon(
+  hatches: readonly HatchEntityData[],
+  document: SnapCadDocument,
+  polygon: readonly Point2D[],
+  predicate: ((hatch: HatchEntityData) => boolean) | null = null,
+): string[] {
+  const vertices = usablePolygon(polygon);
+  if (!vertices) return [];
+  const entitiesById = new Map(
+    document.entities.map((entity) => [entity.id, entity]),
+  );
+  const ids: string[] = [];
+  for (const hatch of hatches) {
+    if (!isHatchSelectable(hatch, document)) continue;
+    if (predicate && !predicate(hatch)) continue;
+    if (hatch.boundaries.length === 0) continue;
+    const boundaries = hatch.boundaries.map((id) => entitiesById.get(id));
+    if (
+      boundaries.some((entity) => !entity || !isClosedBoundary(entity)) ||
+      !boundaries.every((entity) => entityEnclosedByPolygon(entity!, vertices))
+    )
+      continue;
+    ids.push(hatch.id);
   }
   return ids;
 }

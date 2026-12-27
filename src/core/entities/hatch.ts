@@ -44,6 +44,17 @@ export function getHatchPattern(id: string): HatchPattern | undefined {
   return HATCH_PATTERNS.find((pattern) => pattern.id === id);
 }
 
+/** True when an entity can bound a hatch. */
+export function isClosedBoundary(entity: GeometryEntityData): boolean {
+  return (
+    (entity.type === 'polyline' &&
+      entity.closed &&
+      entity.vertices.length >= 3) ||
+    entity.type === 'rectangle' ||
+    entity.type === 'circle'
+  );
+}
+
 /** The ids (in the given order) of existing entities that can bound a hatch. */
 export function closedBoundaryIds(
   ids: readonly string[],
@@ -51,7 +62,7 @@ export function closedBoundaryIds(
 ): string[] {
   return ids.filter((id) => {
     const entity = entities.find((candidate) => candidate.id === id);
-    return !!entity && boundaryLoop(entity) !== null;
+    return !!entity && isClosedBoundary(entity);
   });
 }
 

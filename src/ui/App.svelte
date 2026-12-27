@@ -27,6 +27,7 @@
   import {
     entitiesEnclosedByPolygon,
     entitiesIntersectingSegment,
+    hatchesEnclosedByPolygon,
     isSelectionPolygonUsable,
     pointsInArea,
     selectedLayerId,
@@ -629,6 +630,7 @@
     rectangle: true,
     circle: true,
     arc: true,
+    hatch: true,
   });
   let maskLayers = $state<Record<string, boolean>>({});
   let maskColors = $state<Record<string, boolean>>({});
@@ -1574,7 +1576,9 @@
     scene.setSelectedIds(selectedEntityIds);
     syncSelectionFromScene();
   }
-  function effectiveEntityColor(entity: GeometryEntityData): string {
+  function effectiveEntityColor(
+    entity: GeometryEntityData | HatchEntityData,
+  ): string {
     const layer = drawing.layers.find(
       (candidate) => candidate.id === entity.layerId,
     );
@@ -1583,7 +1587,7 @@
       : (layer?.color ?? '#e2e8f0');
   }
   function selectionMaskPredicate():
-    ((entity: GeometryEntityData) => boolean) | null {
+    ((entity: GeometryEntityData | HatchEntityData) => boolean) | null {
     if (!selectionMaskActive) return null;
     return (entity) => {
       if (maskTypes[entity.type] === false) return false;
@@ -1618,9 +1622,10 @@
     maskLayers = Object.fromEntries(
       [...layerIds].map((id) => [id, maskLayers[id] !== false]),
     );
-    const colors = new Set(
-      drawing.entities.map((entity) => effectiveEntityColor(entity)),
-    );
+    const colors = new Set([
+      ...drawing.entities.map((entity) => effectiveEntityColor(entity)),
+      ...(drawing.hatches ?? []).map((hatch) => effectiveEntityColor(hatch)),
+    ]);
     maskColors = Object.fromEntries(
       [...colors].map((color) => [color, maskColors[color] !== false]),
     );
@@ -5384,7 +5389,11 @@
         scene.setDocument(drawing);
       }
     };
-    const applyEntitySelection = (hits: Set<string>, additive: boolean) => {
+    const applyEntitySelection = (
+      hits: Set<string>,
+      additive: boolean,
+      hatchHits: readonly string[] | null = null,
+    ) => {
       const groupIds = new Set(
         drawing.entities.flatMap((entity) =>
           hits.has(entity.id) && entity.groupId ? [entity.groupId] : [],
@@ -5401,7 +5410,9 @@
       selectedEntityIds = scene.getSelectedIds();
       if (!additive) {
         selectedDimensionIds = [];
-        selectedHatchIds = [];
+        selectedHatchIds = hatchHits ? [...hatchHits] : [];
+      } else if (hatchHits) {
+        selectedHatchIds = [...new Set([...selectedHatchIds, ...hatchHits])];
       }
       selectedPoints = [];
     };
@@ -5538,7 +5549,13 @@
             selectionMaskPredicate(),
           ),
         );
-        applyEntitySelection(hits, additive);
+        const hatchHits = hatchesEnclosedByPolygon(
+          drawing.hatches ?? [],
+          drawing,
+          points,
+          selectionMaskPredicate(),
+        );
+        applyEntitySelection(hits, additive, hatchHits);
       }
     };
     const doubleClick = (event: MouseEvent) => {
@@ -7493,7 +7510,10 @@
   );
   let contextHasBoundaries = $derived(selectedBoundaryIds().length > 0);
   let maskColorOptions = $derived([
-    ...new Set(drawing.entities.map((entity) => effectiveEntityColor(entity))),
+    ...new Set([
+      ...drawing.entities.map((entity) => effectiveEntityColor(entity)),
+      ...(drawing.hatches ?? []).map((hatch) => effectiveEntityColor(hatch)),
+    ]),
   ]);
 </script>
 
