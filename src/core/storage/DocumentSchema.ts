@@ -47,7 +47,12 @@ export interface BaseEntityData {
   batchId?: string;
 }
 
-export interface LineEntityData extends BaseEntityData {
+export interface GeometryEntityBaseData extends BaseEntityData {
+  /** Per-entity edit lock for plain geometry; smart walls reject this flag. */
+  locked?: boolean;
+}
+
+export interface LineEntityData extends GeometryEntityBaseData {
   type: 'line';
   start: Point2D;
   end: Point2D;
@@ -57,13 +62,13 @@ export interface LineEntityData extends BaseEntityData {
   cornerConnector?: boolean;
 }
 
-export interface CircleEntityData extends BaseEntityData {
+export interface CircleEntityData extends GeometryEntityBaseData {
   type: 'circle';
   center: Point2D;
   radius: number;
 }
 
-export interface ArcEntityData extends BaseEntityData {
+export interface ArcEntityData extends GeometryEntityBaseData {
   type: 'arc';
   center: Point2D;
   radius: number;
@@ -76,7 +81,7 @@ export interface ArcEntityData extends BaseEntityData {
   cornerConnector?: boolean;
 }
 
-export interface RectangleEntityData extends BaseEntityData {
+export interface RectangleEntityData extends GeometryEntityBaseData {
   type: 'rectangle';
   origin: Point2D; // bottom-left corner
   width: number;
@@ -102,7 +107,7 @@ export interface WallSource {
   offset: Point2D;
 }
 
-export interface PolylineEntityData extends BaseEntityData {
+export interface PolylineEntityData extends GeometryEntityBaseData {
   type: 'polyline';
   vertices: Point2D[];
   closed: boolean;
@@ -115,7 +120,7 @@ export interface PolylineEntityData extends BaseEntityData {
   wallSources?: WallSource[];
 }
 
-export interface EllipseEntityData extends BaseEntityData {
+export interface EllipseEntityData extends GeometryEntityBaseData {
   type: 'ellipse';
   center: Point2D;
   /** Semi-major axis length. */

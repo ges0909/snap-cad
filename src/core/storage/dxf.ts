@@ -82,13 +82,14 @@ function fromDxfLineStyle(value: string): LayerData['lineStyle'] {
         : 'solid';
 }
 
-/** Per-entity style/group overrides the DXF exporter cannot represent. */
+/** Per-entity style/group/lock data the DXF exporter cannot represent. */
 function hasDroppedOverrides(entity: GeometryEntityData): boolean {
   return (
     entity.color !== undefined ||
     entity.lineWidth !== undefined ||
     entity.lineStyle !== undefined ||
-    entity.groupId !== undefined
+    entity.groupId !== undefined ||
+    entity.locked === true
   );
 }
 
@@ -162,7 +163,7 @@ export function exportDxf(
     if (entity.type !== 'rectangle' && entity.type !== 'polyline') {
       if (hasDroppedOverrides(entity))
         onWarning?.(
-          `DXF export drops per-entity overrides on ${entity.type} ${entity.id}: color, lineWidth, lineStyle and groupId are not supported by the DXF exporter.`,
+          `DXF export drops per-entity overrides on ${entity.type} ${entity.id}: color, lineWidth, lineStyle, groupId and locked are not supported by the DXF exporter.`,
         );
       if (
         (entity.type === 'line' || entity.type === 'arc') &&
@@ -235,7 +236,7 @@ export function exportDxf(
       onWarning?.(
         `DXF export flattens rectangle ${entity.id} into a closed polyline: rectangle semantics${
           hasDroppedOverrides(entity)
-            ? ' and per-entity overrides (color, lineWidth, lineStyle, groupId)'
+            ? ' and per-entity overrides (color, lineWidth, lineStyle, groupId, locked)'
             : ''
         } are not supported by the DXF exporter.`,
       );

@@ -115,6 +115,7 @@ describe('pointsInArea', () => {
       segment('a', 'open'),
       segment('hidden', 'hidden'),
       segment('locked', 'locked'),
+      { ...segment('entity-locked', 'open'), locked: true },
     ];
     const layers = [
       layer('open'),
@@ -237,6 +238,16 @@ describe('entitiesIntersectingSegment', () => {
       'a',
     ]);
     expect(hit(entities, { x: -10, y: 20 }, { x: 10, y: 20 })).toEqual([]);
+  });
+
+  it('keeps individually locked entities selectable', () => {
+    const locked = {
+      ...segment('locked', { x: 0, y: -5 }, { x: 0, y: 5 })(),
+      locked: true,
+    };
+    expect(hit([locked], { x: -10, y: 0 }, { x: 10, y: 0 })).toEqual([
+      'locked',
+    ]);
   });
 
   it('detects endpoint touch and collinear overlap', () => {

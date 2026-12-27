@@ -204,6 +204,47 @@ describe('document serialization', () => {
     ).toThrow('invalid geometry');
   });
 
+  it('round trips entity locks and rejects invalid lock values', () => {
+    const document: SnapCadDocument = {
+      ...sample,
+      entities: sample.entities.map((entity, index) =>
+        index === 0 ? { ...entity, locked: true } : entity,
+      ),
+    };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+    expect(() =>
+      serializeDocument({
+        ...sample,
+        entities: [{ ...sample.entities[0]!, locked: 'yes' }],
+      } as unknown as SnapCadDocument),
+    ).toThrow('invalid entity styling');
+  });
+
+  it('rejects individually locked smart walls', () => {
+    const document = {
+      ...sample,
+      entities: [
+        {
+          id: 'wall',
+          type: 'polyline',
+          layerId: 'layer-0',
+          vertices: [
+            { x: 0, y: 0 },
+            { x: 10, y: 0 },
+            { x: 10, y: 2 },
+            { x: 0, y: 2 },
+          ],
+          closed: true,
+          wallThickness: 2,
+          locked: true,
+        },
+      ],
+    };
+    expect(() => serializeDocument(document as SnapCadDocument)).toThrow(
+      'invalid geometry',
+    );
+  });
+
   it('rejects arcs whose start and end angles coincide (zero sweep)', () => {
     const degenerate = (endAngle: number) =>
       serializeDocument({

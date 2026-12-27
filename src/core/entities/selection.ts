@@ -31,8 +31,8 @@ interface SelectedPoint {
 }
 
 /**
- * Control points inside the world rectangle a-b on visible, unlocked layers,
- * appended to `existing` without duplicates.
+ * Control points inside the world rectangle a-b on visible, unlocked layers
+ * and unlocked entities, appended to `existing` without duplicates.
  */
 export function pointsInArea(
   entities: readonly GeometryEntityData[],
@@ -49,7 +49,12 @@ export function pointsInArea(
   const found = [...existing];
   for (const entity of entities) {
     const layer = layers.find((candidate) => candidate.id === entity.layerId);
-    if (!layer?.visible || layer.locked || (predicate && !predicate(entity)))
+    if (
+      !layer?.visible ||
+      layer.locked ||
+      entity.locked ||
+      (predicate && !predicate(entity))
+    )
       continue;
     for (const { index, point } of entityPoints(entity)) {
       if (

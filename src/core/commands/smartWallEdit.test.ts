@@ -381,6 +381,26 @@ describe('applySmartWallEdit translate', () => {
     if (!hidden.ok) expect(hidden.error.code).toBe('LAYER_HIDDEN');
   });
 
+  it('rejects direct edits to individually locked geometry', () => {
+    const doc = makeDoc([
+      {
+        id: 'plain',
+        type: 'line',
+        layerId: 'L1',
+        start: { x: 0, y: 0 },
+        end: { x: 10, y: 0 },
+        locked: true,
+      },
+    ]);
+    const result = applySmartWallEdit(
+      doc,
+      { kind: 'translate', entityIds: ['plain'], delta: { x: 1, y: 0 } },
+      createId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('ENTITY_LOCKED');
+  });
+
   it('does not merge walls of different thickness when moved together', () => {
     let doc = makeDoc([]);
     doc = drawWall(doc, wall('a', 0, 0, 10, 0, 2));

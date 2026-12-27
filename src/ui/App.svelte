@@ -498,7 +498,9 @@
     color: '#e2e8f0',
     lineWidth: 1,
     lineStyle: 'solid',
+    locked: false,
   });
+  let editLockable = $state(true);
   let operationValues = $state<OperationValues>({
     countX: 2,
     countY: 1,
@@ -1195,6 +1197,12 @@
   }
   function deleteLayer(id: string) {
     if (isLocked(agentSession)) return;
+    if (
+      drawing.entities.some((entity) => entity.layerId === id && entity.locked)
+    ) {
+      setStatusMessage(tr('statusMessage.entityLocked'));
+      return;
+    }
     const next = removeLayer(drawing, id);
     if (!next) return;
     recordChange();
@@ -1208,6 +1216,7 @@
   }
   function moveSelectionToLayer(layerId: string) {
     if (isLocked(agentSession)) return;
+    if (rejectLockedSelection()) return;
     const target = drawing.layers.find((layer) => layer.id === layerId);
     if (!target || target.locked || !target.visible) return;
     const entityIds = new Set(selectedEntityIds);
@@ -1272,6 +1281,7 @@
   ) => T[];
   function reorderSelection(reorder: ZOrderFunction) {
     if (isLocked(agentSession)) return;
+    if (rejectLockedSelection()) return;
     if (selectedEntityIds.length === 0 && selectedDimensionIds.length === 0)
       return;
     const entities = reorder(drawing.entities, new Set(selectedEntityIds));
@@ -1313,7 +1323,11 @@
   }
   function chooseTool(tool: ActiveTool) {
     if (isLocked(agentSession) && tool !== 'select') return;
-    if (isTransformTool(tool) && !canTransformSelection()) return;
+    if (
+      isTransformTool(tool) &&
+      !(tool === 'copy' ? canCopySelection() : canTransformSelection())
+    )
+      return;
     activeTool = tool;
     tangentSourceA = null;
     tangentSourceB = null;
@@ -1373,15 +1387,41 @@
       `entity-${Date.now()}-${Math.random().toString(16).slice(2)}`
     );
   }
-  function canTransformSelection(): boolean {
+  function canEditSelection(allowLocked: boolean): boolean {
     return (
       selectedEntityIds.length > 0 &&
       selectedEntityIds.every((id) => {
         const entity = entityMap.get(id);
         const layer = entity ? layerMap.get(entity.layerId) : undefined;
-        return !!entity && !!layer?.visible && !layer.locked;
+        return (
+          !!entity &&
+          !!layer?.visible &&
+          !layer.locked &&
+          (allowLocked || !entity.locked)
+        );
       })
     );
+  }
+  function canTransformSelection(): boolean {
+    return canEditSelection(false);
+  }
+  function canCopySelection(): boolean {
+    return canEditSelection(true);
+  }
+  function rejectLockedEntity(
+    entity: GeometryEntityData | null | undefined,
+  ): boolean {
+    if (!entity?.locked) return false;
+    setStatusMessage(tr('statusMessage.entityLocked'));
+    return true;
+  }
+  function selectionHasLockedEntity(): boolean {
+    return selectedEntityIds.some((id) => entityMap.get(id)?.locked);
+  }
+  function rejectLockedSelection(): boolean {
+    if (!selectionHasLockedEntity()) return false;
+    setStatusMessage(tr('statusMessage.entityLocked'));
+    return true;
   }
 
   function parsedBaseAngles(): number[] {
@@ -1597,7 +1637,10 @@
     copyMode = activeTool === 'copy',
   ) {
     if (isLocked(agentSession)) return;
-    if (!transformBasePoint || !canTransformSelection()) {
+    if (
+      !transformBasePoint ||
+      !(copyMode ? canCopySelection() : canTransformSelection())
+    ) {
       clearTransformState();
       return;
     }
@@ -1657,7 +1700,7 @@
     resolveWalls = false,
   ) {
     if (isLocked(agentSession)) return;
-    if (!canTransformSelection()) {
+    if (!(copyMode ? canCopySelection() : canTransformSelection())) {
       clearTransformState();
       return;
     }
@@ -1728,7 +1771,10 @@
 
   // Pointer commit for rotate (direction click = angle from base point) and mirror (second axis point).
   function commitPointerTransform(target: Vector2, copyModifier: boolean) {
-    if (!transformBasePoint || !canTransformSelection()) {
+    if (
+      !transformBasePoint ||
+      !(copyModifier ? canCopySelection() : canTransformSelection())
+    ) {
       clearTransformState();
       return;
     }
@@ -1803,11 +1849,14 @@
 
   // The single selected entity whose size can be typed in the status line.
   function parameterEntity() {
-    return activeTool === 'select' &&
-      selectedEntityIds.length === 1 &&
-      selectedDimensionIds.length === 0
-      ? entityMap.get(selectedEntityIds[0]!)
-      : undefined;
+    if (
+      activeTool !== 'select' ||
+      selectedEntityIds.length !== 1 ||
+      selectedDimensionIds.length !== 0
+    )
+      return undefined;
+    const entity = entityMap.get(selectedEntityIds[0]!);
+    return entity?.locked ? undefined : entity;
   }
   function selectionEditable(): boolean {
     return activeTool === 'select' && statusFields.length > 0;
@@ -2326,7 +2375,7 @@
   function selectionGrips() {
     if (activeTool !== 'select' || selectedEntityIds.length !== 1) return [];
     const entity = entityMap.get(selectedEntityIds[0]);
-    return entity ? entityGrips(entity) : [];
+    return entity && !entity.locked ? entityGrips(entity) : [];
   }
 
   function selectedPointPositions() {
@@ -2674,6 +2723,33 @@
     scene.setSelectedIds(selectedEntityIds);
     scene.setDocument(drawing);
   }
+  function setSelectionLocked(locked: boolean) {
+    if (isLocked(agentSession)) return;
+    const ids = new Set(selectedEntityIds);
+    if (
+      drawing.entities.some(
+        (entity) => ids.has(entity.id) && isSmartWall(entity),
+      )
+    ) {
+      setStatusMessage(tr('statusMessage.lockSmartWall'));
+      return;
+    }
+    const outcome = commands.setEntityLock(drawing, {
+      entityIds: selectedEntityIds,
+      locked,
+    });
+    if (!outcome.ok) {
+      setStatusMessage(tr('statusMessage.invalidInput'));
+      return;
+    }
+    if (outcome.changedIds.length === 0) return;
+    recordChange();
+    drawing = outcome.document;
+    selectedPoints = [];
+    scene.setDocument(drawing);
+    clearTransformState();
+  }
+
   function groupSelected() {
     if (isLocked(agentSession)) return;
     if (selectedEntityIds.length < 2) return;
@@ -2745,6 +2821,7 @@
   }
   function deleteSelected() {
     if (isLocked(agentSession)) return;
+    if (rejectLockedSelection()) return;
     if (
       !selectedEntityIds.length &&
       !selectedDimensionIds.length &&
@@ -2903,6 +2980,8 @@
     const layer = drawing.layers.find(
       (candidate) => candidate.id === entity.layerId,
     );
+    editLockable = selectedEntityIds.length === 1 && !isSmartWall(entity);
+    editValues.locked = !!entity.locked;
     editValues.layerId = entity.layerId;
     editValues.color = entity.color ?? layer?.color ?? '#e2e8f0';
     editValues.lineWidth = entity.lineWidth ?? layer?.lineWidth ?? 1;
@@ -2914,24 +2993,45 @@
     if (isLocked(agentSession)) return;
     if (!selectedEntityIds.length) return;
     const ids = new Set(selectedEntityIds);
+    const selected = drawing.entities.filter((entity) => ids.has(entity.id));
+    const lockChangeRequested =
+      editLockable &&
+      selected.some((entity) => !!entity.locked !== editValues.locked);
+    if (lockChangeRequested && selected.some((entity) => isSmartWall(entity))) {
+      setStatusMessage(tr('statusMessage.lockSmartWall'));
+      return;
+    }
     const targetLayer = drawing.layers.find(
       (layer) => layer.id === editValues.layerId,
     );
     const canMoveToTarget =
       !!targetLayer && !targetLayer.locked && targetLayer.visible;
+    const entities = drawing.entities.map((entity) => {
+      if (
+        !ids.has(entity.id) ||
+        (entity.locked && (!editLockable || editValues.locked))
+      )
+        return entity;
+      const updated = {
+        ...entity,
+        layerId: canMoveToTarget ? editValues.layerId : entity.layerId,
+        color: editValues.color,
+        lineWidth: Math.max(0.1, Number(editValues.lineWidth) || 0.1),
+        lineStyle: editValues.lineStyle,
+      };
+      return lockChangeRequested && editLockable
+        ? { ...updated, locked: editValues.locked }
+        : updated;
+    });
+    if (entities.every((entity, index) => entity === drawing.entities[index]))
+      return;
     recordChange();
-    drawing.entities = drawing.entities.map((entity) =>
-      ids.has(entity.id)
-        ? {
-            ...entity,
-            layerId: canMoveToTarget ? editValues.layerId : entity.layerId,
-            color: editValues.color,
-            lineWidth: Math.max(0.1, Number(editValues.lineWidth) || 0.1),
-            lineStyle: editValues.lineStyle,
-          }
-        : entity,
-    );
+    drawing.entities = entities;
     scene.setDocument(drawing);
+    if (lockChangeRequested) {
+      selectedPoints = [];
+      clearTransformState();
+    }
     const layerId = selectedLayerId(
       drawing.entities,
       drawing.dimensions,
@@ -3063,7 +3163,7 @@
     hatchOpen = false;
   }
   function openOperationDialog(kind: OperationKind) {
-    if (!canTransformSelection()) return;
+    if (!canCopySelection()) return;
     contextMenu = null;
     operationKind = kind;
     operationError = false;
@@ -3094,7 +3194,7 @@
     if (isLocked(agentSession)) return;
     operationError = false;
     operationLimitExceeded = false;
-    if (!canTransformSelection()) {
+    if (!canCopySelection()) {
       operationOpen = false;
       return;
     }
@@ -3249,6 +3349,10 @@
 
   function applyDivideCommand() {
     if (isLocked(agentSession)) return;
+    if (rejectLockedSelection()) {
+      divideOpen = false;
+      return;
+    }
     divideError = false;
     if (!Number.isInteger(divideCount) || divideCount < 2) {
       divideError = true;
@@ -3725,6 +3829,10 @@
   // Esc removes only the last segment of the current line/polyline chain.
   function removeLastChainSegment() {
     if (isLocked(agentSession)) return;
+    if (chainEntityIds.some((id) => entityMap.get(id)?.locked)) {
+      setStatusMessage(tr('statusMessage.entityLocked'));
+      return;
+    }
     if (!toolMachine.removeLastSegment()) return;
     syncToolPointCount();
     recordChange();
@@ -3766,6 +3874,10 @@
   // Delete/Backspace during a chain removes all segments of the current construction.
   function deleteChain() {
     if (isLocked(agentSession)) return;
+    if (chainEntityIds.some((id) => entityMap.get(id)?.locked)) {
+      setStatusMessage(tr('statusMessage.entityLocked'));
+      return;
+    }
     if (chainEntityIds.length > 0) {
       recordChange();
       const entitiesBefore = drawing.entities;
@@ -4685,7 +4797,9 @@
           activePointer = null;
           return;
         }
-        if (!canTransformSelection()) {
+        const copyRequested =
+          activeTool === 'copy' || event.ctrlKey || event.altKey;
+        if (!(copyRequested ? canCopySelection() : canTransformSelection())) {
           activePointer = null;
           chooseTool('select');
           return;
@@ -4708,6 +4822,9 @@
         if (startGripDrag(cursor)) return;
       }
       selectDragMoving = false;
+      const selectionDragAllowed =
+        canTransformSelection() ||
+        ((event.ctrlKey || event.altKey) && canCopySelection());
       // Shift on a grip moves the whole object by that grip point (plain drag resizes).
       const moveGrip =
         event.button === 0 &&
@@ -4720,7 +4837,7 @@
       selectDragCandidate =
         event.button === 0 &&
         activeTool === 'select' &&
-        canTransformSelection() &&
+        selectionDragAllowed &&
         (!!moveGrip ||
           (!event.shiftKey &&
             (() => {
@@ -5050,6 +5167,7 @@
         return;
       }
       if (hit.id === eyeDropperSourceId) return;
+      if (rejectLockedEntity(hit)) return;
       const entities = copyEntityProperties(
         drawing.entities,
         drawing.layers,
@@ -5215,6 +5333,7 @@
       replacement: readonly GeometryEntityData[],
     ) => {
       if (isLocked(agentSession)) return;
+      if (rejectLockedEntity(hit)) return;
       // Split/extend results start their own logical walls (fresh provenance
       // from the new geometry) instead of carrying stale sources.
       const refreshed = replacement.map(refreshWallProvenance);
@@ -5242,7 +5361,7 @@
     const splitAt = (screen: ScreenPoint, world: Vector2) => {
       const hit = scene.selectAt(screen);
       selectedEntityIds = scene.getSelectedIds();
-      if (!hit) return;
+      if (!hit || rejectLockedEntity(hit)) return;
       if (hatchBoundaryIds(drawing.hatches).has(hit.id)) {
         setStatusMessage(tr('statusMessage.trimHatchBoundary'));
         return;
@@ -5259,7 +5378,7 @@
     const extendAt = (screen: ScreenPoint, world: Vector2) => {
       const hit = scene.selectAt(screen);
       selectedEntityIds = scene.getSelectedIds();
-      if (!hit) return;
+      if (!hit || rejectLockedEntity(hit)) return;
       if (hatchBoundaryIds(drawing.hatches).has(hit.id)) {
         setStatusMessage(tr('statusMessage.trimHatchBoundary'));
         return;
@@ -5281,6 +5400,13 @@
         return;
       }
       const { target, key } = hover;
+      const pickedEntity =
+        target.kind === 'line'
+          ? target.line
+          : target.kind === 'rectangleEdge'
+            ? target.rectangle
+            : target.polyline;
+      if (rejectLockedEntity(pickedEntity)) return;
       const first = chamferFirst;
       if (!first || first.key === key) {
         // First pick, or a re-pick of the same side.
@@ -5316,6 +5442,18 @@
       // Guards before any change: smart walls and hatch boundaries cannot be
       // chamfered (hatch boundaries must be single closed entities).
       const sides = [firstTarget, target];
+      if (
+        sides.some((side) =>
+          rejectLockedEntity(
+            side.kind === 'line'
+              ? side.line
+              : side.kind === 'rectangleEdge'
+                ? side.rectangle
+                : side.polyline,
+          ),
+        )
+      )
+        return;
       if (
         sides.some(
           (side) =>
@@ -5378,7 +5516,9 @@
         ? drawing.layers.find((layer) => layer.id === connector.layerId)
         : undefined;
       const replacedId =
-        connector && !connectorLayer?.locked ? connector.id : null;
+        connector && !connector.locked && !connectorLayer?.locked
+          ? connector.id
+          : null;
       recordChange();
       const entitiesBefore = drawing.entities;
       if (outcome.kind === 'polyline') {
@@ -5429,6 +5569,7 @@
         return;
       }
       const { target, key } = hover;
+      if (rejectLockedEntity(target)) return;
       const first = angularChamferFirst;
       if (!first || first.key === key) {
         angularChamferFirst = {
@@ -5445,6 +5586,7 @@
         return;
       }
       const sides = [firstTarget, target];
+      if (sides.some((side) => rejectLockedEntity(side))) return;
       const hatchBoundaries = hatchBoundaryIds(drawing.hatches);
       if (sides.some((side) => hatchBoundaries.has(side.id))) {
         setStatusMessage(tr('statusMessage.chamferHatchBoundary'));
@@ -5482,7 +5624,9 @@
         ? drawing.layers.find((layer) => layer.id === connector.layerId)
         : undefined;
       const replacedId =
-        connector && !connectorLayer?.locked ? connector.id : null;
+        connector && !connector.locked && !connectorLayer?.locked
+          ? connector.id
+          : null;
       recordChange();
       const entitiesBefore = drawing.entities;
       const updated = new Map([
@@ -5513,6 +5657,13 @@
         return;
       }
       const { target, key } = hover;
+      const pickedEntity =
+        target.kind === 'line'
+          ? target.line
+          : target.kind === 'rectangleEdge'
+            ? target.rectangle
+            : target.polyline;
+      if (rejectLockedEntity(pickedEntity)) return;
       const first = filletFirst;
       if (!first || first.key === key) {
         // First pick, or a re-pick of the same side.
@@ -5548,6 +5699,18 @@
       // Guards before any change: smart walls and hatch boundaries cannot be
       // filleted (hatch boundaries must be single closed entities).
       const sides = [firstTarget, target];
+      if (
+        sides.some((side) =>
+          rejectLockedEntity(
+            side.kind === 'line'
+              ? side.line
+              : side.kind === 'rectangleEdge'
+                ? side.rectangle
+                : side.polyline,
+          ),
+        )
+      )
+        return;
       const hatchBoundaries = hatchBoundaryIds(drawing.hatches);
       if (
         sides.some((side) => {
@@ -5617,7 +5780,9 @@
           ? drawing.layers.find((layer) => layer.id === connector.layerId)
           : undefined;
         const replacedId =
-          connector && !connectorLayer?.locked ? connector.id : null;
+          connector && !connector.locked && !connectorLayer?.locked
+            ? connector.id
+            : null;
         const removed = new Set(
           outcome.dissolved.map(({ rectangle }) => rectangle.id),
         );
@@ -5666,6 +5831,7 @@
           hit.type === 'polyline' ||
           hit.type === 'rectangle')
       ) {
+        if (rejectLockedEntity(hit)) return;
         if (isSmartWall(hit)) {
           setStatusMessage(tr('statusMessage.trimSmartWall'));
           return;
@@ -5711,6 +5877,7 @@
             8 / scene.camera.scale,
           );
           if (corners) {
+            if (corners.some((line) => rejectLockedEntity(line))) return;
             recordChange();
             const entitiesBefore = drawing.entities;
             const byId = new Map(corners.map((line) => [line.id, line]));
@@ -6720,6 +6887,14 @@
       ungroupSelected();
       contextMenu = null;
     },
+    lock: () => {
+      setSelectionLocked(true);
+      contextMenu = null;
+    },
+    unlock: () => {
+      setSelectionLocked(false);
+      contextMenu = null;
+    },
     delete: () => {
       deleteSelected();
       contextMenu = null;
@@ -6802,6 +6977,18 @@
         undefined,
     ),
   );
+  let contextCanLock = $derived(
+    selectedEntityIds.some((id) => {
+      const entity = entityMap.get(id);
+      return !!entity && !isSmartWall(entity) && !entity.locked;
+    }),
+  );
+  let contextCanUnlock = $derived(
+    selectedEntityIds.some((id) => {
+      const entity = entityMap.get(id);
+      return !!entity && !isSmartWall(entity) && !!entity.locked;
+    }),
+  );
   let contextHasBoundaries = $derived(selectedBoundaryIds().length > 0);
   let maskColorOptions = $derived([
     ...new Set(drawing.entities.map((entity) => effectiveEntityColor(entity))),
@@ -6853,6 +7040,7 @@
   <ToolRail
     {activeTool}
     canTransformSelection={canTransformSelection()}
+    canCopySelection={canCopySelection()}
     language={locale}
     {arcMode}
     {circleMode}
@@ -6889,6 +7077,9 @@
         {activeTool}
         selectedEntityCount={selectedEntityIds.length}
         canTransform={canTransformSelection()}
+        canCopy={canCopySelection()}
+        canLock={contextCanLock}
+        canUnlock={contextCanUnlock}
         hasConstructions={contextHasConstructions}
         canUngroup={contextCanUngroup}
         hasClosedBoundaries={contextHasBoundaries}
@@ -6993,6 +7184,7 @@
     onclose={() => (editOpen = false)}
     language={locale}
     layers={drawing.layers}
+    lockable={editLockable}
     onapply={applyEditObjects}
     bind:values={editValues}
   />

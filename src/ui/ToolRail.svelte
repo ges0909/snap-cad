@@ -61,6 +61,7 @@
     arcMode?: ArcMode;
     circleMode?: CircleMode;
     ellipseMode?: EllipseMode;
+    allowsLocked?: boolean;
   };
   type RailGroup = {
     id: string;
@@ -80,7 +81,13 @@
     operation: OperationKind,
     icon: RailIcon,
     label: TranslationKey,
-  ): RailEntry => ({ id: operation, operation, icon, label });
+  ): RailEntry => ({
+    id: operation,
+    operation,
+    icon,
+    label,
+    allowsLocked: true,
+  });
   const arcModeEntry = (
     mode: ArcMode,
     icon: RailIcon,
@@ -228,7 +235,7 @@
         toolEntry('rotate', 'rotate'),
         toolEntry('scale', 'scale'),
         toolEntry('mirror', 'mirror'),
-        toolEntry('copy', 'copy'),
+        { ...toolEntry('copy', 'copy'), allowsLocked: true },
         operationEntry('linear', 'duplicateLinear', 'tools.duplicateLinear'),
         operationEntry('polar', 'duplicatePolar', 'tools.duplicatePolar'),
         operationEntry('path', 'copyPath', 'tools.copyPath'),
@@ -240,6 +247,7 @@
   let {
     activeTool,
     canTransformSelection,
+    canCopySelection,
     language,
     arcMode,
     circleMode,
@@ -253,6 +261,7 @@
   }: {
     activeTool: ActiveTool;
     canTransformSelection: boolean;
+    canCopySelection: boolean;
     language: Locale;
     arcMode: ArcMode;
     circleMode: CircleMode;
@@ -328,8 +337,17 @@
 
   function groupDisabled(group: RailGroup): boolean {
     return (
-      disabled || (group.requiresSelection === true && !canTransformSelection)
+      disabled ||
+      (group.requiresSelection === true &&
+        !canTransformSelection &&
+        !canCopySelection)
     );
+  }
+
+  function entryDisabled(group: RailGroup, entry: RailEntry): boolean {
+    if (groupDisabled(group)) return true;
+    if (group.requiresSelection !== true) return false;
+    return entry.allowsLocked ? !canCopySelection : !canTransformSelection;
   }
 
   function focusGroup(groupId: string): void {
@@ -341,7 +359,7 @@
   }
 
   function selectEntry(group: RailGroup, entry: RailEntry): void {
-    if (groupDisabled(group)) return;
+    if (entryDisabled(group, entry)) return;
     openGroupId = null;
     if (entry.tool) lastSelected[group.id] = entry.id;
     if (entry.arcMode) {
@@ -363,7 +381,12 @@
     group: RailGroup,
     trigger: HTMLElement,
   ): Promise<void> {
-    if (groupDisabled(group) || group.entries.length < 2) return;
+    if (
+      groupDisabled(group) ||
+      group.entries.length < 2 ||
+      group.entries.every((entry) => entryDisabled(group, entry))
+    )
+      return;
     const rect = trigger.getBoundingClientRect();
     const menuHeight = group.entries.length * 36 + 12;
     subpalettePosition = {
@@ -396,6 +419,10 @@
     // Already the running state: re-clicking must not reset the operation
     // (selectEntry -> chooseTool clears chains, dimension points, drags).
     const entry = currentEntry(group);
+    if (entryDisabled(group, entry)) {
+      void showSubpalette(group, event.currentTarget as HTMLElement);
+      return;
+    }
     if (isEntryActive(group, entry)) return;
     selectEntry(group, entry);
   }
@@ -509,7 +536,7 @@
               role="menuitem"
               title={entryLabel(entry)}
               data-tool={entry.id}
-              disabled={groupDisabled(group)}
+              disabled={entryDisabled(group, entry)}
               onclick={() => selectEntry(group, entry)}
             >
               <ToolIcon name={entry.icon} /><span>{tr(entry.label)}</span>

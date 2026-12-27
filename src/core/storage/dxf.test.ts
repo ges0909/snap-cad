@@ -1410,6 +1410,25 @@ describe('DXF export dropped entity data warnings', () => {
     expect(warnings[3]).toContain('ellipse-1');
   });
 
+  it('warns when an entity lock is dropped and stays silent for unlocked entities', () => {
+    const warnings: string[] = [];
+    const line = (id: string, locked: boolean) => ({
+      id,
+      type: 'line' as const,
+      layerId: layer.id,
+      start: { x: 0, y: 0 },
+      end: { x: 10, y: 0 },
+      locked,
+    });
+    exportDxf(
+      entityDocument([line('entity-locked', true), line('unlocked', false)]),
+      (message) => warnings.push(message),
+    );
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('entity-locked');
+    expect(warnings[0]).toContain('groupId and locked');
+  });
+
   it('warns for the cornerConnector marker on lines and arcs; untagged entities stay silent', () => {
     const warnings: string[] = [];
     const document = entityDocument([

@@ -19,6 +19,7 @@ import {
   remove,
   rotate,
   scale,
+  setEntityLock,
   setLayer,
 } from './edit';
 import {
@@ -501,6 +502,143 @@ describe('edit commands', () => {
     if (!result.ok) {
       expect(result.error.code).toBe('LAYER_LOCKED');
     }
+  });
+
+  it('rejects edits to locked entities but allows copy operations', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const lockedDoc: SnapCadDocument = {
+      ...doc,
+      entities: doc.entities.map((entity) => ({ ...entity, locked: true })),
+    };
+    const edits = [
+      move(lockedDoc, { entityIds: [lineId], delta: { x: 1, y: 2 } }),
+      rotate(lockedDoc, {
+        entityIds: [lineId],
+        basePoint: { x: 0, y: 0 },
+        angleRadians: 1,
+      }),
+      mirror(lockedDoc, {
+        entityIds: [lineId],
+        axisPoint1: { x: 0, y: 0 },
+        axisPoint2: { x: 0, y: 1 },
+      }),
+      scale(lockedDoc, {
+        entityIds: [lineId],
+        anchorPoint: { x: 0, y: 0 },
+        factor: 2,
+      }),
+      remove(lockedDoc, { entityIds: [lineId] }),
+      setLayer(lockedDoc, {
+        entityIds: [lineId],
+        layerId: lockedDoc.layers[1]!.id,
+      }),
+    ];
+    for (const result of edits) {
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('ENTITY_LOCKED');
+      expect(result.document).toBe(lockedDoc);
+    }
+
+    const copies = [
+      copy(lockedDoc, { entityIds: [lineId], delta: { x: 1, y: 2 } }, testId),
+      offset(lockedDoc, { entityIds: [lineId], distance: 2 }, testId),
+      linearDuplicate(
+        lockedDoc,
+        {
+          entityIds: [lineId],
+          countX: 2,
+          countY: 1,
+          stepX: 2,
+          stepY: 0,
+        },
+        testId,
+      ),
+      polarDuplicate(
+        lockedDoc,
+        {
+          entityIds: [lineId],
+          center: { x: 0, y: 0 },
+          count: 2,
+          totalAngleRadians: Math.PI,
+          rotateObjects: true,
+        },
+        testId,
+      ),
+    ];
+    for (const result of copies) {
+      expect(result.ok).toBe(true);
+      if (result.ok) {
+        expect(result.document.entities).toHaveLength(2);
+        expect(result.document.entities[1]).toMatchObject({ locked: true });
+      }
+    }
+  });
+
+  it('sets and clears entity locks atomically and ignores no-ops', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const locked = setEntityLock(doc, { entityIds: [lineId], locked: true });
+    expect(locked.ok).toBe(true);
+    if (!locked.ok) return;
+    expect(locked.document.entities[0]).toMatchObject({ locked: true });
+    expect(locked.changedIds).toEqual([lineId]);
+    expect(doc.entities[0]).not.toMatchObject({ locked: true });
+
+    const repeated = setEntityLock(locked.document, {
+      entityIds: [lineId],
+      locked: true,
+    });
+    expect(repeated).toEqual({
+      ok: true,
+      document: locked.document,
+      changedIds: [],
+    });
+
+    const unlocked = setEntityLock(locked.document, {
+      entityIds: [lineId],
+      locked: false,
+    });
+    expect(unlocked.ok).toBe(true);
+    if (unlocked.ok)
+      expect(unlocked.document.entities[0]).toMatchObject({ locked: false });
+
+    const missing = setEntityLock(doc, {
+      entityIds: [lineId, 'missing'],
+      locked: true,
+    });
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.error.code).toBe('ENTITY_NOT_FOUND');
+    expect(missing.document).toBe(doc);
+  });
+
+  it('rejects individual locks on smart walls', () => {
+    const doc = docWithLine();
+    const wallDoc: SnapCadDocument = {
+      ...doc,
+      entities: [
+        {
+          id: 'wall',
+          type: 'polyline',
+          layerId: doc.layers[0]!.id,
+          vertices: [
+            { x: 0, y: 0 },
+            { x: 10, y: 0 },
+            { x: 10, y: 2 },
+            { x: 0, y: 2 },
+          ],
+          closed: true,
+          wallThickness: 2,
+        },
+      ],
+    };
+    const result = setEntityLock(wallDoc, {
+      entityIds: ['wall'],
+      locked: true,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('INVALID_INPUT');
+    expect(result.document).toBe(wallDoc);
   });
 
   it('setLayer moves entities to another layer', () => {

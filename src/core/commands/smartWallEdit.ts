@@ -174,6 +174,8 @@ export function applySmartWallEdit(
       return fail('LAYER_LOCKED', `Layer is locked: ${entity.layerId}`, id);
     if (layer && !layer.visible)
       return fail('LAYER_HIDDEN', `Layer is hidden: ${entity.layerId}`, id);
+    if (entity.locked)
+      return fail('ENTITY_LOCKED', `Entity is locked: ${id}`, id);
   }
 
   const deletedIds = new Set(edit.kind === 'delete' ? edit.entityIds : []);

@@ -143,6 +143,20 @@ describe('copyEntityProperties', () => {
     ).toBeNull();
   });
 
+  it('rejects locked targets but allows reading a locked source', () => {
+    const source = line('source', 'source-layer', { locked: true });
+    const target = line('target', 'target-layer', { locked: true });
+    expect(
+      copyEntityProperties([source, target], layers, 'source', ['target']),
+    ).toBeNull();
+    const unlockedTarget = line('unlocked');
+    expect(
+      copyEntityProperties([source, unlockedTarget], layers, 'source', [
+        'unlocked',
+      ])?.[1],
+    ).toMatchObject({ layerId: 'source-layer', color: '#ff0000' });
+  });
+
   it('rejects smart walls and source-only targets', () => {
     const wall = line('wall', 'source-layer', {
       type: 'polyline',

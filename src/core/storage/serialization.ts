@@ -155,7 +155,10 @@ export function validateDocument(
       entityIds.has(value.id)
     )
       throw new Error('Document contains an invalid entity or layer reference');
-    if (!validOptionalStyle(value))
+    if (
+      !validOptionalStyle(value) ||
+      (value.locked !== undefined && typeof value.locked !== 'boolean')
+    )
       throw new Error('Document contains invalid entity styling');
     let validGeometry = false;
     if (value.type === 'line')
@@ -207,6 +210,7 @@ export function validateDocument(
           (typeof value.wallThickness === 'number' &&
             Number.isFinite(value.wallThickness) &&
             value.wallThickness > 0)) &&
+        (value.wallThickness === undefined || value.locked !== true) &&
         validWallSources(value) &&
         (value.wallSources === undefined || value.wallThickness !== undefined);
     else if (value.type === 'ellipse')

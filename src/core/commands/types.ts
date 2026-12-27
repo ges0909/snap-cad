@@ -17,6 +17,7 @@ export type CommandErrorCode =
   | 'HATCH_NOT_FOUND'
   | 'LAYER_NOT_FOUND'
   | 'LAYER_LOCKED'
+  | 'ENTITY_LOCKED'
   | 'LAYER_HIDDEN'
   | 'INVALID_REFERENCE'
   | 'LIMIT_EXCEEDED'
@@ -146,6 +147,11 @@ export interface DeleteParams {
   entityIds?: string[];
   dimensionIds?: string[];
   hatchIds?: string[];
+}
+
+export interface SetEntityLockParams {
+  entityIds: string[];
+  locked: boolean;
 }
 
 export interface SetLayerParams {

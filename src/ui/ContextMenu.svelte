@@ -13,6 +13,8 @@
     selectionMask: () => void;
     group: () => void;
     ungroup: () => void;
+    lock: () => void;
+    unlock: () => void;
     delete: () => void;
     toFront: () => void;
     toBack: () => void;
@@ -32,6 +34,9 @@
     activeTool,
     selectedEntityCount,
     canTransform,
+    canCopy,
+    canLock,
+    canUnlock,
     hasConstructions,
     canUngroup,
     hasClosedBoundaries,
@@ -49,6 +54,9 @@
     activeTool: ActiveTool;
     selectedEntityCount: number;
     canTransform: boolean;
+    canCopy: boolean;
+    canLock: boolean;
+    canUnlock: boolean;
     hasConstructions: boolean;
     canUngroup: boolean;
     hasClosedBoundaries: boolean;
@@ -192,7 +200,7 @@
       </button>
       <button
         role="menuitem"
-        disabled={!canTransform}
+        disabled={!canCopy}
         onclick={() => actions.chooseTool('copy')}
       >
         <ToolIcon name="copy" /><span>{tr('tools.copy')}</span><kbd>
@@ -237,6 +245,12 @@
       <button role="menuitem" disabled={!canUngroup} onclick={actions.ungroup}>
         <ToolIcon name="group" /><span>{tr('menu.ungroup')}</span>
       </button>
+      <button role="menuitem" disabled={!canLock} onclick={actions.lock}>
+        <ToolIcon name="locked" /><span>{tr('menu.lock')}</span>
+      </button>
+      <button role="menuitem" disabled={!canUnlock} onclick={actions.unlock}>
+        <ToolIcon name="unlocked" /><span>{tr('menu.unlock')}</span>
+      </button>
       <button role="menuitem" disabled={!canTransform} onclick={actions.divide}>
         <ToolIcon name="divide" /><span>{tr('menu.divide')}</span>
       </button>
@@ -274,7 +288,7 @@
       <span class="context-menu-divider"></span>
       <button
         role="menuitem"
-        disabled={!canTransform}
+        disabled={!canCopy}
         onclick={() => actions.operation('linear')}
       >
         <ToolIcon name="duplicateLinear" /><span>
@@ -283,7 +297,7 @@
       </button>
       <button
         role="menuitem"
-        disabled={!canTransform}
+        disabled={!canCopy}
         onclick={() => actions.operation('polar')}
       >
         <ToolIcon name="duplicatePolar" /><span>
@@ -292,14 +306,14 @@
       </button>
       <button
         role="menuitem"
-        disabled={!canTransform}
+        disabled={!canCopy}
         onclick={() => actions.operation('offset')}
       >
         <ToolIcon name="offset" /><span>{tr('tools.offset')}</span>
       </button>
       <button
         role="menuitem"
-        disabled={!canTransform}
+        disabled={!canCopy}
         onclick={() => actions.operation('path')}
       >
         <ToolIcon name="copyPath" /><span>{tr('tools.copyPath')}</span>

@@ -15,6 +15,7 @@ import {
 } from '../entities/duplicate';
 import { reassignToLayer } from '../layers/LayerManager';
 import { hatchesWithBoundaries } from '../entities/integrity';
+import { isSmartWall } from '../entities/smartWall';
 import { applySmartWallEdit } from './smartWallEdit';
 import type {
   CommandFailure,
@@ -29,6 +30,7 @@ import type {
   PolarDuplicateParams,
   RotateParams,
   ScaleParams,
+  SetEntityLockParams,
   SetLayerParams,
 } from './types';
 import { defaultIdGenerator } from './types';
@@ -45,6 +47,7 @@ function fail(
 function getEntities(
   document: SnapCadDocument,
   entityIds: string[],
+  allowLocked = false,
 ):
   | { ok: true; entities: GeometryEntityData[] }
   | { ok: false; error: CommandFailure } {
@@ -83,6 +86,12 @@ function getEntities(
           `Layer is hidden: ${entity.layerId}`,
           id,
         ),
+      };
+    }
+    if (entity.locked && !allowLocked) {
+      return {
+        ok: false,
+        error: fail(document, 'ENTITY_LOCKED', `Entity is locked: ${id}`, id),
       };
     }
     entities.push(entity);
@@ -142,7 +151,7 @@ export function copy(
   if (!checkFinitePoint(params.delta)) {
     return fail(document, 'NON_FINITE_NUMBER', 'Delta must be finite');
   }
-  const result = getEntities(document, params.entityIds);
+  const result = getEntities(document, params.entityIds, true);
   if (!result.ok) return result.error;
 
   const copies = cloneEntities(result.entities, params.delta, generateId);
@@ -292,7 +301,7 @@ export function offset(
   if (!Number.isFinite(params.distance)) {
     return fail(document, 'NON_FINITE_NUMBER', 'Distance must be finite');
   }
-  const result = getEntities(document, params.entityIds);
+  const result = getEntities(document, params.entityIds, true);
   if (!result.ok) return result.error;
 
   const offsetEntities = result.entities
@@ -343,6 +352,8 @@ export function remove(
         id,
       );
     }
+    if (entity.locked)
+      return fail(document, 'ENTITY_LOCKED', `Entity is locked: ${id}`, id);
   }
   for (const id of dimensionIds) {
     const dim = document.dimensions.find((d) => d.id === id);
@@ -404,6 +415,61 @@ export function remove(
   };
 }
 
+export function setEntityLock(
+  document: SnapCadDocument,
+  params: SetEntityLockParams,
+): CommandOutcome {
+  if (params.entityIds.length === 0)
+    return fail(document, 'INVALID_INPUT', 'No entities selected');
+  const ids = new Set(params.entityIds);
+  const selected: GeometryEntityData[] = [];
+  for (const id of ids) {
+    const entity = document.entities.find((candidate) => candidate.id === id);
+    if (!entity)
+      return fail(document, 'ENTITY_NOT_FOUND', `Entity not found: ${id}`, id);
+    const layer = document.layers.find(
+      (candidate) => candidate.id === entity.layerId,
+    );
+    if (layer?.locked)
+      return fail(
+        document,
+        'LAYER_LOCKED',
+        `Layer is locked: ${entity.layerId}`,
+        id,
+      );
+    if (layer && !layer.visible)
+      return fail(
+        document,
+        'LAYER_HIDDEN',
+        `Layer is hidden: ${entity.layerId}`,
+        id,
+      );
+    if (isSmartWall(entity))
+      return fail(
+        document,
+        'INVALID_INPUT',
+        `Smart Walls cannot be locked individually: ${id}`,
+        id,
+      );
+    selected.push(entity);
+  }
+  const changedIds = selected
+    .filter((entity) => !!entity.locked !== params.locked)
+    .map((entity) => entity.id);
+  if (changedIds.length === 0) return { ok: true, document, changedIds: [] };
+  const changed = new Set(changedIds);
+  return {
+    ok: true,
+    document: {
+      ...document,
+      entities: document.entities.map((entity) =>
+        changed.has(entity.id) ? { ...entity, locked: params.locked } : entity,
+      ),
+    },
+    changedIds,
+  };
+}
+
 export function setLayer(
   document: SnapCadDocument,
   params: SetLayerParams,
@@ -452,6 +518,8 @@ export function setLayer(
         id,
       );
     }
+    if (entity.locked)
+      return fail(document, 'ENTITY_LOCKED', `Entity is locked: ${id}`, id);
   }
   for (const id of dimensionIds) {
     const dim = document.dimensions.find((d) => d.id === id);
@@ -529,7 +597,7 @@ export function linearDuplicate(
       'Invalid linear duplicate parameters',
     );
   }
-  const result = getEntities(document, params.entityIds);
+  const result = getEntities(document, params.entityIds, true);
   if (!result.ok) return result.error;
   // Grid-only guard for the empty-selection case (the multiplied check below
   // is 0 there and linearDuplicateEntities still loops countX*countY times).
@@ -587,7 +655,7 @@ export function polarDuplicate(
       'Invalid polar duplicate parameters',
     );
   }
-  const result = getEntities(document, params.entityIds);
+  const result = getEntities(document, params.entityIds, true);
   if (!result.ok) return result.error;
   // Count-only guard for the empty-selection case (the multiplied check below
   // is 0 there). Runs after getEntities so ENTITY_NOT_FOUND/LAYER_LOCKED take

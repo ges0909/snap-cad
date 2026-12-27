@@ -15,8 +15,9 @@ function selectable(
 
 /**
  * Copies resolved color, line weight, line style and layer from one plain
- * geometry entity to other selectable plain geometry entities. Invalid or
- * locked participants reject the whole copy. Geometry, groups and provenance
+ * geometry entity to other selectable plain geometry entities. Invalid participants
+ * and individually locked targets reject the whole copy; locked sources are readable.
+ * Geometry, groups and provenance
  * stay untouched. Effective identical targets keep their style inheritance.
  * Smart Walls are excluded because changing their layer would require wall
  * re-resolution.
@@ -36,7 +37,10 @@ export function copyEntityProperties(
   const targets = entities.filter((entity) => ids.has(entity.id));
   if (
     targets.length !== ids.size ||
-    targets.some((entity) => !selectable(entity, layers) || isSmartWall(entity))
+    targets.some(
+      (entity) =>
+        !selectable(entity, layers) || entity.locked || isSmartWall(entity),
+    )
   )
     return null;
   const color = source.color ?? sourceLayer.color;
