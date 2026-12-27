@@ -26,8 +26,16 @@
   }
 </script>
 
-<Dialog {open} {onclose} {language} title={tr('divide.title')}>
-  <div class="shortcut-grid">
+<Dialog
+  {open}
+  {onclose}
+  {language}
+  title={tr('divide.title')}
+  onenter={onapply}
+  error={error ? tr('divide.invalidCount') : undefined}
+  footerCloseLabel={tr('shortcuts.cancel')}
+>
+  <div class="dialog-form-grid">
     <span>{tr('divide.count')}</span>
     <!-- svelte-ignore a11y_autofocus -->
     <input
@@ -39,11 +47,7 @@
       aria-label={tr('divide.count')}
     />
   </div>
-  {#if error}<p class="operation-error">
-      {tr('divide.invalidCount')}
-    </p>{/if}
-  <div class="edit-objects-actions">
+  {#snippet actions()}
     <button onclick={onapply}>{tr('divide.ok')}</button>
-    <button onclick={onclose}>{tr('shortcuts.cancel')}</button>
-  </div>
+  {/snippet}
 </Dialog>

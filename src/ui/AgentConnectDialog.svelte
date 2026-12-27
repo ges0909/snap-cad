@@ -34,6 +34,16 @@
     return t(key);
   }
 
+  const errorMessage = $derived(
+    urlRejected
+      ? tr('agent.localhostOnly')
+      : error === 'auth'
+        ? tr('agent.connectAuthFailed')
+        : error
+          ? tr('agent.connectFailed')
+          : undefined,
+  );
+
   /** Mirrors the pre-socket hostname check in AgentBridge.connect. */
   function isLocalhostUrl(raw: string): boolean {
     let hostname: string;
@@ -69,8 +79,17 @@
   }
 </script>
 
-<Dialog {open} {onclose} {language} title={tr('agent.connectTitle')}>
-  <div class="agent-connect-form">
+<Dialog
+  {open}
+  {onclose}
+  {language}
+  title={tr('agent.connectTitle')}
+  onenter={connected ? undefined : connect}
+  error={errorMessage}
+  errorTone="danger"
+  footerCloseLabel={tr('shortcuts.cancel')}
+>
+  <div class="dialog-form">
     <label>
       {tr('agent.connectUrl')}
       <input
@@ -89,59 +108,24 @@
         spellcheck="false"
       />
     </label>
-    {#if urlRejected}
-      <p class="agent-connect-error" role="alert">
-        {tr('agent.localhostOnly')}
-      </p>
-    {:else if error}
-      <p class="agent-connect-error" role="alert">
-        {error === 'auth'
-          ? tr('agent.connectAuthFailed')
-          : tr('agent.connectFailed')}
-      </p>
-    {/if}
-    <div class="agent-connect-buttons">
-      {#if connected}
-        <button
-          onclick={() => {
-            ondisconnect();
-            onclose();
-          }}
-        >
-          {tr('agent.disconnect')}
-        </button>
-      {:else}
-        <button
-          onclick={connect}
-          disabled={connecting || !url.trim() || !token.trim()}
-        >
-          {tr('agent.connect')}
-        </button>
-      {/if}
-    </div>
   </div>
+  {#snippet actions()}
+    {#if connected}
+      <button
+        onclick={() => {
+          ondisconnect();
+          onclose();
+        }}
+      >
+        {tr('agent.disconnect')}
+      </button>
+    {:else}
+      <button
+        onclick={connect}
+        disabled={connecting || !url.trim() || !token.trim()}
+      >
+        {tr('agent.connect')}
+      </button>
+    {/if}
+  {/snippet}
 </Dialog>
-
-<style>
-  .agent-connect-form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sl-space-8);
-    padding: var(--sl-space-8);
-  }
-  .agent-connect-form label {
-    display: flex;
-    flex-direction: column;
-    gap: var(--sl-space-4);
-    font-size: var(--sl-dialog-font-size);
-  }
-  .agent-connect-error {
-    margin: 0;
-    color: var(--sl-danger, #e5484d);
-    font-size: var(--sl-dialog-font-size);
-  }
-  .agent-connect-buttons {
-    display: flex;
-    gap: var(--sl-space-8);
-  }
-</style>

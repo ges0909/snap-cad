@@ -513,6 +513,7 @@
   let layerMenuOpen = $state(false);
   let keyboardOpen = $state(false);
   let editOpen = $state(false);
+  let editError = $state<TranslationKey>();
   let operationOpen = $state(false);
   let divideOpen = $state(false);
   let divideCount = $state(2);
@@ -639,6 +640,11 @@
     defaultLayerStyle: drawingDefaultLayerStyle,
   });
   let selectionMaskOpen = $state(false);
+  let selectionMaskSnapshot = $state<{
+    types: Record<string, boolean>;
+    layers: Record<string, boolean>;
+    colors: Record<string, boolean>;
+  } | null>(null);
   let maskTypes = $state<Record<string, boolean>>({
     line: true,
     polyline: true,
@@ -1634,16 +1640,33 @@
     scene.setSelectedIds(selectedEntityIds);
     syncSelectionFromScene();
     cachedSnapSource = null;
+    selectionMaskSnapshot = null;
     selectionMaskOpen = false;
   }
   function clearSelectionMask(): void {
     selectionMaskActive = false;
     scene.setSelectionFilter(null);
     cachedSnapSource = null;
+    selectionMaskSnapshot = null;
+    selectionMaskOpen = false;
+  }
+  function closeSelectionMaskDialog(): void {
+    const snapshot = selectionMaskSnapshot;
+    if (snapshot) {
+      maskTypes = snapshot.types;
+      maskLayers = snapshot.layers;
+      maskColors = snapshot.colors;
+    }
+    selectionMaskSnapshot = null;
     selectionMaskOpen = false;
   }
   function openSelectionMaskDialog(): void {
     contextMenu = null;
+    selectionMaskSnapshot = {
+      types: { ...maskTypes },
+      layers: { ...maskLayers },
+      colors: { ...maskColors },
+    };
     const layerIds = new Set(drawing.layers.map((layer) => layer.id));
     maskLayers = Object.fromEntries(
       [...layerIds].map((id) => [id, maskLayers[id] !== false]),
@@ -3138,10 +3161,17 @@
     editValues.arrowStart = !!arrowSource?.arrowStart;
     editValues.arrowEnd = !!arrowSource?.arrowEnd;
     editValues.arrowWidth = arrowSource?.arrowWidth ?? DEFAULT_ARROWHEAD_WIDTH;
+    editError = undefined;
     editOpen = true;
   }
 
+  function rejectEditObjects(key: TranslationKey): void {
+    editError = key;
+    setStatusMessage(tr(key));
+  }
+
   function applyEditObjects() {
+    editError = undefined;
     if (!selectedEntityIds.length) return;
     const ids = new Set(selectedEntityIds);
     const selected = drawing.entities.filter((entity) => ids.has(entity.id));
@@ -3164,7 +3194,7 @@
       });
     if (arrowChangeRequested) {
       if (isLocked(agentSession)) {
-        setStatusMessage(tr('statusMessage.agentRunning'));
+        rejectEditObjects('statusMessage.agentRunning');
         return;
       }
       if (
@@ -3172,7 +3202,7 @@
           (entity) => entity.type !== 'line' && entity.type !== 'arc',
         )
       ) {
-        setStatusMessage(tr('statusMessage.arrowheadsUnsupported'));
+        rejectEditObjects('statusMessage.arrowheadsUnsupported');
         return;
       }
       if (
@@ -3183,16 +3213,19 @@
             ?.locked;
         })
       ) {
-        setStatusMessage(tr('statusMessage.entityLocked'));
+        rejectEditObjects('statusMessage.entityLocked');
         return;
       }
     }
-    if (isLocked(agentSession)) return;
+    if (isLocked(agentSession)) {
+      rejectEditObjects('statusMessage.agentRunning');
+      return;
+    }
     const lockChangeRequested =
       editLockable &&
       selected.some((entity) => !!entity.locked !== editValues.locked);
     if (lockChangeRequested && selected.some((entity) => isSmartWall(entity))) {
-      setStatusMessage(tr('statusMessage.lockSmartWall'));
+      rejectEditObjects('statusMessage.lockSmartWall');
       return;
     }
     const targetLayer = drawing.layers.find(
@@ -3382,6 +3415,14 @@
     angleDeg: number,
   ) {
     if (isLocked(agentSession)) return;
+    if (
+      !Number.isFinite(spacing) ||
+      spacing <= 0 ||
+      !Number.isFinite(angleDeg)
+    ) {
+      setStatusMessage(tr('hatch.invalidValues'));
+      return;
+    }
     if (hatchEditId) {
       const edited = (drawing.hatches ?? []).find(
         (hatch) => hatch.id === hatchEditId,
@@ -6932,7 +6973,7 @@
     };
     const keyDown = (event: KeyboardEvent) => {
       globalThis.document.documentElement.classList.add('kb-focus');
-      const dialogGates: [boolean, () => void, (() => void)?][] = [
+      const dialogGates: [boolean, () => void][] = [
         [settingsOpen, () => (settingsOpen = false)],
         [drawingSettingsOpen, () => (drawingSettingsOpen = false)],
         // Esc only closes the recovery offer; the recovery data stays.
@@ -6946,19 +6987,16 @@
             hatchEditId = null;
           },
         ],
-        [operationOpen, () => (operationOpen = false), applyOperation],
-        [divideOpen, () => (divideOpen = false), applyDivideCommand],
-        [selectionMaskOpen, () => (selectionMaskOpen = false)],
+        [operationOpen, () => (operationOpen = false)],
+        [divideOpen, () => (divideOpen = false)],
+        [selectionMaskOpen, closeSelectionMaskDialog],
         [agentConnectOpen, () => (agentConnectOpen = false)],
       ];
-      for (const [isOpen, close, onEnter] of dialogGates) {
+      for (const [isOpen, close] of dialogGates) {
         if (!isOpen) continue;
         if (event.key === 'Escape') {
           event.preventDefault();
           close();
-        } else if (event.key === 'Enter' && onEnter) {
-          event.preventDefault();
-          onEnter();
         }
         return;
       }
@@ -7911,6 +7949,7 @@
     layers={drawing.layers}
     lockable={editLockable}
     arrowheads={editArrowheads}
+    error={editError ? tr(editError) : undefined}
     onapply={applyEditObjects}
     bind:values={editValues}
   />
@@ -7937,7 +7976,7 @@
   />
   <SelectionMaskDialog
     open={selectionMaskOpen}
-    onclose={() => (selectionMaskOpen = false)}
+    onclose={closeSelectionMaskDialog}
     language={locale}
     layers={drawing.layers}
     colors={maskColorOptions}

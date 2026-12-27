@@ -321,7 +321,7 @@ test.describe('operations on a selected rectangle', () => {
     await dialog.getByLabel('Rows').fill('100');
     await dialog.getByLabel('Step X').fill('100');
     await dialog.getByRole('button', { name: 'Apply' }).click();
-    await expect(page.locator('.operation-error')).toHaveText(
+    await expect(page.locator('.dialog-error')).toHaveText(
       'Too many copies: duplicate creates at most 10000 copies per run.',
     );
     await page.keyboard.press('Escape');
@@ -602,6 +602,21 @@ test.describe('operations on a selected rectangle', () => {
     expect(drawing.entities).toHaveLength(2);
   });
 
+  test('Enter on Close closes an operation without applying', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    const dialog = await operation(page, origin, 'Offset');
+    await dialog.getByLabel('Offset distance').fill('10');
+    await dialog
+      .getByRole('button', { name: 'Close', exact: true })
+      .last()
+      .focus();
+    await page.keyboard.press('Enter');
+    await expect(dialog).toBeHidden();
+    expect((await savedDrawing(page)).entities).toHaveLength(1);
+  });
+
   test('hatch fills the closed outline', async ({ page }) => {
     const origin = await openApp(page);
     const dialog = await operation(page, origin, 'Hatch…');
@@ -618,6 +633,21 @@ test.describe('operations on a selected rectangle', () => {
     const deleted = await savedDrawing(page);
     expect(deleted.entities).toEqual([]);
     expect(deleted.hatches ?? []).toEqual([]);
+  });
+
+  test('hatch rejects invalid values without changing the document', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    const dialog = await operation(page, origin, 'Hatch…');
+    await dialog.getByLabel('Spacing').fill('0');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog.locator('.dialog-error')).toHaveText(
+      'Enter a positive spacing and a valid angle.',
+    );
+    await page.keyboard.press('Escape');
+    expect((await savedDrawing(page)).hatches ?? []).toHaveLength(0);
   });
 
   test('hatch and fill commands are available from the context menu', async ({

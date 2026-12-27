@@ -274,16 +274,16 @@ body {
 .keyboard-dialog::backdrop {
   background: #05070a99;
 }
-.keyboard-dialog-heading {
+.dialog-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: var(--sl-space-12);
 }
-.keyboard-dialog-heading h2 {
+.dialog-heading h2 {
   margin: 0;
 }
-.keyboard-dialog-close {
+.dialog-close {
   width: 32px;
   height: 32px;
   font-size: 20px;
@@ -355,7 +355,11 @@ body {
     grid-template-columns: 1fr;
   }
 }
-.shortcut-grid {
+.dialog-body {
+  min-width: 0;
+}
+.shortcut-grid,
+.dialog-form-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
@@ -367,21 +371,60 @@ body {
   margin-left: var(--sl-space-18);
 }
 .shortcut-grid select,
-.shortcut-grid input {
+.shortcut-grid input,
+.dialog-form-grid select,
+.dialog-form-grid input {
   min-width: 90px;
   margin-left: var(--sl-space-18);
 }
-.shortcut-grid input[type='color'] {
+.shortcut-grid input[type='color'],
+.dialog-form-grid input[type='color'] {
   min-width: 42px;
 }
-.shortcut-grid input[type='checkbox'] {
+.shortcut-grid input[type='checkbox'],
+.dialog-form-grid input[type='checkbox'] {
   min-width: 0;
   width: auto;
+}
+.dialog-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-8);
+  padding: var(--sl-space-8);
+}
+.dialog-form label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sl-space-4);
+  font-size: var(--sl-dialog-font-size);
+}
+.dialog-fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.dialog-check-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dialog-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.dialog-color-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #555;
+  border-radius: 2px;
 }
 .shortcuts-dialog {
   width: min(1120px, calc(100% - 32px));
 }
-.shortcuts-dialog .keyboard-dialog-heading {
+.shortcuts-dialog .dialog-heading {
   margin-bottom: var(--sl-space-8);
 }
 .shortcut-columns {
@@ -416,7 +459,7 @@ body {
     padding-top: var(--sl-space-8);
     padding-bottom: var(--sl-space-8);
   }
-  .shortcuts-dialog .keyboard-dialog-heading {
+  .shortcuts-dialog .dialog-heading {
     margin-bottom: var(--sl-space-4);
   }
   .shortcut-section {
@@ -440,17 +483,21 @@ body {
     column-count: 1;
   }
 }
-.operation-error {
+.dialog-error {
   margin: var(--sl-space-10) 0 0;
   color: #f0ad4e;
   font-size: var(--sl-dialog-font-size);
 }
-.edit-objects-actions {
+.dialog-error-danger {
+  color: var(--sl-danger, #e5484d);
+}
+.dialog-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--sl-space-8);
   margin-top: var(--sl-space-14);
 }
-.edit-objects-actions button {
+.dialog-actions button {
   padding: var(--sl-space-6) var(--sl-space-12);
 }
 .file-menu-wrap .file-menu button,

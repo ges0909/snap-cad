@@ -492,7 +492,8 @@
     "title": "Schraffur",
     "pattern": "Muster",
     "spacing": "Abstand",
-    "angle": "Winkel (Grad)"
+    "angle": "Winkel (Grad)",
+    "invalidValues": "Geben Sie einen positiven Abstand und einen gültigen Winkel ein."
   },
   "assistant": {
     "gridSpacing": "Rasterabstand",

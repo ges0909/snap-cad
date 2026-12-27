@@ -240,6 +240,26 @@ test('Select by Line applies the active selection mask', async ({ page }) => {
   await expect(field(page, 'Height')).toHaveValue('100.00');
 });
 
+test('Selection Mask Cancel restores unapplied choices', async ({ page }) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  const openMask = async () => {
+    await page.mouse.click(origin.x - 200, origin.y - 150, {
+      button: 'right',
+    });
+    await page.getByRole('menuitem', { name: 'Selection Mask' }).click();
+    return page.getByRole('dialog', { name: 'Selection Mask' });
+  };
+
+  const dialog = await openMask();
+  await dialog.getByLabel('Circle', { exact: true }).uncheck();
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(dialog).toBeHidden();
+
+  const reopened = await openMask();
+  await expect(reopened.getByLabel('Circle', { exact: true })).toBeChecked();
+});
+
 test('Select by Polygon previews, applies and clears the chain', async ({
   page,
 }) => {

@@ -56,8 +56,19 @@
   }
 </script>
 
-<Dialog {open} {onclose} {language} title={tr(titleKey)}>
-  <div class="shortcut-grid">
+<Dialog
+  {open}
+  {onclose}
+  {language}
+  title={tr(titleKey)}
+  onenter={onapply}
+  error={operationError
+    ? tr('operations.invalid')
+    : operationLimitExceeded
+      ? tr('statusMessage.duplicateLimitExceeded')
+      : undefined}
+>
+  <div class="dialog-form-grid">
     {#if operationKind === 'linear'}
       <span>{tr('operations.countX')}</span><input
         type="number"
@@ -152,12 +163,6 @@
       />
     {/if}
   </div>
-  {#if operationError}<p class="operation-error">
-      {tr('operations.invalid')}
-    </p>{/if}
-  {#if operationLimitExceeded}<p class="operation-error">
-      {tr('statusMessage.duplicateLimitExceeded')}
-    </p>{/if}
   {#snippet actions()}
     <button onclick={onapply}>{tr('menu.apply')}</button>
   {/snippet}

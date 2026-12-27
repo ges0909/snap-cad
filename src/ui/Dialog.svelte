@@ -11,6 +11,10 @@
     title,
     class: className = 'keyboard-dialog',
     closeOnBackdrop = false,
+    footerCloseLabel,
+    error,
+    errorTone = 'warning',
+    onenter,
     children,
     actions,
   }: {
@@ -20,6 +24,10 @@
     title: string;
     class?: string;
     closeOnBackdrop?: boolean;
+    footerCloseLabel?: string;
+    error?: string;
+    errorTone?: 'warning' | 'danger';
+    onenter?: () => void;
     children: Snippet;
     /** Footer buttons; the argument closes the dialog. */
     actions?: Snippet<[() => void]>;
@@ -29,6 +37,7 @@
   let dialog = $state<HTMLDialogElement>();
   const close = () => dialog?.close();
   const closeLabel = $derived((void language, t('shortcuts.close')));
+  const footerLabel = $derived(footerCloseLabel ?? closeLabel);
 
   $effect(() => {
     if (!dialog) return;
@@ -46,6 +55,24 @@
       event.clientY <= rect.bottom;
     if (!inside) dialog.close();
   }
+
+  function onKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Enter' || !onenter || event.defaultPrevented) return;
+    if (event.isComposing) return;
+    const target = event.target;
+    if (
+      target instanceof HTMLButtonElement ||
+      target instanceof HTMLSelectElement ||
+      target instanceof HTMLTextAreaElement ||
+      (target instanceof HTMLInputElement &&
+        ['button', 'submit', 'reset', 'checkbox', 'radio'].includes(
+          target.type,
+        ))
+    )
+      return;
+    event.preventDefault();
+    onenter();
+  }
 </script>
 
 <dialog
@@ -54,11 +81,13 @@
   aria-labelledby={titleId}
   {onclose}
   onclick={onBackdropClick}
+  onkeydown={onKeydown}
 >
-  <div class="keyboard-dialog-heading">
+  <div class="dialog-heading">
     <h2 id={titleId}>{title}</h2>
     <button
-      class="keyboard-dialog-close"
+      type="button"
+      class="dialog-close"
       aria-label={closeLabel}
       title={closeLabel}
       onclick={close}
@@ -66,11 +95,21 @@
       ×
     </button>
   </div>
-  {@render children()}
+  <div class="dialog-body">
+    {@render children()}
+  </div>
+  {#if error}
+    <p
+      class={`dialog-error${errorTone === 'danger' ? ' dialog-error-danger' : ''}`}
+      role="alert"
+    >
+      {error}
+    </p>
+  {/if}
   {#if actions}
-    <div class="edit-objects-actions">
+    <div class="dialog-actions">
       {@render actions(close)}
-      <button onclick={close}>{closeLabel}</button>
+      <button type="button" onclick={close}>{footerLabel}</button>
     </div>
   {/if}
 </dialog>

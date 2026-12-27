@@ -35,12 +35,19 @@
   }
 </script>
 
-<Dialog {open} {onclose} {language} title={tr('shortcuts.selectionMask')}>
-  <div class="shortcut-grid">
+<Dialog
+  {open}
+  {onclose}
+  {language}
+  title={tr('shortcuts.selectionMask')}
+  onenter={onapply}
+  footerCloseLabel={tr('shortcuts.cancel')}
+>
+  <div class="dialog-form-grid">
     <span>{tr('shortcuts.maskTypes')}</span>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+    <div class="dialog-check-group">
       {#each ['line', 'polyline', 'rectangle', 'circle', 'arc', 'hatch'] as type}
-        <label style="display:flex;align-items:center;gap:4px;">
+        <label class="dialog-check">
           <input
             type="checkbox"
             checked={maskTypes[type] !== false}
@@ -56,9 +63,9 @@
       {/each}
     </div>
     <span>{tr('shortcuts.maskLayers')}</span>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+    <div class="dialog-check-group">
       {#each layers as layer (layer.id)}
-        <label style="display:flex;align-items:center;gap:4px;">
+        <label class="dialog-check">
           <input
             type="checkbox"
             checked={maskLayers[layer.id] !== false}
@@ -74,9 +81,9 @@
       {/each}
     </div>
     <span>{tr('shortcuts.maskColors')}</span>
-    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+    <div class="dialog-check-group">
       {#each colors as color (color)}
-        <label style="display:flex;align-items:center;gap:4px;">
+        <label class="dialog-check">
           <input
             type="checkbox"
             checked={maskColors[color] !== false}
@@ -87,8 +94,7 @@
                 [color]: event.currentTarget.checked,
               })}
           />
-          <span
-            style={`display:inline-block;width:12px;height:12px;border-radius:2px;background:${color};border:1px solid #555;`}
+          <span class="dialog-color-swatch" style={`background:${color}`}
           ></span>
           {color}
         </label>

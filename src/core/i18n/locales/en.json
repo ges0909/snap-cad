@@ -492,7 +492,8 @@
     "title": "Crosshatch",
     "pattern": "Pattern",
     "spacing": "Spacing",
-    "angle": "Angle (deg)"
+    "angle": "Angle (deg)",
+    "invalidValues": "Enter a positive spacing and a valid angle."
   },
   "assistant": {
     "gridSpacing": "Grid spacing",

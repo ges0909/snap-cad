@@ -42,10 +42,9 @@
   title={tr('recovery.title')}
   class="keyboard-dialog"
   closeOnBackdrop
+  error={corrupt ? tr('recovery.corruptWarning') : undefined}
 >
-  {#if corrupt}
-    <p>{tr('recovery.corruptWarning')}</p>
-  {:else if recovery}
+  {#if !corrupt && recovery}
     <p>{tr('recovery.found')}</p>
     <p><strong>{name}</strong> — {savedAt}</p>
   {/if}

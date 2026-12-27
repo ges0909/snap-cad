@@ -26,6 +26,7 @@
     layers,
     lockable,
     arrowheads,
+    error,
     onapply,
     values = $bindable(),
   }: {
@@ -35,6 +36,7 @@
     layers: LayerData[];
     lockable: boolean;
     arrowheads: boolean;
+    error?: string;
     onapply: () => void;
     values: EditValues;
   } = $props();
@@ -45,9 +47,16 @@
   }
 </script>
 
-<Dialog {open} {onclose} {language} title={tr('menu.editObjects')}>
-  <fieldset class="edit-object-fields" disabled={lockable && values.locked}>
-    <div class="shortcut-grid">
+<Dialog
+  {open}
+  {onclose}
+  {language}
+  title={tr('menu.editObjects')}
+  onenter={onapply}
+  {error}
+>
+  <fieldset class="dialog-fieldset" disabled={lockable && values.locked}>
+    <div class="dialog-form-grid">
       <span>{tr('layers.title')}</span>
       <select bind:value={values.layerId} aria-label={tr('layers.title')}>
         {#each layers as layer (layer.id)}<option value={layer.id}>
@@ -100,7 +109,7 @@
     </div>
   </fieldset>
   {#if lockable}
-    <div class="shortcut-grid">
+    <div class="dialog-form-grid">
       <span>{tr('layers.locked')}</span>
       <input
         type="checkbox"
@@ -113,12 +122,3 @@
     <button onclick={onapply}>{tr('menu.apply')}</button>
   {/snippet}
 </Dialog>
-
-<style>
-  .edit-object-fields {
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-  }
-</style>

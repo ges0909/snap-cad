@@ -103,6 +103,18 @@ test('Enter in the count field confirms like OK', async ({ page }) => {
   expect((await savedDrawing(page)).entities).toHaveLength(2);
 });
 
+test('Enter on Cancel closes without applying', async ({ page }) => {
+  const origin = await openApp(page);
+  await drawAndSelectLine(page, origin);
+  const before = await savedDrawing(page);
+  const dialog = await openDivideDialog(page, origin);
+  await dialog.getByRole('spinbutton').fill('3');
+  await dialog.getByRole('button', { name: 'Cancel' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  expect((await savedDrawing(page)).entities).toEqual(before.entities);
+});
+
 test('Cancel and Escape close the dialog without changing the document', async ({
   page,
 }) => {
