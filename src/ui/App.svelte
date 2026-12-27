@@ -240,7 +240,7 @@
   } from '../core/commands/session';
   import * as commands from '../core/commands';
   import { MAX_DUPLICATE_COPIES } from '../core/commands/edit';
-  import type { Vector2 } from '../core/math/Vector2';
+  import { normalize, subtract, type Vector2 } from '../core/math/Vector2';
   import {
     tangentGestureConstraint,
     type GestureConstraint,
@@ -394,6 +394,9 @@
   let dimensionChainPoint = $state<Vector2 | null>(null);
   let dimensionChainAnchor = $state<DimensionAnchorRef | null>(null);
   let dimensionChainOffset = $state<number | null>(null);
+  // Oblique chain: direction of the first segment. Later segments keep the
+  // resolved side by flipping the offset sign against this reference.
+  let dimensionChainDirection = $state<Vector2 | null>(null);
   let dimensionRadialTargetId = $state<string | null>(null);
   let dimensionRadialMode = $state<'radius' | 'diameter'>('radius');
   let dimensionArcLengthTargetId = $state<string | null>(null);
@@ -1023,6 +1026,7 @@
     dimensionChainPoint = null;
     dimensionChainAnchor = null;
     dimensionChainOffset = null;
+    dimensionChainDirection = null;
   }
   function resetTransientInteractionState() {
     transformBasePoint = null;
@@ -3679,6 +3683,11 @@
       nextStep: 'dimVerticalChainNext',
       zeroLengthKey: 'statusMessage.verticalChainZeroLength',
     },
+    dimensionObliqueChain: {
+      baseStep: 'dimObliqueChainBase',
+      nextStep: 'dimObliqueChainNext',
+      zeroLengthKey: 'statusMessage.obliqueChainZeroLength',
+    },
   } as const satisfies Record<
     ChainDimensionTool,
     {
@@ -3724,6 +3733,7 @@
       dimensionBaselineIndex: dimensionBaselineCount,
       dimensionBaselineSpacing: 10 / MM_PER_UNIT[drawing.units],
       dimensionChainOffset,
+      dimensionChainDirection,
       dimensionRadialTargetId,
       dimensionRadialMode,
       dimensionArcLengthTargetId,
@@ -6477,7 +6487,9 @@
         dimensionChainPoint = world;
         dimensionChainAnchor = anchor;
         dimensionChainOffset = null;
+        dimensionChainDirection = null;
       } else {
+        const previous = dimensionChainPoint;
         const dimension = addActiveDimension(world, anchor);
         if (!dimension) {
           setStatusMessage(tr(CHAIN_TOOL_DETAILS[tool].zeroLengthKey));
@@ -6490,6 +6502,11 @@
           dimension.type === 'dimension_linear'
         )
           dimensionChainOffset = dimension.offsetDistance;
+        if (
+          dimensionChainDirection === null &&
+          dimension.type === 'dimension_aligned'
+        )
+          dimensionChainDirection = normalize(subtract(world, previous));
         dimensionChainPoint = world;
         dimensionChainAnchor = anchor;
       }

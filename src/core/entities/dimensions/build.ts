@@ -94,6 +94,32 @@ export function chainOffset(
 }
 
 /**
+ * Signed offset for one oblique chain segment. The first segment fixes the
+ * reference direction with a positive offset. The aligned resolution rotates
+ * the perpendicular with the segment direction, so an unchanged sign would
+ * flip the geometric side on a direction reversal: every later segment flips
+ * the sign when its direction opposes the reference, which keeps collinear
+ * segments on the same dimension line and side. Non-collinear segments follow
+ * their own direction; the sign rule stays deterministic (the resolved offset
+ * vector never points against the reference perpendicular).
+ */
+export function obliqueChainOffset(
+  first: Point2D,
+  second: Point2D,
+  spacing: number,
+  referenceDirection: Vector2 | null,
+): number | null {
+  const dx = second.x - first.x,
+    dy = second.y - first.y;
+  const length = Math.hypot(dx, dy);
+  if (length <= 1e-9) return null;
+  if (referenceDirection === null) return spacing;
+  const alignment =
+    (dx * referenceDirection.x + dy * referenceDirection.y) / length;
+  return alignment >= 0 ? spacing : -spacing;
+}
+
+/**
  * Builds a dimension entity for the currently active dimension tool.
  * Pure function: no DOM, no UI dependencies.
  */
@@ -111,6 +137,7 @@ export function buildActiveDimension(input: {
   dimensionBaselineIndex?: number;
   dimensionBaselineSpacing?: number;
   dimensionChainOffset?: number | null;
+  dimensionChainDirection?: Vector2 | null;
   layers: readonly LayerData[];
   activeLayerId: string;
   entities: readonly GeometryEntityData[];
@@ -132,6 +159,7 @@ export function buildActiveDimension(input: {
     dimensionBaselineIndex = 0,
     dimensionBaselineSpacing = 10,
     dimensionChainOffset = null,
+    dimensionChainDirection = null,
     layers,
     activeLayerId,
     entities,
@@ -216,6 +244,23 @@ export function buildActiveDimension(input: {
   ) {
     const first = dimensionPoints[0]!,
       second = dimensionPoints[1]!;
+    if (activeTool === 'dimensionObliqueChain') {
+      const offset = obliqueChainOffset(
+        first,
+        second,
+        dimensionBaselineSpacing,
+        dimensionChainDirection,
+      );
+      if (offset === null) return null;
+      return {
+        id,
+        type: 'dimension_aligned',
+        layerId,
+        anchor1: dimensionAnchors[0]!,
+        anchor2: dimensionAnchors[1]!,
+        offsetDistance: offset,
+      };
+    }
     const orientation =
       activeTool === 'dimensionVerticalChain' ? 'vertical' : 'horizontal';
     const offset = chainOffset(
