@@ -165,7 +165,7 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
       await openAppWithAgent(page, bridge);
       await expect(page.locator('.agent-dot-connected')).toBeVisible();
 
-      await page.getByRole('button', { name: 'Connect Agent' }).click();
+      await fileMenu(page, 'Connect Agent...');
       await page.getByRole('button', { name: 'Disconnect' }).click();
       await expect(page.locator('.agent-dot-disconnected')).toBeVisible();
     } finally {
@@ -237,7 +237,7 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
       await expect(page.getByText('Agent Connection')).not.toBeVisible();
       await expect(page.getByRole('alert')).toHaveCount(0);
 
-      await page.getByRole('button', { name: 'Connect Agent' }).click();
+      await fileMenu(page, 'Connect Agent...');
       await expect(
         page.getByRole('button', { name: 'Disconnect' }),
       ).toBeVisible();
@@ -258,8 +258,8 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
     await expect(page.locator('canvas.scene')).toBeVisible();
     await expect(page.locator('.agent-dot-disconnected')).toBeVisible();
 
-    // Header button opens the agent connect dialog.
-    await page.getByRole('button', { name: 'Connect Agent' }).click();
+    // File menu entry opens the agent connect dialog.
+    await fileMenu(page, 'Connect Agent...');
     await expect(page.getByText('Agent Connection')).toBeVisible();
   });
 
@@ -274,7 +274,7 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
     await page.goto('/');
     await expect(page.locator('canvas.scene')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Connect Agent' }).click();
+    await fileMenu(page, 'Connect Agent...');
     await expect(page.getByText('Agent Connection')).toBeVisible();
 
     // Non-localhost URL: the dialog shows the policy reason itself instead of

@@ -249,6 +249,10 @@
         <button role="menuitem" onclick={actions.exportDxf}>
           <ToolIcon name="exportFile" /><span>{tr('menu.exportDxf')}</span>
         </button>
+        <span class="file-menu-divider"></span>
+        <button role="menuitem" onclick={actions.openAgentConnect}>
+          <ToolIcon name="connect" /><span>{tr('menu.connectAgent')}</span>
+        </button>
       </div>{/if}
   </div>
   <div class="edit-menu-wrap">
@@ -324,14 +328,6 @@
         </button>
       </div>{/if}
   </div>
-  <button
-    class="menu-trigger"
-    aria-label={tr('menu.connectAgent')}
-    title={tr('menu.connectAgent')}
-    onclick={actions.openAgentConnect}
-  >
-    <ToolIcon name="connect" /><span>{tr('menu.agent')}</span>
-  </button>
   <div class="drawing-name">
     <span class="drawing-name-text">{currentName ?? tr('app.untitled')}</span>
     <span class={{ 'saved-dot': true, unsaved: isDirty }}></span>
