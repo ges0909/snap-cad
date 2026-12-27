@@ -16,6 +16,8 @@
     delete: () => void;
     toFront: () => void;
     toBack: () => void;
+    forward: () => void;
+    backward: () => void;
     fill: () => void;
     hatch: () => void;
     operation: (kind: 'linear' | 'polar' | 'offset' | 'path') => void;
@@ -243,6 +245,12 @@
       </button>
       <button role="menuitem" onclick={actions.toFront}>
         <ToolIcon name="bringToFront" /><span>{tr('menu.bringToFront')}</span>
+      </button>
+      <button role="menuitem" onclick={actions.forward}>
+        <ToolIcon name="bringToFront" /><span>{tr('menu.bringForward')}</span>
+      </button>
+      <button role="menuitem" onclick={actions.backward}>
+        <ToolIcon name="sendToBack" /><span>{tr('menu.sendBackward')}</span>
       </button>
       <button role="menuitem" onclick={actions.toBack}>
         <ToolIcon name="sendToBack" /><span>{tr('menu.sendToBack')}</span>

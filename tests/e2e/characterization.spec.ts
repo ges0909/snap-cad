@@ -215,6 +215,73 @@ test('DXF import adds geometry and associative dimensions', async ({
   expect(undone.dimensions).toEqual([]);
 });
 
+test.describe('draw ordering', () => {
+  async function drawThreeRectangles(page: Page, origin: Point) {
+    const centers = [-250, 0, 250].map((offset) => ({
+      x: origin.x + offset,
+      y: origin.y,
+    }));
+    for (const center of centers)
+      await drawAndSelectRectangle(page, center, 80, 40);
+    const drawing = await savedDrawing(page);
+    return {
+      centers,
+      ids: drawing.entities.map((entity) => entity.id),
+    };
+  }
+
+  async function chooseOrder(page: Page, center: Point, item: string) {
+    await page.mouse.click(center.x, center.y + 40, { button: 'right' });
+    await page.getByRole('menuitem', { name: item, exact: true }).click();
+  }
+
+  async function entityOrder(page: Page) {
+    return (await savedDrawing(page)).entities.map((entity) => entity.id);
+  }
+
+  test('orders a selected entity to front, forward, backward and back', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    const { centers, ids } = await drawThreeRectangles(page, origin);
+    const [a, b, c] = ids as [string, string, string];
+
+    await page.mouse.click(centers[0]!.x, centers[0]!.y + 40, {
+      button: 'right',
+    });
+    for (const label of [
+      'Bring to front',
+      'Bring forward',
+      'Send backward',
+      'Send to back',
+    ])
+      await expect(
+        page.getByRole('menuitem', { name: label, exact: true }),
+      ).toBeVisible();
+    await page
+      .getByRole('menuitem', { name: 'Bring forward', exact: true })
+      .click();
+    expect(await entityOrder(page)).toEqual([b, a, c]);
+
+    await chooseOrder(page, centers[0]!, 'Bring to front');
+    expect(await entityOrder(page)).toEqual([b, c, a]);
+    await chooseOrder(page, centers[0]!, 'Send backward');
+    expect(await entityOrder(page)).toEqual([b, a, c]);
+    await chooseOrder(page, centers[0]!, 'Send to back');
+    expect(await entityOrder(page)).toEqual([a, b, c]);
+  });
+
+  test('a boundary no-op creates no undo step', async ({ page }) => {
+    const origin = await openApp(page);
+    const { centers, ids } = await drawThreeRectangles(page, origin);
+
+    await chooseOrder(page, centers[2]!, 'Bring forward');
+    expect(await entityOrder(page)).toEqual(ids);
+    await page.keyboard.press('Control+z');
+    expect(await entityOrder(page)).toEqual(ids.slice(0, 2));
+  });
+});
+
 test.describe('operations on a selected rectangle', () => {
   async function operation(page: Page, origin: Point, item: string) {
     const corners = await drawAndSelectRectangle(page, origin, 40, 20);

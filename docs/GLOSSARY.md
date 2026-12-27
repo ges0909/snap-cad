@@ -24,6 +24,10 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 | Objekt                 | —                 | —                        | Alles Gezeichnete: Linie, Polylinie, Rechteck, Kreis, Bogen. Maße und Schraffuren sind keine Objekte, sie hängen an Objekten.                 |
 | Griffpunkt             | Grip point        | `help.context.grip`      | Kleiner Punkt an einem ausgewählten Objekt (Ecke, Endpunkt, Mittelpunkt). Ziehen ändert die Form, `Shift`+Ziehen verschiebt das ganze Objekt. |
 | Gruppieren             | Group             | `menu.group`             | Mehrere Objekte zu einer Einheit zusammenfassen, die gemeinsam ausgewählt und bewegt wird.                                                    |
+| In den Vordergrund     | Bring to front    | `menu.bringToFront`      | Bringt die Auswahl in der Zeichenreihenfolge an das Ende, sodass sie vor allen anderen Objekten gezeichnet wird.                              |
+| Nach vorn              | Bring forward     | `menu.bringForward`      | Bewegt die Auswahl in der Zeichenreihenfolge um einen Schritt nach vorn; zusammenhängende ausgewählte Objekte bleiben zusammen.               |
+| Nach hinten            | Send backward     | `menu.sendBackward`      | Bewegt die Auswahl in der Zeichenreihenfolge um einen Schritt nach hinten; zusammenhängende ausgewählte Objekte bleiben zusammen.             |
+| In den Hintergrund     | Send to back      | `menu.sendToBack`        | Bringt die Auswahl in der Zeichenreihenfolge an den Anfang, sodass alle anderen Objekte vor ihr gezeichnet werden.                            |
 
 ## Auswählen und Ändern
 

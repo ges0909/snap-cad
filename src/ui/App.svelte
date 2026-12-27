@@ -9,7 +9,12 @@
     reassignToLayer,
     reorderLayer,
   } from '../core/layers/LayerManager';
-  import { bringToFront, sendToBack } from '../core/entities/zorder';
+  import {
+    bringForward,
+    bringToFront,
+    sendBackward,
+    sendToBack,
+  } from '../core/entities/zorder';
   import {
     closedBoundaryIds,
     getHatchPattern,
@@ -1261,32 +1266,42 @@
     );
   }
 
-  function bringSelectionToFront() {
+  type ZOrderFunction = <T extends { id: string }>(
+    items: readonly T[],
+    ids: ReadonlySet<string>,
+  ) => T[];
+  function reorderSelection(reorder: ZOrderFunction) {
     if (isLocked(agentSession)) return;
     if (selectedEntityIds.length === 0 && selectedDimensionIds.length === 0)
       return;
-    recordChange();
-    drawing.entities = bringToFront(
-      drawing.entities,
-      new Set(selectedEntityIds),
-    );
-    drawing.dimensions = bringToFront(
+    const entities = reorder(drawing.entities, new Set(selectedEntityIds));
+    const dimensions = reorder(
       drawing.dimensions,
       new Set(selectedDimensionIds),
     );
+    if (
+      entities.every((entity, index) => entity === drawing.entities[index]) &&
+      dimensions.every(
+        (dimension, index) => dimension === drawing.dimensions[index],
+      )
+    )
+      return;
+    recordChange();
+    drawing.entities = entities;
+    drawing.dimensions = dimensions;
     scene.setDocument(drawing);
   }
+  function bringSelectionToFront() {
+    reorderSelection(bringToFront);
+  }
   function sendSelectionToBack() {
-    if (isLocked(agentSession)) return;
-    if (selectedEntityIds.length === 0 && selectedDimensionIds.length === 0)
-      return;
-    recordChange();
-    drawing.entities = sendToBack(drawing.entities, new Set(selectedEntityIds));
-    drawing.dimensions = sendToBack(
-      drawing.dimensions,
-      new Set(selectedDimensionIds),
-    );
-    scene.setDocument(drawing);
+    reorderSelection(sendToBack);
+  }
+  function bringSelectionForward() {
+    reorderSelection(bringForward);
+  }
+  function sendSelectionBackward() {
+    reorderSelection(sendBackward);
   }
   function moveLayer(id: string, offset: number) {
     if (isLocked(agentSession)) return;
@@ -6715,6 +6730,14 @@
     },
     toBack: () => {
       sendSelectionToBack();
+      contextMenu = null;
+    },
+    forward: () => {
+      bringSelectionForward();
+      contextMenu = null;
+    },
+    backward: () => {
+      sendSelectionBackward();
       contextMenu = null;
     },
     fill: () => {
