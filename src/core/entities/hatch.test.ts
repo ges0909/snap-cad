@@ -5,6 +5,7 @@ import {
   closedBoundaryIds,
   hatchHitAt,
   hatchLoops,
+  hatchesIntersectingSegment,
   hatchSegments,
   isHatchSelectable,
   selectableHatchIds,
@@ -386,5 +387,93 @@ describe('validHatchBoundaryIds', () => {
     );
     expect(validHatchBoundaryIds(['missing'], entities)).toBe(false);
     expect(validHatchBoundaryIds([], entities)).toBe(false);
+  });
+});
+
+describe('hatchesIntersectingSegment', () => {
+  const documentWithHatch = (
+    boundaries: string[],
+    entities: SnapCadDocument['entities'],
+    layers?: LayerData[],
+  ): SnapCadDocument => ({
+    format: 'snapcad',
+    version: 1,
+    units: 'mm',
+    precision: 2,
+    activeLayerId: 'layer-0',
+    layers: layers ?? [
+      {
+        id: 'layer-0',
+        name: 'Layer 0',
+        color: '#000000',
+        lineWidth: 1,
+        lineStyle: 'solid',
+        visible: true,
+        locked: false,
+      },
+    ],
+    entities,
+    dimensions: [],
+    hatches: [
+      {
+        id: 'hatch',
+        type: 'hatch',
+        kind: 'solid',
+        pattern: 'solid',
+        spacing: 1,
+        angle: 0,
+        layerId: 'layer-0',
+        boundaries,
+      },
+    ],
+  });
+
+  const squareEntities = [square('sq', 0, 10)];
+  const crossing = (
+    document: SnapCadDocument,
+    a = { x: -5, y: 5 },
+    b = { x: 15, y: 5 },
+  ) => hatchesIntersectingSegment(document.hatches ?? [], document, a, b);
+
+  it('selects hatches whose area or boundary the segment intersects', () => {
+    const document = documentWithHatch(['sq'], squareEntities);
+    // Crosses the whole square.
+    expect(crossing(document)).toEqual(['hatch']);
+    // Fully inside the area, touching no edge.
+    expect(crossing(document, { x: 2, y: 2 }, { x: 8, y: 8 })).toEqual([
+      'hatch',
+    ]);
+    // Fully outside.
+    expect(crossing(document, { x: 20, y: 20 }, { x: 30, y: 30 })).toEqual([]);
+  });
+
+  it('keeps holes excluded for containment but counts their edges', () => {
+    const document = documentWithHatch(
+      ['outer', 'hole'],
+      [square('outer', 0, 10), square('hole', 4, 6)],
+    );
+    // Inside the hole: not contained, no edge crossed.
+    expect(crossing(document, { x: 4.5, y: 4.5 }, { x: 5.5, y: 5.5 })).toEqual(
+      [],
+    );
+    // Crossing the hole edge counts as a boundary hit.
+    expect(crossing(document, { x: 2, y: 5 }, { x: 8, y: 5 })).toEqual([
+      'hatch',
+    ]);
+  });
+
+  it('skips locked or hidden layers', () => {
+    const locked = documentWithHatch(['sq'], squareEntities, [
+      {
+        id: 'layer-0',
+        name: 'Layer 0',
+        color: '#000000',
+        lineWidth: 1,
+        lineStyle: 'solid',
+        visible: true,
+        locked: true,
+      },
+    ]);
+    expect(crossing(locked)).toEqual([]);
   });
 });

@@ -1,7 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
-import { openApp, type Point } from './helpers';
+import {
+  drawAndSelectRectangle,
+  openApp,
+  selectRailTool,
+  type Point,
+} from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -89,4 +94,54 @@ test('an open line chain is rejected with a localized message', async ({
     'Select entities forming a closed loop first.',
   );
   expect((await savedDrawing(page)).hatches ?? []).toEqual([]);
+});
+
+async function drag(page: Page, from: Point, to: Point): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+}
+
+test('Select by Line selects hatches by area and by boundary crossing', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  await page.keyboard.press('Control+b');
+  expect((await savedDrawing(page)).hatches).toHaveLength(1);
+  // Deselect everything.
+  await page.mouse.click(origin.x - 300, origin.y - 200);
+
+  // A segment fully inside the rectangle touches no entity outline, only the
+  // hatch area: exactly the hatch is selected.
+  await selectRailTool(page, 'select', 'selectLine');
+  await drag(
+    page,
+    { x: origin.x - 40, y: origin.y },
+    { x: origin.x + 40, y: origin.y },
+  );
+  await page.keyboard.press('Delete');
+  const afterInside = await savedDrawing(page);
+  expect(afterInside.hatches ?? []).toEqual([]);
+  expect(afterInside.entities).toHaveLength(1);
+
+  // Recreate the hatch; a segment crossing the rectangle edge selects both
+  // rectangle and hatch. Copy/paste proves it: the paste contains a hatch
+  // only when the hatch was part of the selection.
+  await page.keyboard.press('Control+a');
+  await page.keyboard.press('Control+b');
+  expect((await savedDrawing(page)).hatches).toHaveLength(1);
+  await page.mouse.click(origin.x - 300, origin.y - 200);
+  await selectRailTool(page, 'select', 'selectLine');
+  await drag(
+    page,
+    { x: origin.x, y: origin.y - 150 },
+    { x: origin.x, y: origin.y + 150 },
+  );
+  await page.keyboard.press('Control+c');
+  await page.keyboard.press('Control+v');
+  const afterCrossing = await savedDrawing(page);
+  expect(afterCrossing.entities).toHaveLength(2);
+  expect(afterCrossing.hatches).toHaveLength(2);
 });

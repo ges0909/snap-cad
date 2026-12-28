@@ -21,6 +21,7 @@
     getHatchPattern,
     hatchBoundaryIds,
     hatchHitAt,
+    hatchesIntersectingSegment,
     isHatchSelectable,
     selectableHatchIds,
     HATCH_PATTERNS,
@@ -6109,7 +6110,14 @@
             scene.dimensionTextScale,
             (text) => scene.measureDimensionText(text),
           );
-      applyEntitySelection(hits, event.shiftKey, null, dimensionHits);
+      const hatchHits = hatchesIntersectingSegment(
+        drawing.hatches ?? [],
+        drawing,
+        start,
+        end,
+        selectionMaskPredicate(),
+      );
+      applyEntitySelection(hits, event.shiftKey, hatchHits, dimensionHits);
     };
     const addSelectPolygonPoint = (world: Vector2) => {
       const last = polygonPoints[polygonPoints.length - 1];

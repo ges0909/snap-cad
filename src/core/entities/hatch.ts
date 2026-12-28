@@ -4,7 +4,7 @@ import type {
   Point2D,
   SnapCadDocument,
 } from '../storage/DocumentSchema';
-import { EPSILON, equals } from '../math/Vector2';
+import { EPSILON, equals, segmentsIntersect } from '../math/Vector2';
 import { rectangleCorners } from './geometry';
 
 interface HatchPattern {
@@ -380,6 +380,44 @@ export function hatchHitAt(
     if (inside) return hatch.id;
   }
   return null;
+}
+
+/**
+ * Ids of selectable hatches whose area or boundary the finite segment
+ * intersects, in document order (Select by Line). Endpoint containment uses
+ * the even-odd rule over the resolved loops, so holes stay excluded; any loop
+ * edge crossing counts as a hit, like entity outline intersections.
+ */
+export function hatchesIntersectingSegment(
+  hatches: readonly HatchEntityData[],
+  document: SnapCadDocument,
+  start: Point2D,
+  end: Point2D,
+  predicate: ((hatch: HatchEntityData) => boolean) | null = null,
+): string[] {
+  const ids: string[] = [];
+  for (const hatch of hatches) {
+    if (!isHatchSelectable(hatch, document)) continue;
+    if (predicate && !predicate(hatch)) continue;
+    const loops = hatchLoops(document, hatch);
+    if (loops.length === 0) continue;
+    const inside = (point: Point2D): boolean =>
+      loops.reduce(
+        (result, loop) => (pointInLoop(loop, point) ? !result : result),
+        false,
+      );
+    if (inside(start) || inside(end)) {
+      ids.push(hatch.id);
+      continue;
+    }
+    const crosses = loops.some((loop) =>
+      loop.some((point, index) =>
+        segmentsIntersect(start, end, point, loop[(index + 1) % loop.length]!),
+      ),
+    );
+    if (crosses) ids.push(hatch.id);
+  }
+  return ids;
 }
 
 export interface HatchSegment {
