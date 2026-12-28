@@ -185,6 +185,7 @@
     "chamferAngular": "Winkelfase",
     "move": "Verschieben",
     "copy": "Kopieren",
+    "copySnapCad": "Kopieren (SnapCAD-Erweiterung)",
     "rotate": "Drehen",
     "mirror": "Spiegeln",
     "scale": "Skalieren",
@@ -208,7 +209,9 @@
     "dimensions": "Bemaßungswerkzeuge",
     "filletChamfer": "Abrundung und Fase",
     "trim": "Trimm-Werkzeuge",
-    "transformDuplicate": "Transformieren und Duplizieren"
+    "transformDuplicate": "Transformieren und Duplizieren",
+    "transformation": "Transformationswerkzeuge",
+    "duplication": "Duplikationswerkzeuge"
   },
   "operations": {
     "countX": "Spalten",

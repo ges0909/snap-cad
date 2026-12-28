@@ -171,6 +171,44 @@ test('canvas context menu leaves drawing tools to the rail', async ({
   ).toHaveCount(0);
 });
 
+test('selection context menu keeps object commands without transform duplicates', async ({
+  page,
+}) => {
+  const center = await openApp(page);
+  const rectangle = await drawAndSelectRectangle(page, center);
+  await page.mouse.click(center.x, rectangle.bl.y, { button: 'right' });
+  const menu = page.getByRole('menu');
+
+  for (const name of [
+    'Move',
+    'Copy',
+    'Rotate',
+    'Mirror',
+    'Scale',
+    'Linear Duplicate',
+    'Polar Duplicate',
+    'Copy by Path',
+    'Offset',
+  ]) {
+    await expect(
+      menu.getByRole('menuitem', { name: new RegExp(`^${name}`) }),
+    ).toHaveCount(0);
+  }
+  for (const name of [
+    'Group',
+    'Lock',
+    'Divide into equal parts…',
+    'Delete selection',
+    'Bring to front',
+    'Fill',
+    'Hatch…',
+  ]) {
+    await expect(
+      menu.getByRole('menuitem', { name: new RegExp(`^${name}`) }),
+    ).toBeVisible();
+  }
+});
+
 test('context menu stays inside a tall drawing area', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.addInitScript(() => {
@@ -242,6 +280,67 @@ test('groups related tools and opens duplicate operations from the rail', async 
     .click();
   await expect(page.locator('dialog[open]')).toContainText('Linear Duplicate');
 });
+
+for (const [
+  language,
+  groupName,
+  moveName,
+  transformationName,
+  duplicationName,
+  copyName,
+] of [
+  [
+    'en',
+    'Transform and Duplicate',
+    'Move (M)',
+    'Transformation Tools',
+    'Duplication Tools',
+    'Copy (SnapCAD extension)',
+  ],
+  [
+    'de',
+    'Transformieren und Duplizieren',
+    'Verschieben (M)',
+    'Transformationswerkzeuge',
+    'Duplikationswerkzeuge',
+    'Kopieren (SnapCAD-Erweiterung)',
+  ],
+] as const) {
+  test(`shows Graphite group and section names in the transform subpalette (${language})`, async ({
+    page,
+  }) => {
+    await page.addInitScript(
+      (locale) =>
+        localStorage.setItem(
+          'snapcad.preferences',
+          JSON.stringify({ language: locale }),
+        ),
+      language,
+    );
+    const center = await openApp(page);
+    await drawAndSelectRectangle(page, center);
+    const transformGroup = page.locator('[data-group="transform"]');
+    const button = transformGroup.locator('.group-tool');
+    await expect(button).toHaveAttribute('title', `${groupName}: ${moveName}`);
+    await expect(button).toHaveAttribute(
+      'aria-label',
+      `${groupName}: ${moveName}`,
+    );
+    await transformGroup.locator('.subpalette-arrow').click();
+    const menu = page.getByRole('menu', { name: groupName, exact: true });
+    await expect(menu.locator('.subpalette-title')).toHaveText(groupName);
+    await expect(menu.locator('.subpalette-section')).toHaveText([
+      transformationName,
+      duplicationName,
+    ]);
+    await expect(
+      menu.locator('.subpalette-item[data-tool="move"]'),
+    ).toBeVisible();
+    await expect(
+      menu.locator('.subpalette-item[data-tool="copy"]'),
+    ).toContainText(copyName);
+  });
+}
 
 test('keeps Graphite line order and exposes subpalette state', async ({
   page,

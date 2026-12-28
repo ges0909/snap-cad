@@ -74,6 +74,7 @@
     id: string;
     icon: RailIcon;
     label: TranslationKey;
+    section?: TranslationKey;
     tool?: ActiveTool;
     operation?: OperationKind;
     arcMode?: ArcMode;
@@ -258,13 +259,27 @@
       label: 'toolGroups.transformDuplicate',
       requiresSelection: true,
       entries: [
-        toolEntry('move', 'move'),
+        {
+          ...toolEntry('move', 'move'),
+          section: 'toolGroups.transformation',
+        },
         toolEntry('rotate', 'rotate'),
         toolEntry('scale', 'scale'),
         toolEntry('stretch', 'stretch'),
         toolEntry('mirror', 'mirror'),
-        { ...toolEntry('copy', 'copy'), allowsLocked: true },
-        operationEntry('linear', 'duplicateLinear', 'tools.duplicateLinear'),
+        {
+          ...toolEntry('copy', 'copy'),
+          label: 'tools.copySnapCad',
+          allowsLocked: true,
+        },
+        {
+          ...operationEntry(
+            'linear',
+            'duplicateLinear',
+            'tools.duplicateLinear',
+          ),
+          section: 'toolGroups.duplication',
+        },
         operationEntry('polar', 'duplicatePolar', 'tools.duplicatePolar'),
         operationEntry('path', 'copyPath', 'tools.copyPath'),
         operationEntry('offset', 'offset', 'tools.offset'),
@@ -336,6 +351,11 @@
     const name = tr(entry.label);
     const key = shortcut(entry);
     return key ? `${name} (${key})` : name;
+  }
+
+  function groupButtonLabel(group: RailGroup): string {
+    const entry = entryLabel(currentEntry(group));
+    return group.id === 'transform' ? `${tr(group.label)}: ${entry}` : entry;
   }
 
   function currentEntry(group: RailGroup): RailEntry {
@@ -431,13 +451,25 @@
     )
       return;
     const rect = trigger.getBoundingClientRect();
-    const menuHeight = group.entries.length * 36 + 12;
+    const estimatedMenuHeight = group.entries.length * 36 + 42;
     subpalettePosition = {
       left: Math.max(4, Math.min(rect.right + 6, window.innerWidth - 240)),
-      top: Math.max(4, Math.min(rect.top, window.innerHeight - menuHeight - 4)),
+      top: Math.max(
+        4,
+        Math.min(rect.top, window.innerHeight - estimatedMenuHeight - 4),
+      ),
     };
     openGroupId = group.id;
     await tick();
+    const menuWidth = subpaletteEl?.offsetWidth ?? 240;
+    const menuHeight = subpaletteEl?.offsetHeight ?? estimatedMenuHeight;
+    subpalettePosition = {
+      left: Math.max(
+        4,
+        Math.min(rect.right + 6, window.innerWidth - menuWidth - 4),
+      ),
+      top: Math.max(4, Math.min(rect.top, window.innerHeight - menuHeight - 4)),
+    };
     subpaletteEl
       ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
       ?.focus();
@@ -545,8 +577,8 @@
     <div class="tool-group" data-group={group.id}>
       <button
         class={`tool group-tool${isGroupActive(group) ? ' active' : ''}`}
-        title={entryLabel(currentEntry(group))}
-        aria-label={entryLabel(currentEntry(group))}
+        title={groupButtonLabel(group)}
+        aria-label={groupButtonLabel(group)}
         aria-pressed={isGroupActive(group)}
         aria-haspopup={group.entries.length > 1 ? 'menu' : undefined}
         aria-expanded={group.entries.length > 1
@@ -575,9 +607,18 @@
           style={`left:${subpalettePosition.left}px;top:${subpalettePosition.top}px`}
           onkeydown={onSubpaletteKeydown}
         >
+          <div class="subpalette-title" aria-hidden="true">
+            {tr(group.label)}
+          </div>
           {#each group.entries as entry (entry.id)}
-            {#if entry.operation === 'linear'}
-              <span class="subpalette-divider"></span>
+            {#if entry.section}
+              <div
+                class="subpalette-section"
+                role="separator"
+                aria-label={tr(entry.section)}
+              >
+                {tr(entry.section)}
+              </div>
             {/if}
             <button
               class={isEntryActive(group, entry)
@@ -653,6 +694,15 @@
     font-size: var(--sl-menu-font-size);
   }
 
+  .subpalette-title {
+    margin-bottom: var(--sl-space-4);
+    padding: var(--sl-space-4) var(--sl-space-5) var(--sl-space-5);
+    border-bottom: 1px solid var(--sl-border);
+    color: var(--sl-text-muted);
+    font-size: var(--sl-menu-font-size);
+    font-weight: 600;
+  }
+
   .subpalette-item {
     display: flex;
     align-items: center;
@@ -680,10 +730,11 @@
     background: var(--sl-surface-active);
   }
 
-  .subpalette-divider {
-    height: 1px;
-    margin: var(--sl-space-4) var(--sl-space-2);
-    background: var(--sl-border);
+  .subpalette-section {
+    margin: var(--sl-space-4) var(--sl-space-5) var(--sl-space-2);
+    color: var(--sl-text-muted);
+    font-size: var(--sl-menu-font-size);
+    font-weight: 600;
   }
 
   .toolrail.disabled {

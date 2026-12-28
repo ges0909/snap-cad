@@ -10,6 +10,7 @@
     cut: () => void;
     copy: () => void;
     paste: () => void;
+    operation: (kind: 'linear' | 'polar' | 'offset') => void;
     openApplicationSettings: () => void;
     openDrawingSettings: () => void;
     toggleHelp: () => void;
@@ -62,6 +63,7 @@
     canRedo,
     canCut,
     canCopy,
+    canDuplicate,
     canPaste,
     recoveryPending,
     actions,
@@ -89,6 +91,7 @@
     canRedo: boolean;
     canCut: boolean;
     canCopy: boolean;
+    canDuplicate: boolean;
     canPaste: boolean;
     recoveryPending: boolean;
     actions: HeaderActions;
@@ -298,6 +301,31 @@
           <ToolIcon name="paste" /><span>{tr('shortcuts.paste')}</span><kbd>
             Ctrl+V
           </kbd>
+        </button>
+        <button
+          role="menuitem"
+          disabled={!canDuplicate}
+          onclick={() => actions.operation('linear')}
+        >
+          <ToolIcon name="duplicateLinear" /><span>
+            {tr('tools.duplicateLinear')}
+          </span>
+        </button>
+        <button
+          role="menuitem"
+          disabled={!canDuplicate}
+          onclick={() => actions.operation('polar')}
+        >
+          <ToolIcon name="duplicatePolar" /><span>
+            {tr('tools.duplicatePolar')}
+          </span>
+        </button>
+        <button
+          role="menuitem"
+          disabled={!canDuplicate}
+          onclick={() => actions.operation('offset')}
+        >
+          <ToolIcon name="offset" /><span>{tr('tools.offset')}</span>
         </button>
       </div>{/if}
   </div>

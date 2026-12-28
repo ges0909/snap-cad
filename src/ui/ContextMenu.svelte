@@ -3,7 +3,6 @@
   import type { GeometryEntityData } from '../core/storage/DocumentSchema';
   import type { ActiveTool } from '../core/tools/ToolTypes';
   import type { DimensionOption } from '../core/entities/dimensionAuto';
-  import { TOOL_SHORTCUTS } from '../core/help/shortcuts';
   import ToolIcon from './ToolIcon.svelte';
 
   type ContextMenuActions = {
@@ -22,7 +21,6 @@
     backward: () => void;
     fill: () => void;
     hatch: () => void;
-    operation: (kind: 'linear' | 'polar' | 'offset' | 'path') => void;
     divide: () => void;
     dimensionOption: (option: DimensionOption) => void;
   };
@@ -36,7 +34,6 @@
     selectedDimensionCount = 0,
     selectedHatchCount = 0,
     canTransform,
-    canCopy,
     canLock,
     canUnlock,
     hasConstructions,
@@ -58,7 +55,6 @@
     selectedDimensionCount?: number;
     selectedHatchCount?: number;
     canTransform: boolean;
-    canCopy: boolean;
     canLock: boolean;
     canUnlock: boolean;
     hasConstructions: boolean;
@@ -216,52 +212,6 @@
     {#if hasSelection}
       <button
         role="menuitem"
-        disabled={!canTransform}
-        onclick={() => actions.chooseTool('move')}
-      >
-        <ToolIcon name="move" /><span>{tr('tools.move')}</span><kbd>
-          {TOOL_SHORTCUTS.move}
-        </kbd>
-      </button>
-      <button
-        role="menuitem"
-        disabled={!canCopy}
-        onclick={() => actions.chooseTool('copy')}
-      >
-        <ToolIcon name="copy" /><span>{tr('tools.copy')}</span><kbd>
-          {TOOL_SHORTCUTS.copy}
-        </kbd>
-      </button>
-      <button
-        role="menuitem"
-        disabled={!canTransform}
-        onclick={() => actions.chooseTool('rotate')}
-      >
-        <ToolIcon name="rotate" /><span>{tr('tools.rotate')}</span><kbd>
-          {TOOL_SHORTCUTS.rotate}
-        </kbd>
-      </button>
-      <button
-        role="menuitem"
-        disabled={!canTransform}
-        onclick={() => actions.chooseTool('mirror')}
-      >
-        <ToolIcon name="mirror" /><span>{tr('tools.mirror')}</span><kbd>
-          {TOOL_SHORTCUTS.mirror}
-        </kbd>
-      </button>
-      <button
-        role="menuitem"
-        disabled={!canTransform}
-        onclick={() => actions.chooseTool('scale')}
-      >
-        <ToolIcon name="scale" /><span>{tr('tools.scale')}</span><kbd>
-          {TOOL_SHORTCUTS.scale}
-        </kbd>
-      </button>
-      <span class="context-menu-divider"></span>
-      <button
-        role="menuitem"
         disabled={selectedEntityCount < 2}
         onclick={actions.group}
       >
@@ -325,39 +275,6 @@
         <ToolIcon name="hatch" /><span>{tr('menu.hatch')}</span><kbd>
           Ctrl+H
         </kbd>
-      </button>
-      <span class="context-menu-divider"></span>
-      <button
-        role="menuitem"
-        disabled={!canCopy}
-        onclick={() => actions.operation('linear')}
-      >
-        <ToolIcon name="duplicateLinear" /><span>
-          {tr('tools.duplicateLinear')}
-        </span>
-      </button>
-      <button
-        role="menuitem"
-        disabled={!canCopy}
-        onclick={() => actions.operation('polar')}
-      >
-        <ToolIcon name="duplicatePolar" /><span>
-          {tr('tools.duplicatePolar')}
-        </span>
-      </button>
-      <button
-        role="menuitem"
-        disabled={!canCopy}
-        onclick={() => actions.operation('offset')}
-      >
-        <ToolIcon name="offset" /><span>{tr('tools.offset')}</span>
-      </button>
-      <button
-        role="menuitem"
-        disabled={!canCopy}
-        onclick={() => actions.operation('path')}
-      >
-        <ToolIcon name="copyPath" /><span>{tr('tools.copyPath')}</span>
       </button>
     {/if}
   {/if}

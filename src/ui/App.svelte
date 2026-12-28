@@ -3757,7 +3757,7 @@
     hatchOpen = false;
   }
   function openOperationDialog(kind: OperationKind) {
-    if (!canCopySelection()) return;
+    if (isLocked(agentSession) || !canCopySelection()) return;
     contextMenu = null;
     operationKind = kind;
     operationError = false;
@@ -8594,6 +8594,10 @@
       editMenuOpen = false;
       void pasteClipboard();
     },
+    operation: (kind: 'linear' | 'polar' | 'offset') => {
+      editMenuOpen = false;
+      openOperationDialog(kind);
+    },
     openApplicationSettings: () => {
       drawingSettingsOpen = false;
       settingsOpen = true;
@@ -8793,7 +8797,6 @@
       dimensionAutoTool = plan.tool;
       dimensionAutoStage = 'place';
     },
-    operation: (kind: OperationKind) => openOperationDialog(kind),
     divide: () => openDivideDialog(),
   };
   let contextHasConstructions = $derived(
@@ -8890,6 +8893,7 @@
       (selectedEntityIds.length > 0 ||
         selectedDimensionIds.length > 0 ||
         selectedHatchIds.length > 0)}
+    canDuplicate={!isLocked(agentSession) && canCopySelection()}
     canPaste={!isLocked(agentSession)}
     recoveryPending={pendingRecovery !== null || recoveryCorrupt}
     actions={headerActions}
@@ -8938,7 +8942,6 @@
         selectedDimensionCount={selectedDimensionIds.length}
         selectedHatchCount={selectedHatchIds.length}
         canTransform={canTransformSelection()}
-        canCopy={canCopySelection()}
         canLock={contextCanLock}
         canUnlock={contextCanUnlock}
         hasConstructions={contextHasConstructions}

@@ -155,10 +155,9 @@ test.describe('replacing the drawing resets the running operation', () => {
     const corners = await drawAndSelectRectangle(page, origin);
     await page.keyboard.press('m');
     await page.mouse.click(corners.bl.x, corners.bl.y);
-    await expect(page.getByRole('button', { name: /^Move/ })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    await expect(
+      page.locator('[data-group="transform"] .group-tool'),
+    ).toHaveAttribute('aria-pressed', 'true');
   }
   async function expectReset(page: Page) {
     await expect(
@@ -305,10 +304,44 @@ test.describe('draw ordering', () => {
 
 test.describe('operations on a selected rectangle', () => {
   async function operation(page: Page, origin: Point, item: string) {
+    await drawAndSelectRectangle(page, origin, 40, 20);
+    await page.locator('[data-group="transform"] .subpalette-arrow').click();
+    await page.getByRole('menuitem', { name: item, exact: true }).click();
+    return page.getByRole('dialog');
+  }
+
+  async function contextOperation(page: Page, origin: Point, item: string) {
     const corners = await drawAndSelectRectangle(page, origin, 40, 20);
     await page.mouse.click(origin.x, corners.bl.y, { button: 'right' });
     await page.getByRole('menuitem', { name: item }).click();
     return page.getByRole('dialog');
+  }
+
+  for (const item of [
+    'Linear Duplicate',
+    'Polar Duplicate',
+    'Offset',
+  ] as const) {
+    test(`Edit menu opens ${item} only with a usable selection`, async ({
+      page,
+    }) => {
+      const origin = await openApp(page);
+      const edit = page.getByRole('button', { name: 'Edit', exact: true });
+      await edit.click();
+      const itemButton = page.getByRole('menuitem', {
+        name: item,
+        exact: true,
+      });
+      await expect(itemButton).toBeDisabled();
+      await page.keyboard.press('Escape');
+
+      await drawAndSelectRectangle(page, origin, 40, 20);
+      await edit.click();
+      await expect(itemButton).toBeEnabled();
+      await itemButton.click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await expect(edit).toHaveAttribute('aria-expanded', 'false');
+    });
   }
 
   test('linear duplicate creates the copies as one undo step', async ({
@@ -640,7 +673,7 @@ test.describe('operations on a selected rectangle', () => {
 
   test('hatch fills the closed outline', async ({ page }) => {
     const origin = await openApp(page);
-    const dialog = await operation(page, origin, 'Hatch…');
+    const dialog = await contextOperation(page, origin, 'Hatch…');
     await dialog.getByRole('button', { name: 'Apply' }).click();
 
     const drawing = await savedDrawing(page);
@@ -660,7 +693,7 @@ test.describe('operations on a selected rectangle', () => {
     page,
   }) => {
     const origin = await openApp(page);
-    const dialog = await operation(page, origin, 'Hatch…');
+    const dialog = await contextOperation(page, origin, 'Hatch…');
     await dialog.getByLabel('Spacing').fill('0');
     await dialog.getByRole('button', { name: 'Apply' }).click();
     await expect(dialog).toBeVisible();
