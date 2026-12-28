@@ -192,7 +192,7 @@ export function entitiesIntersectingSegment(
 }
 
 /** Removes repeated adjacent vertices and rejects chains without polygon area. */
-function usablePolygon(polygon: readonly Point2D[]): Vector2[] | null {
+export function usablePolygon(polygon: readonly Point2D[]): Vector2[] | null {
   const vertices: Vector2[] = [];
   for (const vertex of polygon) {
     const p = point(vertex);
@@ -225,7 +225,7 @@ export function isSelectionPolygonUsable(polygon: readonly Point2D[]): boolean {
 }
 
 /** Ray-casting point-in-polygon test; points on an edge or vertex count as inside. */
-function pointInUsablePolygon(
+export function pointInUsablePolygon(
   p: Vector2,
   vertices: readonly Vector2[],
 ): boolean {
@@ -247,7 +247,7 @@ function pointInUsablePolygon(
 }
 
 /** True when every point of the finite segment is inside or on the polygon. */
-function segmentEnclosedByPolygon(
+export function segmentEnclosedByPolygon(
   a: Vector2,
   b: Vector2,
   polygon: readonly Vector2[],
@@ -407,6 +407,29 @@ function curveEnclosedByPolygon(
     previous = cut;
   }
   return true;
+}
+
+/**
+ * Exact enclosure of a counterclockwise arc (dimension arcs resolve
+ * counterclockwise) by the same unit-circle check as arc entities.
+ */
+export function arcEnclosedByPolygon(
+  center: Vector2,
+  radius: number,
+  startAngle: number,
+  endAngle: number,
+  polygon: readonly Vector2[],
+): boolean {
+  // curveEnclosedByPolygon reads only the curve fields of an arc entity.
+  const arc = {
+    type: 'arc',
+    center,
+    radius,
+    startAngle,
+    endAngle,
+    counterClockwise: true,
+  } as unknown as ArcEntityData;
+  return curveEnclosedByPolygon(arc, polygon);
 }
 
 function entityEnclosedByPolygon(

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   drawAndSelectRectangle,
+  drawSelectionPolygon,
   helpLine,
   openApp,
   selectRailTool,
@@ -142,4 +143,46 @@ test('Select by Line refreshes the selected dimension HUD drafts', async ({
   await page.keyboard.press('v');
   await expect(text).toBeVisible();
   await expect(text).toHaveValue('#');
+});
+
+test('Select by Polygon selects fully enclosed dimensions and skips crossing ones', async ({
+  page,
+}) => {
+  const center = await openApp(page);
+  const rect = await drawAndSelectRectangle(page, center);
+  await page.keyboard.press('Escape');
+
+  // Horizontal dimension of the bottom edge, placed below the rectangle.
+  await page.keyboard.press('d');
+  await page.keyboard.press('d');
+  await page.mouse.click(rect.bl.x, rect.bl.y);
+  await page.mouse.click(rect.br.x, rect.br.y);
+  await page.mouse.click(center.x, rect.bl.y + 40);
+  await page.keyboard.press('v');
+
+  // A fence around rectangle and dimension selects both.
+  await selectRailTool(page, 'select', 'selectPolygon');
+  await drawSelectionPolygon(page, [
+    { x: center.x - 150, y: center.y - 100 },
+    { x: center.x + 150, y: center.y - 100 },
+    { x: center.x + 150, y: center.y + 150 },
+    { x: center.x - 150, y: center.y + 150 },
+  ]);
+  await page.keyboard.press('v');
+  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+
+  // A fence ending just below the bottom edge contains the rectangle but cuts
+  // the dimension's extension lines: only the rectangle stays selected.
+  await selectRailTool(page, 'select', 'selectPolygon');
+  await drawSelectionPolygon(page, [
+    { x: center.x - 150, y: center.y - 100 },
+    { x: center.x + 150, y: center.y - 100 },
+    { x: center.x + 150, y: rect.bl.y + 5 },
+    { x: center.x - 150, y: rect.bl.y + 5 },
+  ]);
+  await page.keyboard.press('v');
+  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  await expect(
+    page.locator('.statusbar').getByLabel('Width', { exact: true }),
+  ).toHaveValue('200.00');
 });

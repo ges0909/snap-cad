@@ -13,6 +13,7 @@ export {
   dimensionHitAt,
   dimensionTextHitAt,
   dimensionsIntersectingSegment,
+  dimensionsEnclosedByPolygon,
   dimensionsInArea,
   isOnDimensionText,
   selectableDimensionIds,

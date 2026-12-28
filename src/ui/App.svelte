@@ -105,6 +105,7 @@
     dimensionHitAt,
     dimensionTextHitAt,
     dimensionsIntersectingSegment,
+    dimensionsEnclosedByPolygon,
     dimensionsInArea,
     selectableDimensionIds,
     linearOrientationForPlacement,
@@ -5980,7 +5981,18 @@
           points,
           selectionMaskPredicate(),
         );
-        applyEntitySelection(hits, additive, hatchHits);
+        // An active geometry selection mask excludes dimensions like Select All.
+        const dimensionHits = selectionMaskActive
+          ? []
+          : dimensionsEnclosedByPolygon(
+              drawing.dimensions,
+              drawing,
+              points,
+              1 / scene.camera.scale,
+              scene.dimensionTextScale,
+              (text) => scene.measureDimensionText(text),
+            );
+        applyEntitySelection(hits, additive, hatchHits, dimensionHits);
       }
     };
     const doubleClick = (event: MouseEvent) => {

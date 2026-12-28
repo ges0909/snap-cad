@@ -1,9 +1,15 @@
 // Hit tests, bounds and area selection of resolved dimensions.
 import type {
   DimensionEntityData,
+  Point2D,
   SnapCadDocument,
 } from '../../storage/DocumentSchema';
 import { arcContainsAngle, marqueeMatches, type Bounds } from '../geometry';
+import {
+  arcEnclosedByPolygon,
+  segmentEnclosedByPolygon,
+  usablePolygon,
+} from '../selection';
 import {
   angle,
   distance,
@@ -210,6 +216,69 @@ export function dimensionsIntersectingSegment(
     })
     .map((dimension) => dimension.id);
 }
+/**
+ * Ids of selectable dimensions whose complete resolved geometry (segments,
+ * arc and label box) is inside or on the polygon, in document order. Concave
+ * polygon edges are checked exactly like entity enclosure: interval midpoints
+ * decide inside versus outside, so a crossing edge rejects the dimension.
+ */
+export function dimensionsEnclosedByPolygon(
+  dimensions: readonly DimensionEntityData[],
+  document: SnapCadDocument,
+  polygon: readonly Point2D[],
+  worldPerPixel: number,
+  fontScale = 1,
+  measureText: DimensionTextMeasure = estimateDimensionText(fontScale),
+): string[] {
+  const vertices = usablePolygon(polygon);
+  if (!vertices) return [];
+  return dimensions
+    .filter((dimension) => {
+      if (!isDimensionSelectable(dimension, document)) return false;
+      const geometry = resolveDimension(dimension, document);
+      if (geometry.segments.length === 0 && !geometry.arc) return false;
+      if (
+        !geometry.segments.every(([start, end]) =>
+          segmentEnclosedByPolygon(start, end, vertices),
+        )
+      )
+        return false;
+      if (geometry.arc) {
+        const { center, radius, startAngle, endAngle } = geometry.arc;
+        if (
+          !arcEnclosedByPolygon(center, radius, startAngle, endAngle, vertices)
+        )
+          return false;
+      }
+      const textBounds = dimensionTextBounds(
+        geometry,
+        worldPerPixel,
+        fontScale,
+        measureText,
+      );
+      if (textBounds) {
+        const corners = [
+          { x: textBounds.minX, y: textBounds.minY },
+          { x: textBounds.maxX, y: textBounds.minY },
+          { x: textBounds.maxX, y: textBounds.maxY },
+          { x: textBounds.minX, y: textBounds.maxY },
+        ];
+        for (let index = 0; index < 4; index++) {
+          if (
+            !segmentEnclosedByPolygon(
+              corners[index]!,
+              corners[(index + 1) % 4]!,
+              vertices,
+            )
+          )
+            return false;
+        }
+      }
+      return true;
+    })
+    .map((dimension) => dimension.id);
+}
+
 /** Id of the topmost selectable dimension whose label is under `point`, or null. */
 export function dimensionTextHitAt(
   dimensions: readonly DimensionEntityData[],

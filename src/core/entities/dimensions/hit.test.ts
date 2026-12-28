@@ -5,7 +5,10 @@ import type {
   LayerData,
   SnapCadDocument,
 } from '../../storage/DocumentSchema';
-import { dimensionsIntersectingSegment } from './hit';
+import {
+  dimensionsEnclosedByPolygon,
+  dimensionsIntersectingSegment,
+} from './hit';
 import { resolveDimension } from './resolve';
 
 const layer: LayerData = {
@@ -203,6 +206,136 @@ describe('dimensionsIntersectingSegment', () => {
         documentWith([arcLengthDimension()]),
         { x: 0, y: 0 },
         { x: 20, y: 0 },
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('dimensionsEnclosedByPolygon', () => {
+  const enclosed = (
+    document: SnapCadDocument,
+    polygon: { x: number; y: number }[],
+    worldPerPixel = 0.001,
+  ): string[] =>
+    dimensionsEnclosedByPolygon(
+      document.dimensions,
+      document,
+      polygon,
+      worldPerPixel,
+    );
+
+  it('selects only dimensions fully inside or on the polygon', () => {
+    const document = documentWith([linearDimension()]);
+    expect(
+      enclosed(document, [
+        { x: -5, y: -5 },
+        { x: 15, y: -5 },
+        { x: 15, y: 20 },
+        { x: -5, y: 20 },
+      ]),
+    ).toEqual(['dimension']);
+    // The left half only: the dimension line leaves the polygon.
+    expect(
+      enclosed(document, [
+        { x: -5, y: -5 },
+        { x: 5, y: -5 },
+        { x: 5, y: 20 },
+        { x: -5, y: 20 },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('rejects a concave polygon whose notch crosses the dimension line', () => {
+    const document = documentWith([linearDimension()]);
+    // Both dimension-line endpoints (0,5) and (10,5) sit in the side columns,
+    // but the middle (5,5) lies in the open notch between them.
+    expect(
+      enclosed(document, [
+        { x: -5, y: -5 },
+        { x: 15, y: -5 },
+        { x: 15, y: 15 },
+        { x: 9, y: 15 },
+        { x: 9, y: 4 },
+        { x: 1, y: 4 },
+        { x: 1, y: 15 },
+        { x: -5, y: 15 },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('checks the label box even when every line is inside', () => {
+    const document = documentWith([linearDimension()]);
+    // At worldPerPixel 1 the label box (y 6..22) rises above all lines (y <= 7).
+    const worldPerPixel = 1;
+    const geometry = resolveDimension(document.dimensions[0]!, document);
+    const segmentMaxY = Math.max(
+      ...geometry.segments.flatMap(([start, end]) => [start.y, end.y]),
+    );
+    // TEXT_TOP_PX of the drawn label box above its anchor.
+    const labelTop = geometry.textPosition.y + 17 * worldPerPixel;
+    expect(labelTop).toBeGreaterThan(segmentMaxY);
+    const box = (maxY: number) => [
+      { x: -20, y: -20 },
+      { x: 30, y: -20 },
+      { x: 30, y: maxY },
+      { x: -20, y: maxY },
+    ];
+    // The polygon top cuts through the label box but stays above all lines.
+    expect(
+      enclosed(document, box((segmentMaxY + labelTop) / 2), worldPerPixel),
+    ).toEqual([]);
+    expect(enclosed(document, box(labelTop + 1), worldPerPixel)).toEqual([
+      'dimension',
+    ]);
+  });
+
+  it('checks the resolved arc sweep', () => {
+    const arc: GeometryEntityData = {
+      id: 'arc',
+      type: 'arc',
+      layerId: layer.id,
+      center: { x: 0, y: 0 },
+      radius: 10,
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+    };
+    const document = documentWith([arcLengthDimension()], [arc]);
+    expect(
+      enclosed(document, [
+        { x: -5, y: -5 },
+        { x: 25, y: -5 },
+        { x: 25, y: 25 },
+        { x: -5, y: 25 },
+      ]),
+    ).toEqual(['arc-length']);
+    // Cuts off the dimension arc and extension line near the Y axis.
+    expect(
+      enclosed(document, [
+        { x: 2, y: -5 },
+        { x: 25, y: -5 },
+        { x: 25, y: 25 },
+        { x: 2, y: 25 },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('skips locked or hidden layers', () => {
+    const polygon = [
+      { x: -5, y: -5 },
+      { x: 15, y: -5 },
+      { x: 15, y: 20 },
+      { x: -5, y: 20 },
+    ];
+    expect(
+      enclosed(
+        documentWith([linearDimension()], [], [{ ...layer, locked: true }]),
+        polygon,
+      ),
+    ).toEqual([]);
+    expect(
+      enclosed(
+        documentWith([linearDimension()], [], [{ ...layer, visible: false }]),
+        polygon,
       ),
     ).toEqual([]);
   });
