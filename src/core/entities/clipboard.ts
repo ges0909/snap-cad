@@ -8,7 +8,10 @@ import type {
   SnapCadDocument,
   UnitSystem,
 } from '../storage/DocumentSchema';
-import { validateDocument } from '../storage/serialization';
+import {
+  migrateLegacyPerpendicularChains,
+  validateDocument,
+} from '../storage/serialization';
 import { convertDocumentUnits } from '../storage/unitConversion';
 import {
   boundsOf,
@@ -347,7 +350,9 @@ function validateExchange(
 ): SnapCadDocument | null {
   try {
     if (entities.length + dimensions.length + hatches.length === 0) return null;
-    const document = syntheticDocument(units, entities, dimensions, hatches);
+    const document = migrateLegacyPerpendicularChains(
+      syntheticDocument(units, entities, dimensions, hatches),
+    );
     validateDocument(document);
     return referencesAreInternal({ entities, dimensions, hatches })
       ? document
@@ -366,22 +371,20 @@ export function serializeClipboard(
   clipboard: ClipboardData,
   units: UnitSystem,
 ): string | null {
-  if (
-    !validateExchange(
-      units,
-      clipboard.entities,
-      clipboard.dimensions,
-      clipboard.hatches,
-    )
-  )
-    return null;
+  const document = validateExchange(
+    units,
+    clipboard.entities,
+    clipboard.dimensions,
+    clipboard.hatches,
+  );
+  if (!document) return null;
   const envelope: ClipboardEnvelope = {
     format: CLIPBOARD_FORMAT,
     version: 1,
     units,
-    entities: clipboard.entities,
-    dimensions: clipboard.dimensions,
-    hatches: clipboard.hatches,
+    entities: document.entities,
+    dimensions: document.dimensions,
+    hatches: document.hatches ?? [],
   };
   return `${JSON.stringify(envelope, null, 2)}\n`;
 }

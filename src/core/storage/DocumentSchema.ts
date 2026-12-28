@@ -226,6 +226,8 @@ export interface PerpendicularChainDimensionData extends LockableEntityBaseData 
   baselineEntityId: string;
   anchor1: DimensionAnchorRef;
   anchor2: DimensionAnchorRef;
+  /** Zero for the baseline-anchored first segment; later segments are > 0. */
+  chainSegmentIndex: number;
   offsetDistance: number;
   textOverride?: string;
   toleranceUpper?: number;

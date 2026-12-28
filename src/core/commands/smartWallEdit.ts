@@ -90,10 +90,10 @@ function boundsKey(wall: PolylineEntityData): number[] {
 }
 
 /**
- * Deterministic, geometry-based order (never array or random id order).
- * Unedited walls go first (edited walls yield like the drawn wall at commit);
- * among unedited walls the largest fragment goes first so a re-merge keeps
- * the id the original split assigned to the largest piece.
+ * Deterministic, geometry-based order with an id tiebreak for otherwise equal
+ * inputs. Unedited walls go first (edited walls yield like the drawn wall at
+ * commit); among unedited walls the largest fragment goes first so a re-merge
+ * keeps the id the original split assigned to the largest piece.
  */
 function compareInputs(a: WallInput, b: WallInput): number {
   if (a.edited !== b.edited) return a.edited ? 1 : -1;

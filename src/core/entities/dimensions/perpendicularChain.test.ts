@@ -127,7 +127,7 @@ function buildChain(
   to: { point: { x: number; y: number }; anchor: DimensionAnchorRef },
   fixedOffset: number | null,
   id: string,
-  currentEntities: readonly GeometryEntityData[] = entities,
+  segmentIndex?: number,
 ): DimensionEntityData | null {
   return buildActiveDimension({
     activeTool: 'dimensionPerpendicularChain',
@@ -136,9 +136,10 @@ function buildChain(
     dimensionAnchors: [from.anchor, to.anchor],
     dimensionBaselineSpacing: 10,
     dimensionChainOffset: fixedOffset,
+    dimensionChainIndex: segmentIndex,
     layers,
     activeLayerId: 'layer-0',
-    entities: currentEntities,
+    entities,
     place: to.point,
     id,
   });
@@ -166,11 +167,13 @@ describe('perpendicular chain calculation examples', () => {
         { point: B, anchor: anchorB },
         null,
         'dim-1',
+        0,
       ),
     );
     expect(dimension).toMatchObject({
       type: 'dimension_perpendicularChain',
       baselineEntityId: 'baseline',
+      chainSegmentIndex: 0,
       layerId: 'layer-dimensions',
       offsetDistance: 10,
       anchor1: baseAnchor,
@@ -196,6 +199,7 @@ describe('perpendicular chain calculation examples', () => {
         { point: B, anchor: anchorB },
         null,
         'dim-1',
+        0,
       ),
     );
     // anchor1 of the next segment is exactly the previous anchor2.
@@ -205,9 +209,11 @@ describe('perpendicular chain calculation examples', () => {
         { point: C, anchor: anchorC },
         first.offsetDistance,
         'dim-2',
+        1,
       ),
     );
     expect(second.offsetDistance).toBe(10);
+    expect(second.chainSegmentIndex).toBe(1);
     expect(second.anchor1).toEqual(first.anchor2);
     const geometry = resolveDimension(second, document());
     expect(geometry.text).toBe('30.00');
@@ -224,6 +230,7 @@ describe('perpendicular chain calculation examples', () => {
         { point: B, anchor: anchorB },
         null,
         'dim-1',
+        0,
       ),
     );
     const second = chain(
@@ -232,6 +239,7 @@ describe('perpendicular chain calculation examples', () => {
         { point: C, anchor: anchorC },
         first.offsetDistance,
         'dim-2',
+        1,
       ),
     );
     const third = chain(
@@ -240,9 +248,11 @@ describe('perpendicular chain calculation examples', () => {
         { point: D, anchor: anchorD },
         second.offsetDistance,
         'dim-3',
+        2,
       ),
     );
     expect(third.offsetDistance).toBe(10);
+    expect(third.chainSegmentIndex).toBe(2);
     expect(third.anchor1).toEqual(second.anchor2);
     const geometry = resolveDimension(third, document());
     expect(geometry.text).toBe('20.00');
@@ -303,6 +313,7 @@ describe('perpendicular chain offset and guards', () => {
         { point: B, anchor: anchorB },
         null,
         'dim-1',
+        0,
       ),
     );
     // E=(30,-40) lies on the other side of the baseline: h flips sign.
@@ -312,6 +323,7 @@ describe('perpendicular chain offset and guards', () => {
         { point: E, anchor: anchorE },
         first.offsetDistance,
         'dim-2',
+        1,
       ),
     );
     expect(second.offsetDistance).toBe(10);
@@ -343,6 +355,7 @@ describe('perpendicular chain offset and guards', () => {
         { point: B, anchor: anchorB },
         null,
         'dim-1',
+        0,
       ),
     );
     const sameLot = { x: 50, y: 40 };
@@ -404,6 +417,7 @@ describe('perpendicular chain associativity and pruning', () => {
         { point: B, anchor: anchorB },
         null,
         'dim-1',
+        0,
       ),
     );
     const delta = { x: 5, y: 7 };
@@ -427,6 +441,7 @@ describe('perpendicular chain associativity and pruning', () => {
         { point: B, anchor: anchorB },
         null,
         'dim-1',
+        0,
       ),
     );
     const withoutBaseline = entities.filter(
@@ -448,6 +463,7 @@ describe('perpendicular chain associativity and pruning', () => {
         { point: B, anchor: anchorB },
         null,
         'dim-1',
+        0,
       ),
     );
     const fragments: LineEntityData[] = [
@@ -466,6 +482,7 @@ describe('perpendicular chain associativity and pruning', () => {
         { point: B, anchor: anchorB },
         null,
         'dim-1',
+        0,
       ),
     );
     const second = chain(
@@ -474,6 +491,7 @@ describe('perpendicular chain associativity and pruning', () => {
         { point: C, anchor: anchorC },
         first.offsetDistance,
         'dim-2',
+        1,
       ),
     );
     // Deleting line-b freezes anchor2 of the first and anchor1 of the second
@@ -498,6 +516,7 @@ describe('perpendicular chain associativity and pruning', () => {
         { point: B, anchor: anchorB },
         null,
         'dim-1',
+        0,
       ),
     );
     const second = chain(
@@ -506,6 +525,7 @@ describe('perpendicular chain associativity and pruning', () => {
         { point: C, anchor: anchorC },
         first.offsetDistance,
         'dim-2',
+        1,
       ),
     );
     const fragments: LineEntityData[] = [

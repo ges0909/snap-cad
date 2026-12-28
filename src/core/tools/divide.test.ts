@@ -693,6 +693,39 @@ describe('planDivide', () => {
     });
   });
 
+  it('rejects divisions that would create one-point fragments', () => {
+    const tiny = openPolyline('tiny', [
+      { x: 0, y: 0 },
+      { x: 1e-6, y: 0 },
+    ]);
+    expect(planDivide([tiny], 10000, ids())).toEqual({
+      ok: false,
+      reason: 'degenerate',
+    });
+    const tinyRectangle = rectangle('tiny-r', { x: 0, y: 0 }, 2e-9, 2e-9);
+    expect(planDivide([tinyRectangle], 10000, ids())).toEqual({
+      ok: false,
+      reason: 'degenerate',
+    });
+  });
+
+  it('rejects locked entities and preserves unlocked state on type changes', () => {
+    const lockedCircle = circle('locked', { x: 0, y: 0 }, 5, { locked: true });
+    expect(planDivide([lockedCircle], 4, ids())).toEqual({
+      ok: false,
+      reason: 'entityLocked',
+    });
+    const unlockedCircle = circle('unlocked', { x: 0, y: 0 }, 5, {
+      locked: false,
+    });
+    const plan = planDivide([unlockedCircle], 4, ids());
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    expect(
+      plan.parts[0]!.fragments.every((fragment) => fragment.locked === false),
+    ).toBe(true);
+  });
+
   it('keeps layer, style and group on every fragment', () => {
     const target = line(
       'l',

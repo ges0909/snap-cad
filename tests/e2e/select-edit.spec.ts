@@ -129,6 +129,32 @@ test.describe('editing a selected rectangle', () => {
   });
 });
 
+test('a line and hatch selection exposes no single-entity HUD or lock checkbox', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin, 40, 20);
+  await page.keyboard.press('Control+b');
+  await page.keyboard.press('l');
+  await page.mouse.click(origin.x + 150, origin.y);
+  await page.mouse.click(origin.x + 250, origin.y);
+  await page.keyboard.press('v');
+
+  await page.mouse.click(origin.x, origin.y); // select only the hatch
+  await page.keyboard.down('Shift');
+  await page.mouse.click(origin.x + 200, origin.y); // add the line
+  await page.keyboard.up('Shift');
+
+  await expect(field(page, 'Length')).toHaveCount(0);
+  await expect(page.locator('.hud-field input')).toHaveCount(0);
+  await page.keyboard.press('Control+i');
+  const dialog = page.getByRole('dialog');
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Locked', exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+});
+
 test('arrow keys move by the nudge distance of the drawing', async ({
   page,
 }) => {

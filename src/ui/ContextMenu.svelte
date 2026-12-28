@@ -282,16 +282,32 @@
       <button role="menuitem" onclick={actions.delete}>
         <ToolIcon name="delete" /><span>{tr('menu.deleteSelection')}</span>
       </button>
-      <button role="menuitem" onclick={actions.toFront}>
+      <button
+        role="menuitem"
+        disabled={selectedEntityCount + selectedDimensionCount === 0}
+        onclick={actions.toFront}
+      >
         <ToolIcon name="bringToFront" /><span>{tr('menu.bringToFront')}</span>
       </button>
-      <button role="menuitem" onclick={actions.forward}>
+      <button
+        role="menuitem"
+        disabled={selectedEntityCount + selectedDimensionCount === 0}
+        onclick={actions.forward}
+      >
         <ToolIcon name="bringToFront" /><span>{tr('menu.bringForward')}</span>
       </button>
-      <button role="menuitem" onclick={actions.backward}>
+      <button
+        role="menuitem"
+        disabled={selectedEntityCount + selectedDimensionCount === 0}
+        onclick={actions.backward}
+      >
         <ToolIcon name="sendToBack" /><span>{tr('menu.sendBackward')}</span>
       </button>
-      <button role="menuitem" onclick={actions.toBack}>
+      <button
+        role="menuitem"
+        disabled={selectedEntityCount + selectedDimensionCount === 0}
+        onclick={actions.toBack}
+      >
         <ToolIcon name="sendToBack" /><span>{tr('menu.sendToBack')}</span>
       </button>
       <button

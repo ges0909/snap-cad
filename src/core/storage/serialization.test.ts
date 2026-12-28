@@ -142,7 +142,7 @@ describe('document serialization', () => {
           spacing: 2,
           angle: Math.PI / 4,
           layerId: 'layer-0',
-          boundaries: ['line'],
+          boundaries: ['circle'],
           groupId: 'g1',
           color: '#123456',
           lineWidth: 0.5,
@@ -165,7 +165,7 @@ describe('document serialization', () => {
           spacing: 1,
           angle: 0,
           layerId: 'layer-0',
-          boundaries: ['line'],
+          boundaries: ['circle'],
           lineWidth: 'abc',
         },
       ],
@@ -345,6 +345,66 @@ describe('document serialization', () => {
     expect(() => serializeDocument(document as SnapCadDocument)).toThrow(
       'invalid geometry',
     );
+  });
+
+  it('validates smart-wall source offset lengths', () => {
+    const wall = {
+      id: 'wall',
+      type: 'polyline',
+      layerId: 'layer-0',
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 2 },
+        { x: 0, y: 2 },
+      ],
+      closed: true,
+      wallThickness: 2,
+      wallSources: [
+        {
+          id: 'source',
+          axisStart: { x: 0, y: 0 },
+          axisEnd: { x: 10, y: 0 },
+          offset: { x: 0, y: 2 },
+        },
+      ],
+    } satisfies SnapCadDocument['entities'][number];
+    const document: SnapCadDocument = { ...sample, entities: [wall] };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+    expect(() =>
+      serializeDocument({
+        ...document,
+        entities: [
+          {
+            ...wall,
+            wallSources: [{ ...wall.wallSources[0]!, offset: { x: 0, y: 99 } }],
+          },
+        ],
+      }),
+    ).toThrow('invalid geometry');
+  });
+
+  it('rejects unsupported hatch boundary references', () => {
+    for (const boundary of ['line', 'polyline', 'arc', 'missing']) {
+      const document: SnapCadDocument = {
+        ...sample,
+        hatches: [
+          {
+            id: 'hatch',
+            type: 'hatch',
+            kind: 'solid',
+            pattern: 'solid',
+            spacing: 1,
+            angle: 0,
+            layerId: 'layer-0',
+            boundaries: [boundary],
+          },
+        ],
+      };
+      expect(() => serializeDocument(document)).toThrow(
+        'invalid hatch boundaries',
+      );
+    }
   });
 
   it('rejects arcs whose start and end angles coincide (zero sweep)', () => {

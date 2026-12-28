@@ -1036,24 +1036,45 @@ describe('edit commands', () => {
     }
   });
 
-  it('linearDuplicate accepts a grid at the copy cap', () => {
+  it('linearDuplicate accepts exactly 10000 copies for one entity', () => {
     const doc = docWithLine();
     const lineId = doc.entities[0]!.id;
     const result = linearDuplicate(
       doc,
       {
         entityIds: [lineId],
-        countX: 100,
-        countY: 100,
+        countX: 10001,
+        countY: 1,
         stepX: 10,
         stepY: 10,
       },
       testId,
     );
     expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data?.entities).toHaveLength(10000);
   });
 
-  it('polarDuplicate rejects counts over 10000', () => {
+  it('polarDuplicate rejects more than 10000 actual copies', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const result = polarDuplicate(
+      doc,
+      {
+        entityIds: [lineId],
+        center: { x: 0, y: 0 },
+        count: 10002,
+        totalAngleRadians: Math.PI * 2,
+        rotateObjects: true,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('LIMIT_EXCEEDED');
+    }
+  });
+
+  it('polarDuplicate accepts exactly 10000 copies for one entity', () => {
     const doc = docWithLine();
     const lineId = doc.entities[0]!.id;
     const result = polarDuplicate(
@@ -1067,10 +1088,8 @@ describe('edit commands', () => {
       },
       testId,
     );
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe('LIMIT_EXCEEDED');
-    }
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.data?.entities).toHaveLength(10000);
   });
 
   function docWithTwoLines(): SnapCadDocument {
@@ -1245,7 +1264,7 @@ describe('edit commands', () => {
       {
         entityIds: [lineId],
         center: { x: 0, y: 0 },
-        count: 10001,
+        count: 10002,
         totalAngleRadians: Math.PI * 2,
         rotateObjects: true,
       },

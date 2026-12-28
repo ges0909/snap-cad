@@ -116,7 +116,7 @@ describe('help gestures', () => {
     expect(actions(false)).not.toContain('help.action.duplicateLast');
   });
 
-  it('treats Ctrl and Alt alike for copy but only Ctrl for relimit', () => {
+  it('treats Ctrl and Alt alike for copy and relimit', () => {
     const move = stepHint('moveTarget');
     expect(highlightStates(move, { ...none, alt: true })).toEqual([
       'dim',
@@ -129,8 +129,8 @@ describe('help gestures', () => {
       'active',
     ]);
     expect(highlightStates(trim, { ...none, alt: true })).toEqual([
-      'normal',
-      'normal',
+      'dim',
+      'active',
     ]);
   });
 });

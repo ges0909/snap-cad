@@ -68,6 +68,7 @@ const dimension: PerpendicularChainDimensionData = {
   type: 'dimension_perpendicularChain',
   layerId: 'layer-dimensions',
   baselineEntityId: 'baseline',
+  chainSegmentIndex: 1,
   anchor1: {
     entityId: 'previous',
     anchorType: 'endpoint_start',
@@ -84,6 +85,7 @@ const dimension: PerpendicularChainDimensionData = {
 const firstSegment: PerpendicularChainDimensionData = {
   ...dimension,
   id: 'dimension-first',
+  chainSegmentIndex: 0,
   anchor1: {
     entityId: 'baseline',
     anchorType: 'line_parameter',
@@ -145,6 +147,75 @@ describe('perpendicular chain storage', () => {
         damaged((value) => (value.dimensions[1].offsetDistance = null)),
       ),
     ).toThrow('invalid geometry');
+    expect(() =>
+      validateDocument(
+        damaged((value) => (value.dimensions[0].chainSegmentIndex = -1)),
+      ),
+    ).toThrow('invalid geometry');
+    expect(() =>
+      validateDocument(
+        damaged((value) => {
+          value.dimensions[0].anchor1 = value.dimensions[1].anchor1;
+        }),
+      ),
+    ).toThrow('invalid geometry');
+    expect(() =>
+      validateDocument(
+        damaged((value) => {
+          value.dimensions[1].anchor1 = {
+            entityId: 'previous',
+            anchorType: 'line_parameter',
+            lineParameter: 0.5,
+            fallbackPoint: { x: 32, y: 40 },
+          };
+        }),
+      ),
+    ).toThrow('invalid geometry');
+    expect(() =>
+      validateDocument(
+        damaged((value) => {
+          delete value.dimensions[0].chainSegmentIndex;
+        }),
+      ),
+    ).toThrow('invalid geometry');
+  });
+
+  it('accepts baseline line parameters on later segments', () => {
+    const later = damaged((value) => {
+      value.dimensions[1].anchor1 = {
+        entityId: 'baseline',
+        anchorType: 'line_parameter',
+        lineParameter: 0.3,
+        fallbackPoint: { x: 30, y: 0 },
+      };
+    });
+    expect(() => validateDocument(later)).not.toThrow();
+  });
+
+  it('migrates legacy chains by anchor links and rejects isolated later segments', () => {
+    const legacy = damaged((value) => {
+      for (const dimension of value.dimensions)
+        delete dimension.chainSegmentIndex;
+      value.dimensions.reverse();
+    });
+    const migrated = parseDocument(JSON.stringify(legacy));
+    expect(
+      migrated.dimensions.map((dimension) =>
+        dimension.type === 'dimension_perpendicularChain'
+          ? dimension.chainSegmentIndex
+          : null,
+      ),
+    ).toEqual([1, 0]);
+    expect(() => serializeDocument(migrated)).not.toThrow();
+
+    const isolated = damaged((value) => {
+      for (const dimension of value.dimensions)
+        delete dimension.chainSegmentIndex;
+      value.dimensions = [value.dimensions[1]];
+    });
+    expect(() => parseDocument(JSON.stringify(isolated))).toThrow(
+      'ambiguous perpendicular chains',
+    );
   });
 
   it('scales the offset and fallback points but preserves the line parameter', () => {
@@ -153,6 +224,7 @@ describe('perpendicular chain storage', () => {
     if (convertedFirst.type !== 'dimension_perpendicularChain')
       throw new Error('expected perpendicular chain dimension');
     expect(convertedFirst.offsetDistance).toBe(1);
+    expect(convertedFirst.chainSegmentIndex).toBe(0);
     expect(convertedFirst.anchor1.lineParameter).toBe(0.1);
     expect(convertedFirst.anchor1.fallbackPoint).toEqual({ x: 1, y: 0 });
     expect(convertedFirst.anchor2.fallbackPoint).toEqual({ x: 3, y: 4 });
@@ -167,6 +239,7 @@ describe('perpendicular chain storage', () => {
     if (convertedSecond.type !== 'dimension_perpendicularChain')
       throw new Error('expected perpendicular chain dimension');
     expect(convertedSecond.offsetDistance).toBe(1);
+    expect(convertedSecond.chainSegmentIndex).toBe(1);
     const secondGeometry = resolveDimension(convertedSecond, converted);
     expect(secondGeometry.text).toBe('3.00');
     expect(secondGeometry.segments[2]).toEqual([
@@ -213,7 +286,9 @@ describe('perpendicular chain storage', () => {
     expect(pastedSecond.anchor1.fallbackPoint).toEqual({ x: 130, y: 240 });
     expect(pastedSecond.anchor2.fallbackPoint).toEqual({ x: 130, y: 270 });
     expect(pastedFirst.offsetDistance).toBe(10);
+    expect(pastedFirst.chainSegmentIndex).toBe(0);
     expect(pastedSecond.offsetDistance).toBe(10);
+    expect(pastedSecond.chainSegmentIndex).toBe(1);
 
     const text = serializeClipboard(clipboard, 'mm')!;
     const parsed = parseClipboard(text, 'cm')!;
@@ -221,8 +296,21 @@ describe('perpendicular chain storage', () => {
     if (parsedFirst.type !== 'dimension_perpendicularChain')
       throw new Error('expected perpendicular chain dimension');
     expect(parsedFirst.offsetDistance).toBe(1);
+    expect(parsedFirst.chainSegmentIndex).toBe(0);
     expect(parsedFirst.anchor1.lineParameter).toBe(0.1);
     expect(parsedFirst.anchor1.fallbackPoint).toEqual({ x: 1, y: 0 });
+
+    const legacy = JSON.parse(text);
+    for (const dimension of legacy.dimensions)
+      delete dimension.chainSegmentIndex;
+    const migrated = parseClipboard(JSON.stringify(legacy), 'mm')!;
+    expect(
+      migrated.dimensions.map((dimension) =>
+        dimension.type === 'dimension_perpendicularChain'
+          ? dimension.chainSegmentIndex
+          : null,
+      ),
+    ).toEqual([0, 1]);
   });
 
   it('warns and skips the new type in DXF', () => {
@@ -248,6 +336,8 @@ describe('perpendicular chain storage', () => {
     )
       throw new Error('expected perpendicular chain dimensions');
     expect(mergedFirst.baselineEntityId).toBe(result.entities[0]!.id);
+    expect(mergedFirst.chainSegmentIndex).toBe(0);
+    expect(mergedSecond.chainSegmentIndex).toBe(1);
     expect(mergedFirst.anchor1.entityId).toBe(result.entities[0]!.id);
     expect(mergedFirst.anchor2.entityId).toBe(result.entities[1]!.id);
     expect(mergedSecond.baselineEntityId).toBe(result.entities[0]!.id);

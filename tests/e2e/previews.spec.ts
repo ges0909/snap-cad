@@ -38,13 +38,15 @@ test('trim highlights the part a click would remove', async ({ page }) => {
     .toBe(true);
   expect(await overlayInk(page, rightPart)).toBe(false);
 
-  // Ctrl switches to relimit: now the other side would go.
-  await page.keyboard.down('Control');
-  await expect.poll(() => overlayInk(page, rightPart)).toBe(true);
-  expect(await overlayInk(page, { x: origin.x - 150, y: origin.y })).toBe(
-    false,
-  );
-  await page.keyboard.up('Control');
+  // Ctrl and Alt switch to relimit: now the other side would go.
+  for (const modifier of ['Control', 'Alt'] as const) {
+    await page.keyboard.down(modifier);
+    await expect.poll(() => overlayInk(page, rightPart)).toBe(true);
+    expect(await overlayInk(page, { x: origin.x - 150, y: origin.y })).toBe(
+      false,
+    );
+    await page.keyboard.up(modifier);
+  }
 });
 
 test('toolbar tooltips name their shortcut', async ({ page }) => {

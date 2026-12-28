@@ -11,6 +11,134 @@ export function anglesCoincide(startAngle: number, endAngle: number): boolean {
   return sweep <= EPSILON || TWO_PI - sweep <= EPSILON;
 }
 
+function isRecord(item: unknown): item is Record<string, unknown> {
+  return !!item && typeof item === 'object' && !Array.isArray(item);
+}
+
+function isPoint(item: unknown): item is { x: number; y: number } {
+  return (
+    isRecord(item) &&
+    typeof item.x === 'number' &&
+    Number.isFinite(item.x) &&
+    typeof item.y === 'number' &&
+    Number.isFinite(item.y)
+  );
+}
+
+function chainAnchorKey(baselineId: unknown, anchor: unknown): string | null {
+  if (
+    typeof baselineId !== 'string' ||
+    !isRecord(anchor) ||
+    typeof anchor.entityId !== 'string' ||
+    typeof anchor.anchorType !== 'string'
+  )
+    return null;
+  const frozenPoint =
+    anchor.entityId === '' && isPoint(anchor.fallbackPoint)
+      ? [anchor.fallbackPoint.x, anchor.fallbackPoint.y]
+      : null;
+  return JSON.stringify([
+    baselineId,
+    anchor.entityId,
+    anchor.anchorType,
+    anchor.cornerIndex ?? null,
+    anchor.vertexIndex ?? null,
+    anchor.segmentIndex ?? null,
+    anchor.quadrantIndex ?? null,
+    anchor.lineParameter ?? null,
+    frozenPoint,
+  ]);
+}
+
+/** Adds segment indices to legacy perpendicular chains when their anchor
+ *  links identify an unambiguous chain. Ambiguous fragments are rejected. */
+export function migrateLegacyPerpendicularChains(value: unknown): unknown {
+  if (!isRecord(value) || !Array.isArray(value.dimensions)) return value;
+  const chains = value.dimensions.flatMap((dimension, index) =>
+    isRecord(dimension) && dimension.type === 'dimension_perpendicularChain'
+      ? [{ index, dimension }]
+      : [],
+  );
+  const needsMigration = (chain: (typeof chains)[number]) =>
+    chain.dimension.chainSegmentIndex === undefined;
+  if (!chains.some(needsMigration)) return value;
+
+  const assigned = new Map<number, number>();
+  for (const chain of chains) {
+    const index = chain.dimension.chainSegmentIndex;
+    if (Number.isInteger(index) && (index as number) >= 0)
+      assigned.set(chain.index, index as number);
+  }
+  const keyFor = (
+    chain: (typeof chains)[number],
+    anchor: 'anchor1' | 'anchor2',
+  ) =>
+    chainAnchorKey(chain.dimension.baselineEntityId, chain.dimension[anchor]);
+  const hasIncoming = (chain: (typeof chains)[number]) => {
+    const key = keyFor(chain, 'anchor1');
+    return (
+      key !== null &&
+      chains.some(
+        (other) =>
+          other.index !== chain.index && keyFor(other, 'anchor2') === key,
+      )
+    );
+  };
+  for (const chain of chains) {
+    if (!needsMigration(chain) || hasIncoming(chain)) continue;
+    const anchor = chain.dimension.anchor1;
+    if (
+      isRecord(anchor) &&
+      anchor.entityId === chain.dimension.baselineEntityId &&
+      anchor.anchorType === 'line_parameter' &&
+      typeof anchor.lineParameter === 'number' &&
+      Number.isFinite(anchor.lineParameter) &&
+      anchor.lineParameter >= 0 &&
+      anchor.lineParameter <= 1
+    )
+      assigned.set(chain.index, 0);
+  }
+
+  const claimedSuccessor = new Map<number, number>();
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const chain of chains) {
+      if (!needsMigration(chain) || assigned.has(chain.index)) continue;
+      const key = keyFor(chain, 'anchor1');
+      if (key === null) continue;
+      const predecessors = chains.filter(
+        (other) =>
+          assigned.has(other.index) && keyFor(other, 'anchor2') === key,
+      );
+      if (predecessors.length === 0) continue;
+      if (
+        predecessors.length > 1 ||
+        claimedSuccessor.has(predecessors[0]!.index)
+      )
+        throw new Error('Document contains ambiguous perpendicular chains');
+      const predecessor = predecessors[0]!;
+      assigned.set(chain.index, assigned.get(predecessor.index)! + 1);
+      claimedSuccessor.set(predecessor.index, chain.index);
+      changed = true;
+    }
+  }
+  if (
+    chains.some((chain) => needsMigration(chain) && !assigned.has(chain.index))
+  )
+    throw new Error('Document contains ambiguous perpendicular chains');
+
+  return {
+    ...value,
+    dimensions: value.dimensions.map((dimension, index) => {
+      const segmentIndex = assigned.get(index);
+      return isRecord(dimension) && segmentIndex !== undefined
+        ? { ...dimension, chainSegmentIndex: segmentIndex }
+        : dimension;
+    }),
+  };
+}
+
 export function serializeDocument(document: SnapCadDocument): string {
   validateDocument(document);
   return `${JSON.stringify(document, null, 2)}\n`;
@@ -23,8 +151,9 @@ export function parseDocument(contents: string): SnapCadDocument {
   } catch {
     throw new Error('The file is not valid JSON');
   }
-  validateDocument(value);
-  return value;
+  const migrated = migrateLegacyPerpendicularChains(value);
+  validateDocument(migrated);
+  return migrated;
 }
 
 export function validateDocument(
@@ -74,14 +203,6 @@ export function validateDocument(
       throw new Error(`Duplicate layer id: ${layer.id}`);
     layerIds.add(layer.id);
   }
-  const isRecord = (item: unknown): item is Record<string, unknown> =>
-    !!item && typeof item === 'object' && !Array.isArray(item);
-  const isPoint = (item: unknown): item is { x: number; y: number } =>
-    isRecord(item) &&
-    typeof item.x === 'number' &&
-    Number.isFinite(item.x) &&
-    typeof item.y === 'number' &&
-    Number.isFinite(item.y);
   if (document.drawingSettings !== undefined) {
     const settings = document.drawingSettings;
     if (
@@ -132,20 +253,31 @@ export function validateDocument(
     (item.lineStyle === undefined ||
       (LINE_STYLES as readonly string[]).includes(String(item.lineStyle))) &&
     (item.locked === undefined || typeof item.locked === 'boolean');
-  const validWallSources = (item: Record<string, unknown>): boolean =>
-    item.wallSources === undefined ||
-    (Array.isArray(item.wallSources) &&
-      item.wallSources.length > 0 &&
-      item.wallSources.every(
-        (source: unknown) =>
-          isRecord(source) &&
-          typeof source.id === 'string' &&
-          source.id.length > 0 &&
-          isPoint(source.axisStart) &&
-          isPoint(source.axisEnd) &&
-          isPoint(source.offset) &&
-          (source.offset.x !== 0 || source.offset.y !== 0),
-      ));
+  const validWallSources = (item: Record<string, unknown>): boolean => {
+    if (item.wallSources === undefined) return true;
+    if (
+      typeof item.wallThickness !== 'number' ||
+      !Number.isFinite(item.wallThickness) ||
+      item.wallThickness <= 0 ||
+      !Array.isArray(item.wallSources) ||
+      item.wallSources.length === 0
+    )
+      return false;
+    const thickness = item.wallThickness;
+    const tolerance = EPSILON * Math.max(1, thickness);
+    return item.wallSources.every(
+      (source: unknown) =>
+        isRecord(source) &&
+        typeof source.id === 'string' &&
+        source.id.length > 0 &&
+        isPoint(source.axisStart) &&
+        isPoint(source.axisEnd) &&
+        isPoint(source.offset) &&
+        (source.offset.x !== 0 || source.offset.y !== 0) &&
+        Math.abs(Math.hypot(source.offset.x, source.offset.y) - thickness) <=
+          tolerance,
+    );
+  };
   const validArrowheads = (item: Record<string, unknown>): boolean =>
     (item.arrowStart === undefined || typeof item.arrowStart === 'boolean') &&
     (item.arrowEnd === undefined || typeof item.arrowEnd === 'boolean') &&
@@ -154,6 +286,7 @@ export function validateDocument(
         Number.isFinite(item.arrowWidth) &&
         item.arrowWidth > 0));
   const entityIds = new Set<string>();
+  const entitiesById = new Map<string, Record<string, unknown>>();
   for (const value of document.entities as unknown[]) {
     if (
       !isRecord(value) ||
@@ -236,6 +369,7 @@ export function validateDocument(
     if (!validGeometry)
       throw new Error(`Entity ${value.id} contains invalid geometry`);
     entityIds.add(value.id);
+    entitiesById.set(value.id, value);
   }
   const dimensionIds = new Set<string>();
   const validAnchor = (anchor: unknown): anchor is DimensionAnchorRef =>
@@ -318,15 +452,39 @@ export function validateDocument(
         value.anchor1.lineParameter <= 1 &&
         typeof value.offsetDistance === 'number' &&
         Number.isFinite(value.offsetDistance);
-    else if (value.type === 'dimension_perpendicularChain')
+    else if (value.type === 'dimension_perpendicularChain') {
+      const baselineId = value.baselineEntityId;
+      const anchor1 = value.anchor1;
+      const anchor2 = value.anchor2;
+      const segmentIndex = value.chainSegmentIndex;
+      const baseline =
+        typeof baselineId === 'string'
+          ? entitiesById.get(baselineId)
+          : undefined;
+      const validBaselineParameter = (anchor: DimensionAnchorRef) =>
+        anchor.anchorType !== 'line_parameter' ||
+        (anchor.entityId === baselineId &&
+          typeof anchor.lineParameter === 'number' &&
+          Number.isFinite(anchor.lineParameter) &&
+          anchor.lineParameter >= 0 &&
+          anchor.lineParameter <= 1);
       validDimension =
-        typeof value.baselineEntityId === 'string' &&
-        value.baselineEntityId.length > 0 &&
-        validAnchor(value.anchor1) &&
-        validAnchor(value.anchor2) &&
+        typeof baselineId === 'string' &&
+        baselineId.length > 0 &&
+        baseline?.type === 'line' &&
+        typeof segmentIndex === 'number' &&
+        Number.isInteger(segmentIndex) &&
+        segmentIndex >= 0 &&
+        validAnchor(anchor1) &&
+        validAnchor(anchor2) &&
+        validBaselineParameter(anchor1) &&
+        validBaselineParameter(anchor2) &&
+        (segmentIndex !== 0 ||
+          (anchor1.entityId === baselineId &&
+            anchor1.anchorType === 'line_parameter')) &&
         typeof value.offsetDistance === 'number' &&
         Number.isFinite(value.offsetDistance);
-    else if (value.type === 'dimension_radial')
+    } else if (value.type === 'dimension_radial')
       validDimension =
         ['radius', 'diameter'].includes(String(value.mode)) &&
         typeof value.targetEntityId === 'string' &&
@@ -389,9 +547,19 @@ export function validateDocument(
         throw new Error('Document contains an invalid hatch');
       if (
         !Array.isArray(value.boundaries) ||
-        !value.boundaries.every(
-          (boundary: unknown) => typeof boundary === 'string',
-        )
+        !value.boundaries.every((boundary: unknown) => {
+          if (typeof boundary !== 'string') return false;
+          const entity = entitiesById.get(boundary);
+          return (
+            !!entity &&
+            (entity.type === 'rectangle' ||
+              entity.type === 'circle' ||
+              (entity.type === 'polyline' &&
+                entity.closed === true &&
+                Array.isArray(entity.vertices) &&
+                entity.vertices.length >= 3))
+          );
+        })
       ) {
         throw new Error('Document contains invalid hatch boundaries');
       }

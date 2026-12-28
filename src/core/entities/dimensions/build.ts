@@ -98,7 +98,8 @@ export function obliqueBaselineOffset(
 /**
  * Signed offset for one chain segment. The first segment fixes the side from
  * its pick direction; later segments keep that offset even when the pick
- * direction reverses, so the whole chain stays on one dimension line.
+ * direction reverses. Collinear segments share one resolved dimension line;
+ * non-collinear segments resolve from their own anchors with the same offset.
  */
 export function chainOffset(
   first: Point2D,
@@ -157,6 +158,7 @@ export function buildActiveDimension(input: {
   dimensionBaselineIndex?: number;
   dimensionBaselineSpacing?: number;
   dimensionChainOffset?: number | null;
+  dimensionChainIndex?: number;
   dimensionChainDirection?: Vector2 | null;
   layers: readonly LayerData[];
   activeLayerId: string;
@@ -180,6 +182,7 @@ export function buildActiveDimension(input: {
     dimensionBaselineIndex = 0,
     dimensionBaselineSpacing = 10,
     dimensionChainOffset = null,
+    dimensionChainIndex,
     dimensionChainDirection = null,
     layers,
     activeLayerId,
@@ -330,6 +333,7 @@ export function buildActiveDimension(input: {
         baselineEntityId: baseline.id,
         anchor1: dimensionAnchors[0]!,
         anchor2: dimensionAnchors[1]!,
+        chainSegmentIndex: dimensionChainIndex ?? 0,
         offsetDistance: offset,
       };
     }

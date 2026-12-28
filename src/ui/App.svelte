@@ -401,6 +401,7 @@
   let dimensionChainPoint = $state<Vector2 | null>(null);
   let dimensionChainAnchor = $state<DimensionAnchorRef | null>(null);
   let dimensionChainOffset = $state<number | null>(null);
+  let dimensionChainCount = $state(0);
   // Oblique chain: direction of the first segment. Later segments keep the
   // resolved side by flipping the offset sign against this reference.
   let dimensionChainDirection = $state<Vector2 | null>(null);
@@ -1040,6 +1041,7 @@
     dimensionChainPoint = null;
     dimensionChainAnchor = null;
     dimensionChainOffset = null;
+    dimensionChainCount = 0;
     dimensionChainDirection = null;
   }
   function resetTransientInteractionState() {
@@ -1986,7 +1988,8 @@
     if (
       activeTool !== 'select' ||
       selectedEntityIds.length !== 1 ||
-      selectedDimensionIds.length !== 0
+      selectedDimensionIds.length !== 0 ||
+      selectedHatchIds.length !== 0
     )
       return undefined;
     const entity = entityMap.get(selectedEntityIds[0]!);
@@ -3154,7 +3157,11 @@
     const layer = drawing.layers.find(
       (candidate) => candidate.id === entity.layerId,
     );
-    editLockable = selectedEntityIds.length === 1 && !isSmartWall(entity);
+    editLockable =
+      selectedEntityIds.length === 1 &&
+      selectedDimensionIds.length === 0 &&
+      selectedHatchIds.length === 0 &&
+      !isSmartWall(entity);
     editValues.locked = !!entity.locked;
     editValues.layerId = entity.layerId;
     editValues.color = entity.color ?? layer?.color ?? '#e2e8f0';
@@ -3296,12 +3303,14 @@
           (b.arrowWidth ?? DEFAULT_ARROWHEAD_WIDTH)
       );
     };
-    if (
-      entities.every((entity, index) =>
-        sameEditEntity(entity, drawing.entities[index]!),
-      )
-    )
+    const editChanged = entities.some(
+      (entity, index) => !sameEditEntity(entity, drawing.entities[index]!),
+    );
+    if (!editChanged) return;
+    if (!editLockable && selected.some((entity) => entity.locked)) {
+      rejectEditObjects('statusMessage.entityLocked');
       return;
+    }
     recordChange();
     drawing.entities = entities;
     scene.setDocument(drawing);
@@ -3444,7 +3453,8 @@
       drawing.hatches = (drawing.hatches ?? []).map((hatch) => {
         if (hatch.id !== hatchEditId) return hatch;
         // Applying an unchanged pattern keeps a solid fill solid; picking a
-        // different pattern converts it to a crosshatch.
+        // different pattern converts it to pattern fill (crosshatch only for
+        // patterns with cross: true).
         const keepSolid = hatch.kind === 'solid' && patternId === hatch.pattern;
         return {
           ...hatch,
@@ -3519,10 +3529,7 @@
         operationError = true;
         return;
       }
-      if (
-        countX * countY > MAX_DUPLICATE_COPIES ||
-        (countX * countY - 1) * selected.length > MAX_DUPLICATE_COPIES
-      ) {
+      if ((countX * countY - 1) * selected.length > MAX_DUPLICATE_COPIES) {
         operationLimitExceeded = true;
         return;
       }
@@ -3546,10 +3553,7 @@
         operationError = true;
         return;
       }
-      if (
-        count > MAX_DUPLICATE_COPIES ||
-        (count - 1) * selected.length > MAX_DUPLICATE_COPIES
-      ) {
+      if ((count - 1) * selected.length > MAX_DUPLICATE_COPIES) {
         operationLimitExceeded = true;
         return;
       }
@@ -3644,6 +3648,7 @@
     unsupported: 'statusMessage.divideUnsupported',
     degenerate: 'statusMessage.divideDegenerate',
     hatchBoundary: 'statusMessage.divideHatchBoundary',
+    entityLocked: 'statusMessage.entityLocked',
     tooManyParts: 'statusMessage.divideTooManyParts',
   };
 
@@ -3792,6 +3797,7 @@
       dimensionBaselineIndex: dimensionBaselineCount,
       dimensionBaselineSpacing: 10 / MM_PER_UNIT[drawing.units],
       dimensionChainOffset,
+      dimensionChainIndex: dimensionChainCount,
       dimensionChainDirection,
       dimensionRadialTargetId,
       dimensionRadialMode,
@@ -6614,6 +6620,7 @@
         dimensionChainPoint = { ...picked.anchor.fallbackPoint };
         dimensionChainAnchor = picked.anchor;
         dimensionChainOffset = null;
+        dimensionChainCount = 0;
         dimensionChainDirection = null;
         constructionGuidesSuppressed = true;
         guideSuppressionPosition = { x: event.clientX, y: event.clientY };
@@ -6624,6 +6631,7 @@
         dimensionChainPoint = world;
         dimensionChainAnchor = anchor;
         dimensionChainOffset = null;
+        dimensionChainCount = 0;
         dimensionChainDirection = null;
       } else {
         const previous = dimensionChainPoint;
@@ -6632,6 +6640,7 @@
           setStatusMessage(tr(CHAIN_TOOL_DETAILS[tool].zeroLengthKey));
           return;
         }
+        dimensionChainCount += 1;
         // The created segment fixes the shared offset and becomes the next
         // segment's anchor1.
         if (

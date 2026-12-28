@@ -280,6 +280,27 @@ test.describe('draw ordering', () => {
     await page.keyboard.press('Control+z');
     expect(await entityOrder(page)).toEqual(ids.slice(0, 2));
   });
+  test('a hatch-only selection disables draw-order actions', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin, 40, 20);
+    await page.keyboard.press('Control+b');
+    await page.mouse.click(origin.x, origin.y);
+    await page.mouse.click(origin.x + 300, origin.y + 200, {
+      button: 'right',
+    });
+
+    for (const label of [
+      'Bring to front',
+      'Bring forward',
+      'Send backward',
+      'Send to back',
+    ])
+      await expect(
+        page.getByRole('menuitem', { name: label, exact: true }),
+      ).toBeDisabled();
+  });
 });
 
 test.describe('operations on a selected rectangle', () => {

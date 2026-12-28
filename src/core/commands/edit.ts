@@ -644,7 +644,10 @@ export function linearDuplicate(
   // Grid-only guard for the empty-selection case (the multiplied check below
   // is 0 there and linearDuplicateEntities still loops countX*countY times).
   // Runs after getEntities so ENTITY_NOT_FOUND/LAYER_LOCKED take precedence.
-  if (params.countX * params.countY > MAX_DUPLICATE_COPIES) {
+  if (
+    result.entities.length === 0 &&
+    params.countX * params.countY > MAX_DUPLICATE_COPIES
+  ) {
     return fail(
       document,
       'LIMIT_EXCEEDED',
@@ -702,7 +705,7 @@ export function polarDuplicate(
   // Count-only guard for the empty-selection case (the multiplied check below
   // is 0 there). Runs after getEntities so ENTITY_NOT_FOUND/LAYER_LOCKED take
   // precedence.
-  if (params.count > MAX_DUPLICATE_COPIES) {
+  if (result.entities.length === 0 && params.count > MAX_DUPLICATE_COPIES) {
     return fail(
       document,
       'LIMIT_EXCEEDED',

@@ -173,15 +173,13 @@ test('Edit Objects preserves lock state in a mixed selection', async ({
     dialog.getByRole('checkbox', { name: 'Locked', exact: true }),
   ).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Apply' }).click();
+  await expect(page.locator('.status-message')).toHaveText(
+    'Locked objects cannot be changed; unlock them first.',
+  );
   await page.keyboard.press('Escape');
 
   const after = await savedDrawing(page);
-  const lockedBefore = before.entities.find((entity) => entity.locked);
-  expect(lockedBefore).toBeDefined();
-  expect(
-    after.entities.find((entity) => entity.id === lockedBefore!.id),
-  ).toEqual(lockedBefore);
-  expect(after.entities.filter((entity) => entity.locked)).toHaveLength(1);
+  expect(after.entities).toEqual(before.entities);
 });
 
 test('corner trim cannot extend a locked line', async ({ page }) => {

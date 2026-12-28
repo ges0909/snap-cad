@@ -91,6 +91,9 @@ test('three acceptance segments measure 40/30/20 with one shared offset, chained
   const drawing = await savedDrawing(page);
   const created = dimensions(drawing);
   expect(created).toHaveLength(3);
+  expect(created.map((dimension) => dimension.chainSegmentIndex)).toEqual([
+    0, 1, 2,
+  ]);
   // No stacking: every segment reuses the first signed offset.
   expect(created.map((dimension) => dimension.offsetDistance)).toEqual([
     10, 10, 10,

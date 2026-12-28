@@ -1,7 +1,7 @@
 import type {
   ArcEntityData,
-  BaseEntityData,
   CircleEntityData,
+  GeometryEntityBaseData,
   GeometryEntityData,
   LineEntityData,
   Point2D,
@@ -25,7 +25,8 @@ export type DivideRejection =
   | 'smartWall'
   | 'unsupported'
   | 'degenerate'
-  | 'hatchBoundary';
+  | 'hatchBoundary'
+  | 'entityLocked';
 
 export type DividePlan =
   | {
@@ -137,6 +138,7 @@ function divideChainPoints(
     }
     const end = pointAtLength(to);
     if (distance(chain[chain.length - 1]!, end) > snap) chain.push(end);
+    if (chain.length < 2) return null;
     fragments.push(chain);
   }
   return fragments;
@@ -199,8 +201,12 @@ function divideClosedPolyline(
 }
 
 /** Common entity properties carried over when the fragment type changes. */
-function copyBase(target: GeometryEntityData, id: string): BaseEntityData {
-  const base: BaseEntityData = { id, layerId: target.layerId };
+function copyBase(
+  target: GeometryEntityData,
+  id: string,
+): GeometryEntityBaseData {
+  const base: GeometryEntityBaseData = { id, layerId: target.layerId };
+  if (target.locked !== undefined) base.locked = target.locked;
   if (target.groupId !== undefined) base.groupId = target.groupId;
   if (target.color !== undefined) base.color = target.color;
   if (target.lineWidth !== undefined) base.lineWidth = target.lineWidth;
@@ -282,6 +288,7 @@ export function planDivide(
   // when count x selection size exceeds it. Fragment generation stays below
   // the cap so an over-cap selection never spawns fragments.
   for (const entity of entities) {
+    if (entity.locked) return { ok: false, reason: 'entityLocked' };
     // Smart Wall marker: wallThickness set (same check as isSmartWall, but
     // without its type predicate narrowing away plain polylines here).
     if (entity.type === 'polyline' && entity.wallThickness !== undefined)

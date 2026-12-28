@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { convertDocumentUnits } from './unitConversion';
+import { serializeDocument } from './serialization';
 import { normalizeDrawingSettings } from '../layers/LayerManager';
 import { MM_PER_UNIT } from '../math/units';
 import type { Point2D, SnapCadDocument } from './DocumentSchema';
@@ -238,6 +239,43 @@ describe('convertDocumentUnits', () => {
       source.drawingSettings.defaultLayerStyle.lineWidth * 0.1,
       12,
     );
+  });
+
+  it('keeps smart-wall source offsets valid after unit conversion', () => {
+    const source: SnapCadDocument = {
+      ...createDocument('mm'),
+      entities: [
+        {
+          id: 'wall',
+          type: 'polyline',
+          layerId: 'layer',
+          vertices: [
+            { x: 0, y: 0 },
+            { x: 10, y: 0 },
+            { x: 10, y: 2 },
+            { x: 0, y: 2 },
+          ],
+          closed: true,
+          wallThickness: 2,
+          wallSources: [
+            {
+              id: 'source',
+              axisStart: { x: 0, y: 0 },
+              axisEnd: { x: 10, y: 0 },
+              offset: { x: 0, y: 2 },
+            },
+          ],
+        },
+      ],
+      dimensions: [],
+      hatches: [],
+    };
+    const result = convertDocumentUnits(source, 'inch');
+    const wall = result.entities[0];
+    if (wall?.type !== 'polyline') throw new Error('expected wall');
+    expect(wall.wallThickness).toBeCloseTo(2 / MM_PER_UNIT.inch, 12);
+    expectPoint(wall.wallSources?.[0]?.offset, 0, 2 / MM_PER_UNIT.inch);
+    expect(() => serializeDocument(result)).not.toThrow();
   });
 
   it('preserves real-world sizes', () => {

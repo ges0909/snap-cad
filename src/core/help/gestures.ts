@@ -3,11 +3,8 @@ import type { TranslationKey } from '../i18n';
 // Single source of truth for pointer gestures shown by the message line and the
 // shortcuts dialog. Pure data and helpers: no DOM, no UI imports.
 
-/**
- * `copy` stands for Ctrl or Alt, which both mean "copy" throughout the app.
- * `ctrl` is for the few places where only Ctrl has a meaning (trim: relimit).
- */
-type HelpModifier = 'shift' | 'copy' | 'ctrl';
+/** `copy` stands for Ctrl or Alt, including copy and trim/relimit gestures. */
+type HelpModifier = 'shift' | 'copy';
 type HelpGesture =
   | 'click'
   | 'dblClick'
@@ -356,7 +353,7 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   trim: [
     click('help.action.removeInterval'),
     {
-      modifiers: ['ctrl'],
+      modifiers: ['copy'],
       gesture: 'click',
       action: 'help.action.keepInterval',
     },
@@ -364,7 +361,7 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   relimit: [
     click('help.action.keepInterval'),
     {
-      modifiers: ['ctrl'],
+      modifiers: ['copy'],
       gesture: 'click',
       action: 'help.action.removeInterval',
     },
@@ -714,7 +711,7 @@ export function allHelpItems(context: HoverContext): readonly HelpItem[] {
 
 /** Key labels of the modifiers, in the same English spelling as the shortcuts dialog. */
 export function modifierKeys(item: HelpItem): string[] {
-  const labels = { shift: 'Shift', copy: 'Ctrl/Alt', ctrl: 'Ctrl' } as const;
+  const labels = { shift: 'Shift', copy: 'Ctrl/Alt' } as const;
   return item.modifiers.map((modifier) => labels[modifier]);
 }
 
@@ -739,9 +736,7 @@ export function highlightStates(
 ): Array<'active' | 'dim' | 'normal'> {
   const copy = held.ctrl || held.alt;
   const matches = items.map((item) => {
-    const copyMatches = item.modifiers.includes('ctrl')
-      ? held.ctrl
-      : item.modifiers.includes('copy') === copy;
+    const copyMatches = item.modifiers.includes('copy') === copy;
     return item.modifiers.includes('shift') === held.shift && copyMatches;
   });
   if ((!held.shift && !copy) || !matches.some(Boolean))
