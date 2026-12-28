@@ -516,6 +516,56 @@ describe('entityIntersectionPoints', () => {
   });
 });
 
+describe('entityIntersectionPoints with ellipses', () => {
+  const ellipse: EllipseEntityData = {
+    id: 'ellipse',
+    layerId: 'layer',
+    type: 'ellipse',
+    center: { x: 0, y: 0 },
+    radiusX: 10,
+    radiusY: 5,
+  };
+
+  it('finds line-ellipse crossings and respects segment bounds', () => {
+    const full = line('a', { x: -20, y: 0 }, { x: 20, y: 0 });
+    const points = entityIntersectionPoints(full, ellipse);
+    expect(points).toHaveLength(2);
+    expect(points.map((point) => point.x).sort((a, b) => a - b)).toEqual([
+      -10, 10,
+    ]);
+    // A segment covering only the right half keeps one crossing.
+    const half = line('b', { x: 0, y: 0 }, { x: 20, y: 0 });
+    const halfPoints = entityIntersectionPoints(half, ellipse);
+    expect(halfPoints).toHaveLength(1);
+    expect(halfPoints[0]!.x).toBeCloseTo(10);
+  });
+
+  it('finds circle-ellipse crossings and filters arcs by their sweep', () => {
+    const circle = {
+      id: 'c',
+      layerId: 'layer',
+      type: 'circle',
+      center: { x: 0, y: 0 },
+      radius: 7,
+    } as const;
+    expect(entityIntersectionPoints(circle, ellipse)).toHaveLength(4);
+    // Right-half arc keeps only the two crossings with positive x.
+    const arc: ArcEntityData = {
+      id: 'arc',
+      layerId: 'layer',
+      type: 'arc',
+      center: { x: 0, y: 0 },
+      radius: 7,
+      startAngle: -Math.PI / 2,
+      endAngle: Math.PI / 2,
+      counterClockwise: true,
+    };
+    const arcPoints = entityIntersectionPoints(arc, ellipse);
+    expect(arcPoints).toHaveLength(2);
+    expect(arcPoints.every((point) => point.x > 0)).toBe(true);
+  });
+});
+
 describe('splitEntityAtPoints', () => {
   it('splits a line at several points into ordered fragments', () => {
     const target = line('target', { x: 0, y: 0 }, { x: 10, y: 0 });

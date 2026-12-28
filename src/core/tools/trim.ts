@@ -20,6 +20,7 @@ import {
   lineCircleIntersections,
   lineIntersection,
   normalize,
+  pointOnSegment,
   projectPointToSegment,
   segmentCircleIntersections,
   segmentIntersection,
@@ -727,8 +728,8 @@ type CircleLike = Extract<GeometryEntityData, { type: 'circle' | 'arc' }>;
 /**
  * Intersection points between two entities (Graphite Segment tool
  * boundaries): lines, polylines and rectangles contribute their segments,
- * circles and arcs their circle filtered by the arc sweep. Ellipses are not
- * supported yet and yield no points.
+ * circles and arcs their circle filtered by the arc sweep, ellipses their
+ * outline (ellipse × ellipse pairs yield no points yet).
  */
 export function entityIntersectionPoints(
   first: GeometryEntityData,
@@ -737,6 +738,28 @@ export function entityIntersectionPoints(
   const points: Vector2[] = [];
   const circleOf = (entity: GeometryEntityData): CircleLike | null =>
     entity.type === 'circle' || entity.type === 'arc' ? entity : null;
+  const ellipseOf = (entity: GeometryEntityData): EllipseEntityData | null =>
+    entity.type === 'ellipse' ? entity : null;
+  const segmentEllipse = (
+    segments: Array<[Vector2, Vector2]>,
+    ellipse: EllipseEntityData,
+  ) => {
+    for (const [start, end] of segments) {
+      for (const hit of lineEllipseIntersections(start, end, ellipse)) {
+        if (pointOnSegment(hit, start, end)) points.push(hit);
+      }
+    }
+  };
+  const circleEllipse = (circle: CircleLike, ellipse: EllipseEntityData) => {
+    for (const hit of circleEllipseIntersections(
+      asVector(circle.center),
+      circle.radius,
+      ellipse,
+    )) {
+      if (circle.type === 'arc' && !arcContainsPoint(circle, hit)) continue;
+      points.push(hit);
+    }
+  };
   const segmentCircle = (
     segments: Array<[Vector2, Vector2]>,
     circle: CircleLike,
@@ -776,6 +799,16 @@ export function entityIntersectionPoints(
         continue;
       points.push(hit);
     }
+  }
+  const firstEllipse = ellipseOf(first);
+  const secondEllipse = ellipseOf(second);
+  if (secondEllipse) {
+    segmentEllipse(cutterSegments(first), secondEllipse);
+    if (firstCircle) circleEllipse(firstCircle, secondEllipse);
+  }
+  if (firstEllipse) {
+    segmentEllipse(cutterSegments(second), firstEllipse);
+    if (secondCircle) circleEllipse(secondCircle, firstEllipse);
   }
   return points;
 }

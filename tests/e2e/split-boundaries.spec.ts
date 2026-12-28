@@ -191,3 +191,39 @@ test('boundary mode without intersections reports a message and changes nothing'
   const drawing = await savedDrawing(page);
   expect(linesOf(drawing)).toHaveLength(2);
 });
+
+test('an ellipse works as a boundary', async ({ page }) => {
+  const origin = await openApp(page);
+  await drawLine(
+    page,
+    { x: origin.x - 150, y: origin.y },
+    { x: origin.x + 150, y: origin.y },
+  );
+  // Ellipse via the tool rail subpalette (no hotkey): center, then the
+  // bounding-rectangle corner.
+  await page.locator('[data-group="ellipse"] .subpalette-arrow').click();
+  await page.locator('[data-tool="ellipse-center2Point"]').click();
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.click(origin.x + 80, origin.y + 50);
+
+  // Select the ellipse on its rightmost point, then segment the line.
+  await page.keyboard.press('v');
+  await page.mouse.click(origin.x + 80, origin.y);
+  await selectRailTool(page, 'trim', 'split');
+  await page.mouse.click(origin.x - 100, origin.y);
+
+  const drawing = await savedDrawing(page);
+  const ellipse = drawing.entities.find((entity) => entity.type === 'ellipse');
+  expect(ellipse).toBeDefined();
+  if (ellipse?.type !== 'ellipse') return;
+  const lines = linesOf(drawing);
+  expect(lines).toHaveLength(3);
+  const spans = lines.map(spanX).sort((a, b) => a[0] - b[0]);
+  expect(spans[0]![0]).toBeCloseTo(-150);
+  expect(spans[2]![1]).toBeCloseTo(150);
+  expect(spans[0]![1]).toBeCloseTo(spans[1]![0]);
+  expect(spans[1]![1]).toBeCloseTo(spans[2]![0]);
+  // The interior splits sit on the ellipse outline.
+  expect(Math.abs(spans[0]![1])).toBeCloseTo(ellipse.radiusX);
+  expect(Math.abs(spans[2]![0])).toBeCloseTo(ellipse.radiusX);
+});

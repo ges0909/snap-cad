@@ -2316,9 +2316,18 @@
     const hit = scene.hitAt(screen);
     if (!hit || hatchBoundaryIds(drawing.hatches).has(hit.id)) return null;
     const tolerance = scene.hitRadiusWorld;
-    return activeTool === 'split'
-      ? splitEntityAtPoint(hit, world, tolerance, () => 'split-preview')
-      : extendEntityAtPoint(hit, trimCandidates(true), world, tolerance);
+    if (activeTool === 'split') {
+      // Boundary mode preview: fragments at the boundary intersections.
+      const boundaryIds = new Set(selectedEntityIds);
+      if (boundaryIds.size > 0 && !boundaryIds.has(hit.id)) {
+        const points = drawing.entities
+          .filter((entity) => boundaryIds.has(entity.id))
+          .flatMap((boundary) => entityIntersectionPoints(hit, boundary));
+        return splitEntityAtPoints(hit, points, () => 'split-preview');
+      }
+      return splitEntityAtPoint(hit, world, tolerance, () => 'split-preview');
+    }
+    return extendEntityAtPoint(hit, trimCandidates(true), world, tolerance);
   }
 
   // Rebuilds a stored chamfer pick against the current document.
