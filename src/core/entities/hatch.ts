@@ -4,6 +4,7 @@ import type {
   Point2D,
   SnapCadDocument,
 } from '../storage/DocumentSchema';
+import { EPSILON, equals } from '../math/Vector2';
 import { rectangleCorners } from './geometry';
 
 interface HatchPattern {
@@ -103,19 +104,219 @@ export function boundaryLoop(entity: GeometryEntityData): Point2D[] | null {
   return null;
 }
 
+/** Sample segments per full circle when flattening curves into loops. */
+const CURVE_LOOP_SEGMENTS = 64;
+const TAU = Math.PI * 2;
+
+function sampleCurve(
+  at: (angle: number) => Point2D,
+  startAngle: number,
+  sweep: number,
+  clockwise: boolean,
+): Point2D[] {
+  const segments = Math.max(
+    8,
+    Math.ceil((CURVE_LOOP_SEGMENTS * Math.abs(sweep)) / TAU),
+  );
+  const points: Point2D[] = [];
+  for (let index = 0; index <= segments; index++) {
+    const angle =
+      startAngle + ((clockwise ? -1 : 1) * (sweep * index)) / segments;
+    points.push(at(angle));
+  }
+  return points;
+}
+
+interface BoundaryChain {
+  points: Point2D[];
+  closed: boolean;
+}
+
+/**
+ * Flattens an entity into a boundary chain. Closed entities (circle, ellipse,
+ * rectangle, closed polyline) become their own loop; lines, arcs and open
+ * polylines become open chains. Degenerate geometry returns null.
+ */
+function boundaryChain(entity: GeometryEntityData): BoundaryChain | null {
+  if (entity.type === 'line') {
+    if (equals(entity.start, entity.end)) return null;
+    return {
+      points: [{ ...entity.start }, { ...entity.end }],
+      closed: false,
+    };
+  }
+  if (entity.type === 'polyline') {
+    if (entity.vertices.length < 2) return null;
+    if (entity.closed && entity.vertices.length < 3) return null;
+    return {
+      points: entity.vertices.map((vertex) => ({ ...vertex })),
+      closed: entity.closed === true,
+    };
+  }
+  if (entity.type === 'rectangle') {
+    return {
+      points: rectangleCorners(
+        entity.origin,
+        entity.width,
+        entity.height,
+        entity.rotation,
+      ),
+      closed: true,
+    };
+  }
+  if (entity.type === 'circle') {
+    if (entity.radius <= EPSILON) return null;
+    // Same sampling as the legacy boundaryLoop: 64 segments from angle 0.
+    return {
+      points: sampleCurve(
+        (angle) => ({
+          x: entity.center.x + entity.radius * Math.cos(angle),
+          y: entity.center.y + entity.radius * Math.sin(angle),
+        }),
+        0,
+        TAU,
+        false,
+      ).slice(0, -1),
+      closed: true,
+    };
+  }
+  if (entity.type === 'ellipse') {
+    if (entity.radiusX <= EPSILON || entity.radiusY <= EPSILON) return null;
+    const rotation = entity.rotation ?? 0;
+    const cos = Math.cos(rotation);
+    const sin = Math.sin(rotation);
+    return {
+      points: sampleCurve(
+        (angle) => {
+          const x = entity.radiusX * Math.cos(angle);
+          const y = entity.radiusY * Math.sin(angle);
+          return {
+            x: entity.center.x + x * cos - y * sin,
+            y: entity.center.y + x * sin + y * cos,
+          };
+        },
+        0,
+        TAU,
+        false,
+      ).slice(0, -1),
+      closed: true,
+    };
+  }
+  if (entity.type === 'arc') {
+    if (entity.radius <= EPSILON) return null;
+    const clockwise = entity.counterClockwise === false;
+    const rawSweep = clockwise
+      ? entity.startAngle - entity.endAngle
+      : entity.endAngle - entity.startAngle;
+    const sweep = ((rawSweep % TAU) + TAU) % TAU;
+    if (sweep <= EPSILON) return null;
+    return {
+      points: sampleCurve(
+        (angle) => ({
+          x: entity.center.x + entity.radius * Math.cos(angle),
+          y: entity.center.y + entity.radius * Math.sin(angle),
+        }),
+        entity.startAngle,
+        sweep,
+        clockwise,
+      ),
+      closed: false,
+    };
+  }
+  return null;
+}
+
+/**
+ * Assembles closed boundary loops from entities (Graphite "Specifying the
+ * Fill or Crosshatch Area"). Closed entities each form their own loop; open
+ * chains (lines, arcs, open polylines) are joined end to end in either
+ * orientation until every chain closes into a loop. Returns null when any
+ * chain is degenerate or cannot be closed. Loops carry no duplicated closing
+ * point, like the legacy boundaryLoop output.
+ */
+export function assembleBoundaryLoops(
+  entities: readonly GeometryEntityData[],
+  tolerance: number = EPSILON,
+): Point2D[][] | null {
+  const loops: Point2D[][] = [];
+  const open: Point2D[][] = [];
+  for (const entity of entities) {
+    const chain = boundaryChain(entity);
+    if (!chain) return null;
+    if (chain.closed) {
+      if (chain.points.length < 3) return null;
+      loops.push(chain.points);
+    } else {
+      open.push(chain.points);
+    }
+  }
+  const near = (a: Point2D, b: Point2D): boolean =>
+    Math.hypot(a.x - b.x, a.y - b.y) <= tolerance;
+  const isClosed = (points: Point2D[]): boolean =>
+    points.length >= 3 && near(points[0]!, points[points.length - 1]!);
+  while (open.length > 0) {
+    const current = open.shift()!;
+    let extended = true;
+    while (extended && !isClosed(current)) {
+      extended = false;
+      for (let index = 0; index < open.length; index++) {
+        const candidate = open[index]!;
+        const first = current[0]!;
+        const last = current[current.length - 1]!;
+        if (near(candidate[0]!, last)) {
+          current.push(...candidate.slice(1));
+        } else if (near(candidate[candidate.length - 1]!, last)) {
+          current.push(...candidate.slice(0, -1).reverse());
+        } else if (near(candidate[candidate.length - 1]!, first)) {
+          current.unshift(...candidate.slice(0, -1));
+        } else if (near(candidate[0]!, first)) {
+          current.unshift(...candidate.slice(1).reverse());
+        } else {
+          continue;
+        }
+        open.splice(index, 1);
+        extended = true;
+        break;
+      }
+    }
+    if (!isClosed(current)) return null;
+    loops.push(current.slice(0, -1));
+  }
+  return loops;
+}
+
+/**
+ * True when the ids reference existing, distinct entities that assemble into
+ * closed boundary loops. Used by hatch creation, serialization validation and
+ * integrity pruning.
+ */
+export function validHatchBoundaryIds(
+  ids: readonly string[],
+  entities: readonly GeometryEntityData[],
+): boolean {
+  if (ids.length === 0 || new Set(ids).size !== ids.length) return false;
+  const byId = new Map(entities.map((entity) => [entity.id, entity]));
+  const list: GeometryEntityData[] = [];
+  for (const id of ids) {
+    const entity = byId.get(id);
+    if (!entity) return false;
+    list.push(entity);
+  }
+  return assembleBoundaryLoops(list) !== null;
+}
+
 /** Resolves the current boundary loops of a hatch from its referenced entities. */
 export function hatchLoops(
   document: SnapCadDocument,
   hatch: HatchEntityData,
 ): Point2D[][] {
-  const loops: Point2D[][] = [];
-  for (const id of hatch.boundaries) {
-    const entity = document.entities.find((candidate) => candidate.id === id);
-    if (!entity) continue;
-    const loop = boundaryLoop(entity);
-    if (loop) loops.push(loop);
-  }
-  return loops;
+  const byId = new Map(document.entities.map((entity) => [entity.id, entity]));
+  const entities = hatch.boundaries
+    .map((id) => byId.get(id))
+    .filter((entity): entity is GeometryEntityData => !!entity);
+  // Missing boundaries leave the remaining closed loops renderable, like
+  // legacy files; open chains without their loop render nothing.
+  return assembleBoundaryLoops(entities) ?? [];
 }
 
 /** Ray-casting point-in-polygon test for a single loop. */

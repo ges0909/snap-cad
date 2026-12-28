@@ -8,23 +8,21 @@ import type {
 } from '../storage/DocumentSchema';
 import { makeLineParameterAnchor, resolveAnchor } from './dimensions';
 import { arcContainsAngle } from './geometry';
-import { closedBoundaryIds } from './hatch';
+import { validHatchBoundaryIds } from './hatch';
 import { distance, projectPointToSegment } from '../math/Vector2';
 
 /**
- * Hatches whose boundary entities all still exist as closed loops. A boundary
- * that was opened (e.g. a trimmed rectangle turned into an open chain) no
- * longer bounds anything, so the hatch is pruned instead of lingering
- * invisibly in the document.
+ * Hatches whose boundary entities still exist and assemble into closed loops.
+ * A boundary that was opened (e.g. a trimmed rectangle turned into an open
+ * chain, or one line removed from a line loop) no longer bounds anything, so
+ * the hatch is pruned instead of lingering invisibly in the document.
  */
 export function hatchesWithBoundaries(
   hatches: readonly HatchEntityData[],
   entities: readonly GeometryEntityData[],
 ): HatchEntityData[] {
-  return hatches.filter(
-    (hatch) =>
-      closedBoundaryIds(hatch.boundaries, entities).length ===
-      hatch.boundaries.length,
+  return hatches.filter((hatch) =>
+    validHatchBoundaryIds(hatch.boundaries, entities),
   );
 }
 

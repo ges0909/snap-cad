@@ -38,7 +38,7 @@
     "lockSmartWall": "Smart Walls cannot be locked individually; nothing was changed.",
     "parallelLines": "Parallel lines have no angle to dimension.",
     "linesCross": "Lines cross — choose angle to line instead.",
-    "selectClosedBoundaries": "Select closed boundary entities first.",
+    "selectClosedBoundaries": "Select entities forming a closed loop first.",
     "splitFailed": "Split needs an interior point on an open line, polyline, or arc.",
     "extendFailed": "Extend needs an open end and a visible boundary in its path.",
     "extendBoundaryNeeded": "Ctrl/Alt+click a different line to extend to its theoretical intersection.",

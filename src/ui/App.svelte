@@ -16,6 +16,7 @@
     sendToBack,
   } from '../core/entities/zorder';
   import {
+    assembleBoundaryLoops,
     closedBoundaryIds,
     getHatchPattern,
     hatchBoundaryIds,
@@ -3470,6 +3471,14 @@
   }
 
   function selectedBoundaryIds(): string[] {
+    const selected = selectedEntityIds
+      .map((id) => drawing.entities.find((entity) => entity.id === id))
+      .filter((entity): entity is GeometryEntityData => !!entity);
+    // Graphite "Specifying the Fill or Crosshatch Area": the whole selection
+    // may form closed loops from lines, arcs and open polylines. When it does
+    // not, fall back to the legacy closed-entity subset.
+    if (selected.length > 0 && assembleBoundaryLoops(selected) !== null)
+      return selected.map((entity) => entity.id);
     return closedBoundaryIds(selectedEntityIds, drawing.entities);
   }
   function createHatch(

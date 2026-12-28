@@ -3,6 +3,7 @@ import { parseDocument, serializeDocument } from './serialization';
 import { exportDxf, importDxf } from './dxf';
 import type {
   ArcEntityData,
+  HatchEntityData,
   LineEntityData,
   SnapCadDocument,
 } from './DocumentSchema';
@@ -220,6 +221,73 @@ describe('document serialization', () => {
       ],
     };
     expect(parseDocument(serializeDocument(document))).toEqual(document);
+  });
+
+  it('round trips hatches bounded by a loop of lines and rejects open chains', () => {
+    const lines: LineEntityData[] = [
+      {
+        id: 'a',
+        type: 'line',
+        layerId: 'layer-0',
+        start: { x: 0, y: 0 },
+        end: { x: 10, y: 0 },
+      },
+      {
+        id: 'b',
+        type: 'line',
+        layerId: 'layer-0',
+        start: { x: 10, y: 0 },
+        end: { x: 10, y: 10 },
+      },
+      {
+        id: 'c',
+        type: 'line',
+        layerId: 'layer-0',
+        start: { x: 10, y: 10 },
+        end: { x: 0, y: 10 },
+      },
+      {
+        id: 'd',
+        type: 'line',
+        layerId: 'layer-0',
+        start: { x: 0, y: 10 },
+        end: { x: 0, y: 0 },
+      },
+    ];
+    const hatch: HatchEntityData = {
+      id: 'hatch',
+      type: 'hatch',
+      kind: 'solid',
+      pattern: 'solid',
+      spacing: 1,
+      angle: 0,
+      layerId: 'layer-0',
+      boundaries: ['a', 'b', 'c', 'd'],
+    };
+    const document: SnapCadDocument = {
+      ...sample,
+      entities: lines,
+      hatches: [hatch],
+    };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+
+    // An open chain of boundaries is invalid, like a missing boundary.
+    expect(() =>
+      parseDocument(
+        JSON.stringify({
+          ...document,
+          hatches: [{ ...hatch, boundaries: ['a', 'b', 'c'] }],
+        }),
+      ),
+    ).toThrow('invalid hatch boundaries');
+    expect(() =>
+      parseDocument(
+        JSON.stringify({
+          ...document,
+          hatches: [{ ...hatch, boundaries: ['a', 'missing', 'c', 'd'] }],
+        }),
+      ),
+    ).toThrow('invalid hatch boundaries');
   });
 
   it('refuses hatches with invalid style fields', () => {

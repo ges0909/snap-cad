@@ -38,7 +38,7 @@
     "lockSmartWall": "Smart Walls können nicht einzeln gesperrt werden; nichts wurde geändert.",
     "parallelLines": "Parallele Linien haben keinen zu bemaßenden Winkel.",
     "linesCross": "Linien kreuzen sich — stattdessen Winkel zu Linie wählen.",
-    "selectClosedBoundaries": "Zuerst geschlossene Begrenzungs-Entities auswählen.",
+    "selectClosedBoundaries": "Zuerst Entities auswählen, die einen geschlossenen Zug bilden.",
     "splitFailed": "Segmentieren braucht einen inneren Punkt auf einer offenen Linie, Polylinie oder einem Bogen.",
     "extendFailed": "Verlängern braucht ein offenes Ende und eine sichtbare Begrenzung in seiner Richtung.",
     "extendBoundaryNeeded": "Mit Strg/Alt eine andere Linie anklicken, um bis zu ihrem theoretischen Schnittpunkt zu verlängern.",

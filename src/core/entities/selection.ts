@@ -30,7 +30,7 @@ import {
   point,
   rectangleCorners,
 } from './geometry';
-import { isClosedBoundary, isHatchSelectable } from './hatch';
+import { isHatchSelectable, validHatchBoundaryIds } from './hatch';
 
 interface SelectedPoint {
   entityId: string;
@@ -482,10 +482,11 @@ export function entitiesEnclosedByPolygon(
 }
 
 /**
- * Ids of hatches whose every boundary is completely inside or on the polygon,
- * in document order. Filters apply to the hatch itself; boundary geometry is
- * checked without layer, lock, style or mask filtering. Missing, empty and
- * invalid boundaries reject the hatch.
+ * Ids of hatches whose every boundary entity is completely inside or on the
+ * polygon and still assembles into closed loops, in document order. Filters
+ * apply to the hatch itself; boundary geometry is checked without layer, lock,
+ * style or mask filtering. Missing, empty and invalid boundaries reject the
+ * hatch.
  */
 export function hatchesEnclosedByPolygon(
   hatches: readonly HatchEntityData[],
@@ -505,7 +506,8 @@ export function hatchesEnclosedByPolygon(
     if (hatch.boundaries.length === 0) continue;
     const boundaries = hatch.boundaries.map((id) => entitiesById.get(id));
     if (
-      boundaries.some((entity) => !entity || !isClosedBoundary(entity)) ||
+      boundaries.some((entity) => !entity) ||
+      !validHatchBoundaryIds(hatch.boundaries, document.entities) ||
       !boundaries.every((entity) => entityEnclosedByPolygon(entity!, vertices))
     )
       continue;

@@ -1,7 +1,12 @@
-import type { DimensionAnchorRef, SnapCadDocument } from './DocumentSchema';
+import type {
+  DimensionAnchorRef,
+  GeometryEntityData,
+  SnapCadDocument,
+} from './DocumentSchema';
 import { ANCHOR_TYPES, LINE_STYLES } from './DocumentSchema';
 import { SNAP_PRIORITY } from '../assistant/SnapTypes';
 import { EPSILON } from '../math/Vector2';
+import { validHatchBoundaryIds } from '../entities/hatch';
 
 const TWO_PI = 2 * Math.PI;
 
@@ -559,19 +564,12 @@ export function validateDocument(
         throw new Error('Document contains an invalid hatch');
       if (
         !Array.isArray(value.boundaries) ||
-        !value.boundaries.every((boundary: unknown) => {
-          if (typeof boundary !== 'string') return false;
-          const entity = entitiesById.get(boundary);
-          return (
-            !!entity &&
-            (entity.type === 'rectangle' ||
-              entity.type === 'circle' ||
-              (entity.type === 'polyline' &&
-                entity.closed === true &&
-                Array.isArray(entity.vertices) &&
-                entity.vertices.length >= 3))
-          );
-        })
+        !value.boundaries.every(
+          (boundary: unknown) => typeof boundary === 'string',
+        ) ||
+        !validHatchBoundaryIds(value.boundaries, [
+          ...entitiesById.values(),
+        ] as unknown as GeometryEntityData[])
       ) {
         throw new Error('Document contains invalid hatch boundaries');
       }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  assembleBoundaryLoops,
   boundaryLoop,
   closedBoundaryIds,
   hatchHitAt,
@@ -7,6 +8,7 @@ import {
   hatchSegments,
   isHatchSelectable,
   selectableHatchIds,
+  validHatchBoundaryIds,
   HATCH_PATTERNS,
 } from './hatch';
 import type {
@@ -246,5 +248,143 @@ describe('hatchHitAt and selectability', () => {
       expect(selectableHatchIds(rejected.hatches!, rejected)).toEqual([]);
       expect(isHatchSelectable(rejected.hatches![0]!, rejected)).toBe(false);
     }
+  });
+});
+
+describe('assembleBoundaryLoops', () => {
+  const line = (
+    id: string,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+  ) => ({
+    id,
+    type: 'line' as const,
+    layerId: 'layer-0',
+    start: { x: x1, y: y1 },
+    end: { x: x2, y: y2 },
+  });
+
+  it('joins four lines into one square loop, in any order and orientation', () => {
+    const loops = assembleBoundaryLoops([
+      line('a', 0, 0, 10, 0),
+      line('c', 10, 10, 0, 10),
+      line('b', 10, 0, 10, 10),
+      line('d', 0, 10, 0, 0),
+    ]);
+    expect(loops).toHaveLength(1);
+    expect(loops![0]).toHaveLength(4);
+    // The loop covers the square corners.
+    const xs = loops![0]!.map((p) => p.x).sort((a, b) => a - b);
+    const ys = loops![0]!.map((p) => p.y).sort((a, b) => a - b);
+    expect(xs).toEqual([0, 0, 10, 10]);
+    expect(ys).toEqual([0, 0, 10, 10]);
+  });
+
+  it('rejects open chains and degenerate geometry', () => {
+    expect(
+      assembleBoundaryLoops([line('a', 0, 0, 10, 0), line('b', 10, 0, 10, 5)]),
+    ).toBeNull();
+    expect(
+      assembleBoundaryLoops([line('a', 0, 0, 10, 0), line('b', 20, 0, 30, 0)]),
+    ).toBeNull();
+    expect(assembleBoundaryLoops([line('a', 5, 5, 5, 5)])).toBeNull();
+  });
+
+  it('closes a semicircle arc with its diameter line', () => {
+    const loops = assembleBoundaryLoops([
+      {
+        id: 'arc',
+        type: 'arc',
+        layerId: 'layer-0',
+        center: { x: 0, y: 0 },
+        radius: 10,
+        startAngle: 0,
+        endAngle: Math.PI,
+      },
+      line('diameter', -10, 0, 10, 0),
+    ]);
+    expect(loops).toHaveLength(1);
+    const loop = loops![0]!;
+    expect(loop.length).toBeGreaterThan(10);
+    // Every point lies on the semicircle or the diameter.
+    for (const point of loop) {
+      const onArc =
+        Math.abs(Math.hypot(point.x, point.y) - 10) < 1e-6 && point.y >= -1e-6;
+      const onDiameter = Math.abs(point.y) < 1e-6;
+      expect(onArc || onDiameter).toBe(true);
+    }
+  });
+
+  it('keeps closed entities as separate loops and adds ellipse boundaries', () => {
+    const loops = assembleBoundaryLoops([
+      square('sq', 0, 10),
+      {
+        id: 'ellipse',
+        type: 'ellipse',
+        layerId: 'layer-0',
+        center: { x: 30, y: 0 },
+        radiusX: 5,
+        radiusY: 3,
+        rotation: 0,
+      },
+    ]);
+    expect(loops).toHaveLength(2);
+    expect(loops![0]).toHaveLength(4);
+    expect(loops![1]).toHaveLength(64);
+  });
+
+  it('joins open polylines with lines', () => {
+    const loops = assembleBoundaryLoops([
+      {
+        id: 'open',
+        type: 'polyline',
+        layerId: 'layer-0',
+        closed: false,
+        vertices: [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 10 },
+        ],
+      },
+      line('close', 10, 10, 0, 0),
+    ]);
+    expect(loops).toHaveLength(1);
+    expect(loops![0]).toHaveLength(3);
+  });
+});
+
+describe('validHatchBoundaryIds', () => {
+  const line = (
+    id: string,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+  ) => ({
+    id,
+    type: 'line' as const,
+    layerId: 'layer-0',
+    start: { x: x1, y: y1 },
+    end: { x: x2, y: y2 },
+  });
+  const entities = [
+    line('a', 0, 0, 10, 0),
+    line('b', 10, 0, 10, 10),
+    line('c', 10, 10, 0, 10),
+    line('d', 0, 10, 0, 0),
+    square('sq', 20, 30),
+  ];
+
+  it('accepts line loops and closed entities, rejects gaps and duplicates', () => {
+    expect(validHatchBoundaryIds(['a', 'b', 'c', 'd'], entities)).toBe(true);
+    expect(validHatchBoundaryIds(['sq'], entities)).toBe(true);
+    expect(validHatchBoundaryIds(['a', 'b', 'c'], entities)).toBe(false);
+    expect(validHatchBoundaryIds(['a', 'a', 'b', 'c', 'd'], entities)).toBe(
+      false,
+    );
+    expect(validHatchBoundaryIds(['missing'], entities)).toBe(false);
+    expect(validHatchBoundaryIds([], entities)).toBe(false);
   });
 });
