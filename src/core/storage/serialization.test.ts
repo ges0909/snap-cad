@@ -107,6 +107,7 @@ describe('document serialization', () => {
         hitRadiusPx: 4,
         dimensionLeadingZeros: false,
         dimensionTrailingZeros: false,
+        dimensionFractionDenominator: 16,
         percentPoint: 25,
         snapFilter: { endpoint: false, grid: false },
         baseAngles: '0;45;90',
@@ -125,6 +126,17 @@ describe('document serialization', () => {
         drawingSettings: { ...document.drawingSettings!, gridSpacing: -1 },
       }),
     ).toThrow('invalid drawing settings');
+    for (const dimensionFractionDenominator of [0, 1.5, 257, '16']) {
+      expect(() =>
+        serializeDocument({
+          ...document,
+          drawingSettings: {
+            ...document.drawingSettings!,
+            dimensionFractionDenominator,
+          },
+        } as unknown as SnapCadDocument),
+      ).toThrow('invalid drawing settings');
+    }
     for (const key of [
       'dimensionLeadingZeros',
       'dimensionTrailingZeros',

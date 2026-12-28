@@ -390,6 +390,8 @@
     "precision": "Precision",
     "leadingZeros": "Leading zeros",
     "trailingZeros": "Trailing zeros",
+    "fractionFormat": "Fractional display",
+    "decimalFormat": "Decimal",
     "gridAndSnap": "Grid and snapping",
     "snapFilter": "Snap types",
     "defaultLayer": "Default for new layers",

@@ -236,6 +236,11 @@ export function validateDocument(
         typeof settings.dimensionLeadingZeros !== 'boolean') ||
       (settings.dimensionTrailingZeros !== undefined &&
         typeof settings.dimensionTrailingZeros !== 'boolean') ||
+      (settings.dimensionFractionDenominator !== undefined &&
+        (typeof settings.dimensionFractionDenominator !== 'number' ||
+          !Number.isInteger(settings.dimensionFractionDenominator) ||
+          settings.dimensionFractionDenominator < 1 ||
+          settings.dimensionFractionDenominator > 256)) ||
       typeof settings.percentPoint !== 'number' ||
       !Number.isFinite(settings.percentPoint) ||
       settings.percentPoint < 1 ||

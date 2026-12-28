@@ -117,6 +117,23 @@ describe('resolveDimension memo', () => {
     expect(resolveDimension(dimension, document).text).toBe('0.50');
   });
 
+  it('formats the measurement text as a fraction when a denominator is set', () => {
+    const line = createLine('line-a', 0.5);
+    const document = createDocument(line);
+    const dimension = createDimension();
+    const fractional = resolveDimension(dimension, {
+      ...document,
+      drawingSettings: {
+        ...document.drawingSettings,
+        dimensionFractionDenominator: 16,
+      } as SnapCadDocument['drawingSettings'],
+    });
+    expect(fractional.text).toBe('1/2');
+    // The memoized geometry is invalidated by the format change.
+    expect(fractional).not.toBe(resolveDimension(dimension, document));
+    expect(resolveDimension(dimension, document).text).toBe('0.50');
+  });
+
   it('recomputes for a replaced dimension object (edited dimension)', () => {
     const document = createDocument(createLine('line-a'));
     const dimension = createDimension();

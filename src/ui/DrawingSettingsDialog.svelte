@@ -103,6 +103,28 @@
           })}
       />
     </label>
+    <label class="settings-row">
+      {tr('drawingSettings.fractionFormat')}
+      <select
+        value={settings.dimensionFractionDenominator?.toString() ?? ''}
+        aria-label={tr('drawingSettings.fractionFormat')}
+        onchange={(event) =>
+          onSettingsChange({
+            dimensionFractionDenominator:
+              event.currentTarget.value === ''
+                ? undefined
+                : Number(event.currentTarget.value),
+          })}
+      >
+        <option value="">{tr('drawingSettings.decimalFormat')}</option>
+        <option value="2">1/2</option>
+        <option value="4">1/4</option>
+        <option value="8">1/8</option>
+        <option value="16">1/16</option>
+        <option value="32">1/32</option>
+        <option value="64">1/64</option>
+      </select>
+    </label>
   </section>
 
   <section class="settings-section">

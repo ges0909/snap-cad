@@ -1,10 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { dimensionNumberFormat, formatDimensionNumber } from './format';
+import {
+  dimensionNumberFormat,
+  formatDimensionFraction,
+  formatDimensionNumber,
+  formatDimensionValue,
+} from './format';
 
-const both = { leadingZeros: true, trailingZeros: true };
-const noTrailing = { leadingZeros: true, trailingZeros: false };
-const noLeading = { leadingZeros: false, trailingZeros: true };
-const neither = { leadingZeros: false, trailingZeros: false };
+const both = {
+  leadingZeros: true,
+  trailingZeros: true,
+  fractionDenominator: null,
+};
+const noTrailing = {
+  leadingZeros: true,
+  trailingZeros: false,
+  fractionDenominator: null,
+};
+const noLeading = {
+  leadingZeros: false,
+  trailingZeros: true,
+  fractionDenominator: null,
+};
+const neither = {
+  leadingZeros: false,
+  trailingZeros: false,
+  fractionDenominator: null,
+};
 
 describe('formatDimensionNumber', () => {
   it('keeps the toFixed rendering when both options are on', () => {
@@ -61,5 +82,53 @@ describe('dimensionNumberFormat', () => {
         } as never,
       }),
     ).toEqual(neither);
+  });
+
+  it('reads the fraction denominator', () => {
+    expect(
+      dimensionNumberFormat({
+        drawingSettings: { dimensionFractionDenominator: 16 } as never,
+      }).fractionDenominator,
+    ).toBe(16);
+  });
+});
+
+describe('formatDimensionFraction', () => {
+  it('reduces fractions by the greatest common divisor', () => {
+    expect(formatDimensionFraction(1.5, 16)).toBe('1 1/2');
+    expect(formatDimensionFraction(0.75, 16)).toBe('3/4');
+    expect(formatDimensionFraction(0.5, 16)).toBe('1/2');
+    expect(formatDimensionFraction(1.125, 8)).toBe('1 1/8');
+  });
+
+  it('keeps whole numbers plain', () => {
+    expect(formatDimensionFraction(2, 16)).toBe('2');
+    expect(formatDimensionFraction(0, 16)).toBe('0');
+  });
+
+  it('rounds to the nearest fraction', () => {
+    expect(formatDimensionFraction(0.26, 16)).toBe('1/4');
+    expect(formatDimensionFraction(0.24, 16)).toBe('1/4');
+    expect(formatDimensionFraction(0.1, 16)).toBe('1/8');
+    expect(formatDimensionFraction(1.97, 16)).toBe('2');
+  });
+
+  it('handles negative values and never keeps a stray minus on zero', () => {
+    expect(formatDimensionFraction(-0.5, 16)).toBe('-1/2');
+    expect(formatDimensionFraction(-1.5, 16)).toBe('-1 1/2');
+    expect(formatDimensionFraction(-0.01, 16)).toBe('0');
+  });
+});
+
+describe('formatDimensionValue', () => {
+  it('dispatches to fractions when a denominator is set', () => {
+    const format = { ...both, fractionDenominator: 16 };
+    expect(formatDimensionValue(1.5, 3, format)).toBe('1 1/2');
+    expect(formatDimensionValue(0.5, 3, format)).toBe('1/2');
+  });
+
+  it('keeps decimal rendering without a denominator', () => {
+    expect(formatDimensionValue(1.5, 3, both)).toBe('1.500');
+    expect(formatDimensionValue(1.5, 3, noTrailing)).toBe('1.5');
   });
 });

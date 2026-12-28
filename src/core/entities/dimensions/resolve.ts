@@ -18,7 +18,7 @@ import {
   subtract,
   type Vector2,
 } from '../../math/Vector2';
-import { dimensionNumberFormat, formatDimensionNumber } from './format';
+import { dimensionNumberFormat, formatDimensionValue } from './format';
 import { measurePerpendicularBaseline } from './perpendicularBaseline';
 import { measurePerpendicularChain } from './perpendicularChain';
 
@@ -253,7 +253,7 @@ export function resolveDimension(
   document: Pick<SnapCadDocument, 'entities' | 'precision' | 'drawingSettings'>,
 ): DimensionGeometry {
   const format = dimensionNumberFormat(document);
-  const formatKey = `${format.leadingZeros}|${format.trailingZeros}`;
+  const formatKey = `${format.leadingZeros}|${format.trailingZeros}|${format.fractionDenominator}`;
   const cached = resolveCache.get(dimension);
   if (
     cached &&
@@ -279,7 +279,7 @@ function computeDimensionGeometry(
 ): DimensionGeometry {
   const numberFormat = dimensionNumberFormat(document);
   const fmt = (value: number) =>
-    formatDimensionNumber(value, document.precision, numberFormat);
+    formatDimensionValue(value, document.precision, numberFormat);
   if (dimension.type === 'dimension_linear') {
     const first = resolveAnchor(dimension.anchor1, document.entities);
     const second = resolveAnchor(dimension.anchor2, document.entities);

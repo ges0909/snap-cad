@@ -42,6 +42,11 @@ export function normalizeDrawingSettings(
     hitRadiusPx: settings.hitRadiusPx ?? SNAP_RADIUS_PX,
     dimensionLeadingZeros: settings.dimensionLeadingZeros ?? true,
     dimensionTrailingZeros: settings.dimensionTrailingZeros ?? true,
+    ...(settings.dimensionFractionDenominator !== undefined
+      ? {
+          dimensionFractionDenominator: settings.dimensionFractionDenominator,
+        }
+      : {}),
     percentPoint: settings.percentPoint ?? 50,
     snapFilter: { ...DEFAULT_SNAP_FILTER, ...settings.snapFilter },
     baseAngles: settings.baseAngles ?? '0;90',

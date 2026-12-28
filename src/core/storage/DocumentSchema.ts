@@ -37,6 +37,8 @@ export interface DrawingSettings {
   dimensionLeadingZeros?: boolean;
   /** Dimension texts pad trailing zeros up to the precision; missing in older files, then true. */
   dimensionTrailingZeros?: boolean;
+  /** Dimension texts show fractions rounded to 1/denominator instead of decimals; missing means decimal display. */
+  dimensionFractionDenominator?: number;
   percentPoint: number;
   snapFilter: SnapFilter;
   baseAngles: string;
