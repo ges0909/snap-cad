@@ -711,6 +711,117 @@ export function splitEntityAtPoint(
   ];
 }
 
+/** True when the point lies on the arc's sweep. */
+function arcContainsPoint(arc: ArcEntityData, point: Vector2): boolean {
+  const radians = angle(subtract(point, asVector(arc.center)));
+  return arcContainsAngle(
+    arc.startAngle,
+    arc.endAngle,
+    radians,
+    arc.counterClockwise,
+  );
+}
+
+type CircleLike = Extract<GeometryEntityData, { type: 'circle' | 'arc' }>;
+
+/**
+ * Intersection points between two entities (Graphite Segment tool
+ * boundaries): lines, polylines and rectangles contribute their segments,
+ * circles and arcs their circle filtered by the arc sweep. Ellipses are not
+ * supported yet and yield no points.
+ */
+export function entityIntersectionPoints(
+  first: GeometryEntityData,
+  second: GeometryEntityData,
+): Vector2[] {
+  const points: Vector2[] = [];
+  const circleOf = (entity: GeometryEntityData): CircleLike | null =>
+    entity.type === 'circle' || entity.type === 'arc' ? entity : null;
+  const segmentCircle = (
+    segments: Array<[Vector2, Vector2]>,
+    circle: CircleLike,
+  ) => {
+    for (const [start, end] of segments) {
+      for (const hit of segmentCircleIntersections(
+        start,
+        end,
+        asVector(circle.center),
+        circle.radius,
+      )) {
+        if (circle.type === 'arc' && !arcContainsPoint(circle, hit)) continue;
+        points.push(hit);
+      }
+    }
+  };
+  for (const [aStart, aEnd] of cutterSegments(first)) {
+    for (const [bStart, bEnd] of cutterSegments(second)) {
+      const hit = segmentIntersection(aStart, aEnd, bStart, bEnd);
+      if (hit) points.push(hit);
+    }
+  }
+  const firstCircle = circleOf(first);
+  const secondCircle = circleOf(second);
+  if (secondCircle) segmentCircle(cutterSegments(first), secondCircle);
+  if (firstCircle) segmentCircle(cutterSegments(second), firstCircle);
+  if (firstCircle && secondCircle) {
+    for (const hit of circleIntersections(
+      asVector(firstCircle.center),
+      firstCircle.radius,
+      asVector(secondCircle.center),
+      secondCircle.radius,
+    )) {
+      if (firstCircle.type === 'arc' && !arcContainsPoint(firstCircle, hit))
+        continue;
+      if (secondCircle.type === 'arc' && !arcContainsPoint(secondCircle, hit))
+        continue;
+      points.push(hit);
+    }
+  }
+  return points;
+}
+
+/**
+ * Splits an open line, polyline or arc at every given point that lies
+ * strictly inside it (Graphite Segment tool: split at the intersections
+ * with preselected boundary objects). Points are deduplicated and applied
+ * one by one through splitEntityAtPoint, so endpoint hits and slivers are
+ * skipped the same way as the single-point split. Returns null when no
+ * point splits anything; every fragment gets a fresh id.
+ */
+export function splitEntityAtPoints(
+  target: GeometryEntityData,
+  points: readonly Vector2[],
+  createId: () => string,
+): GeometryEntityData[] | null {
+  const tolerance = 1e-6;
+  const unique: Vector2[] = [];
+  for (const point of points) {
+    if (!unique.some((other) => distance(point, other) <= tolerance))
+      unique.push(point);
+  }
+  let fragments: GeometryEntityData[] = [target];
+  let split = false;
+  for (const point of unique) {
+    for (let index = 0; index < fragments.length; index++) {
+      const result = splitEntityAtPoint(
+        fragments[index]!,
+        point,
+        tolerance,
+        createId,
+      );
+      if (!result) continue;
+      fragments = [
+        ...fragments.slice(0, index),
+        ...result,
+        ...fragments.slice(index + 1),
+      ];
+      split = true;
+      break;
+    }
+  }
+  return split ? fragments : null;
+}
+
 function contactTolerance(...points: Vector2[]): number {
   const magnitude = points.reduce(
     (max, point) => Math.max(max, Math.abs(point.x), Math.abs(point.y)),

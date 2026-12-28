@@ -7,9 +7,11 @@ import type {
 } from '../storage/DocumentSchema';
 import { makeIdFactory, makeLineFactory } from '../testHelpers';
 import {
+  entityIntersectionPoints,
   extendEntityAtPoint,
   extendLineToLine,
   splitEntityAtPoint,
+  splitEntityAtPoints,
 } from './trim';
 
 const ids = () => makeIdFactory('split');
@@ -452,5 +454,174 @@ describe('split and extend regressions', () => {
     const TAU = Math.PI * 2;
     const normalized = ((result.endAngle % TAU) + TAU) % TAU;
     expect(normalized).toBeCloseTo(5.463365020195692, 6);
+  });
+});
+
+describe('entityIntersectionPoints', () => {
+  it('finds the crossing of two lines', () => {
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 5, y: -5 }, { x: 5, y: 5 });
+    expect(entityIntersectionPoints(first, second)).toEqual([{ x: 5, y: 0 }]);
+  });
+
+  it('ignores lines that miss each other', () => {
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 5, y: 1 }, { x: 5, y: 5 });
+    expect(entityIntersectionPoints(first, second)).toEqual([]);
+  });
+
+  it('finds line-circle crossings and filters arcs by their sweep', () => {
+    const target = line('a', { x: -10, y: 0 }, { x: 10, y: 0 });
+    const circle = {
+      id: 'c',
+      layerId: 'layer',
+      type: 'circle',
+      center: { x: 0, y: 0 },
+      radius: 5,
+    } as const;
+    const points = entityIntersectionPoints(target, circle);
+    expect(points).toHaveLength(2);
+    // An arc covering only the right half keeps just the right crossing.
+    const arc: ArcEntityData = {
+      id: 'arc',
+      layerId: 'layer',
+      type: 'arc',
+      center: { x: 0, y: 0 },
+      radius: 5,
+      startAngle: -Math.PI / 2,
+      endAngle: Math.PI / 2,
+      counterClockwise: true,
+    };
+    const arcPoints = entityIntersectionPoints(target, arc);
+    expect(arcPoints).toHaveLength(1);
+    expect(arcPoints[0]!.x).toBeGreaterThan(0);
+  });
+
+  it('treats rectangles and polylines as segment sets', () => {
+    const target = line('a', { x: 0, y: 5 }, { x: 20, y: 5 });
+    const rectangle = {
+      id: 'r',
+      layerId: 'layer',
+      type: 'rectangle',
+      origin: { x: 5, y: 0 },
+      width: 5,
+      height: 10,
+      rotation: 0,
+    } as const;
+    const points = entityIntersectionPoints(target, rectangle);
+    expect(points).toHaveLength(2);
+    expect(points.map((point) => point.x).sort((a, b) => a - b)).toEqual([
+      5, 10,
+    ]);
+  });
+});
+
+describe('splitEntityAtPoints', () => {
+  it('splits a line at several points into ordered fragments', () => {
+    const target = line('target', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const fragments = splitEntityAtPoints(
+      target,
+      [
+        { x: 7, y: 0 },
+        { x: 3, y: 0 },
+      ],
+      ids(),
+    );
+    expect(fragments).toHaveLength(3);
+    const lines = fragments! as ReturnType<typeof line>[];
+    expect(lines[0]).toMatchObject({
+      start: { x: 0, y: 0 },
+      end: { x: 3, y: 0 },
+    });
+    expect(lines[1]).toMatchObject({
+      start: { x: 3, y: 0 },
+      end: { x: 7, y: 0 },
+    });
+    expect(lines[2]).toMatchObject({
+      start: { x: 7, y: 0 },
+      end: { x: 10, y: 0 },
+    });
+    expect(new Set(lines.map((fragment) => fragment.id)).size).toBe(3);
+  });
+
+  it('deduplicates near-identical points and skips endpoint hits', () => {
+    const target = line('target', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const fragments = splitEntityAtPoints(
+      target,
+      [
+        { x: 5, y: 0 },
+        { x: 5 + 1e-9, y: 0 },
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      ids(),
+    );
+    expect(fragments).toHaveLength(2);
+  });
+
+  it('returns null when no point splits anything', () => {
+    const target = line('target', { x: 0, y: 0 }, { x: 10, y: 0 });
+    expect(splitEntityAtPoints(target, [{ x: 5, y: 5 }], ids())).toBeNull();
+    expect(splitEntityAtPoints(target, [], ids())).toBeNull();
+  });
+
+  it('splits an open polyline at points on different segments', () => {
+    const target: PolylineEntityData = {
+      id: 'target',
+      layerId: 'layer',
+      type: 'polyline',
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ],
+      closed: false,
+    };
+    const fragments = splitEntityAtPoints(
+      target,
+      [
+        { x: 5, y: 0 },
+        { x: 10, y: 5 },
+      ],
+      ids(),
+    );
+    expect(fragments).toHaveLength(3);
+    const polylines = fragments! as PolylineEntityData[];
+    expect(polylines[0]!.vertices).toEqual([
+      { x: 0, y: 0 },
+      { x: 5, y: 0 },
+    ]);
+    expect(polylines[1]!.vertices).toEqual([
+      { x: 5, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 5 },
+    ]);
+    expect(polylines[2]!.vertices).toEqual([
+      { x: 10, y: 5 },
+      { x: 10, y: 10 },
+    ]);
+  });
+
+  it('splits an arc at interior angles only', () => {
+    const target: ArcEntityData = {
+      id: 'target',
+      layerId: 'layer',
+      type: 'arc',
+      center: { x: 0, y: 0 },
+      radius: 10,
+      startAngle: 0,
+      endAngle: Math.PI,
+      counterClockwise: true,
+    };
+    const fragments = splitEntityAtPoints(
+      target,
+      [
+        { x: 0, y: 10 },
+        { x: -10, y: 0 },
+      ],
+      ids(),
+    );
+    // (0,10) is the arc midpoint, (-10,0) is the end point: one split.
+    expect(fragments).toHaveLength(2);
   });
 });

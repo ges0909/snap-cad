@@ -420,7 +420,17 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     click('help.action.pickSecondLine'),
     { modifiers: ['copy'], gesture: 'click', action: 'help.action.noShorten' },
   ],
-  split: [click('help.action.splitAt')],
+  split: [
+    click('help.action.splitAt'),
+    // Message line only: the static shortcuts dialog has no room for
+    // another row at 1280x720 (de).
+    {
+      modifiers: ['shift'],
+      gesture: 'click',
+      action: 'help.action.selectBoundary',
+      contextual: true,
+    },
+  ],
   extend: [click('help.action.extendEnd')],
   extendBoundary: [
     {

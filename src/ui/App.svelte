@@ -158,6 +158,8 @@
     extendEntityAtPoint,
     extendLineToLine,
     splitEntityAtPoint,
+    splitEntityAtPoints,
+    entityIntersectionPoints,
     trimEntityAtPoint,
   } from '../core/tools/trim';
   import { applyDivide, type DivideRejection } from '../core/tools/divide';
@@ -6520,6 +6522,7 @@
     const commitEntityReplacement = (
       hit: GeometryEntityData,
       replacement: readonly GeometryEntityData[],
+      preserveSelection?: ReadonlySet<string>,
     ) => {
       if (isLocked(agentSession)) return;
       if (rejectLockedEntity(hit)) return;
@@ -6541,27 +6544,74 @@
       }
       pruneOrphanedHatches();
       pruneOrphanedDimensions(entitiesBefore);
-      scene.clearSelection();
-      selectedEntityIds = [];
       scene.setDocument(drawing);
+      if (preserveSelection) {
+        // Boundary mode keeps the boundary objects selected so several
+        // targets can be segmented against them; ids of replaced entities
+        // drop out.
+        const remaining = new Set(drawing.entities.map((entity) => entity.id));
+        selectedEntityIds = [...preserveSelection].filter((id) =>
+          remaining.has(id),
+        );
+        scene.setSelectedIds(selectedEntityIds);
+      } else {
+        scene.clearSelection();
+        selectedEntityIds = [];
+      }
       assistant.clearWakePoints();
       clearStatusMessage();
     };
-    const splitAt = (screen: ScreenPoint, world: Vector2) => {
-      const hit = scene.selectAt(screen);
+    const splitAt = (screen: ScreenPoint, world: Vector2, shiftKey = false) => {
+      const hit = scene.hitAt(screen);
+      // Shift+click toggles a boundary object in the selection (Graphite
+      // Segment tool: Shift = Select boundary).
+      if (shiftKey) {
+        if (!hit || rejectLockedEntity(hit)) return;
+        const ids = new Set(selectedEntityIds);
+        if (ids.has(hit.id)) ids.delete(hit.id);
+        else ids.add(hit.id);
+        selectedEntityIds = [...ids];
+        scene.setSelectedIds(selectedEntityIds);
+        return;
+      }
+      const boundaryIds = new Set(selectedEntityIds);
+      if (boundaryIds.size > 0 && !hit) return; // stray clicks keep the selection
+      if (hit && boundaryIds.size > 0 && !boundaryIds.has(hit.id)) {
+        // Boundary mode (Graphite Segment tool workflow): the selection
+        // holds the boundary objects; the clicked target (outside the
+        // selection) splits at its intersections with them. Clicking a
+        // selected entity itself keeps the point-split behavior.
+        if (rejectLockedEntity(hit)) return;
+        if (hatchBoundaryIds(drawing.hatches).has(hit.id)) {
+          setStatusMessage(tr('statusMessage.trimHatchBoundary'));
+          return;
+        }
+        const boundaries = drawing.entities.filter((entity) =>
+          boundaryIds.has(entity.id),
+        );
+        const points = boundaries.flatMap((boundary) =>
+          entityIntersectionPoints(hit, boundary),
+        );
+        const fragments = splitEntityAtPoints(hit, points, createId);
+        if (fragments) commitEntityReplacement(hit, fragments, boundaryIds);
+        else setStatusMessage(tr('statusMessage.splitNoIntersections'));
+        return;
+      }
+      // Point mode (empty selection): split at the picked point.
+      const selected = scene.selectAt(screen);
       selectedEntityIds = scene.getSelectedIds();
-      if (!hit || rejectLockedEntity(hit)) return;
-      if (hatchBoundaryIds(drawing.hatches).has(hit.id)) {
+      if (!selected || rejectLockedEntity(selected)) return;
+      if (hatchBoundaryIds(drawing.hatches).has(selected.id)) {
         setStatusMessage(tr('statusMessage.trimHatchBoundary'));
         return;
       }
       const replacement = splitEntityAtPoint(
-        hit,
+        selected,
         world,
         scene.hitRadiusWorld,
         createId,
       );
-      if (replacement) commitEntityReplacement(hit, replacement);
+      if (replacement) commitEntityReplacement(selected, replacement);
       else setStatusMessage(tr('statusMessage.splitFailed'));
     };
     const extendAt = (
@@ -7787,7 +7837,7 @@
         } else if (!moved && activeTool === 'trim') {
           trimAt(event, screen, world);
         } else if (!moved && activeTool === 'split') {
-          splitAt(screen, world);
+          splitAt(screen, world, event.shiftKey);
         } else if (!moved && activeTool === 'extend') {
           extendAt(screen, world, event.ctrlKey || event.altKey);
         } else if (!moved && activeTool === 'fillet') {
