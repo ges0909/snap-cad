@@ -229,7 +229,10 @@ export class DrawingToolMachine {
     if (this.activeTool === 'polyline') this.activePolylineId ??= id;
     const previous = this.points.at(-1);
     // A repeated click at the same point would create a degenerate entity.
-    if (previous && equals(previous, point)) return null;
+    // Exception: the Single Line tool creates a point (zero-length line) when
+    // clicked twice in the same spot (Graphite Ch. 7, Creating a Point).
+    if (previous && equals(previous, point) && this.activeTool !== 'line')
+      return null;
     this.points.push({ ...point });
     if (this.activeTool === 'polyline' && this.points.length >= 2) {
       this.activePolylineId ??= id;
@@ -382,7 +385,13 @@ export class DrawingToolMachine {
           ? (input.angle * Math.PI) / 180
           : Math.atan2(current.y, current.x);
       const length = input.length ?? currentLength;
-      if (length > 0 && Number.isFinite(length) && Number.isFinite(radians)) {
+      // Typing 0 as the length of a Single Line creates a point (Graphite Ch. 7).
+      const zeroLengthPoint = this.activeTool === 'line' && length === 0;
+      if (
+        (length > 0 || zeroLengthPoint) &&
+        Number.isFinite(length) &&
+        Number.isFinite(radians)
+      ) {
         const end = {
           x: anchor.x + Math.cos(radians) * length,
           y: anchor.y + Math.sin(radians) * length,

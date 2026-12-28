@@ -82,7 +82,11 @@ describe('entity parameters', () => {
     expect(entityParameterValue(next, 'angle')).toBeCloseTo(
       entityParameterValue(line, 'angle')!,
     );
-    expect(applyEntityParameters(line, { length: 0 })).toBeNull();
+    // Length 0 turns the line into a point (Graphite Ch. 7).
+    const point = applyEntityParameters(line, { length: 0 })!;
+    expect(entityParameterValue(point, 'length')).toBeCloseTo(0);
+    expect(point).toMatchObject({ start: { x: 1, y: 1 }, end: { x: 1, y: 1 } });
+    expect(applyEntityParameters(line, { length: -1 })).toBeNull();
   });
 
   it('sets the arc sweep in its drawing direction', () => {

@@ -93,7 +93,8 @@ export function applyEntityParameters(
       const nextLength = length ?? entityParameterValue(entity, 'length')!;
       const radians =
         ((angle ?? entityParameterValue(entity, 'angle')!) * Math.PI) / 180;
-      if (nextLength <= 0) return null;
+      // Length 0 turns the line into a point (Graphite Ch. 7, Creating a Point).
+      if (nextLength < 0) return null;
       return {
         ...entity,
         end: {

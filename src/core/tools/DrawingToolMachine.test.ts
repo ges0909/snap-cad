@@ -23,15 +23,27 @@ describe('DrawingToolMachine', () => {
     });
   });
 
-  it('ignores repeated clicks at the same point instead of a zero-length line', () => {
+  it('creates a point (zero-length line) when the line tool is clicked twice in the same spot', () => {
     const machine = new DrawingToolMachine();
     machine.click({ x: 5, y: 5 }, 'layer-0', 'line-1');
-    expect(machine.click({ x: 5, y: 5 }, 'layer-0', 'line-1')).toBeNull();
-    expect(machine.pointCount).toBe(1);
-    expect(machine.click({ x: 8, y: 5 }, 'layer-0', 'line-1')).toMatchObject({
+    expect(machine.click({ x: 5, y: 5 }, 'layer-0', 'line-1')).toEqual({
+      id: 'line-1',
+      layerId: 'layer-0',
       type: 'line',
       start: { x: 5, y: 5 },
-      end: { x: 8, y: 5 },
+      end: { x: 5, y: 5 },
+    });
+    expect(machine.isActive).toBe(false);
+  });
+
+  it('still ignores repeated clicks for chains instead of zero-length segments', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('polyline');
+    machine.click({ x: 5, y: 5 }, 'layer-0', 'poly-1');
+    expect(machine.click({ x: 5, y: 5 }, 'layer-0', 'poly-1')).toBeNull();
+    expect(machine.pointCount).toBe(1);
+    expect(machine.click({ x: 8, y: 5 }, 'layer-0', 'poly-1')).toMatchObject({
+      type: 'polyline',
     });
   });
 
@@ -64,6 +76,19 @@ describe('DrawingToolMachine', () => {
       machine.commitExact({ length: 10, angle: 0 }, 'layer-0', 'line-1'),
     ).toMatchObject({ end: { x: 10, y: 0 } });
     expect(machine.isActive).toBe(false);
+  });
+
+  it('commits a typed length of 0 as a point (Graphite Ch. 7)', () => {
+    const machine = new DrawingToolMachine();
+    machine.click({ x: 3, y: 4 }, 'layer-0', 'line-1');
+    machine.updateCursor({ x: 3, y: 9 });
+    expect(
+      machine.commitExact({ length: 0 }, 'layer-0', 'line-1'),
+    ).toMatchObject({
+      type: 'line',
+      start: { x: 3, y: 4 },
+      end: { x: 3, y: 4 },
+    });
   });
 
   it('commits exact circle diameter and supports three point arcs', () => {

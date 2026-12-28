@@ -9,7 +9,7 @@ import { arcContainsAngle, rectangleCorners } from '../core/entities/geometry';
 import { arrowheadTriangles } from '../core/entities/arrowheads';
 import { SpatialIndex } from '../core/spatial/SpatialIndex';
 import { entityBounds, marqueeMatches } from '../core/entities/geometry';
-import { distance, projectPointToSegment } from '../core/math/Vector2';
+import { distance, equals, projectPointToSegment } from '../core/math/Vector2';
 import { resolveDimension } from '../core/entities/dimensions';
 import { invalidateDimensionResolveCache } from '../core/entities/dimensions/resolve';
 import {
@@ -543,6 +543,15 @@ export class SceneCanvas {
     if (entity.type === 'line') {
       this.moveTo(context, entity.start);
       this.lineTo(context, entity.end);
+      if (equals(entity.start, entity.end)) {
+        // A zero-length line is a point; Graphite marks it with a +.
+        const center = this.camera.worldToScreen(entity.start);
+        const arm = 4;
+        context.moveTo(center.x - arm, center.y);
+        context.lineTo(center.x + arm, center.y);
+        context.moveTo(center.x, center.y - arm);
+        context.lineTo(center.x, center.y + arm);
+      }
     } else if (entity.type === 'circle') {
       const center = this.camera.worldToScreen(entity.center);
       context.arc(
