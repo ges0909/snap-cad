@@ -853,6 +853,39 @@ function arcIntersectionAngles(
   return result;
 }
 
+/** Extends the target end nearest to `pick` to the supporting-line intersection.
+ *  The boundary is only a reference and is never shortened or otherwise changed. */
+export function extendLineToLine(
+  target: LineEntityData,
+  boundary: LineEntityData,
+  pick: Vector2,
+): LineEntityData | null {
+  if (target.id === boundary.id) return null;
+  const start = asVector(target.start),
+    end = asVector(target.end);
+  const boundaryStart = asVector(boundary.start),
+    boundaryEnd = asVector(boundary.end);
+  const direction = subtract(end, start);
+  const denominator = lengthSquared(direction);
+  if (
+    denominator <= EDIT_EPSILON ||
+    lengthSquared(subtract(boundaryEnd, boundaryStart)) <= EDIT_EPSILON
+  )
+    return null;
+  const intersection = lineIntersection(start, end, boundaryStart, boundaryEnd);
+  if (!intersection) return null;
+  const atStart = distance(pick, start) <= distance(pick, end);
+  const origin = atStart ? start : end;
+  const other = atStart ? end : start;
+  const outward = subtract(origin, other);
+  const along = dot(subtract(intersection, other), outward) / denominator;
+  // Values up to 1 would shorten the target or leave it unchanged.
+  if (along <= 1 + EDIT_EPSILON) return null;
+  return atStart
+    ? { ...target, start: intersection }
+    : { ...target, end: intersection };
+}
+
 /** Extends the picked open end to the nearest boundary in its forward path. */
 export function extendEntityAtPoint(
   target: GeometryEntityData,

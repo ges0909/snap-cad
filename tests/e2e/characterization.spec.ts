@@ -948,6 +948,77 @@ test.describe('split and extend tools', () => {
     expect(restored.end.x).toBeCloseTo(0);
   });
 
+  test('extend supports a modified click to a theoretical intersection', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawLine(
+      page,
+      { x: origin.x - 100, y: origin.y },
+      { x: origin.x, y: origin.y },
+    );
+    await drawLine(
+      page,
+      { x: origin.x + 50, y: origin.y + 20 },
+      { x: origin.x + 50, y: origin.y + 30 },
+    );
+    const before = await savedDrawing(page);
+    const horizontal = (drawing: SnapCadDocument) => {
+      const line = drawing.entities.find(
+        (entity) => entity.type === 'line' && entity.start.y === entity.end.y,
+      );
+      if (!line || line.type !== 'line') throw new Error('expected a line');
+      return line;
+    };
+
+    await selectRailTool(page, 'trim', 'extend');
+    await page.mouse.click(origin.x - 25, origin.y);
+    await expect(page.locator('.help-line')).toContainText(
+      'Theoretical intersection',
+    );
+    await page.mouse.click(origin.x + 50, origin.y + 25);
+    await expect(page.locator('.status-message')).toHaveText(
+      'Ctrl/Alt+click a different line to extend to its theoretical intersection.',
+    );
+    expect((await savedDrawing(page)).entities).toEqual(before.entities);
+
+    await page.keyboard.down('Control');
+    await page.mouse.click(origin.x + 50, origin.y + 25);
+    await page.keyboard.up('Control');
+    const extended = await savedDrawing(page);
+    expect(horizontal(extended).start.x).toBeCloseTo(-100);
+    expect(horizontal(extended).end.x).toBeCloseTo(50);
+    expect(extended.entities[1]).toEqual(before.entities[1]);
+
+    await page.keyboard.press('Control+z');
+    expect(horizontal(await savedDrawing(page)).end.x).toBeCloseTo(0);
+    await page.keyboard.press('Control+y');
+    expect(horizontal(await savedDrawing(page)).end.x).toBeCloseTo(50);
+  });
+
+  test('Esc clears a theoretical Extend target without changing the drawing', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawLine(
+      page,
+      { x: origin.x - 100, y: origin.y },
+      { x: origin.x, y: origin.y },
+    );
+    const before = await savedDrawing(page);
+    await selectRailTool(page, 'trim', 'extend');
+    await page.mouse.click(origin.x - 25, origin.y);
+    await expect(page.locator('.help-line')).toContainText(
+      'Theoretical intersection',
+    );
+
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.help-line')).toContainText(
+      'open end or target line',
+    );
+    expect((await savedDrawing(page)).entities).toEqual(before.entities);
+  });
+
   test('corner trim shortens or extends picked ends and Ctrl only suppresses shortening', async ({
     page,
   }) => {
@@ -1144,6 +1215,28 @@ test.describe('split and extend tools', () => {
     expect(target.end.x).toBeCloseTo(50);
     expect(
       drawing.layers.find((layer) => layer.id === reference.id),
+    ).toMatchObject({ visible: true, locked: true });
+
+    await page.keyboard.press('Control+z');
+    await page.mouse.click(origin.x - 20, origin.y);
+    await expect(page.locator('.help-line')).toContainText(
+      'Theoretical intersection',
+    );
+    await page.keyboard.down('Control');
+    await page.mouse.click(origin.x + 50, origin.y);
+    await page.keyboard.up('Control');
+    await expect(page.locator('.help-line')).toContainText(
+      'open end or target line',
+    );
+    const theoretical = await savedDrawing(page);
+    const extended = theoretical.entities.find(
+      (entity) => entity.type === 'line' && entity.start.y === entity.end.y,
+    );
+    if (!extended || extended.type !== 'line')
+      throw new Error('expected a line');
+    expect(extended.end.x).toBeCloseTo(50);
+    expect(
+      theoretical.layers.find((layer) => layer.id === reference.id),
     ).toMatchObject({ visible: true, locked: true });
   });
 

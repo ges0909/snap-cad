@@ -144,6 +144,7 @@
     cornerTrimAtPoint,
     cornerTrimLinePair,
     extendEntityAtPoint,
+    extendLineToLine,
     splitEntityAtPoint,
     trimEntityAtPoint,
   } from '../core/tools/trim';
@@ -352,6 +353,7 @@
   let dimTolUpperDraft = $state('');
   let dimTolLowerDraft = $state('');
   let trimRelimit = $state(false);
+  let extendFirst = $state<{ entityId: string; pick: Vector2 } | null>(null);
   let cornerTrimFirst = $state<{
     entityId: string;
     pick: Vector2;
@@ -1089,6 +1091,7 @@
     guideSuppressionPosition = null;
     snapOverride = null;
     selectionMaskActive = false;
+    extendFirst = null;
     cornerTrimFirst = null;
     chamferFirst = null;
     chamferDistance = null;
@@ -1465,6 +1468,7 @@
     hudValues = {};
     snapOverride = null;
     parallelSourceLine = null;
+    extendFirst = null;
     cornerTrimFirst = null;
     chamferFirst = null;
     chamferDistance = null;
@@ -2166,7 +2170,9 @@
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
     if (activeTool === 'cornerTrim')
       return cornerTrimFirst ? 'cornerTrimSecond' : 'cornerTrimFirst';
-    if (activeTool === 'split' || activeTool === 'extend') return activeTool;
+    if (activeTool === 'split') return 'split';
+    if (activeTool === 'extend')
+      return extendFirst ? 'extendBoundary' : 'extend';
     if (activeTool === 'fillet')
       return filletFirst ? 'filletSecond' : 'filletFirst';
     if (activeTool === 'chamfer')
@@ -2233,10 +2239,38 @@
     );
   }
 
+  // Unlike target picks, an Extend reference may be on a locked layer. It is
+  // hit in document z-order but never selected or modified.
+  function extendReferenceAt(screen: {
+    x: number;
+    y: number;
+  }): LineEntityData | null {
+    if (hitRadiusPx === 0) return null;
+    const tolerance = scene.hitRadiusWorld;
+    return (
+      [...trimCandidates(true)]
+        .reverse()
+        .find(
+          (entity): entity is LineEntityData =>
+            entity.type === 'line' &&
+            scene.distanceToEntity(entity, screen) <= tolerance,
+        ) ?? null
+    );
+  }
+
   function splitExtendPreview(
     screen: { x: number; y: number },
     world: { x: number; y: number },
   ) {
+    if (activeTool === 'extend' && extendFirst) {
+      const first = drawing.entities.find(
+        (entity): entity is LineEntityData =>
+          entity.id === extendFirst?.entityId && entity.type === 'line',
+      );
+      if (!first) return null;
+      const boundary = heldCtrl || heldAlt ? extendReferenceAt(screen) : null;
+      return boundary && boundary.id !== first.id ? [first, boundary] : [first];
+    }
     const hit = scene.hitAt(screen);
     if (!hit || hatchBoundaryIds(drawing.hatches).has(hit.id)) return null;
     const tolerance = scene.hitRadiusWorld;
@@ -4972,13 +5006,14 @@
                     : activeTool === 'fillet' && !panGesture
                       ? filletHighlightPreview(cursor)
                       : null;
-      // Strong pick feedback for the corner tools: thick highlight plus a
-      // marker dot at the first pick point.
+      // Strong pick feedback for the corner tools and Extend: thick highlight
+      // plus a marker dot at the first pick point.
       const pickFeedback =
         (activeTool === 'cornerTrim' ||
           activeTool === 'chamfer' ||
           activeTool === 'chamferAngular' ||
-          activeTool === 'fillet') &&
+          activeTool === 'fillet' ||
+          activeTool === 'extend') &&
         preview &&
         !panGesture
           ? {
@@ -4989,7 +5024,9 @@
                     ? (chamferFirst?.pick ?? null)
                     : activeTool === 'chamferAngular'
                       ? (angularChamferFirst?.pick ?? null)
-                      : (filletFirst?.pick ?? null),
+                      : activeTool === 'fillet'
+                        ? (filletFirst?.pick ?? null)
+                        : (extendFirst?.pick ?? null),
             }
           : undefined;
       const activeDimension = isDimensionTool(activeTool)
@@ -6008,7 +6045,41 @@
       if (replacement) commitEntityReplacement(hit, replacement);
       else setStatusMessage(tr('statusMessage.splitFailed'));
     };
-    const extendAt = (screen: ScreenPoint, world: Vector2) => {
+    const extendAt = (
+      screen: ScreenPoint,
+      world: Vector2,
+      theoretical: boolean,
+    ) => {
+      if (isLocked(agentSession)) return;
+      const first = extendFirst;
+      if (first) {
+        if (!theoretical) {
+          setStatusMessage(tr('statusMessage.extendBoundaryNeeded'));
+          return;
+        }
+        const target = drawing.entities.find(
+          (entity): entity is LineEntityData =>
+            entity.id === first.entityId && entity.type === 'line',
+        );
+        if (!target) {
+          extendFirst = null;
+          setStatusMessage(tr('statusMessage.extendTheoreticalFailed'));
+          return;
+        }
+        const boundary = extendReferenceAt(screen);
+        if (!boundary) {
+          setStatusMessage(tr('statusMessage.extendBoundaryNeeded'));
+          return;
+        }
+        const replacement = extendLineToLine(target, boundary, first.pick);
+        if (!replacement) {
+          setStatusMessage(tr('statusMessage.extendTheoreticalFailed'));
+          return;
+        }
+        extendFirst = null;
+        commitEntityReplacement(target, [replacement]);
+        return;
+      }
       const hit = scene.selectAt(screen);
       selectedEntityIds = scene.getSelectedIds();
       if (!hit || rejectLockedEntity(hit)) return;
@@ -6016,14 +6087,22 @@
         setStatusMessage(tr('statusMessage.trimHatchBoundary'));
         return;
       }
-      const replacement = extendEntityAtPoint(
-        hit,
-        trimCandidates(true),
-        world,
-        scene.hitRadiusWorld,
-      );
+      const replacement = theoretical
+        ? null
+        : extendEntityAtPoint(
+            hit,
+            trimCandidates(true),
+            world,
+            scene.hitRadiusWorld,
+          );
       if (replacement) commitEntityReplacement(hit, [replacement]);
-      else setStatusMessage(tr('statusMessage.extendFailed'));
+      else if (hit.type === 'line') {
+        extendFirst = {
+          entityId: hit.id,
+          pick: scene.camera.screenToWorld(screen),
+        };
+        clearStatusMessage();
+      } else setStatusMessage(tr('statusMessage.extendFailed'));
     };
     const chamferAt = (screen: ScreenPoint, world: Vector2) => {
       if (isLocked(agentSession)) return;
@@ -7069,7 +7148,7 @@
         } else if (!moved && activeTool === 'split') {
           splitAt(screen, world);
         } else if (!moved && activeTool === 'extend') {
-          extendAt(screen, world);
+          extendAt(screen, world, event.ctrlKey || event.altKey);
         } else if (!moved && activeTool === 'fillet') {
           filletAt(screen, world);
         } else if (!moved && activeTool === 'chamfer') {
@@ -7459,6 +7538,7 @@
           dimensionAngularLines.length > 0 ||
           dimensionAutoTool !== null ||
           dimensionAutoFirstLineId !== null ||
+          extendFirst !== null ||
           filletFirst !== null ||
           cornerTrimFirst !== null ||
           chamferFirst !== null ||
@@ -7494,6 +7574,7 @@
           dimensionAutoStage = 'select';
           dimensionAutoFirstLineId = null;
           dimensionAutoIntent = null;
+          extendFirst = null;
           filletFirst = null;
           cornerTrimFirst = null;
           chamferFirst = null;

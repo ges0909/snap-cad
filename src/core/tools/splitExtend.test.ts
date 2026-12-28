@@ -6,7 +6,11 @@ import type {
   PolylineEntityData,
 } from '../storage/DocumentSchema';
 import { makeIdFactory, makeLineFactory } from '../testHelpers';
-import { extendEntityAtPoint, splitEntityAtPoint } from './trim';
+import {
+  extendEntityAtPoint,
+  extendLineToLine,
+  splitEntityAtPoint,
+} from './trim';
 
 const ids = () => makeIdFactory('split');
 const line = makeLineFactory('layer');
@@ -113,6 +117,65 @@ describe('splitEntityAtPoint', () => {
       endAngle: Math.PI / 2,
       counterClockwise: true,
     });
+  });
+});
+
+describe('extendLineToLine', () => {
+  it('extends to a theoretical intersection outside the finite boundary', () => {
+    const target = line('target', { x: 0, y: 0 }, { x: 5, y: 0 });
+    const boundary = line('boundary', { x: 8, y: 2 }, { x: 8, y: 3 });
+    const before = {
+      ...boundary,
+      start: { ...boundary.start },
+      end: { ...boundary.end },
+    };
+    expect(extendLineToLine(target, boundary, { x: 4, y: 0 })).toEqual({
+      ...target,
+      end: { x: 8, y: 0 },
+    });
+    expect(boundary).toEqual(before);
+  });
+
+  it('uses the target end nearest to the first pick', () => {
+    const target = line('target', { x: 0, y: 0 }, { x: 5, y: 0 });
+    const boundary = line('boundary', { x: -2, y: -1 }, { x: -2, y: 1 });
+    expect(extendLineToLine(target, boundary, { x: 1, y: 0 })).toEqual({
+      ...target,
+      start: { x: -2, y: 0 },
+    });
+  });
+
+  it('rejects shortening, no-ops, parallel lines and degenerate input', () => {
+    const target = line('target', { x: 0, y: 0 }, { x: 5, y: 0 });
+    expect(
+      extendLineToLine(
+        target,
+        line('inside', { x: 3, y: -1 }, { x: 3, y: 1 }),
+        { x: 5, y: 0 },
+      ),
+    ).toBeNull();
+    expect(
+      extendLineToLine(
+        target,
+        line('same-end', { x: 5, y: -1 }, { x: 5, y: 1 }),
+        { x: 5, y: 0 },
+      ),
+    ).toBeNull();
+    expect(
+      extendLineToLine(
+        target,
+        line('parallel', { x: 0, y: 1 }, { x: 8, y: 1 }),
+        { x: 5, y: 0 },
+      ),
+    ).toBeNull();
+    expect(extendLineToLine(target, target, { x: 5, y: 0 })).toBeNull();
+    expect(
+      extendLineToLine(
+        line('degenerate', { x: 0, y: 0 }, { x: 0, y: 0 }),
+        line('boundary', { x: 8, y: -1 }, { x: 8, y: 1 }),
+        { x: 0, y: 0 },
+      ),
+    ).toBeNull();
   });
 });
 

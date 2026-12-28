@@ -88,6 +88,7 @@ export type HelpStep =
   | 'cornerTrimSecond'
   | 'split'
   | 'extend'
+  | 'extendBoundary'
   | 'filletFirst'
   | 'filletSecond'
   | 'chamferFirst'
@@ -385,6 +386,13 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   ],
   split: [click('help.action.splitAt')],
   extend: [click('help.action.extendEnd')],
+  extendBoundary: [
+    {
+      modifiers: ['copy'],
+      gesture: 'click',
+      action: 'help.action.extendBoundary',
+    },
+  ],
   filletFirst: [
     click('help.action.pickFirstLine'),
     type('help.action.enterRadius'),
@@ -607,6 +615,7 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   cornerTrimSecond: 'tools.cornerTrim',
   split: 'tools.split',
   extend: 'tools.extend',
+  extendBoundary: 'tools.extend',
   filletFirst: 'tools.fillet',
   filletSecond: 'tools.fillet',
   chamferFirst: 'tools.chamfer',
