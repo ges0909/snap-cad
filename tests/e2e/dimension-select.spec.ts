@@ -1,5 +1,18 @@
-import { expect, test } from '@playwright/test';
-import { drawAndSelectRectangle, helpLine, openApp } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  drawAndSelectRectangle,
+  helpLine,
+  openApp,
+  selectRailTool,
+  type Point,
+} from './helpers';
+
+async function drag(page: Page, from: Point, to: Point): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+}
 
 test('a click on a dimension label selects the dimension, not the object under it', async ({
   page,
@@ -36,4 +49,97 @@ test('a click on a dimension label selects the dimension, not the object under i
   await expect(
     page.locator('.statusbar').getByLabel('Width', { exact: true }),
   ).toHaveValue('200.00');
+});
+
+test('Select by Line selects dimensions, preserves Shift selection and honors the geometry mask', async ({
+  page,
+}) => {
+  const center = await openApp(page);
+  const rect = await drawAndSelectRectangle(page, center);
+  await page.keyboard.press('Escape');
+
+  await page.keyboard.press('d');
+  await page.keyboard.press('d');
+  await page.mouse.click(rect.bl.x, rect.bl.y);
+  await page.mouse.click(rect.br.x, rect.br.y);
+  await page.mouse.click(center.x, rect.bl.y + 40);
+  await page.keyboard.press('v');
+
+  const crossDimension = async (additive = false) => {
+    await selectRailTool(page, 'select', 'selectLine');
+    if (additive) await page.keyboard.down('Shift');
+    await drag(
+      page,
+      { x: center.x + 60, y: rect.bl.y + 20 },
+      { x: center.x + 60, y: rect.bl.y + 60 },
+    );
+    if (additive) await page.keyboard.up('Shift');
+    await page.keyboard.press('v');
+  };
+
+  await crossDimension();
+  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+
+  // A plain click replaces the dimension with the rectangle. Shift+drag across
+  // the same dimension must then keep both selections active.
+  await page.mouse.click(rect.bl.x + 20, rect.bl.y);
+  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  await expect(
+    page.locator('.statusbar').getByLabel('Width', { exact: true }),
+  ).toHaveValue('200.00');
+
+  await crossDimension(true);
+  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+  await page.mouse.move(rect.bl.x + 20, rect.bl.y);
+  await expect(helpLine(page)).toContainText('Drag: move');
+
+  await page.mouse.click(center.x - 250, center.y - 150, { button: 'right' });
+  await page.getByRole('menuitem', { name: 'Selection Mask' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Apply', exact: true })
+    .click();
+  await crossDimension();
+  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+});
+
+test('Select by Line refreshes the selected dimension HUD drafts', async ({
+  page,
+}) => {
+  const center = await openApp(page);
+  const rect = await drawAndSelectRectangle(page, center);
+  await page.keyboard.press('Escape');
+
+  await page.keyboard.press('d');
+  await page.keyboard.press('d');
+  await page.mouse.click(rect.bl.x, rect.bl.y);
+  await page.mouse.click(rect.br.x, rect.br.y);
+  await page.mouse.click(center.x, rect.bl.y + 40);
+  await page.mouse.click(rect.bl.x, rect.bl.y);
+  await page.mouse.click(rect.tl.x, rect.tl.y);
+  await page.mouse.click(rect.bl.x - 40, center.y);
+  await page.keyboard.press('v');
+
+  await selectRailTool(page, 'select', 'selectLine');
+  await drag(
+    page,
+    { x: center.x + 60, y: rect.bl.y + 20 },
+    { x: center.x + 60, y: rect.bl.y + 60 },
+  );
+  await page.keyboard.press('v');
+  const text = page.getByLabel('Text', { exact: true });
+  await expect(text).toBeVisible();
+  await text.fill('A');
+  await text.press('Enter');
+  await expect(text).toHaveValue('A');
+
+  await selectRailTool(page, 'select', 'selectLine');
+  await drag(
+    page,
+    { x: rect.bl.x - 60, y: center.y },
+    { x: rect.bl.x - 20, y: center.y },
+  );
+  await page.keyboard.press('v');
+  await expect(text).toBeVisible();
+  await expect(text).toHaveValue('#');
 });

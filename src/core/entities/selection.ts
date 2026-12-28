@@ -16,9 +16,11 @@ import {
   dot,
   EPSILON,
   lengthSquared,
+  pointOnSegment,
   scale,
   segmentCircleIntersections,
   segmentIntersection,
+  segmentsIntersect,
   subtract,
   type Vector2,
 } from '../math/Vector2';
@@ -77,50 +79,6 @@ export function pointsInArea(
     }
   }
   return found;
-}
-
-/** True when `p` lies on the finite segment start-end (within EPSILON). */
-function pointOnSegment(p: Vector2, start: Vector2, end: Vector2): boolean {
-  const magnitude = Math.max(
-    1,
-    Math.abs(p.x),
-    Math.abs(p.y),
-    Math.abs(start.x),
-    Math.abs(start.y),
-    Math.abs(end.x),
-    Math.abs(end.y),
-  );
-  const tolerance = Math.max(EPSILON, 16 * Number.EPSILON * magnitude);
-  const direction = subtract(end, start);
-  const lengthSq = lengthSquared(direction);
-  if (lengthSq <= EPSILON) return distance(p, start) <= tolerance;
-  const relative = subtract(p, start);
-  // |cross| / |direction| is the perpendicular distance from the line.
-  if (Math.abs(cross(direction, relative)) > tolerance * Math.sqrt(lengthSq))
-    return false;
-  const t = dot(relative, direction) / lengthSq;
-  const tTolerance = tolerance / Math.sqrt(lengthSq);
-  return t >= -tTolerance && t <= 1 + tTolerance;
-}
-
-/**
- * True when the finite segments share at least one point. Unlike
- * segmentIntersection alone this also catches endpoint touch on parallel
- * segments and collinear overlap.
- */
-function segmentsIntersect(
-  a1: Vector2,
-  a2: Vector2,
-  b1: Vector2,
-  b2: Vector2,
-): boolean {
-  if (segmentIntersection(a1, a2, b1, b2)) return true;
-  return (
-    pointOnSegment(a1, b1, b2) ||
-    pointOnSegment(a2, b1, b2) ||
-    pointOnSegment(b1, a1, a2) ||
-    pointOnSegment(b2, a1, a2)
-  );
 }
 
 /** Maps a world point into normalized ellipse-local coordinates (unit circle). */

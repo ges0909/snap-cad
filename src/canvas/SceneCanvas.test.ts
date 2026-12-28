@@ -124,6 +124,16 @@ function linearDimension(
 }
 
 describe('SceneCanvas', () => {
+  it('measures dimension labels with the rendering font', () => {
+    const calls: RecordedCall[] = [];
+    const scene = new SceneCanvas(createMockCanvas(calls));
+    expect(scene.measureDimensionText('WWWW')).toBe(10);
+    expect(calls).toContainEqual({
+      method: 'set:font',
+      args: ['12px Inter, ui-sans-serif, system-ui, sans-serif'],
+    });
+  });
+
   it('hitAt returns the topmost entity by document order', () => {
     const scene = new SceneCanvas(createMockCanvas([]));
     const bottom = createLine('bottom');

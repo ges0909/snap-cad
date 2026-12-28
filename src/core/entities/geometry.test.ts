@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyGrip,
+  arcContainsAngle,
   cloneEntities,
   canStretchEntity,
   entityBounds,
@@ -23,6 +24,13 @@ import { makeIdFactory } from '../testHelpers';
 const base = { id: 'e1', layerId: 'layer-0' };
 
 describe('entity geometry', () => {
+  it('accepts arc endpoints within rounding tolerance across zero', () => {
+    expect(arcContainsAngle(5.8, 0.2, 5.8 - 1e-12)).toBe(true);
+    expect(arcContainsAngle(5.8, 0.2, 0.2 + 1e-12)).toBe(true);
+    expect(arcContainsAngle(5.8, 0.2, 3)).toBe(false);
+    expect(arcContainsAngle(0.2, 5.8, 0.2 + 1e-12, false)).toBe(true);
+  });
+
   it('calculates bounds for line and circle data', () => {
     expect(
       entityBounds({

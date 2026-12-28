@@ -104,6 +104,7 @@
     alignedOffsetDistance,
     dimensionHitAt,
     dimensionTextHitAt,
+    dimensionsIntersectingSegment,
     dimensionsInArea,
     selectableDimensionIds,
     linearOrientationForPlacement,
@@ -2564,6 +2565,7 @@
       world,
       1 / scene.camera.scale,
       scene.dimensionTextScale,
+      (text) => scene.measureDimensionText(text),
     );
   }
 
@@ -3037,6 +3039,19 @@
       ids.has(entity.id) ? { ...entity, groupId: undefined } : entity,
     );
     scene.setDocument(drawing);
+  }
+
+  function syncDimensionTextDrafts() {
+    const single =
+      selectedDimensionIds.length === 1
+        ? drawing.dimensions.find(
+            (candidate) => candidate.id === selectedDimensionIds[0],
+          )
+        : undefined;
+    if (!single) return;
+    dimensionTextDraft = single.textOverride ?? '#';
+    dimTolUpperDraft = single.toleranceUpper?.toString() ?? '';
+    dimTolLowerDraft = single.toleranceLower?.toString() ?? '';
   }
 
   function applyDimensionText() {
@@ -5722,6 +5737,7 @@
       hits: Set<string>,
       additive: boolean,
       hatchHits: readonly string[] | null = null,
+      dimensionHits: readonly string[] | null = null,
     ) => {
       const groupIds = new Set(
         drawing.entities.flatMap((entity) =>
@@ -5738,12 +5754,18 @@
       scene.setSelectedIds(additive ? [...selectedEntityIds, ...ids] : ids);
       selectedEntityIds = scene.getSelectedIds();
       if (!additive) {
-        selectedDimensionIds = [];
+        selectedDimensionIds = dimensionHits ? [...dimensionHits] : [];
         selectedHatchIds = hatchHits ? [...hatchHits] : [];
-      } else if (hatchHits) {
-        selectedHatchIds = [...new Set([...selectedHatchIds, ...hatchHits])];
+      } else {
+        if (dimensionHits)
+          selectedDimensionIds = [
+            ...new Set([...selectedDimensionIds, ...dimensionHits]),
+          ];
+        if (hatchHits)
+          selectedHatchIds = [...new Set([...selectedHatchIds, ...hatchHits])];
       }
       selectedPoints = [];
+      syncDimensionTextDrafts();
     };
     const eyeDropperAt = (screen: ScreenPoint) => {
       if (hitRadiusPx === 0) {
@@ -5860,7 +5882,19 @@
           selectionMaskPredicate(),
         ),
       );
-      applyEntitySelection(hits, event.shiftKey);
+      // An active geometry selection mask excludes dimensions like Select All.
+      const dimensionHits = selectionMaskActive
+        ? []
+        : dimensionsIntersectingSegment(
+            drawing.dimensions,
+            drawing,
+            start,
+            end,
+            1 / scene.camera.scale,
+            scene.dimensionTextScale,
+            (text) => scene.measureDimensionText(text),
+          );
+      applyEntitySelection(hits, event.shiftKey, null, dimensionHits);
     };
     const addSelectPolygonPoint = (world: Vector2) => {
       const last = polygonPoints[polygonPoints.length - 1];
@@ -5986,17 +6020,7 @@
         selectedEntityIds = scene.getSelectedIds();
         selectedPoints = [];
       }
-      const single =
-        selectedDimensionIds.length === 1
-          ? drawing.dimensions.find(
-              (candidate) => candidate.id === selectedDimensionIds[0],
-            )
-          : undefined;
-      if (single) {
-        dimensionTextDraft = single.textOverride ?? '#';
-        dimTolUpperDraft = single.toleranceUpper?.toString() ?? '';
-        dimTolLowerDraft = single.toleranceLower?.toString() ?? '';
-      }
+      syncDimensionTextDrafts();
     };
     const commitEntityReplacement = (
       hit: GeometryEntityData,

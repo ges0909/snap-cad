@@ -143,6 +143,17 @@ export class SceneCanvas {
     return getCanvasTextStyle(this.canvas, '--sl-font-sm', 12).scale;
   }
 
+  measureDimensionText(text: string): number {
+    const context = this.context;
+    if (!context) return 0;
+    const style = getCanvasTextStyle(this.canvas, '--sl-font-sm', 12);
+    context.save();
+    context.font = style.font;
+    const width = context.measureText(text).width;
+    context.restore();
+    return width;
+  }
+
   /** Restricts hit-testing and selection to matching entities; rendering is unaffected. */
   setSelectionFilter(
     filter: ((entity: GeometryEntityData) => boolean) | null,

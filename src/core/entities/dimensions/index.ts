@@ -12,9 +12,11 @@ export {
   dimensionBounds,
   dimensionHitAt,
   dimensionTextHitAt,
+  dimensionsIntersectingSegment,
   dimensionsInArea,
   isOnDimensionText,
   selectableDimensionIds,
+  type DimensionTextMeasure,
 } from './hit';
 export { makeDimensionAnchor, makeLineParameterAnchor } from './anchors';
 export {

@@ -8,6 +8,8 @@ import {
   angle,
   distance,
   projectPointToSegment,
+  segmentCircleIntersections,
+  segmentsIntersect,
   subtract,
   type Vector2,
 } from '../../math/Vector2';
@@ -71,32 +73,142 @@ export function dimensionsInArea(
     })
     .map((dimension) => dimension.id);
 }
-// Screen size of the measurement label as SceneCanvas draws it at the standard
-// 12 px font (4 px padding, box from 1 to 17 px above the text anchor).
-// `fontScale` applies the active canvas text scale; width per character is an estimate.
+// Screen size of the measurement label as SceneCanvas draws it (4 px padding,
+// box from 1 to 17 px above the text anchor). `measureText` supplies the actual
+// CSS-pixel width; the default keeps headless callers deterministic.
 const TEXT_CHAR_PX = 7;
 const TEXT_PAD_PX = 4;
 const TEXT_TOP_PX = 17;
 const TEXT_BOTTOM_PX = 1;
+export type DimensionTextMeasure = (text: string) => number;
+const estimateDimensionText =
+  (fontScale: number): DimensionTextMeasure =>
+  (text) =>
+    text.length * TEXT_CHAR_PX * fontScale;
+function dimensionTextBounds(
+  geometry: DimensionGeometry,
+  worldPerPixel: number,
+  fontScale: number,
+  measureText: DimensionTextMeasure,
+): Bounds | null {
+  if (!geometry.text) return null;
+  const halfWidth =
+    (measureText(geometry.text) / 2 + TEXT_PAD_PX * fontScale) * worldPerPixel;
+  return {
+    minX: geometry.textPosition.x - halfWidth,
+    maxX: geometry.textPosition.x + halfWidth,
+    minY: geometry.textPosition.y + TEXT_BOTTOM_PX * fontScale * worldPerPixel,
+    maxY: geometry.textPosition.y + TEXT_TOP_PX * fontScale * worldPerPixel,
+  };
+}
 /** Whether `point` lies on the drawn label box of `geometry`; `worldPerPixel` = 1 / zoom. */
 export function isOnDimensionText(
   geometry: DimensionGeometry,
   point: Vector2,
   worldPerPixel: number,
   fontScale = 1,
+  measureText: DimensionTextMeasure = estimateDimensionText(fontScale),
 ): boolean {
   if (!geometry.text) return false;
-  const halfWidth =
-    ((geometry.text.length * TEXT_CHAR_PX * fontScale) / 2 +
-      TEXT_PAD_PX * fontScale) *
-    worldPerPixel;
-  const dx = point.x - geometry.textPosition.x;
   const dy = point.y - geometry.textPosition.y;
-  return (
-    Math.abs(dx) <= halfWidth &&
-    dy >= TEXT_BOTTOM_PX * fontScale * worldPerPixel &&
-    dy <= TEXT_TOP_PX * fontScale * worldPerPixel
+  if (
+    dy < TEXT_BOTTOM_PX * fontScale * worldPerPixel ||
+    dy > TEXT_TOP_PX * fontScale * worldPerPixel
+  )
+    return false;
+  const bounds = dimensionTextBounds(
+    geometry,
+    worldPerPixel,
+    fontScale,
+    measureText,
   );
+  return (
+    !!bounds &&
+    point.x >= bounds.minX &&
+    point.x <= bounds.maxX &&
+    point.y >= bounds.minY &&
+    point.y <= bounds.maxY
+  );
+}
+
+function segmentIntersectsBounds(
+  a: Vector2,
+  b: Vector2,
+  bounds: Bounds,
+): boolean {
+  const inside = (p: Vector2) =>
+    p.x >= bounds.minX &&
+    p.x <= bounds.maxX &&
+    p.y >= bounds.minY &&
+    p.y <= bounds.maxY;
+  if (inside(a) || inside(b)) return true;
+  const corners = [
+    { x: bounds.minX, y: bounds.minY },
+    { x: bounds.maxX, y: bounds.minY },
+    { x: bounds.maxX, y: bounds.maxY },
+    { x: bounds.minX, y: bounds.maxY },
+  ];
+  return corners.some((corner, index) =>
+    segmentsIntersect(a, b, corner, corners[(index + 1) % 4]!),
+  );
+}
+
+function dimensionIntersectsSegment(
+  geometry: DimensionGeometry,
+  a: Vector2,
+  b: Vector2,
+  worldPerPixel: number,
+  fontScale: number,
+  measureText: DimensionTextMeasure,
+): boolean {
+  if (geometry.segments.length === 0 && !geometry.arc) return false;
+  if (
+    geometry.segments.some(([start, end]) =>
+      segmentsIntersect(a, b, start, end),
+    )
+  )
+    return true;
+  if (geometry.arc) {
+    const { center, radius, startAngle, endAngle } = geometry.arc;
+    if (
+      segmentCircleIntersections(a, b, center, radius).some((hit) =>
+        arcContainsAngle(startAngle, endAngle, angle(subtract(hit, center))),
+      )
+    )
+      return true;
+  }
+  const textBounds = dimensionTextBounds(
+    geometry,
+    worldPerPixel,
+    fontScale,
+    measureText,
+  );
+  return !!textBounds && segmentIntersectsBounds(a, b, textBounds);
+}
+
+/** Ids of selectable dimensions whose drawn geometry intersects the finite segment, in document order. */
+export function dimensionsIntersectingSegment(
+  dimensions: readonly DimensionEntityData[],
+  document: SnapCadDocument,
+  start: Vector2,
+  end: Vector2,
+  worldPerPixel: number,
+  fontScale = 1,
+  measureText: DimensionTextMeasure = estimateDimensionText(fontScale),
+): string[] {
+  return dimensions
+    .filter((dimension) => {
+      if (!isDimensionSelectable(dimension, document)) return false;
+      return dimensionIntersectsSegment(
+        resolveDimension(dimension, document),
+        start,
+        end,
+        worldPerPixel,
+        fontScale,
+        measureText,
+      );
+    })
+    .map((dimension) => dimension.id);
 }
 /** Id of the topmost selectable dimension whose label is under `point`, or null. */
 export function dimensionTextHitAt(
@@ -105,13 +217,16 @@ export function dimensionTextHitAt(
   point: Vector2,
   worldPerPixel: number,
   fontScale = 1,
+  measureText: DimensionTextMeasure = estimateDimensionText(fontScale),
 ): string | null {
   for (let index = dimensions.length - 1; index >= 0; index--) {
     const dimension = dimensions[index]!;
     if (!isDimensionSelectable(dimension, document)) continue;
     const geometry = resolveDimension(dimension, document);
     if (geometry.segments.length === 0 && !geometry.arc) continue;
-    if (isOnDimensionText(geometry, point, worldPerPixel, fontScale))
+    if (
+      isOnDimensionText(geometry, point, worldPerPixel, fontScale, measureText)
+    )
       return dimension.id;
   }
   return null;

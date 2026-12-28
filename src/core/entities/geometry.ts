@@ -45,9 +45,11 @@ export function arcContainsAngle(
   const s = norm(start),
     e = norm(end),
     c = norm(candidate);
-  return counterClockwise
-    ? norm(e - s) >= norm(c - s) - 1e-9
-    : norm(s - e) >= norm(s - c) - 1e-9;
+  const sweep = counterClockwise ? norm(e - s) : norm(s - e);
+  const offset = counterClockwise ? norm(c - s) : norm(s - c);
+  // Rounding can put an endpoint infinitesimally before the start angle.
+  // Its normalized offset is then near 2π instead of near zero.
+  return offset <= sweep + 1e-9 || tau - offset <= 1e-9;
 }
 
 export function entityBounds(entity: GeometryEntityData): Bounds {
