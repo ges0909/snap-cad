@@ -52,7 +52,10 @@ export function isClosedBoundary(entity: GeometryEntityData): boolean {
       entity.closed &&
       entity.vertices.length >= 3) ||
     entity.type === 'rectangle' ||
-    entity.type === 'circle'
+    entity.type === 'circle' ||
+    (entity.type === 'ellipse' &&
+      entity.radiusX > EPSILON &&
+      entity.radiusY > EPSILON)
   );
 }
 
@@ -72,36 +75,6 @@ export function hatchBoundaryIds(
   hatches: readonly HatchEntityData[] | undefined,
 ): Set<string> {
   return new Set((hatches ?? []).flatMap((hatch) => hatch.boundaries));
-}
-
-/** Flattens a closed boundary entity into a polygon loop; circles are approximated. */
-export function boundaryLoop(entity: GeometryEntityData): Point2D[] | null {
-  if (
-    entity.type === 'polyline' &&
-    entity.closed &&
-    entity.vertices.length >= 3
-  )
-    return entity.vertices.map((vertex) => ({ ...vertex }));
-  if (entity.type === 'rectangle')
-    return rectangleCorners(
-      entity.origin,
-      entity.width,
-      entity.height,
-      entity.rotation,
-    );
-  if (entity.type === 'circle') {
-    const segments = 64;
-    const points: Point2D[] = [];
-    for (let index = 0; index < segments; index++) {
-      const angle = (index / segments) * Math.PI * 2;
-      points.push({
-        x: entity.center.x + entity.radius * Math.cos(angle),
-        y: entity.center.y + entity.radius * Math.sin(angle),
-      });
-    }
-    return points;
-  }
-  return null;
 }
 
 /** Sample segments per full circle when flattening curves into loops. */
@@ -166,7 +139,7 @@ function boundaryChain(entity: GeometryEntityData): BoundaryChain | null {
   }
   if (entity.type === 'circle') {
     if (entity.radius <= EPSILON) return null;
-    // Same sampling as the legacy boundaryLoop: 64 segments from angle 0.
+    // 64 segments from angle 0, like every flattened curve loop.
     return {
       points: sampleCurve(
         (angle) => ({
@@ -232,7 +205,7 @@ function boundaryChain(entity: GeometryEntityData): BoundaryChain | null {
  * chains (lines, arcs, open polylines) are joined end to end in either
  * orientation until every chain closes into a loop. Returns null when any
  * chain is degenerate or cannot be closed. Loops carry no duplicated closing
- * point, like the legacy boundaryLoop output.
+ * point, like the flattened curve loops.
  */
 export function assembleBoundaryLoops(
   entities: readonly GeometryEntityData[],

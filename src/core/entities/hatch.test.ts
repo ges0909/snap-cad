@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   assembleBoundaryLoops,
-  boundaryLoop,
   closedBoundaryIds,
   hatchHitAt,
   hatchLoops,
@@ -29,46 +28,6 @@ const square = (id: string, min: number, max: number) => ({
     { x: max, y: max },
     { x: min, y: max },
   ],
-});
-
-describe('boundaryLoop', () => {
-  it('accepts closed polylines, rectangles and circles', () => {
-    expect(boundaryLoop(square('sq', 0, 10))).toHaveLength(4);
-    expect(
-      boundaryLoop({
-        id: 'r',
-        type: 'rectangle',
-        layerId: 'layer-0',
-        origin: { x: 0, y: 0 },
-        width: 10,
-        height: 5,
-      }),
-    ).toHaveLength(4);
-    expect(
-      boundaryLoop({
-        id: 'c',
-        type: 'circle',
-        layerId: 'layer-0',
-        center: { x: 0, y: 0 },
-        radius: 5,
-      }),
-    ).toHaveLength(64);
-  });
-
-  it('rejects open or unsupported entities', () => {
-    expect(
-      boundaryLoop({ ...square('open', 0, 10), closed: false }),
-    ).toBeNull();
-    expect(
-      boundaryLoop({
-        id: 'l',
-        type: 'line',
-        layerId: 'layer-0',
-        start: { x: 0, y: 0 },
-        end: { x: 1, y: 1 },
-      }),
-    ).toBeNull();
-  });
 });
 
 describe('hatchSegments', () => {
@@ -166,6 +125,44 @@ describe('closedBoundaryIds', () => {
       'a',
       'b',
     ]);
+  });
+
+  it('accepts ellipses but rejects degenerate ones', () => {
+    const ellipse = {
+      id: 'e',
+      type: 'ellipse' as const,
+      layerId: 'layer-0',
+      center: { x: 0, y: 0 },
+      radiusX: 10,
+      radiusY: 5,
+    };
+    const flat = { ...ellipse, id: 'flat', radiusY: 0 };
+    expect(closedBoundaryIds(['e', 'flat'], [ellipse, flat])).toEqual(['e']);
+  });
+});
+
+describe('ellipse boundaries', () => {
+  const ellipse = {
+    id: 'e',
+    type: 'ellipse' as const,
+    layerId: 'layer-0',
+    center: { x: 0, y: 0 },
+    radiusX: 10,
+    radiusY: 5,
+    rotation: Math.PI / 6,
+  };
+
+  it('assembles into a closed loop and validates as a hatch boundary', () => {
+    const loops = assembleBoundaryLoops([ellipse]);
+    expect(loops).toHaveLength(1);
+    expect(loops![0]!.length).toBeGreaterThanOrEqual(8);
+    expect(validHatchBoundaryIds(['e'], [ellipse])).toBe(true);
+  });
+
+  it('rejects a degenerate ellipse', () => {
+    const flat = { ...ellipse, radiusY: 0 };
+    expect(assembleBoundaryLoops([flat])).toBeNull();
+    expect(validHatchBoundaryIds(['e'], [flat])).toBe(false);
   });
 });
 

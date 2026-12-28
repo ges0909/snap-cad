@@ -145,3 +145,29 @@ test('Select by Line selects hatches by area and by boundary crossing', async ({
   expect(afterCrossing.entities).toHaveLength(2);
   expect(afterCrossing.hatches).toHaveLength(2);
 });
+
+test('an ellipse bounds a hatch', async ({ page }) => {
+  const origin = await openApp(page);
+  // Ellipse via the tool rail subpalette (no hotkey): center, then corner.
+  await page.locator('[data-group="ellipse"] .subpalette-arrow').click();
+  await page.locator('[data-tool="ellipse-center2Point"]').click();
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.click(origin.x + 80, origin.y + 50);
+  await page.keyboard.press('v');
+  // Select the ellipse on its rightmost point.
+  await page.mouse.click(origin.x + 80, origin.y);
+  await page.keyboard.press('Control+b');
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(1);
+  expect(drawing.hatches).toHaveLength(1);
+  expect(drawing.hatches![0]!.boundaries).toEqual([drawing.entities[0]!.id]);
+
+  // Clicking the area away from the center/quadrant grips selects the hatch;
+  // Delete removes only the hatch.
+  await page.mouse.click(origin.x + 40, origin.y + 20);
+  await page.keyboard.press('Delete');
+  const afterDelete = await savedDrawing(page);
+  expect(afterDelete.hatches ?? []).toEqual([]);
+  expect(afterDelete.entities).toHaveLength(1);
+});
