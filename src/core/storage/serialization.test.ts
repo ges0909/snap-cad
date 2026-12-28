@@ -101,6 +101,7 @@ describe('document serialization', () => {
       ...sample,
       drawingSettings: {
         gridSpacing: 5,
+        gridColor: '#abcdef',
         gridSubdivisions: 4,
         hitRadiusPx: 4,
         percentPoint: 25,
@@ -169,10 +170,22 @@ describe('document serialization', () => {
         } as unknown as SnapCadDocument),
       ).toThrow('invalid drawing settings');
     }
+    for (const gridColor of ['red', '#fff', 42, null]) {
+      expect(() =>
+        serializeDocument({
+          ...document,
+          drawingSettings: {
+            ...document.drawingSettings!,
+            gridColor,
+          },
+        } as unknown as SnapCadDocument),
+      ).toThrow('invalid drawing settings');
+    }
     const legacy = {
       ...document,
       drawingSettings: { ...document.drawingSettings! },
     };
+    delete legacy.drawingSettings.gridColor;
     delete legacy.drawingSettings.gridSubdivisions;
     expect(parseDocument(serializeDocument(legacy))).toEqual(legacy);
     expect(() =>

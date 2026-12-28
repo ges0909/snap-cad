@@ -35,10 +35,12 @@ describe('default layers and document helpers', () => {
   it('normalizes drawing settings and preserves partial snap filters', () => {
     const document = createEmptyDocument(names, {
       gridSpacing: 5,
+      gridColor: '#123456',
       snapFilter: { endpoint: false },
     });
     expect(document.drawingSettings).toMatchObject({
       gridSpacing: 5,
+      gridColor: '#123456',
       gridSubdivisions: 1,
       nudgeDistance: 1,
       hitRadiusPx: 12,
@@ -56,6 +58,9 @@ describe('default layers and document helpers', () => {
       createEmptyDocument(names, { gridSubdivisions: 4 }).drawingSettings
         ?.gridSubdivisions,
     ).toBe(4);
+    expect(createEmptyDocument(names).drawingSettings).not.toHaveProperty(
+      'gridColor',
+    );
   });
 
   it('routes dimensions to the dimensions layer and falls back to the active layer', () => {

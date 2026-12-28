@@ -70,6 +70,7 @@ describe('UserPreferences', () => {
       gridEnabled: false,
       snapEnabled: false,
       gridSpacing: 5,
+      gridColor: '#123456',
       gridSubdivisions: 4,
       nudgeDistance: 0.5,
       percentPoint: 25,
@@ -102,6 +103,10 @@ describe('UserPreferences', () => {
     expect(loadUserPreferences()).toEqual({ snapFilter: { grid: false } });
     for (const gridSubdivisions of [1.5, '4', null]) {
       store.set('snapcad.preferences', JSON.stringify({ gridSubdivisions }));
+      expect(loadUserPreferences()).toEqual({});
+    }
+    for (const gridColor of ['red', '#fff', 42, null]) {
+      store.set('snapcad.preferences', JSON.stringify({ gridColor }));
       expect(loadUserPreferences()).toEqual({});
     }
   });

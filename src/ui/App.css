@@ -17,6 +17,7 @@
   --sl-shadow: rgba(0, 0, 0, 0.5);
   --sl-canvas-bg: #10141a;
   --sl-grid-minor: #46586a;
+  --grid-color: var(--sl-grid-minor);
   --sl-button-height: 36px;
   --sl-menu-item-height: 28px;
   --sl-triangle-size: 14px;
@@ -330,6 +331,9 @@ body {
   color: var(--sl-text-muted);
   font-size: var(--sl-font-sm);
 }
+.grid-color-reset {
+  padding: var(--sl-space-5) var(--sl-space-8);
+}
 .drawing-settings-dialog {
   width: min(680px, calc(100% - 32px));
 }
@@ -549,10 +553,7 @@ body {
 }
 .drawing-area.grid-visible {
   /* One dot per grid spacing, all alike. */
-  background-image: radial-gradient(
-    var(--sl-grid-minor) 1.5px,
-    transparent 1.5px
-  );
+  background-image: radial-gradient(var(--grid-color) 1.5px, transparent 1.5px);
   background-size: var(--grid-step) var(--grid-step);
   /* radial-gradient centers dots in the tile; shift half a tile so dots sit on snap points */
   background-position: calc(var(--grid-x) - var(--grid-step) / 2)
@@ -561,8 +562,8 @@ body {
 .drawing-area.grid-visible.grid-subdivided {
   /* Major dots sit above minor dots and stay visible at intersections. */
   background-image:
-    radial-gradient(var(--sl-grid-minor) 1.5px, transparent 1.5px),
-    radial-gradient(var(--sl-grid-minor) 1px, transparent 1px);
+    radial-gradient(var(--grid-color) 1.5px, transparent 1.5px),
+    radial-gradient(var(--grid-color) 1px, transparent 1px);
   background-size:
     var(--grid-step) var(--grid-step),
     var(--grid-subdivision-step) var(--grid-subdivision-step);

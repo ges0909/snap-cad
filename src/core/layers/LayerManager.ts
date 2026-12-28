@@ -34,6 +34,9 @@ export function normalizeDrawingSettings(
 ): DrawingSettings {
   return {
     gridSpacing: settings.gridSpacing ?? 10,
+    ...(settings.gridColor !== undefined
+      ? { gridColor: settings.gridColor }
+      : {}),
     gridSubdivisions: settings.gridSubdivisions ?? 1,
     nudgeDistance: settings.nudgeDistance ?? 1,
     hitRadiusPx: settings.hitRadiusPx ?? SNAP_RADIUS_PX,

@@ -476,6 +476,7 @@
   let snapOverride = $state<SnapType | 'none' | null>(null);
   let gridEnabled = $state(initialPreferences.gridEnabled ?? true);
   let gridSpacing = $state(initialDrawingSettings.gridSpacing);
+  let gridColor = $state(initialDrawingSettings.gridColor);
   let gridSubdivisions = $state(initialDrawingSettings.gridSubdivisions ?? 1);
   let nudgeDistance = $state(initialDrawingSettings.nudgeDistance ?? 1);
   let hitRadiusPx = $state(
@@ -650,6 +651,7 @@
   let additionalAnglesInput = $state(initialDrawingSettings.additionalAngles);
   let drawingSettings = $derived<DrawingSettings>({
     gridSpacing,
+    gridColor,
     gridSubdivisions,
     nudgeDistance,
     hitRadiusPx,
@@ -1106,6 +1108,7 @@
   }
   function applyDrawingSettings(settings: DrawingSettings) {
     gridSpacing = settings.gridSpacing;
+    gridColor = settings.gridColor;
     gridSubdivisions = settings.gridSubdivisions ?? 1;
     nudgeDistance = settings.nudgeDistance ?? 1;
     hitRadiusPx = settings.hitRadiusPx ?? SNAP_RADIUS_PX;
@@ -4638,6 +4641,7 @@
       showOrigin,
       introSeen,
       gridSpacing,
+      gridColor,
       gridSubdivisions,
       nudgeDistance,
       percentPoint,
@@ -8018,7 +8022,7 @@
 
   <section
     class={`drawing-area ${gridVisible ? 'grid-visible' : ''} ${gridSubdivisionsVisible ? 'grid-subdivided' : ''}`}
-    style={`--grid-step:${gridStepPx}px;--grid-subdivision-step:${gridSubdivisionStepPx}px;--grid-x:${gridOriginX}px;--grid-y:${gridOriginY}px`}
+    style={`--grid-step:${gridStepPx}px;--grid-subdivision-step:${gridSubdivisionStepPx}px;--grid-x:${gridOriginX}px;--grid-y:${gridOriginY}px${gridColor ? `;--grid-color:${gridColor}` : ''}`}
   >
     <div class="canvas-stack">
       <canvas
@@ -8210,6 +8214,7 @@
     units={drawing.units}
     precision={drawing.precision}
     settings={drawingSettings}
+    themeGridColor={activeTheme.tokens.gridMinor}
     {snapTypes}
     onClose={() => (drawingSettingsOpen = false)}
     onUnitsChange={updateDocumentUnits}

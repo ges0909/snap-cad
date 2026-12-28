@@ -31,6 +31,7 @@ export interface UserPreferences {
   showOrigin?: boolean;
   introSeen?: boolean;
   gridSpacing?: number;
+  gridColor?: string;
   gridSubdivisions?: number;
   nudgeDistance?: number;
   percentPoint?: number;
@@ -112,6 +113,7 @@ export function loadUserPreferences(): UserPreferences {
       showOrigin,
       introSeen,
       gridSpacing,
+      gridColor,
       gridSubdivisions,
       nudgeDistance,
       percentPoint,
@@ -148,6 +150,9 @@ export function loadUserPreferences(): UserPreferences {
       Number.isFinite(gridSpacing) &&
       gridSpacing > 0
         ? { gridSpacing }
+        : {}),
+      ...(typeof gridColor === 'string' && /^#[0-9a-f]{6}$/i.test(gridColor)
+        ? { gridColor }
         : {}),
       ...(typeof gridSubdivisions === 'number' &&
       Number.isInteger(gridSubdivisions) &&

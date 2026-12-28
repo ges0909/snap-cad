@@ -95,6 +95,7 @@ snapcad/
 ### Grid
 
 - `gridSubdivisions` is an optional positive integer in `DrawingSettings`; missing values in legacy files normalize to `1`. It is stored in the drawing and as a default for new drawings in `UserPreferences`.
+- `gridColor` is an optional `#rrggbb` color in the same stores. A missing value follows the active theme's `gridMinor` token; an explicit value overrides it for major and minor dots. **Use theme color** clears the override. Unit conversion leaves the color unchanged.
 - Values above `1` draw smaller minor dots at `gridSpacing / gridSubdivisions` between the unchanged major dots. Minor dots appear only while the grid is visible and their screen spacing is at least `5px`; below that threshold only the major grid is drawn. The default `1` preserves the previous rendering exactly.
 - Subdivisions are visual only: grid snapping continues to use the major `gridSpacing`, never the minor spacing. Unit conversion scales `gridSpacing` but leaves the dimensionless subdivision factor unchanged.
 

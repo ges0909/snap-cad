@@ -506,6 +506,8 @@
   },
   "assistant": {
     "gridSpacing": "Rasterabstand",
+    "gridColor": "Rasterfarbe",
+    "gridColorTheme": "Theme-Farbe verwenden",
     "gridSubdivisions": "Rasterunterteilungen",
     "percentPoint": "Prozentpunkt (%)"
   },

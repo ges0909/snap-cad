@@ -506,6 +506,8 @@
   },
   "assistant": {
     "gridSpacing": "Grid spacing",
+    "gridColor": "Grid color",
+    "gridColorTheme": "Use theme color",
     "gridSubdivisions": "Grid subdivisions",
     "percentPoint": "Percent point (%)"
   },

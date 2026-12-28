@@ -16,6 +16,7 @@
     units,
     precision,
     settings,
+    themeGridColor,
     snapTypes,
     onClose,
     onUnitsChange,
@@ -27,6 +28,7 @@
     units: UnitSystem;
     precision: number;
     settings: DrawingSettings;
+    themeGridColor: string;
     snapTypes: readonly SnapType[];
     onClose: () => void;
     onUnitsChange: (value: UnitSystem) => void;
@@ -116,6 +118,24 @@
         }}
       />
     </label>
+    <div class="settings-row">
+      <span>{tr('assistant.gridColor')}</span>
+      <ColorSelect
+        value={settings.gridColor ?? themeGridColor}
+        label={tr('assistant.gridColor')}
+        {language}
+        onChange={(color) => onSettingsChange({ gridColor: color })}
+      />
+      {#if settings.gridColor !== undefined}
+        <button
+          type="button"
+          class="grid-color-reset"
+          onclick={() => onSettingsChange({ gridColor: undefined })}
+        >
+          {tr('assistant.gridColorTheme')}
+        </button>
+      {/if}
+    </div>
     <label class="settings-row">
       {tr('drawingSettings.hitRadius')}
       <input

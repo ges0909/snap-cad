@@ -49,6 +49,17 @@ async function cssValue(page: Page, property: string): Promise<string> {
   );
 }
 
+async function expectGridColor(page: Page, rgb: string): Promise<void> {
+  await expect.poll(() => cssValue(page, 'background-image')).toContain(rgb);
+}
+
+async function chooseGridColor(page: Page, color: string): Promise<void> {
+  const trigger = page.getByRole('button', { name: /^Grid color: / });
+  await trigger.click();
+  await page.getByRole('option', { name: color, exact: true }).click();
+  await expect(trigger).toHaveAttribute('aria-label', `Grid color: ${color}`);
+}
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
@@ -182,4 +193,76 @@ test('opens legacy files with one subdivision and snaps only to major grid point
       Math.abs(coordinate / 10 - Math.round(coordinate / 10)),
     ).toBeLessThan(1e-9);
   }
+});
+
+test('follows the theme color until an explicit override and resets it', async ({
+  page,
+}) => {
+  await openApp(page);
+  await expectGridColor(page, 'rgb(70, 88, 106)');
+
+  await fileMenu(page, 'Options...');
+  await page
+    .getByRole('combobox', { name: 'Theme', exact: true })
+    .selectOption('light');
+  await page.keyboard.press('Escape');
+  await expectGridColor(page, 'rgb(203, 211, 221)');
+
+  await openDrawingSettings(page);
+  const trigger = page.getByRole('button', { name: /^Grid color: / });
+  const reset = page.getByRole('button', {
+    name: 'Use theme color',
+    exact: true,
+  });
+  await expect(trigger).toHaveAttribute('aria-label', 'Grid color: #cbd3dd');
+  await expect(reset).toHaveCount(0);
+  await chooseGridColor(page, '#ff0000');
+  await expect(reset).toBeVisible();
+  await expectGridColor(page, 'rgb(255, 0, 0)');
+  await page.keyboard.press('Escape');
+
+  await fileMenu(page, 'Options...');
+  await page
+    .getByRole('combobox', { name: 'Theme', exact: true })
+    .selectOption('dark');
+  await page.keyboard.press('Escape');
+  await expectGridColor(page, 'rgb(255, 0, 0)');
+
+  await openDrawingSettings(page);
+  await reset.click();
+  await expect(trigger).toHaveAttribute('aria-label', 'Grid color: #46586a');
+  await expect(reset).toHaveCount(0);
+  await expectGridColor(page, 'rgb(70, 88, 106)');
+});
+
+test('persists an explicit grid color through save, open, undo and redo', async ({
+  page,
+}) => {
+  await openApp(page);
+  await openDrawingSettings(page);
+  await chooseGridColor(page, '#ff0000');
+  await page.keyboard.press('Escape');
+  expect((await savedDrawing(page)).drawingSettings?.gridColor).toBe('#ff0000');
+
+  await page.keyboard.press('Control+z');
+  expect((await savedDrawing(page)).drawingSettings?.gridColor).toBeUndefined();
+  await page.keyboard.press('Control+y');
+  expect((await savedDrawing(page)).drawingSettings?.gridColor).toBe('#ff0000');
+
+  const saved = await savedDrawing(page);
+  await openDrawingSettings(page);
+  await chooseGridColor(page, '#0000ff');
+  await page.keyboard.press('Escape');
+  page.once('dialog', (dialog) => void dialog.accept());
+  await openFile(page, 'drawing.snap', JSON.stringify(saved));
+  expect((await savedDrawing(page)).drawingSettings?.gridColor).toBe('#ff0000');
+
+  await openDrawingSettings(page);
+  await page
+    .getByRole('button', { name: 'Use theme color', exact: true })
+    .click();
+  await page.keyboard.press('Escape');
+  expect((await savedDrawing(page)).drawingSettings).not.toHaveProperty(
+    'gridColor',
+  );
 });

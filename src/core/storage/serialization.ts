@@ -210,6 +210,9 @@ export function validateDocument(
       typeof settings.gridSpacing !== 'number' ||
       !Number.isFinite(settings.gridSpacing) ||
       settings.gridSpacing <= 0 ||
+      (settings.gridColor !== undefined &&
+        (typeof settings.gridColor !== 'string' ||
+          !/^#[0-9a-f]{6}$/i.test(settings.gridColor))) ||
       (settings.gridSubdivisions !== undefined &&
         (typeof settings.gridSubdivisions !== 'number' ||
           !Number.isInteger(settings.gridSubdivisions) ||
