@@ -243,6 +243,7 @@ describe('associative dimensions', () => {
     );
     // 10 * pi/2 = 15.71
     expect(geometry.text).toBe('15.71');
+    expect(geometry.segments).toEqual([]);
     expect(geometry.arc).toEqual({
       center: { x: 0, y: 0 },
       radius: 15,
@@ -281,9 +282,77 @@ describe('associative dimensions', () => {
       { ...document, entities: [arc] },
     );
     expect(geometry.text).toBe('15.71');
+    expect(geometry.segments).toEqual([]);
     // Drawn counterclockwise from the arc end angle to its start angle.
     expect(geometry.arc?.startAngle).toBe(0);
     expect(geometry.arc?.endAngle).toBe(Math.PI / 2);
+  });
+
+  it('adds radial witness lines with gap and overshoot at exactly 180 degrees', () => {
+    const arc: GeometryEntityData = {
+      id: 'arc',
+      type: 'arc',
+      layerId: 'layer-0',
+      center: { x: 3, y: 4 },
+      radius: 10,
+      startAngle: 0,
+      endAngle: Math.PI,
+    };
+    const dimension = {
+      id: 'arc-length',
+      layerId: 'layer-0',
+      type: 'dimension_arcLength' as const,
+      targetEntityId: 'arc',
+      arcOffset: 5,
+    };
+    const geometry = resolveDimension(dimension, {
+      ...document,
+      entities: [arc],
+    });
+    expect(geometry.segments).toHaveLength(2);
+    expect(geometry.segments[0]).toEqual([
+      { x: 15, y: 4 },
+      { x: 20, y: 4 },
+    ]);
+    expect(geometry.segments[1]![0]!.x).toBeCloseTo(-9);
+    expect(geometry.segments[1]![0]!.y).toBeCloseTo(4);
+    expect(geometry.segments[1]![1]!.x).toBeCloseTo(-14);
+    expect(geometry.segments[1]![1]!.y).toBeCloseTo(4);
+
+    const coincident = resolveDimension(
+      { ...dimension, arcOffset: 0 },
+      { ...document, entities: [arc] },
+    );
+    expect(coincident.segments).toEqual([]);
+  });
+
+  it('adds witness lines for clockwise sweeps over 180 degrees', () => {
+    const arc: GeometryEntityData = {
+      id: 'arc',
+      type: 'arc',
+      layerId: 'layer-0',
+      center: { x: 0, y: 0 },
+      radius: 10,
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+      counterClockwise: false,
+    };
+    const geometry = resolveDimension(
+      {
+        id: 'arc-length',
+        layerId: 'layer-0',
+        type: 'dimension_arcLength',
+        targetEntityId: 'arc',
+        arcOffset: 5,
+      },
+      { ...document, entities: [arc] },
+    );
+    expect(geometry.text).toBe('47.12');
+    expect(geometry.segments).toHaveLength(2);
+    for (const [start, end] of geometry.segments) {
+      expect(Math.hypot(start.x, start.y)).toBeCloseTo(12);
+      expect(Math.hypot(end.x, end.y)).toBeCloseTo(17);
+    }
   });
 
   it('resolves arc length dimensions without phantom geometry when the target is missing or not an arc', () => {
@@ -337,6 +406,7 @@ describe('associative dimensions', () => {
     const geometry = subArcDimension(0.2, 0.7, 1.2);
     // sweep 1 rad -> 10 * 1 = 10.00
     expect(geometry.text).toBe('10.00');
+    expect(geometry.segments).toEqual([]);
     expect(geometry.arc?.radius).toBe(15);
     expect(geometry.arc?.startAngle).toBeCloseTo(0.2);
     expect(geometry.arc?.endAngle).toBeCloseTo(1.2);
@@ -375,6 +445,11 @@ describe('associative dimensions', () => {
     expect(clockwise.text).toBe('52.83');
     expect(clockwise.arc?.startAngle).toBeCloseTo(1.2);
     expect(clockwise.arc?.endAngle).toBeCloseTo(1.2 + (2 * Math.PI - 1));
+    expect(clockwise.segments).toHaveLength(2);
+    for (const [start, end] of clockwise.segments) {
+      expect(Math.hypot(start.x, start.y)).toBeCloseTo(12);
+      expect(Math.hypot(end.x, end.y)).toBeCloseTo(17);
+    }
   });
 
   it('rejects degenerate three-point picks', () => {

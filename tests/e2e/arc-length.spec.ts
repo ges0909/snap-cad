@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
+import { resolveDimension } from '../../src/core/entities/dimensions';
 import { openApp, selectRailTool, type Point } from './helpers';
 
 test.beforeEach(async ({ page }) => {
@@ -37,6 +38,23 @@ const onlyArc = (drawing: SnapCadDocument) => {
   return arc;
 };
 
+function expectSemicircleWitnessLines(drawing: SnapCadDocument): void {
+  const arc = onlyArc(drawing);
+  const dimension = drawing.dimensions[0]!;
+  if (dimension.type !== 'dimension_arcLength')
+    throw new Error('expected arc length dimension');
+  const geometry = resolveDimension(dimension, drawing);
+  expect(geometry.segments).toHaveLength(2);
+  for (const [start, end] of geometry.segments) {
+    expect(
+      Math.hypot(start.x - arc.center.x, start.y - arc.center.y),
+    ).toBeCloseTo(arc.radius + 2);
+    expect(Math.hypot(end.x - arc.center.x, end.y - arc.center.y)).toBeCloseTo(
+      arc.radius + dimension.arcOffset + 2,
+    );
+  }
+}
+
 test('arc length dimension picks an arc and places an offset dimension arc', async ({
   page,
 }) => {
@@ -62,6 +80,7 @@ test('arc length dimension picks an arc and places an offset dimension arc', asy
   expect(dimension.startAngle).toBeUndefined();
   expect(dimension.midAngle).toBeUndefined();
   expect(dimension.endAngle).toBeUndefined();
+  expectSemicircleWitnessLines(drawing);
 
   // One undo step removes the dimension.
   await page.keyboard.press('Control+z');
@@ -94,6 +113,7 @@ test('arc length dimension measures a three-point sub-arc', async ({
   expect(dimension.startAngle).toBeCloseTo(0);
   expect(dimension.midAngle).toBeCloseTo(Math.PI / 2);
   expect(dimension.endAngle).toBeCloseTo(Math.PI);
+  expectSemicircleWitnessLines(drawing);
 
   // One undo step removes the dimension.
   await page.keyboard.press('Control+z');

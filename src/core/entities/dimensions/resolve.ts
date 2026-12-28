@@ -8,6 +8,7 @@ import type {
 } from '../../storage/DocumentSchema';
 import { rectangleCorners } from '../geometry';
 import {
+  EPSILON,
   angle,
   distance,
   fromAngle,
@@ -583,9 +584,23 @@ function computeDimensionGeometry(
     }
     const radius = entity.radius + dimension.arcOffset;
     const measured = entity.radius * sweep;
+    // Graphite omits radial witness lines below 180°. From 180° onward they
+    // connect the measured arc to the offset dimension arc with the usual
+    // gap and overshoot. A zero offset has no witness-line span.
+    const witnessSegments: Array<[Vector2, Vector2]> =
+      sweep >= Math.PI - EPSILON && radius > entity.radius
+        ? terminatorAngles.map((arcAngle): [Vector2, Vector2] => {
+            const origin = pointAt(center, entity.radius, arcAngle);
+            const dimensionPoint = pointAt(center, radius, arcAngle);
+            return [
+              extensionStart(origin, dimensionPoint),
+              extensionEnd(origin, dimensionPoint),
+            ];
+          })
+        : [];
     return {
       dimensionId: dimension.id,
-      segments: [],
+      segments: witnessSegments,
       terminators: terminatorAngles.map((arcAngle) => ({
         point: pointAt(center, radius, arcAngle),
         direction: fromAngle(arcAngle + Math.PI / 2, 1),
