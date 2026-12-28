@@ -87,6 +87,8 @@ function dimensionReferences(dimension: DimensionEntityData): string[] {
     return [dimension.targetEntityId];
   if (dimension.type === 'dimension_centerLine')
     return [dimension.targetEntityId];
+  if (dimension.type === 'dimension_balloon')
+    return [dimension.anchor.entityId].filter((id) => id !== '');
   if (dimension.type === 'dimension_angular')
     return [dimension.line1EntityId, dimension.line2EntityId];
   return [dimension.anchor1.entityId, dimension.anchor2.entityId].filter(
@@ -276,6 +278,12 @@ export function pasteFromClipboard(
       return {
         ...withFreshBase(dimension),
         targetEntityId: entityIdMap.get(dimension.targetEntityId)!,
+      };
+    if (dimension.type === 'dimension_balloon')
+      return {
+        ...withFreshBase(dimension),
+        anchor: moveAnchor(dimension.anchor),
+        balloonPoint: movePoint(dimension.balloonPoint),
       };
     if (dimension.type === 'dimension_angular')
       return {

@@ -169,6 +169,7 @@
     "dimensionAngular": "Winkelbemaßung",
     "dimensionArcLength": "Bogenlängenbemaßung",
     "dimensionCenterLine": "Mittellinien-Dimension",
+    "dimensionBalloon": "Ballon-Bemaßung",
     "trim": "Trimmen",
     "cornerTrim": "Ecken trimmen",
     "relimit": "Anpassen",

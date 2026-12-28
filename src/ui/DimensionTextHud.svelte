@@ -6,12 +6,14 @@
     dimensionTextDraft = $bindable(),
     dimTolUpperDraft = $bindable(),
     dimTolLowerDraft = $bindable(),
+    showTolerances = true,
     onapply,
   }: {
     language: Locale;
     dimensionTextDraft: string;
     dimTolUpperDraft: string;
     dimTolLowerDraft: string;
+    showTolerances?: boolean;
     onapply: () => void;
   } = $props();
 
@@ -39,28 +41,32 @@
       onkeydown={onEnterKeydown}
     />
   </label>
-  <label class="hud-field">
-    <span>{tr('hud.toleranceUpper')}</span><input
-      type="text"
-      inputmode="decimal"
-      autocomplete="off"
-      bind:value={dimTolUpperDraft}
-      aria-label={tr('hud.toleranceUpper')}
-      onkeydown={onEnterKeydown}
-    />
-  </label>
-  <label class="hud-field">
-    <span>{tr('hud.toleranceLower')}</span><input
-      type="text"
-      inputmode="decimal"
-      autocomplete="off"
-      bind:value={dimTolLowerDraft}
-      aria-label={tr('hud.toleranceLower')}
-      onkeydown={onEnterKeydown}
-    />
-  </label>
+  {#if showTolerances}
+    <label class="hud-field">
+      <span>{tr('hud.toleranceUpper')}</span><input
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        bind:value={dimTolUpperDraft}
+        aria-label={tr('hud.toleranceUpper')}
+        onkeydown={onEnterKeydown}
+      />
+    </label>
+    <label class="hud-field">
+      <span>{tr('hud.toleranceLower')}</span><input
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        bind:value={dimTolLowerDraft}
+        aria-label={tr('hud.toleranceLower')}
+        onkeydown={onEnterKeydown}
+      />
+    </label>
+  {/if}
   <button class="hud-mode" onclick={onapply}>
     {tr('menu.apply')}
   </button>
-  <span class="hud-shortcut"># = {tr('hud.associative')}</span>
+  {#if showTolerances}
+    <span class="hud-shortcut"># = {tr('hud.associative')}</span>
+  {/if}
 </div>

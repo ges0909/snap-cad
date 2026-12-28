@@ -139,6 +139,8 @@ export type HelpStep =
   | 'dimArcLengthPlace'
   | 'dimCenterLinePick'
   | 'dimCenterLinePlace'
+  | 'dimBalloonAnchor'
+  | 'dimBalloonPlace'
   | 'dimAngularFirst'
   | 'dimAngularSecond'
   | 'dimAngularPlace'
@@ -541,6 +543,8 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     click('help.action.placeLeader'),
     { modifiers: [], gesture: 'tab', action: 'shortcuts.radialMode' },
   ],
+  dimBalloonAnchor: [click('help.action.pickObject')],
+  dimBalloonPlace: [click('help.action.placeDimension')],
   dimCenterLinePick: [click('help.action.pickCircle')],
   dimCenterLinePlace: [click('help.action.placeDimension')],
   dimArcLength: [click('help.action.pickArc')],
@@ -674,6 +678,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   dimPerpendicularChainNext: 'tools.dimensionPerpendicularChain',
   dimRadial: 'tools.dimensionRadial',
   dimRadialPlace: 'tools.dimensionRadial',
+  dimBalloonAnchor: 'tools.dimensionBalloon',
+  dimBalloonPlace: 'tools.dimensionBalloon',
   dimCenterLinePick: 'tools.dimensionCenterLine',
   dimCenterLinePlace: 'tools.dimensionCenterLine',
   dimArcLength: 'tools.dimensionArcLength',

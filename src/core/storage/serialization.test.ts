@@ -723,3 +723,39 @@ describe('center line dimension serialization', () => {
     ).toThrow('invalid geometry');
   });
 });
+
+describe('balloon dimension serialization', () => {
+  const balloon = {
+    id: 'dim-b',
+    type: 'dimension_balloon',
+    layerId: 'layer-0',
+    anchor: {
+      entityId: 'line',
+      anchorType: 'endpoint_start',
+      fallbackPoint: { x: 1, y: 2 },
+    },
+    balloonPoint: { x: 10, y: 20 },
+    text: '7',
+    width: 10,
+  } as const;
+
+  it('round trips and rejects invalid width or anchor', () => {
+    const document: SnapCadDocument = {
+      ...sample,
+      dimensions: [...sample.dimensions, balloon],
+    };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+    expect(() =>
+      serializeDocument({
+        ...document,
+        dimensions: [{ ...balloon, width: 0 }],
+      }),
+    ).toThrow('invalid geometry');
+    expect(() =>
+      serializeDocument({
+        ...document,
+        dimensions: [{ ...balloon, text: 7 as unknown as string }],
+      }),
+    ).toThrow('invalid geometry');
+  });
+});

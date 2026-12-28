@@ -79,6 +79,12 @@ export function dimensionsWithTargets(
       return entityIds.has(dimension.targetEntityId) ? [dimension] : [];
     if (dimension.type === 'dimension_centerLine')
       return entityIds.has(dimension.targetEntityId) ? [dimension] : [];
+    if (dimension.type === 'dimension_balloon') {
+      const anchor = freeze(dimension.anchor);
+      return anchor === dimension.anchor
+        ? [dimension]
+        : [{ ...dimension, anchor }];
+    }
     if (dimension.type === 'dimension_angular')
       return entityIds.has(dimension.line1EntityId) &&
         entityIds.has(dimension.line2EntityId)
@@ -356,6 +362,12 @@ export function remapDimensionsForSplit(
         },
       ];
     }
+    if (dimension.type === 'dimension_balloon') {
+      const anchor = remapAnchor(dimension.anchor, original, fragments);
+      return [
+        anchor === dimension.anchor ? dimension : { ...dimension, anchor },
+      ];
+    }
     if (
       dimension.type === 'dimension_arcLength' ||
       dimension.type === 'dimension_centerLine'
@@ -433,6 +445,10 @@ export function remapDimensionsForPolylineChamfer(
     return anchor;
   };
   return dimensions.map((dimension) => {
+    if (dimension.type === 'dimension_balloon') {
+      const anchor = remap(dimension.anchor);
+      return anchor === dimension.anchor ? dimension : { ...dimension, anchor };
+    }
     if (
       dimension.type === 'dimension_radial' ||
       dimension.type === 'dimension_angular' ||

@@ -181,3 +181,56 @@ describe('center line dimensions', () => {
     expect(missing.segments).toEqual([]);
   });
 });
+
+describe('balloon dimensions', () => {
+  const line = createLine('line-a', 10);
+  const balloon = {
+    id: 'dim-b',
+    type: 'dimension_balloon' as const,
+    layerId: 'layer-0',
+    anchor: {
+      entityId: 'line-a',
+      anchorType: 'endpoint_start' as const,
+      fallbackPoint: { x: 0, y: 0 },
+    },
+    balloonPoint: { x: 0, y: 20 },
+    text: '7',
+    width: 10,
+  };
+  const documentWith = (entities: SnapCadDocument['entities']) => ({
+    ...createDocument(line),
+    entities,
+  });
+
+  it('draws a leader to the frame edge, a tick and a full-circle frame', () => {
+    const geometry = resolveDimension(balloon, documentWith([line]));
+    expect(geometry.text).toBe('7');
+    expect(geometry.textBackground).toBe(false);
+    expect(geometry.segments).toEqual([
+      [
+        { x: 0, y: 0 },
+        { x: 0, y: 15 },
+      ],
+    ]);
+    expect(geometry.terminators).toEqual([
+      { point: { x: 0, y: 0 }, direction: { x: 0, y: 1 } },
+    ]);
+    expect(geometry.arc).toEqual({
+      center: { x: 0, y: 20 },
+      radius: 5,
+      startAngle: 0,
+      endAngle: Math.PI * 2,
+    });
+  });
+
+  it('follows anchor edits and returns empty geometry when degenerate', () => {
+    const moved = { ...line, start: { x: 5, y: 5 } };
+    const geometry = resolveDimension(balloon, documentWith([moved]));
+    expect(geometry.segments[0]![0]).toEqual({ x: 5, y: 5 });
+    const degenerate = resolveDimension(
+      { ...balloon, balloonPoint: { x: 0, y: 0 } },
+      documentWith([line]),
+    );
+    expect(degenerate.segments).toEqual([]);
+  });
+});

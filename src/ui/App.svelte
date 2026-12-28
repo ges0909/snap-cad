@@ -428,6 +428,7 @@
   let dimensionRadialMode = $state<'radius' | 'diameter'>('radius');
   let dimensionArcLengthTargetId = $state<string | null>(null);
   let dimensionCenterLineTargetId = $state<string | null>(null);
+  let dimensionBalloonAnchor = $state<DimensionAnchorRef | null>(null);
   let dimensionArcLengthStartAngle = $state<number | null>(null);
   let dimensionArcLengthMidAngle = $state<number | null>(null);
   let dimensionArcLengthEndAngle = $state<number | null>(null);
@@ -1098,6 +1099,7 @@
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
     dimensionCenterLineTargetId = null;
+    dimensionBalloonAnchor = null;
     dimensionArcLengthStartAngle = null;
     dimensionArcLengthMidAngle = null;
     dimensionArcLengthEndAngle = null;
@@ -1480,6 +1482,7 @@
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
     dimensionCenterLineTargetId = null;
+    dimensionBalloonAnchor = null;
     dimensionArcLengthStartAngle = null;
     dimensionArcLengthMidAngle = null;
     dimensionArcLengthEndAngle = null;
@@ -2091,6 +2094,8 @@
   let statusFields = $derived.by(() => {
     // toolMachine is not reactive; operationActive drives drawing-field changes.
     void operationActive;
+    if (activeTool === 'dimensionBalloon')
+      return dimensionBalloonAnchor ? ['text', 'width'] : [];
     if (activeTool === 'dimensionCenterLine')
       return dimensionCenterLineTargetId !== null ? ['overlap'] : [];
     if (isDimensionTool(activeTool))
@@ -2179,6 +2184,8 @@
   }
 
   function statusFieldValue(field: string): string {
+    if (activeTool === 'dimensionBalloon' && field === 'text')
+      return hudValues.text ?? defaultBalloonText();
     const draft = hudValues[field];
     if (draft !== undefined) return draft;
     const value = liveStatusValue(field);
@@ -2797,6 +2804,26 @@
     hudValues = {};
   }
 
+  /** Default balloon label: sequential number of existing balloons + 1. */
+  function defaultBalloonText(): string {
+    return String(
+      drawing.dimensions.filter((d) => d.type === 'dimension_balloon').length +
+        1,
+    );
+  }
+
+  function defaultBalloonWidth(): number {
+    return 10 / MM_PER_UNIT[drawing.units];
+  }
+
+  /** HUD width draft evaluated; invalid or empty drafts fall back to default. */
+  function balloonWidthDraft(): number {
+    const raw = hudValues.width?.trim();
+    if (!raw) return defaultBalloonWidth();
+    const value = evaluateExpression(raw, drawing.units);
+    return value !== null && value > 0 ? value : defaultBalloonWidth();
+  }
+
   function dimensionDistanceReady(): boolean {
     if (activeTool === 'dimensionLinear' || activeTool === 'dimensionAligned')
       return dimensionPoints.length === 2 && dimensionAnchors.length === 2;
@@ -2806,11 +2833,35 @@
       return dimensionArcLengthTargetId !== null;
     if (activeTool === 'dimensionCenterLine')
       return dimensionCenterLineTargetId !== null;
+    if (activeTool === 'dimensionBalloon')
+      return dimensionBalloonAnchor !== null;
     if (activeTool === 'dimensionAngular')
       return dimensionAngularLines.length === 2;
     if (activeTool === 'dimensionAuto')
       return dimensionAutoStage === 'place' && dimensionAutoTool !== null;
     return false;
+  }
+
+  function commitBalloonDimension(): void {
+    if (isLocked(agentSession)) return;
+    if (!dimensionBalloonAnchor) return;
+    const raw = hudValues.width?.trim();
+    if (raw) {
+      const value = evaluateExpression(raw, drawing.units);
+      if (value === null || value <= 0) {
+        setStatusMessage(tr('statusMessage.invalidInput'));
+        return;
+      }
+    }
+    const dimension = buildActiveDimension(
+      dimensionBuildInput(cursorPosition, createId()),
+    );
+    if (!dimension) return;
+    recordChange();
+    drawing.dimensions = [...drawing.dimensions, dimension];
+    scene.setDocument(drawing);
+    dimensionBalloonAnchor = null;
+    hudValues = {};
   }
 
   function commitDimensionDistance(): void {
@@ -2834,6 +2885,7 @@
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
     dimensionCenterLineTargetId = null;
+    dimensionBalloonAnchor = null;
     dimensionArcLengthStartAngle = null;
     dimensionArcLengthMidAngle = null;
     dimensionArcLengthEndAngle = null;
@@ -3088,11 +3140,15 @@
     scene.setDocument(drawing);
   }
 
-  function selectedDimensionHasText(): boolean {
-    if (selectedDimensionIds.length !== 1) return false;
-    const dimension = drawing.dimensions.find(
+  function singleSelectedDimension(): DimensionEntityData | undefined {
+    if (selectedDimensionIds.length !== 1) return undefined;
+    return drawing.dimensions.find(
       (candidate) => candidate.id === selectedDimensionIds[0],
     );
+  }
+
+  function selectedDimensionHasText(): boolean {
+    const dimension = singleSelectedDimension();
     return !!dimension && dimension.type !== 'dimension_centerLine';
   }
 
@@ -3106,6 +3162,12 @@
     if (!single) return;
     if (single.type === 'dimension_centerLine') {
       dimensionTextDraft = '#';
+      dimTolUpperDraft = '';
+      dimTolLowerDraft = '';
+      return;
+    }
+    if (single.type === 'dimension_balloon') {
+      dimensionTextDraft = single.text;
       dimTolUpperDraft = '';
       dimTolLowerDraft = '';
       return;
@@ -3128,6 +3190,16 @@
     }
     if (dimension.type === 'dimension_centerLine') {
       setStatusMessage(tr('statusMessage.dimensionTextUnsupported'));
+      return;
+    }
+    if (dimension.type === 'dimension_balloon') {
+      recordChange();
+      drawing.dimensions = drawing.dimensions.map((candidate) =>
+        candidate.id === id && candidate.type === 'dimension_balloon'
+          ? { ...candidate, text: dimensionTextDraft }
+          : candidate,
+      );
+      scene.setDocument(drawing);
       return;
     }
     const parseTolerance = (raw: string): number | undefined | null => {
@@ -3989,6 +4061,9 @@
       dimensionArcLengthEndAngle,
       dimensionCenterLineTargetId,
       dimensionCenterLineOverlap: 3 / MM_PER_UNIT[drawing.units],
+      dimensionBalloonAnchor,
+      dimensionBalloonText: hudValues.text ?? defaultBalloonText(),
+      dimensionBalloonWidth: balloonWidthDraft(),
       dimensionAngularLines,
       dimensionPerpendicularBaselineId,
       layers: drawing.layers,
@@ -4021,6 +4096,8 @@
       return dimensionCenterLineTargetId
         ? 'dimCenterLinePlace'
         : 'dimCenterLinePick';
+    if (activeTool === 'dimensionBalloon')
+      return dimensionBalloonAnchor ? 'dimBalloonPlace' : 'dimBalloonAnchor';
     if (activeTool === 'dimensionArcLength') {
       if (dimensionArcLengthEndAngle !== null) return 'dimArcLengthPlace';
       if (dimensionArcLengthMidAngle !== null) return 'dimArcLengthEnd';
@@ -4239,6 +4316,10 @@
 
   function commitHud(copyModifier = false) {
     if (isLocked(agentSession)) return;
+    if (activeTool === 'dimensionBalloon') {
+      commitBalloonDimension();
+      return;
+    }
     if (isDimensionTool(activeTool)) {
       commitDimensionDistance();
       return;
@@ -7131,10 +7212,22 @@
           dimensionRadialTargetId = hit.id;
       }
     };
+    const balloonDimensionClick = (world: Vector2) => {
+      if (dimensionBalloonAnchor) {
+        if (addActiveDimension(world)) dimensionBalloonAnchor = null;
+      } else {
+        dimensionBalloonAnchor = makeDimensionAnchor(
+          world,
+          currentSnap,
+          drawing.entities,
+        );
+      }
+    };
     const centerLineDimensionClick = (screen: ScreenPoint, world: Vector2) => {
       if (dimensionCenterLineTargetId) {
         addActiveDimension(world);
         dimensionCenterLineTargetId = null;
+        dimensionBalloonAnchor = null;
       } else {
         const hit = scene.hitAt(screen);
         if (hit && (hit.type === 'circle' || hit.type === 'arc'))
@@ -7255,6 +7348,7 @@
         dimensionRadialTargetId = null;
         dimensionArcLengthTargetId = null;
         dimensionCenterLineTargetId = null;
+        dimensionBalloonAnchor = null;
         dimensionArcLengthStartAngle = null;
         dimensionArcLengthMidAngle = null;
         dimensionArcLengthEndAngle = null;
@@ -7566,6 +7660,8 @@
           linearDimensionClick(event, world);
         } else if (!moved && activeTool === 'dimensionRadial') {
           radialDimensionClick(screen, world);
+        } else if (!moved && activeTool === 'dimensionBalloon') {
+          balloonDimensionClick(world);
         } else if (!moved && activeTool === 'dimensionCenterLine') {
           centerLineDimensionClick(screen, world);
         } else if (!moved && activeTool === 'dimensionArcLength') {
@@ -7946,6 +8042,7 @@
           dimensionRadialTargetId !== null ||
           dimensionArcLengthTargetId !== null ||
           dimensionCenterLineTargetId !== null ||
+          dimensionBalloonAnchor !== null ||
           dimensionAngularLines.length > 0 ||
           dimensionAutoTool !== null ||
           dimensionAutoFirstLineId !== null ||
@@ -7979,6 +8076,7 @@
           dimensionRadialTargetId = null;
           dimensionArcLengthTargetId = null;
           dimensionCenterLineTargetId = null;
+          dimensionBalloonAnchor = null;
           dimensionArcLengthStartAngle = null;
           dimensionArcLengthMidAngle = null;
           dimensionArcLengthEndAngle = null;
@@ -8571,6 +8669,7 @@
         bind:dimensionTextDraft
         bind:dimTolUpperDraft
         bind:dimTolLowerDraft
+        showTolerances={singleSelectedDimension()?.type !== 'dimension_balloon'}
         onapply={applyDimensionText}
       />
     {/if}

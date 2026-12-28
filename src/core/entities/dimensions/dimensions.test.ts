@@ -1404,3 +1404,66 @@ describe('buildActiveDimension center line', () => {
     ).toBeNull();
   });
 });
+
+describe('buildActiveDimension balloon', () => {
+  const layers = [
+    {
+      id: 'layer-0',
+      name: 'Layer 0',
+      color: '#000000',
+      lineWidth: 1,
+      lineStyle: 'solid' as const,
+      visible: true,
+      locked: false,
+    },
+    {
+      id: 'layer-dimensions',
+      name: 'Dimensions',
+      color: '#7fa8c9',
+      lineWidth: 0.8,
+      lineStyle: 'solid' as const,
+      visible: true,
+      locked: false,
+    },
+  ];
+  const anchor = {
+    entityId: 'line-1',
+    anchorType: 'endpoint_start' as const,
+    fallbackPoint: { x: 0, y: 0 },
+  };
+  const base = {
+    activeTool: 'dimensionBalloon',
+    dimensionPoints: [],
+    dimensionAnchors: [],
+    dimensionBalloonAnchor: anchor,
+    dimensionBalloonText: '3',
+    dimensionBalloonWidth: 12,
+    layers,
+    activeLayerId: 'layer-0',
+    entities: [] as GeometryEntityData[],
+    place: { x: 0, y: 30 },
+    id: 'dim-b',
+  };
+
+  it('builds a balloon dimension on the dimensions layer', () => {
+    expect(buildActiveDimension(base)).toEqual({
+      id: 'dim-b',
+      type: 'dimension_balloon',
+      layerId: 'layer-dimensions',
+      anchor,
+      balloonPoint: { x: 0, y: 30 },
+      text: '3',
+      width: 12,
+    });
+  });
+
+  it('rejects degenerate placements and non-positive widths', () => {
+    expect(buildActiveDimension({ ...base, place: { x: 0, y: 0 } })).toBeNull();
+    expect(
+      buildActiveDimension({ ...base, dimensionBalloonWidth: 0 }),
+    ).toBeNull();
+    expect(
+      buildActiveDimension({ ...base, dimensionBalloonAnchor: null }),
+    ).toBeNull();
+  });
+});

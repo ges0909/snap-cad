@@ -169,6 +169,7 @@
     "dimensionAngular": "Angular Dimension",
     "dimensionArcLength": "Arc Length Dimension",
     "dimensionCenterLine": "Center Line Dimension",
+    "dimensionBalloon": "Balloon Dimension",
     "trim": "Trim",
     "cornerTrim": "Corner Trim",
     "relimit": "Relimit",

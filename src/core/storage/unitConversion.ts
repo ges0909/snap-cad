@@ -142,6 +142,13 @@ export function convertDocumentUnits(
           ...scaleLineWidth(dimension),
           overlap: dimension.overlap * factor,
         };
+      case 'dimension_balloon':
+        return {
+          ...scaleLineWidth(dimension),
+          anchor: anchor(dimension.anchor),
+          balloonPoint: point(dimension.balloonPoint),
+          width: dimension.width * factor,
+        };
     }
   });
   return {

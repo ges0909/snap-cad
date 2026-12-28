@@ -141,6 +141,19 @@ function createDocument(
         overlap: 6,
         lineStyle: 'center',
       },
+      {
+        id: 'dim-balloon',
+        type: 'dimension_balloon',
+        layerId: 'layer',
+        anchor: {
+          entityId: 'line',
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        balloonPoint: { x: 40, y: 60 },
+        text: '7',
+        width: 20,
+      },
     ],
     hatches: [
       {
@@ -244,6 +257,13 @@ describe('convertDocumentUnits', () => {
       throw new Error('expected center line dimension');
     expect(centerLine.overlap).toBeCloseTo(0.6, 12);
     expect(centerLine.lineStyle).toBe('center');
+
+    const balloon = result.dimensions.find((d) => d.id === 'dim-balloon');
+    if (balloon?.type !== 'dimension_balloon')
+      throw new Error('expected balloon dimension');
+    expect(balloon.width).toBeCloseTo(2, 12);
+    expectPoint(balloon.balloonPoint, 4, 6);
+    expect(balloon.text).toBe('7');
 
     const hatch = result.hatches?.[0];
     expect(hatch?.spacing).toBeCloseTo(0.2, 12);

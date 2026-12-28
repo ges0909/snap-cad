@@ -289,6 +289,18 @@ export interface CenterLineDimensionData extends LockableEntityBaseData {
   overlap: number;
 }
 
+/** Balloon label attached to geometry (Graphite 12-20). anchor is the
+ *  associative arrow-tip point on the geometry; balloonPoint is the free
+ *  frame center; text is the label inside the frame; width is the frame
+ *  diameter in document units. */
+export interface BalloonDimensionData extends LockableEntityBaseData {
+  type: 'dimension_balloon';
+  anchor: DimensionAnchorRef;
+  balloonPoint: Point2D;
+  text: string;
+  width: number;
+}
+
 export type DimensionEntityData =
   | LinearDimensionData
   | AlignedDimensionData
@@ -297,7 +309,8 @@ export type DimensionEntityData =
   | RadialDimensionData
   | AngularDimensionData
   | ArcLengthDimensionData
-  | CenterLineDimensionData;
+  | CenterLineDimensionData
+  | BalloonDimensionData;
 
 export interface HatchEntityData extends LockableEntityBaseData {
   type: 'hatch';

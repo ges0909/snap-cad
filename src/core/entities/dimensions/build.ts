@@ -156,6 +156,10 @@ export function buildActiveDimension(input: {
   dimensionCenterLineTargetId?: string | null;
   /** Default arm overlap in document units (HUD distance overrides it). */
   dimensionCenterLineOverlap?: number;
+  dimensionBalloonAnchor?: DimensionAnchorRef | null;
+  dimensionBalloonText?: string;
+  /** Frame diameter in document units. */
+  dimensionBalloonWidth?: number;
   dimensionAngularLines?: string[];
   dimensionPerpendicularBaselineId?: string | null;
   dimensionBaselineIndex?: number;
@@ -182,6 +186,9 @@ export function buildActiveDimension(input: {
     dimensionArcLengthEndAngle,
     dimensionCenterLineTargetId = null,
     dimensionCenterLineOverlap = 3,
+    dimensionBalloonAnchor = null,
+    dimensionBalloonText = '1',
+    dimensionBalloonWidth = 10,
     dimensionAngularLines = [],
     dimensionPerpendicularBaselineId = null,
     dimensionBaselineIndex = 0,
@@ -451,6 +458,21 @@ export function buildActiveDimension(input: {
       };
     }
     return dimension;
+  }
+  if (activeTool === 'dimensionBalloon' && dimensionBalloonAnchor) {
+    if (dimensionBalloonWidth <= 0) return null;
+    const dx = place.x - dimensionBalloonAnchor.fallbackPoint.x,
+      dy = place.y - dimensionBalloonAnchor.fallbackPoint.y;
+    if (Math.hypot(dx, dy) <= EPSILON) return null;
+    return {
+      id,
+      type: 'dimension_balloon',
+      layerId,
+      anchor: dimensionBalloonAnchor,
+      balloonPoint: { x: place.x, y: place.y },
+      text: dimensionBalloonText,
+      width: dimensionBalloonWidth,
+    };
   }
   if (activeTool === 'dimensionCenterLine' && dimensionCenterLineTargetId) {
     const entity = entities.find(

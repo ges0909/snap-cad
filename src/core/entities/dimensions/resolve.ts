@@ -38,6 +38,8 @@ export interface DimensionGeometry {
   };
   text: string;
   textPosition: Vector2;
+  /** False for balloons: the label sits inside the frame, no background box. */
+  textBackground?: boolean;
   /** Original points shown only by the perpendicular-baseline overlay preview. */
   perpendicular?: { target: Vector2; projection: Vector2 };
 }
@@ -615,6 +617,50 @@ function computeDimensionGeometry(
         document.precision,
       ),
       textPosition: pointAt(center, radius, textAngle),
+    };
+  }
+
+  if (dimension.type === 'dimension_balloon') {
+    const first = resolveAnchor(dimension.anchor, document.entities);
+    const balloon = asVector(dimension.balloonPoint);
+    const dx = balloon.x - first.x,
+      dy = balloon.y - first.y;
+    const leaderLength = Math.hypot(dx, dy);
+    const radius = dimension.width / 2;
+    if (leaderLength <= EPSILON || radius <= EPSILON) {
+      // Degenerate pick: no phantom geometry.
+      return {
+        dimensionId: dimension.id,
+        segments: [],
+        terminators: [],
+        text: '',
+        textPosition: { x: 0, y: 0 },
+      };
+    }
+    const direction = { x: dx / leaderLength, y: dy / leaderLength };
+    // Leader from the anchor to the frame edge, tick at the anchor, full
+    // circle frame around the balloon point, label centered inside it.
+    return {
+      dimensionId: dimension.id,
+      segments: [
+        [
+          first,
+          {
+            x: balloon.x - direction.x * radius,
+            y: balloon.y - direction.y * radius,
+          },
+        ],
+      ],
+      terminators: [{ point: first, direction }],
+      arc: {
+        center: balloon,
+        radius,
+        startAngle: 0,
+        endAngle: Math.PI * 2,
+      },
+      text: dimension.text,
+      textPosition: balloon,
+      textBackground: false,
     };
   }
 

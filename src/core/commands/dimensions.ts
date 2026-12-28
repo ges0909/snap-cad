@@ -510,6 +510,19 @@ export function setDimensionText(
       params.dimensionId,
     );
   }
+  if (dim.type === 'dimension_balloon') {
+    const updated: DimensionEntityData = {
+      ...dim,
+      text: params.textOverride ?? '',
+    };
+    const dimensions = [...document.dimensions];
+    dimensions[index] = updated;
+    return {
+      ok: true,
+      document: { ...document, dimensions },
+      changedIds: [params.dimensionId],
+    };
+  }
 
   const updated: DimensionEntityData = {
     ...dim,
@@ -570,11 +583,11 @@ export function setDimensionTolerance(
     );
   }
 
-  if (dim.type === 'dimension_centerLine') {
+  if (dim.type === 'dimension_centerLine' || dim.type === 'dimension_balloon') {
     return fail(
       document,
       'INVALID_INPUT',
-      'Center line dimensions have no tolerances',
+      'This dimension type has no tolerances',
       params.dimensionId,
     );
   }

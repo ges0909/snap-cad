@@ -19,7 +19,8 @@ export type DimensionTool =
   | 'dimensionRadial'
   | 'dimensionAngular'
   | 'dimensionArcLength'
-  | 'dimensionCenterLine';
+  | 'dimensionCenterLine'
+  | 'dimensionBalloon';
 export type ActiveTool =
   | 'select'
   | 'selectLine'
@@ -61,6 +62,7 @@ export const DIMENSION_TOOLS = [
   'dimensionPerpendicularBaseline',
   'dimensionPerpendicularChain',
   'dimensionCenterLine',
+  'dimensionBalloon',
 ] as const satisfies readonly DimensionTool[];
 
 export function isBaselineDimensionTool(

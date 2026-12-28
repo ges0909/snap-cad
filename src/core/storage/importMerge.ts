@@ -128,6 +128,20 @@ export function mergeImportedDocument(
         },
       };
     }
+    if (dimension.type === 'dimension_balloon') {
+      return {
+        ...dimension,
+        ...groupId,
+        id: createId(),
+        layerId,
+        anchor: {
+          ...dimension.anchor,
+          entityId:
+            entityMap.get(dimension.anchor.entityId) ??
+            dimension.anchor.entityId,
+        },
+      };
+    }
     if (
       dimension.type === 'dimension_radial' ||
       dimension.type === 'dimension_arcLength' ||

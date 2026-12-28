@@ -1,6 +1,7 @@
 import type {
   DimensionAnchorRef,
   GeometryEntityData,
+  Point2D,
   SnapCadDocument,
 } from './DocumentSchema';
 import { ANCHOR_TYPES, LINE_STYLES } from './DocumentSchema';
@@ -536,6 +537,19 @@ export function validateDocument(
         typeof value.overlap === 'number' &&
         Number.isFinite(value.overlap) &&
         value.overlap >= 0;
+    else if (value.type === 'dimension_balloon')
+      validDimension =
+        validAnchor(value.anchor) &&
+        typeof value.balloonPoint === 'object' &&
+        value.balloonPoint !== null &&
+        typeof (value.balloonPoint as Point2D).x === 'number' &&
+        Number.isFinite((value.balloonPoint as Point2D).x) &&
+        typeof (value.balloonPoint as Point2D).y === 'number' &&
+        Number.isFinite((value.balloonPoint as Point2D).y) &&
+        typeof value.text === 'string' &&
+        typeof value.width === 'number' &&
+        Number.isFinite(value.width) &&
+        value.width > 0;
     if (!validDimension)
       throw new Error(`Dimension ${value.id} contains invalid geometry`);
     dimensionIds.add(value.id);
