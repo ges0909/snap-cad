@@ -25,6 +25,8 @@ export interface LayerData extends LayerStyleData {
 
 export interface DrawingSettings {
   gridSpacing: number;
+  /** Visual intervals per major grid spacing; missing in older files, then 1. */
+  gridSubdivisions?: number;
   /** Arrow-key step in drawing units; missing in older files, then 1. */
   nudgeDistance?: number;
   /** Assistant capture radius in screen pixels; missing in older files, then 12. */

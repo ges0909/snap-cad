@@ -506,6 +506,7 @@
   },
   "assistant": {
     "gridSpacing": "Rasterabstand",
+    "gridSubdivisions": "Rasterunterteilungen",
     "percentPoint": "Prozentpunkt (%)"
   },
   "shortcuts": {

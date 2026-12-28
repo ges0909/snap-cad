@@ -99,6 +99,24 @@
       />
     </label>
     <label class="settings-row">
+      {tr('assistant.gridSubdivisions')}
+      <input
+        type="number"
+        min="1"
+        step="1"
+        value={settings.gridSubdivisions ?? 1}
+        aria-label={tr('assistant.gridSubdivisions')}
+        onchange={(event) => {
+          const value = event.currentTarget.valueAsNumber;
+          onSettingsChange({
+            gridSubdivisions: Number.isFinite(value)
+              ? Math.max(1, Math.round(value))
+              : 1,
+          });
+        }}
+      />
+    </label>
+    <label class="settings-row">
       {tr('drawingSettings.hitRadius')}
       <input
         type="number"

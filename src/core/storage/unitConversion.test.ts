@@ -27,6 +27,7 @@ function createDocument(
     layers: [layer],
     drawingSettings: normalizeDrawingSettings({
       gridSpacing: 10,
+      gridSubdivisions: 4,
       nudgeDistance: 5,
       hitRadiusPx: 7,
     }),
@@ -234,6 +235,7 @@ describe('convertDocumentUnits', () => {
     expect(hatch?.boundaries).toEqual(['rect']);
     expect(result.layers[0].lineWidth).toBeCloseTo(0.1, 12);
     expect(result.drawingSettings?.gridSpacing).toBeCloseTo(1, 12);
+    expect(result.drawingSettings?.gridSubdivisions).toBe(4);
     expect(result.drawingSettings?.nudgeDistance).toBeCloseTo(0.5, 12);
     expect(result.drawingSettings?.hitRadiusPx).toBe(7);
     if (!source.drawingSettings) throw new Error('expected drawing settings');
@@ -310,6 +312,7 @@ describe('convertDocumentUnits', () => {
     );
     expect(result.drawingSettings?.hitRadiusPx).toBe(7);
     expect(result.drawingSettings?.gridSpacing).toBeCloseTo(10, 12);
+    expect(result.drawingSettings?.gridSubdivisions).toBe(4);
   });
 
   it('returns the same document when the unit does not change', () => {

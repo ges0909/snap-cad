@@ -92,6 +92,12 @@ snapcad/
 - Wake points infer construction guides horizontal/vertical plus parallel/perpendicular to the hovered edge. Origin snap (`0,0`) is available via the `z` keyboard override.
 - **Editing Quick Index** (Graphite v13SE, Chapter 10, _Editing Objects_): `10-6` Move Tool (`Shift` = Select, `Ctrl`/`Option` = Copy, Status Line `X`/`Y`); `10-8`–`10-15` Duplicate & Offset; `10-16`–`10-17` Selection-tool drag-move & Nudge; `10-18`–`10-19` Copy with Selection/Geometry/Transformation tools; `10-19`–`10-20` Sizing with Move Tool; `10-21`–`10-23` Cut/Copy/Paste.
 
+### Grid
+
+- `gridSubdivisions` is an optional positive integer in `DrawingSettings`; missing values in legacy files normalize to `1`. It is stored in the drawing and as a default for new drawings in `UserPreferences`.
+- Values above `1` draw smaller minor dots at `gridSpacing / gridSubdivisions` between the unchanged major dots. Minor dots appear only while the grid is visible and their screen spacing is at least `5px`; below that threshold only the major grid is drawn. The default `1` preserves the previous rendering exactly.
+- Subdivisions are visual only: grid snapping continues to use the major `gridSpacing`, never the minor spacing. Unit conversion scales `gridSpacing` but leaves the dimensionless subdivision factor unchanged.
+
 ### Context Input HUD & Editing Shortcuts
 
 - Numeric typing focuses the primary HUD field (`0-9`, `.`, `,`, `+`, `-`), also before the first click (drawing tools then offer `x`/`y` for the first point, except tangent Circle, which offers `diameter`); `Tab` cycles fields; `Enter` commits. Input fields accept formulas (`8*cos(45)`, `sqrt(8.75)`, `4/(5*2/4)`) and unit suffixes (`10mm`, `5cm+2mm+1in`, `1'12''+2cm`) converted into the document units. `Esc` closes an open modal dialog before touching canvas/tool state. Otherwise it removes the last segment of a polyline chain, cancels the running operation and keeps the tool active, or returns to `select` when idle. Double-click ends a polyline chain; Delete/Backspace during a polyline chain removes all its segments.

@@ -506,6 +506,7 @@
   },
   "assistant": {
     "gridSpacing": "Grid spacing",
+    "gridSubdivisions": "Grid subdivisions",
     "percentPoint": "Percent point (%)"
   },
   "shortcuts": {

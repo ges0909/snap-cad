@@ -558,6 +558,20 @@ body {
   background-position: calc(var(--grid-x) - var(--grid-step) / 2)
     calc(var(--grid-y) - var(--grid-step) / 2);
 }
+.drawing-area.grid-visible.grid-subdivided {
+  /* Major dots sit above minor dots and stay visible at intersections. */
+  background-image:
+    radial-gradient(var(--sl-grid-minor) 1.5px, transparent 1.5px),
+    radial-gradient(var(--sl-grid-minor) 1px, transparent 1px);
+  background-size:
+    var(--grid-step) var(--grid-step),
+    var(--grid-subdivision-step) var(--grid-subdivision-step);
+  background-position:
+    calc(var(--grid-x) - var(--grid-step) / 2)
+      calc(var(--grid-y) - var(--grid-step) / 2),
+    calc(var(--grid-x) - var(--grid-subdivision-step) / 2)
+      calc(var(--grid-y) - var(--grid-subdivision-step) / 2);
+}
 .canvas-stack {
   position: absolute;
   inset: 0;

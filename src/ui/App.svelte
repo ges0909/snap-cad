@@ -476,6 +476,7 @@
   let snapOverride = $state<SnapType | 'none' | null>(null);
   let gridEnabled = $state(initialPreferences.gridEnabled ?? true);
   let gridSpacing = $state(initialDrawingSettings.gridSpacing);
+  let gridSubdivisions = $state(initialDrawingSettings.gridSubdivisions ?? 1);
   let nudgeDistance = $state(initialDrawingSettings.nudgeDistance ?? 1);
   let hitRadiusPx = $state(
     initialDrawingSettings.hitRadiusPx ?? SNAP_RADIUS_PX,
@@ -485,6 +486,10 @@
   let gridStepPx = $state(20);
   // Grid is drawn and snapped to only while enabled and spaced at least 5 px apart.
   let gridVisible = $derived(gridEnabled && gridStepPx >= 5);
+  let gridSubdivisionStepPx = $derived(gridStepPx / gridSubdivisions);
+  let gridSubdivisionsVisible = $derived(
+    gridVisible && gridSubdivisions > 1 && gridSubdivisionStepPx >= 5,
+  );
   let gridOriginX = $state(0);
   let gridOriginY = $state(0);
   let activeThemeId = $state(initialPreferences.themeId ?? DEFAULT_THEME_ID);
@@ -645,6 +650,7 @@
   let additionalAnglesInput = $state(initialDrawingSettings.additionalAngles);
   let drawingSettings = $derived<DrawingSettings>({
     gridSpacing,
+    gridSubdivisions,
     nudgeDistance,
     hitRadiusPx,
     percentPoint,
@@ -1100,6 +1106,7 @@
   }
   function applyDrawingSettings(settings: DrawingSettings) {
     gridSpacing = settings.gridSpacing;
+    gridSubdivisions = settings.gridSubdivisions ?? 1;
     nudgeDistance = settings.nudgeDistance ?? 1;
     hitRadiusPx = settings.hitRadiusPx ?? SNAP_RADIUS_PX;
     scene.setHitRadius(hitRadiusPx);
@@ -4631,6 +4638,7 @@
       showOrigin,
       introSeen,
       gridSpacing,
+      gridSubdivisions,
       nudgeDistance,
       percentPoint,
       snapFilter,
@@ -8009,8 +8017,8 @@
   />
 
   <section
-    class={`drawing-area ${gridVisible ? 'grid-visible' : ''}`}
-    style={`--grid-step:${gridStepPx}px;--grid-x:${gridOriginX}px;--grid-y:${gridOriginY}px`}
+    class={`drawing-area ${gridVisible ? 'grid-visible' : ''} ${gridSubdivisionsVisible ? 'grid-subdivided' : ''}`}
+    style={`--grid-step:${gridStepPx}px;--grid-subdivision-step:${gridSubdivisionStepPx}px;--grid-x:${gridOriginX}px;--grid-y:${gridOriginY}px`}
   >
     <div class="canvas-stack">
       <canvas

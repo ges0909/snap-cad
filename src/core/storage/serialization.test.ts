@@ -101,6 +101,7 @@ describe('document serialization', () => {
       ...sample,
       drawingSettings: {
         gridSpacing: 5,
+        gridSubdivisions: 4,
         hitRadiusPx: 4,
         percentPoint: 25,
         snapFilter: { endpoint: false, grid: false },
@@ -150,6 +151,30 @@ describe('document serialization', () => {
         },
       } as unknown as SnapCadDocument),
     ).toThrow('invalid drawing settings');
+    for (const gridSubdivisions of [
+      0,
+      -1,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      '4',
+    ]) {
+      expect(() =>
+        serializeDocument({
+          ...document,
+          drawingSettings: {
+            ...document.drawingSettings!,
+            gridSubdivisions,
+          },
+        } as unknown as SnapCadDocument),
+      ).toThrow('invalid drawing settings');
+    }
+    const legacy = {
+      ...document,
+      drawingSettings: { ...document.drawingSettings! },
+    };
+    delete legacy.drawingSettings.gridSubdivisions;
+    expect(parseDocument(serializeDocument(legacy))).toEqual(legacy);
     expect(() =>
       serializeDocument({
         ...document,

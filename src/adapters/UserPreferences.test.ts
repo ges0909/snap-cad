@@ -70,6 +70,7 @@ describe('UserPreferences', () => {
       gridEnabled: false,
       snapEnabled: false,
       gridSpacing: 5,
+      gridSubdivisions: 4,
       nudgeDistance: 0.5,
       percentPoint: 25,
       fontSize: 'large',
@@ -89,6 +90,7 @@ describe('UserPreferences', () => {
         gridEnabled: 'yes',
         snapEnabled: 1,
         gridSpacing: -5,
+        gridSubdivisions: 0,
         nudgeDistance: 0,
         percentPoint: 200,
         fontSize: 'huge',
@@ -98,6 +100,10 @@ describe('UserPreferences', () => {
       }),
     );
     expect(loadUserPreferences()).toEqual({ snapFilter: { grid: false } });
+    for (const gridSubdivisions of [1.5, '4', null]) {
+      store.set('snapcad.preferences', JSON.stringify({ gridSubdivisions }));
+      expect(loadUserPreferences()).toEqual({});
+    }
   });
 
   it('round-trips the layer sidebar width and drops invalid values', () => {

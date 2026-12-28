@@ -210,6 +210,10 @@ export function validateDocument(
       typeof settings.gridSpacing !== 'number' ||
       !Number.isFinite(settings.gridSpacing) ||
       settings.gridSpacing <= 0 ||
+      (settings.gridSubdivisions !== undefined &&
+        (typeof settings.gridSubdivisions !== 'number' ||
+          !Number.isInteger(settings.gridSubdivisions) ||
+          settings.gridSubdivisions < 1)) ||
       (settings.nudgeDistance !== undefined &&
         (typeof settings.nudgeDistance !== 'number' ||
           !Number.isFinite(settings.nudgeDistance) ||

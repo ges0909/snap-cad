@@ -39,6 +39,7 @@ describe('default layers and document helpers', () => {
     });
     expect(document.drawingSettings).toMatchObject({
       gridSpacing: 5,
+      gridSubdivisions: 1,
       nudgeDistance: 1,
       hitRadiusPx: 12,
       percentPoint: 50,
@@ -51,6 +52,10 @@ describe('default layers and document helpers', () => {
       createEmptyDocument(names, { hitRadiusPx: 0 }).drawingSettings
         ?.hitRadiusPx,
     ).toBe(0);
+    expect(
+      createEmptyDocument(names, { gridSubdivisions: 4 }).drawingSettings
+        ?.gridSubdivisions,
+    ).toBe(4);
   });
 
   it('routes dimensions to the dimensions layer and falls back to the active layer', () => {
