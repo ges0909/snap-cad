@@ -171,6 +171,8 @@
     "dimensionPerpendicularChain": "Perpendicular Chain Dimension",
     "dimensionAligned": "Aligned Dimension",
     "dimensionRadial": "Radius / Diameter",
+    "radialOut": "Arrow out",
+    "radialIn": "Arrow in",
     "dimensionAngular": "Angular Dimension",
     "dimensionArcLength": "Arc Length Dimension",
     "dimensionCenterLine": "Center Line Dimension",

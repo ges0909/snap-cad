@@ -150,6 +150,54 @@ describe('associative dimensions', () => {
     ]);
   });
 
+  it('keeps leader and text inside the geometry for the arrow-in variants', () => {
+    const radial = {
+      id: 'radial',
+      layerId: 'layer-0',
+      type: 'dimension_radial' as const,
+      mode: 'radius' as const,
+      targetEntityId: 'circle',
+      leaderAngle: 0,
+      leaderLength: 4,
+      arrowInside: true,
+    };
+    const radiusIn = resolveDimension(radial, document);
+    // Radius in: only the center-to-outline leader, text at its midpoint.
+    expect(radiusIn.segments).toEqual([
+      [
+        { x: 5, y: 5 },
+        { x: 7, y: 5 },
+      ],
+    ]);
+    expect(radiusIn.textPosition).toEqual({ x: 6, y: 5 });
+    expect(radiusIn.terminators).toEqual([
+      { point: { x: 7, y: 5 }, direction: { x: 1, y: 0 } },
+    ]);
+    const diameterIn = resolveDimension(
+      { ...radial, mode: 'diameter' },
+      document,
+    );
+    // Diameter in: the full chord through the center, text at the center.
+    expect(diameterIn.segments).toEqual([
+      [
+        { x: 3, y: 5 },
+        { x: 7, y: 5 },
+      ],
+    ]);
+    expect(diameterIn.textPosition).toEqual({ x: 5, y: 5 });
+    expect(diameterIn.terminators.map((t) => t.point)).toEqual([
+      { x: 7, y: 5 },
+      { x: 3, y: 5 },
+    ]);
+    // Without the flag the arrow-out placement is unchanged.
+    const out = resolveDimension(
+      { ...radial, arrowInside: undefined },
+      document,
+    );
+    expect(out.segments).toHaveLength(2);
+    expect(out.textPosition).toEqual({ x: 11, y: 5 });
+  });
+
   it('places end marks on the dimension line ends of every dimension kind', () => {
     const anchor = (
       anchorType: 'endpoint_start' | 'endpoint_end',
@@ -1050,6 +1098,20 @@ describe('buildActiveDimension', () => {
     });
     expect(result?.type).toBe('dimension_radial');
     expect(result?.layerId).toBe('layer-dimensions');
+    expect(result).not.toHaveProperty('arrowInside');
+    const inside = buildActiveDimension({
+      activeTool: 'dimensionRadial',
+      dimensionPoints: [],
+      dimensionAnchors: [],
+      dimensionRadialTargetId: 'circle-1',
+      dimensionRadialInside: true,
+      layers,
+      activeLayerId: 'layer-dimensions',
+      entities: [circle],
+      place: { x: 10, y: 0 },
+      id: 'dim-r',
+    });
+    expect(inside).toMatchObject({ arrowInside: true });
   });
 
   it('routes angular dimensions to the dimensions layer', () => {

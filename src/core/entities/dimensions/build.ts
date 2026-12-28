@@ -149,6 +149,8 @@ export function buildActiveDimension(input: {
   dimensionAnchors: DimensionAnchorRef[];
   dimensionRadialTargetId?: string | null;
   dimensionRadialMode?: 'radius' | 'diameter';
+  /** Graphite Arrow In variant (ToolModesHud toggle). */
+  dimensionRadialInside?: boolean;
   dimensionArcLengthTargetId?: string | null;
   dimensionArcLengthStartAngle?: number | null;
   dimensionArcLengthMidAngle?: number | null;
@@ -182,6 +184,7 @@ export function buildActiveDimension(input: {
     dimensionAnchors,
     dimensionRadialTargetId,
     dimensionRadialMode = 'radius',
+    dimensionRadialInside = false,
     dimensionArcLengthTargetId,
     dimensionArcLengthStartAngle,
     dimensionArcLengthMidAngle,
@@ -422,6 +425,7 @@ export function buildActiveDimension(input: {
       leaderAngle: Math.atan2(dy, dx),
       leaderLength:
         distanceOverride ?? Math.max(0, Math.hypot(dx, dy) - entity.radius),
+      ...(dimensionRadialInside ? { arrowInside: true } : {}),
     };
   }
   if (activeTool === 'dimensionArcLength' && dimensionArcLengthTargetId) {

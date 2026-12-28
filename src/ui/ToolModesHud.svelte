@@ -6,6 +6,7 @@
     language,
     activeTool,
     dimensionRadialMode = $bindable(),
+    dimensionRadialInside = $bindable(),
     trimRelimit = $bindable(),
     constructionInfinite = $bindable(),
     wallFlip,
@@ -14,6 +15,7 @@
     language: Locale;
     activeTool: ActiveTool;
     dimensionRadialMode: 'radius' | 'diameter';
+    dimensionRadialInside: boolean;
     trimRelimit: boolean;
     constructionInfinite: boolean;
     wallFlip: boolean;
@@ -50,6 +52,20 @@
         onclick={() => (dimensionRadialMode = 'diameter')}
       >
         Ø
+      </button>
+      <button
+        class={!dimensionRadialInside ? 'hud-mode active' : 'hud-mode'}
+        aria-pressed={!dimensionRadialInside}
+        onclick={() => (dimensionRadialInside = false)}
+      >
+        {tr('tools.radialOut')}
+      </button>
+      <button
+        class={dimensionRadialInside ? 'hud-mode active' : 'hud-mode'}
+        aria-pressed={dimensionRadialInside}
+        onclick={() => (dimensionRadialInside = true)}
+      >
+        {tr('tools.radialIn')}
       </button>
     </div>
   {/if}

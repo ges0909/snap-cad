@@ -171,6 +171,8 @@
     "dimensionPerpendicularChain": "Senkrechte Kettenbemaßung",
     "dimensionAligned": "Bemaßung Ausgerichtet",
     "dimensionRadial": "Radius / Durchmesser",
+    "radialOut": "Pfeil außen",
+    "radialIn": "Pfeil innen",
     "dimensionAngular": "Winkelbemaßung",
     "dimensionArcLength": "Bogenlängenbemaßung",
     "dimensionCenterLine": "Mittellinien-Dimension",

@@ -782,6 +782,32 @@ describe('center line dimension serialization', () => {
   });
 });
 
+describe('radial dimension serialization', () => {
+  const radial = {
+    id: 'dim-r',
+    type: 'dimension_radial',
+    layerId: 'layer-0',
+    mode: 'radius',
+    targetEntityId: 'circle',
+    leaderAngle: 0,
+    leaderLength: 4,
+  } as const;
+
+  it('round trips the arrow-inside flag and rejects invalid values', () => {
+    const document: SnapCadDocument = {
+      ...sample,
+      dimensions: [{ ...radial, arrowInside: true }],
+    };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+    expect(() =>
+      serializeDocument({
+        ...document,
+        dimensions: [{ ...radial, arrowInside: 'yes' }],
+      } as unknown as SnapCadDocument),
+    ).toThrow('invalid geometry');
+  });
+});
+
 describe('balloon dimension serialization', () => {
   const balloon = {
     id: 'dim-b',

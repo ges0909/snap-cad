@@ -521,7 +521,9 @@ export function validateDocument(
         Number.isFinite(value.leaderAngle) &&
         typeof value.leaderLength === 'number' &&
         Number.isFinite(value.leaderLength) &&
-        value.leaderLength >= 0;
+        value.leaderLength >= 0 &&
+        (value.arrowInside === undefined ||
+          typeof value.arrowInside === 'boolean');
     else if (value.type === 'dimension_angular')
       validDimension =
         typeof value.line1EntityId === 'string' &&

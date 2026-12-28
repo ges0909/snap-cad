@@ -432,6 +432,7 @@
   let dimensionChainDirection = $state<Vector2 | null>(null);
   let dimensionRadialTargetId = $state<string | null>(null);
   let dimensionRadialMode = $state<'radius' | 'diameter'>('radius');
+  let dimensionRadialInside = $state(false);
   let dimensionArcLengthTargetId = $state<string | null>(null);
   let dimensionCenterLineTargetId = $state<string | null>(null);
   let dimensionCenterLineThread = $state(false);
@@ -4089,6 +4090,7 @@
       dimensionChainDirection,
       dimensionRadialTargetId,
       dimensionRadialMode,
+      dimensionRadialInside,
       dimensionArcLengthTargetId,
       dimensionArcLengthStartAngle,
       dimensionArcLengthMidAngle,
@@ -8982,6 +8984,7 @@
         language={locale}
         {activeTool}
         bind:dimensionRadialMode
+        bind:dimensionRadialInside
         bind:trimRelimit
         bind:constructionInfinite
         {wallFlip}

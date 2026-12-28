@@ -492,13 +492,44 @@ function computeDimensionGeometry(
       dimension.mode === 'radius' ? `R${fmt(radius)}` : `Ø${fmt(radius * 2)}`;
     const isDiameter = dimension.mode === 'diameter';
     const leaderDirection = fromAngle(dimension.leaderAngle, 1);
+    const oppositePoint = {
+      x: center.x - radial.x,
+      y: center.y - radial.y,
+    };
+    const text = withTolerances(
+      dimensionText(dimension.textOverride, value),
+      dimension,
+      fmt,
+    );
+    if (dimension.arrowInside) {
+      // Graphite Arrow In variants: leader and text stay inside the
+      // geometry. SnapCAD keeps its 45 degree tick terminators (DIN
+      // convention) instead of Graphite's arrowheads; the ticks sit on the
+      // outline (product-fixed interpretation of the four Graphite tools).
+      return {
+        dimensionId: dimension.id,
+        terminators: isDiameter
+          ? [
+              { point: circlePoint, direction: leaderDirection },
+              { point: oppositePoint, direction: leaderDirection },
+            ]
+          : [{ point: circlePoint, direction: leaderDirection }],
+        segments: isDiameter
+          ? [[oppositePoint, circlePoint]]
+          : [[center, circlePoint]],
+        text,
+        textPosition: isDiameter
+          ? center
+          : { x: center.x + radial.x / 2, y: center.y + radial.y / 2 },
+      };
+    }
     return {
       dimensionId: dimension.id,
       terminators: isDiameter
         ? [
             { point: circlePoint, direction: leaderDirection },
             {
-              point: { x: center.x - radial.x, y: center.y - radial.y },
+              point: oppositePoint,
               direction: leaderDirection,
             },
           ]
@@ -506,17 +537,13 @@ function computeDimensionGeometry(
       segments: isDiameter
         ? [
             [circlePoint, leaderEnd],
-            [{ x: center.x - radial.x, y: center.y - radial.y }, circlePoint],
+            [oppositePoint, circlePoint],
           ]
         : [
             [center, circlePoint],
             [circlePoint, leaderEnd],
           ],
-      text: withTolerances(
-        dimensionText(dimension.textOverride, value),
-        dimension,
-        fmt,
-      ),
+      text,
       textPosition: leaderEnd,
     };
   }

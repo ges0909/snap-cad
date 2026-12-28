@@ -256,6 +256,9 @@ interface RadialDimensionData extends LockableEntityBaseData {
   targetEntityId: string;
   leaderAngle: number; // radians
   leaderLength: number;
+  /** Graphite Arrow In variant: leader and text stay inside the geometry.
+   *  Missing means the Arrow Out placement (leader reaches outside). */
+  arrowInside?: boolean;
   textOverride?: string;
   toleranceUpper?: number;
   toleranceLower?: number;
