@@ -42,6 +42,8 @@ export type HelpStep =
   | 'selectPolygon'
   | 'eyeDropperSource'
   | 'eyeDropperTarget'
+  | 'measureFirst'
+  | 'measureSecond'
   | 'lineStart'
   | 'lineNext'
   | 'polylineNext'
@@ -247,6 +249,8 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   ],
   eyeDropperSource: [click('help.action.pickEyeDropperSource')],
   eyeDropperTarget: [click('help.action.pickEyeDropperTarget')],
+  measureFirst: [click('help.action.setStart')],
+  measureSecond: [click('help.action.endPoint')],
   lineStart: [
     click('help.action.setStart'),
     type('help.action.enterXY'),
@@ -569,6 +573,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   selectPolygon: 'tools.selectPolygon',
   eyeDropperSource: 'tools.eyeDropper',
   eyeDropperTarget: 'tools.eyeDropper',
+  measureFirst: 'tools.measure',
+  measureSecond: 'tools.measure',
   lineStart: 'tools.line',
   lineNext: 'tools.line',
   polylineNext: 'tools.polyline',

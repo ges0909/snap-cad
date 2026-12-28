@@ -352,6 +352,8 @@
   let polygonPoints = $state<Point2D[]>([]);
   let polygonDoubleClickBlockedUntil = 0;
   let eyeDropperSource = $state<EyeDropperRef | null>(null);
+  // Measuring tool (Graphite 13-4): first click start, second click shows the distance.
+  let measureStart = $state<Vector2 | null>(null);
   let selectedDimensionIds = $state<string[]>([]);
   let selectedHatchIds = $state<string[]>([]);
   let dimensionTextDraft = $state('#');
@@ -1075,6 +1077,7 @@
     polygonPoints = [];
     polygonDoubleClickBlockedUntil = 0;
     eyeDropperSource = null;
+    measureStart = null;
     pointsDrag = null;
     selectedDimensionIds = [];
     selectedHatchIds = [];
@@ -1451,6 +1454,7 @@
     polygonPoints = [];
     polygonDoubleClickBlockedUntil = 0;
     eyeDropperSource = null;
+    measureStart = null;
     if (wakeTimer) {
       clearTimeout(wakeTimer);
       wakeTimer = undefined;
@@ -2172,6 +2176,8 @@
     if (activeTool === 'selectPolygon') return 'selectPolygon';
     if (activeTool === 'eyeDropper')
       return eyeDropperSource ? 'eyeDropperTarget' : 'eyeDropperSource';
+    if (activeTool === 'measure')
+      return measureStart ? 'measureSecond' : 'measureFirst';
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
     if (activeTool === 'cornerTrim')
@@ -5104,6 +5110,15 @@
       );
       if (activeTool === 'selectPolygon')
         overlay.drawSelectionPolygon(scene.camera, polygonPoints, cursor);
+      if (activeTool === 'measure' && measureStart && cursor) {
+        const world = currentSnap?.point ?? scene.camera.screenToWorld(cursor);
+        overlay.drawMeasurePreview(
+          scene.camera,
+          measureStart,
+          cursor,
+          measureLabel(measureStart, world),
+        );
+      }
       if (
         assistantActive &&
         hitRadiusPx > 0 &&
@@ -5291,7 +5306,11 @@
       contextMenu = null;
       // While agent session is locked, allow only pan and selection gestures.
       if (isLocked(agentSession)) {
-        if (activeTool !== 'selectLine' && activeTool !== 'selectPolygon')
+        if (
+          activeTool !== 'selectLine' &&
+          activeTool !== 'selectPolygon' &&
+          activeTool !== 'measure'
+        )
           chooseTool('select');
         constructionGestureStart = null;
         selectDragMoving = false;
@@ -5640,7 +5659,10 @@
           y: event.clientY - bounds.top,
         };
         cursorPosition = scene.camera.screenToWorld(screen);
-        if (activeTool === 'selectPolygon' && !panGesture)
+        if (
+          (activeTool === 'selectPolygon' || activeTool === 'measure') &&
+          !panGesture
+        )
           updateAssistant(event);
         if (activePointer === event.pointerId) {
           const dx = event.clientX - lastX;
@@ -5790,6 +5812,18 @@
       }
       selectedPoints = [];
       syncDimensionTextDrafts();
+    };
+    /** Formats a measured distance in the document units, like the status bar. */
+    const measureLabel = (start: Vector2, end: Vector2): string =>
+      `${Math.hypot(end.x - start.x, end.y - start.y).toFixed(drawing.precision)} ${tr(`units.${drawing.units}`)}`;
+    const measureAt = (world: Vector2) => {
+      if (!measureStart) {
+        measureStart = { ...world };
+        return;
+      }
+      const label = measureLabel(measureStart, world);
+      measureStart = null;
+      setStatusMessage(`${tr('statusMessage.measuredDistance')} ${label}`);
     };
     const eyeDropperAt = (screen: ScreenPoint) => {
       if (hitRadiusPx === 0) {
@@ -7071,7 +7105,11 @@
     const pointerUp = (event: PointerEvent) => {
       if (activePointer !== event.pointerId) return;
       if (isLocked(agentSession) && !panGesture) {
-        if (activeTool !== 'selectLine' && activeTool !== 'selectPolygon')
+        if (
+          activeTool !== 'selectLine' &&
+          activeTool !== 'selectPolygon' &&
+          activeTool !== 'measure'
+        )
           chooseTool('select');
         constructionGestureStart = null;
         selectDragMoving = false;
@@ -7086,6 +7124,9 @@
         if (activeTool === 'selectLine') finishSelectLine(event, screen);
         else if (activeTool === 'selectPolygon') {
           if (!moved) addSelectPolygonPoint(world);
+          updateAssistant(event);
+        } else if (activeTool === 'measure') {
+          if (!moved) measureAt(world);
           updateAssistant(event);
         } else finishSelectClick(event, screen, world);
         endPointerGesture();
@@ -7182,6 +7223,8 @@
             constructionGuidesSuppressed = true;
             guideSuppressionPosition = { x: event.clientX, y: event.clientY };
           }
+        } else if (activeTool === 'measure') {
+          if (!moved) measureAt(world);
         } else if (activeTool === 'eyeDropper') {
           if (!moved) eyeDropperAt(screen);
         } else if (activeTool === 'selectPolygon') {
@@ -7475,7 +7518,11 @@
         return;
       }
       if (!textEntry && (event.key === 'Delete' || event.key === 'Backspace')) {
-        if (activeTool === 'eyeDropper' && eyeDropperSource !== null) {
+        if (activeTool === 'measure' && measureStart !== null) {
+          event.preventDefault();
+          measureStart = null;
+          refreshCanvasText();
+        } else if (activeTool === 'eyeDropper' && eyeDropperSource !== null) {
           event.preventDefault();
           eyeDropperSource = null;
           scene.clearSelection();
@@ -7599,6 +7646,7 @@
           cornerTrimFirst !== null ||
           chamferFirst !== null ||
           angularChamferFirst !== null ||
+          measureStart !== null ||
           eyeDropperSource !== null;
         assistant.reset();
         if (removingPolygonVertex) {
@@ -7635,6 +7683,7 @@
           cornerTrimFirst = null;
           chamferFirst = null;
           angularChamferFirst = null;
+          measureStart = null;
           if (activeTool === 'eyeDropper') {
             eyeDropperSource = null;
             scene.clearSelection();

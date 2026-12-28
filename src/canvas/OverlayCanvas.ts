@@ -183,6 +183,54 @@ export class OverlayCanvas {
     context.restore();
   }
 
+  /** Rubber-band measurement line with a live distance label (Measuring tool). */
+  drawMeasurePreview(
+    camera: ViewportCamera,
+    start: { x: number; y: number },
+    cursor: { x: number; y: number },
+    label: string,
+  ): void {
+    const context = this.context;
+    if (!context) return;
+    const from = camera.worldToScreen(start);
+    context.save();
+    context.strokeStyle = this.theme.tokens.selection;
+    context.fillStyle = this.theme.tokens.selection;
+    context.lineWidth = 1.5;
+    context.setLineDash([5, 4]);
+    context.globalAlpha = 0.9;
+    context.beginPath();
+    context.moveTo(from.x, from.y);
+    context.lineTo(cursor.x, cursor.y);
+    context.stroke();
+    context.setLineDash([]);
+    context.beginPath();
+    context.arc(from.x, from.y, 3, 0, Math.PI * 2);
+    context.fill();
+    if (label) {
+      const textStyle = getCanvasTextStyle(this.canvas, '--sl-font-xs', 11);
+      const scale = textStyle.scale;
+      const x = (from.x + cursor.x) / 2 + 12;
+      const y = (from.y + cursor.y) / 2 - 12;
+      context.font = textStyle.font;
+      const textWidth = context.measureText(label).width;
+      context.fillStyle = this.theme.tokens.overlayBg;
+      context.beginPath();
+      context.roundRect(
+        x,
+        y - 17 * scale,
+        textWidth + 16 * scale,
+        24 * scale,
+        5 * scale,
+      );
+      context.fill();
+      context.globalAlpha = 1;
+      context.fillStyle = this.theme.tokens.accentText;
+      context.fillText(label, x + 8 * scale, y - scale);
+    }
+    context.restore();
+  }
+
   drawAssistant(
     camera: ViewportCamera,
     wakePoints: readonly WakePoint[],

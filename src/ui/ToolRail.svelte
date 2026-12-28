@@ -19,6 +19,7 @@
   type RailIcon =
     | 'select'
     | 'eyeDropper'
+    | 'measure'
     | 'line'
     | 'polyline'
     | 'midPointLine'
@@ -265,6 +266,12 @@
         operationEntry('path', 'copyPath', 'tools.copyPath'),
         operationEntry('offset', 'offset', 'tools.offset'),
       ],
+    },
+    // Graphite 13-4, Measuring Tool: inquiry only, never creates entities.
+    {
+      id: 'measure',
+      label: 'tools.measure',
+      entries: [toolEntry('measure', 'measure')],
     },
   ];
 
