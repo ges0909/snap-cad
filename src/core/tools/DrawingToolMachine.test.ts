@@ -899,6 +899,38 @@ describe('Graphite arc modes', () => {
     expect(machine.isActive).toBe(false);
   });
 
+  it('restarts and restores polyline chains across tangent arc splits', () => {
+    const machine = new DrawingToolMachine();
+    machine.setTool('polyline');
+    machine.click({ x: 0, y: 0 }, 'layer-0', 'poly-1');
+    machine.click({ x: 10, y: 0 }, 'layer-0', 'poly-1');
+    // A tangent arc split restarts the chain at the arc end.
+    machine.restartChainAt({ x: 10, y: 10 });
+    expect(machine.pointCount).toBe(1);
+    expect(machine.isActive).toBe(true);
+    // The next segment starts a fresh polyline entity.
+    const fresh = machine.click({ x: 20, y: 10 }, 'layer-0', 'poly-2');
+    expect(fresh).toMatchObject({ id: 'poly-2', type: 'polyline' });
+    if (fresh?.type === 'polyline') {
+      expect(fresh.vertices).toHaveLength(2);
+      expect(fresh.vertices[0]).toEqual({ x: 10, y: 10 });
+    }
+    // Esc stepping back over the arc restores the earlier part and its id.
+    machine.restoreChain(
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      'poly-1',
+    );
+    expect(machine.pointCount).toBe(2);
+    const extended = machine.click({ x: 10, y: -10 }, 'layer-0', 'poly-9');
+    expect(extended).toMatchObject({ id: 'poly-1', type: 'polyline' });
+    if (extended?.type === 'polyline') {
+      expect(extended.vertices).toHaveLength(3);
+    }
+  });
+
   it('retries the third corner of a parallelogram after a collinear triple', () => {
     const machine = new DrawingToolMachine();
     machine.setTool('parallelogram');

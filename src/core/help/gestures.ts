@@ -27,6 +27,9 @@ export interface HelpItem {
   needsEditable?: true;
   /** Only offered once the tool has created an object that can be duplicated. */
   needsLastEntity?: true;
+  /** Situational hint shown only in the message line while its context is
+   *  active, not as a static row in the shortcuts reference dialog. */
+  contextual?: true;
 }
 
 export interface HeldModifiers {
@@ -49,6 +52,7 @@ export type HelpStep =
   | 'lineStart'
   | 'lineNext'
   | 'polylineNext'
+  | 'polylineTangent'
   | 'rectStart'
   | 'rectEnd'
   | 'circleCenter'
@@ -283,6 +287,15 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     click('help.action.setNext'),
     type('help.action.enterLengthAngle'),
     { modifiers: [], gesture: 'dblClick', action: 'help.action.finishChain' },
+  ],
+  // Shown while Ctrl/Alt is held during an active polyline chain.
+  polylineTangent: [
+    {
+      modifiers: ['copy'],
+      gesture: 'click',
+      action: 'help.action.tangentArc',
+      contextual: true,
+    },
   ],
   rectStart: [
     click('help.action.firstCorner'),
@@ -603,6 +616,7 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   lineStart: 'tools.line',
   lineNext: 'tools.line',
   polylineNext: 'tools.polyline',
+  polylineTangent: 'tools.polyline',
   rectStart: 'tools.rectangle',
   rectEnd: 'tools.rectangle',
   circleCenter: 'tools.circle',
@@ -721,9 +735,10 @@ export function toolReferenceItems(): {
     for (const item of STEP_ITEMS[step]) {
       // Tab (radius/diameter) is already listed under input fields.
       const special =
-        item.modifiers.length > 0 ||
-        item.gesture === 'dblClick' ||
-        item.gesture === 'shift';
+        !item.contextual &&
+        (item.modifiers.length > 0 ||
+          item.gesture === 'dblClick' ||
+          item.gesture === 'shift');
       const key = `${STEP_TOOL[step]}|${item.modifiers.join('+')}|${item.gesture}|${item.action}`;
       if (!special || seen.has(key)) continue;
       seen.add(key);

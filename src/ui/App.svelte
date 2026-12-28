@@ -86,6 +86,7 @@
     scaleEntity,
     stretchEntity,
     translateEntity,
+    pointOnCircle,
   } from '../core/entities/geometry';
   import {
     clipboardFallbackLayer,
@@ -160,6 +161,7 @@
     trimEntityAtPoint,
   } from '../core/tools/trim';
   import { applyDivide, type DivideRejection } from '../core/tools/divide';
+  import { tangentArcFromSegment } from '../core/tools/tangentArc';
   import {
     chamferSideSegment,
     defaultChamferDistance,
@@ -2715,7 +2717,12 @@
   function drawingHelpStep(): HelpStep {
     const first = toolPointCount === 0;
     if (activeTool === 'line') return first ? 'lineStart' : 'lineNext';
-    if (activeTool === 'polyline') return first ? 'lineStart' : 'polylineNext';
+    if (activeTool === 'polyline') {
+      if (first) return 'lineStart';
+      if ((heldCtrl || heldAlt) && toolMachine.pointCount >= 2)
+        return 'polylineTangent';
+      return 'polylineNext';
+    }
     if (activeTool === 'midPointLine')
       return first ? 'midPointCenter' : 'midPointEnd';
     if (activeTool === 'constructionLine')
@@ -4175,7 +4182,7 @@
     lastCreatedEntity = added;
     scene.setDocument(drawing);
     if (toolMachine.isActive && activeTool === 'polyline') {
-      chainEntityIds = [entity.id];
+      chainEntityIds = [...new Set([...chainEntityIds, entity.id])];
     }
     if (!toolMachine.isActive) {
       assistant.clearWakePoints();
@@ -4545,6 +4552,14 @@
     hudValues = {};
   }
 
+  // True when a tangent arc restarted the polyline chain at the arc end and
+  // no new segment exists yet: Esc steps back over the arc.
+  function stepsBackOverTangentArc(): boolean {
+    if (activeTool !== 'polyline' || toolMachine.pointCount !== 1) return false;
+    const lastId = chainEntityIds.at(-1);
+    return lastId !== undefined && entityMap.get(lastId)?.type === 'arc';
+  }
+
   // Esc removes only the last segment of the current line/polyline chain.
   function removeLastChainSegment() {
     if (isLocked(agentSession)) return;
@@ -4552,12 +4567,41 @@
       setStatusMessage(tr('statusMessage.entityLocked'));
       return;
     }
+    // A tangent arc restarted the chain at the arc end and no new segment
+    // exists yet: Esc steps back over the arc and resumes the polyline
+    // part before it.
+    if (stepsBackOverTangentArc()) {
+      const arcId = chainEntityIds.at(-1)!;
+      const arc = entityMap.get(arcId);
+      if (arc?.type === 'arc') {
+        const previousId = chainEntityIds.at(-2);
+        const previous = previousId ? entityMap.get(previousId) : undefined;
+        recordChange();
+        const entitiesBefore = drawing.entities;
+        drawing.entities = drawing.entities.filter(
+          (entity) => entity.id !== arcId,
+        );
+        chainEntityIds = chainEntityIds.slice(0, -1);
+        if (previous?.type === 'polyline') {
+          toolMachine.restoreChain(previous.vertices, previous.id);
+        } else {
+          toolMachine.cancel();
+        }
+        syncToolPointCount();
+        scene.setDocument(drawing);
+        pruneOrphanedHatches();
+        pruneOrphanedDimensions(entitiesBefore);
+        operationActive = toolMachine.isActive;
+        hudValues = {};
+        return;
+      }
+    }
     if (!toolMachine.removeLastSegment()) return;
     syncToolPointCount();
     recordChange();
     const entitiesBefore = drawing.entities;
     if (activeTool === 'polyline') {
-      const id = chainEntityIds[0];
+      const id = chainEntityIds.at(-1);
       if (toolMachine.pointCount >= 2 && id) {
         const vertices = toolMachine
           .getPoints()
@@ -4569,11 +4613,25 @@
         );
         scene.setDocument(drawing);
       } else {
+        // The current part has no segments left: remove its entity and step
+        // back to the previous chain part. A tangent arc restarts the chain
+        // at the arc end; without a previous part the chain ends.
+        const previousId = chainEntityIds.at(-2);
+        const previous = previousId ? entityMap.get(previousId) : undefined;
         drawing.entities = drawing.entities.filter(
           (entity) => entity.id !== id,
         );
-        scene.setDocument(drawing);
-        endChain();
+        chainEntityIds = chainEntityIds.slice(0, -1);
+        if (previous?.type === 'arc') {
+          toolMachine.restartChainAt(
+            pointOnCircle(previous.center, previous.radius, previous.endAngle),
+          );
+          syncToolPointCount();
+          scene.setDocument(drawing);
+        } else {
+          scene.setDocument(drawing);
+          endChain();
+        }
       }
     } else {
       const id = chainEntityIds.pop();
@@ -5099,6 +5157,21 @@
       }
     };
     // keepHeldKeys: a redraw for a key press must not take Shift/Ctrl/Alt from the old pointer event.
+    // Ctrl/Alt during an active polyline chain previews the tangent arc
+    // instead of the straight segment (null for degenerate cursor spots).
+    const tangentArcPreview = (): GeometryEntityData | null => {
+      const points = toolMachine.getPoints();
+      const end = points.at(-1);
+      const previous = points.at(-2);
+      if (!end || !previous) return null;
+      return tangentArcFromSegment(
+        previous,
+        end,
+        cursorPosition,
+        drawing.activeLayerId,
+        'preview',
+      );
+    };
     const updateAssistant = (
       event: PointerEvent,
       scheduleWake = true,
@@ -5183,7 +5256,11 @@
       const preview = transformBasePoint
         ? transformPreview(cursorPosition)
         : operationActive
-          ? toolMachine.preview(drawing.activeLayerId)
+          ? activeTool === 'polyline' &&
+            toolMachine.pointCount >= 2 &&
+            (heldCtrl || heldAlt)
+            ? tangentArcPreview()
+            : toolMachine.preview(drawing.activeLayerId)
           : activeTool === 'trim' && activePointer === null
             ? trimRemovalPreview(cursor, world)
             : (activeTool === 'split' || activeTool === 'extend') &&
@@ -5297,7 +5374,15 @@
       }
     };
 
-    const placeDrawingPoint = (world: Vector2) => {
+    const placeDrawingPoint = (world: Vector2, tangentModifier = false) => {
+      if (
+        tangentModifier &&
+        activeTool === 'polyline' &&
+        toolMachine.pointCount >= 2
+      ) {
+        placeTangentArc(world);
+        return;
+      }
       if (activeTool === 'circle' && circleMode === 'tangent') {
         const screen = scene.camera.worldToScreen(world);
         const hit = scene.hitAt(screen);
@@ -5370,6 +5455,37 @@
       operationActive = toolMachine.isActive;
       hudValues = {};
       if (entity) finishEntity(entity);
+    };
+
+    // Ctrl/Alt+click during an active polyline chain continues it with a
+    // tangent arc (Graphite Ch. 7, Connected Lines tool). Arcs cannot join
+    // a polyline chain, so the arc becomes a separate entity and the chain
+    // restarts at the arc end as a fresh polyline part on the next click.
+    const placeTangentArc = (world: Vector2) => {
+      if (isLocked(agentSession)) return;
+      const points = toolMachine.getPoints();
+      const end = points.at(-1)!;
+      const previous = points.at(-2)!;
+      const arc = tangentArcFromSegment(
+        previous,
+        end,
+        world,
+        drawing.activeLayerId,
+        createId(),
+      );
+      if (!arc) {
+        setStatusMessage(tr('statusMessage.degenerateTangentArc'));
+        return;
+      }
+      recordChange();
+      drawing.entities = [...drawing.entities, arc];
+      chainEntityIds = [...chainEntityIds, arc.id];
+      toolMachine.restartChainAt(world);
+      syncToolPointCount();
+      operationActive = toolMachine.isActive;
+      hudValues = {};
+      lastCreatedEntity = arc;
+      scene.setDocument(drawing);
     };
 
     // Double-click ends the chain; a degenerate segment from the first click is removed.
@@ -7650,7 +7766,7 @@
             pointerHadDrawingOperation ||
             (pointerStartedDrawingOperation && moved)
           ) {
-            placeDrawingPoint(world);
+            placeDrawingPoint(world, event.ctrlKey || event.altKey);
             constructionGuidesSuppressed = true;
             guideSuppressionPosition = { x: event.clientX, y: event.clientY };
           }
@@ -8094,7 +8210,7 @@
         } else if (
           cancelling &&
           (activeTool === 'line' || activeTool === 'polyline') &&
-          toolMachine.pointCount >= 2
+          (toolMachine.pointCount >= 2 || stepsBackOverTangentArc())
         ) {
           // Esc entfernt nur das letzte Segment der aktuellen Kette.
           removeLastChainSegment();

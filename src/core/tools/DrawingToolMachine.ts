@@ -209,6 +209,30 @@ export class DrawingToolMachine {
     this.activePolylineId = null;
   }
 
+  /**
+   * Restarts a polyline chain at a single point with no active polyline id,
+   * so the next segment starts a fresh polyline entity. Used after a
+   * tangent arc split the chain (arcs cannot join a polyline chain).
+   */
+  restartChainAt(point: Vector2): void {
+    this.points = [{ ...point }];
+    this.activePolylineId = null;
+    this.cursor = { ...point };
+  }
+
+  /**
+   * Restores a previously split polyline chain part: the given vertices
+   * become the chain points again and the given id stays the active
+   * polyline, so the next segment extends that entity. Used when Esc steps
+   * back over a tangent arc.
+   */
+  restoreChain(points: Vector2[], polylineId: string): void {
+    this.points = points.map((point) => ({ ...point }));
+    this.activePolylineId = polylineId;
+    const last = this.points.at(-1);
+    if (last) this.cursor = { ...last };
+  }
+
   getPoints(): Vector2[] {
     return this.points.map((point) => ({ ...point }));
   }
