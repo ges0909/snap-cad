@@ -44,6 +44,7 @@ export type HelpStep =
   | 'eyeDropperTarget'
   | 'measureFirst'
   | 'measureSecond'
+  | 'zoomTool'
   | 'lineStart'
   | 'lineNext'
   | 'polylineNext'
@@ -251,6 +252,11 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   eyeDropperTarget: [click('help.action.pickEyeDropperTarget')],
   measureFirst: [click('help.action.setStart')],
   measureSecond: [click('help.action.endPoint')],
+  zoomTool: [
+    click('help.action.zoomIn'),
+    { modifiers: [], gesture: 'drag', action: 'help.action.zoomBox' },
+    { modifiers: ['copy'], gesture: 'click', action: 'help.action.zoomOut' },
+  ],
   lineStart: [
     click('help.action.setStart'),
     type('help.action.enterXY'),
@@ -575,6 +581,7 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   eyeDropperTarget: 'tools.eyeDropper',
   measureFirst: 'tools.measure',
   measureSecond: 'tools.measure',
+  zoomTool: 'tools.zoom',
   lineStart: 'tools.line',
   lineNext: 'tools.line',
   polylineNext: 'tools.polyline',

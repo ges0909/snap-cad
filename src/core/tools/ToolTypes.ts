@@ -25,6 +25,7 @@ export type ActiveTool =
   | 'selectPolygon'
   | 'eyeDropper'
   | 'measure'
+  | 'zoom'
   | DrawingTool
   | 'parallelLine'
   | 'trim'

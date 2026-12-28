@@ -20,6 +20,7 @@
     | 'select'
     | 'eyeDropper'
     | 'measure'
+    | 'zoomIn'
     | 'line'
     | 'polyline'
     | 'midPointLine'
@@ -272,6 +273,13 @@
       id: 'measure',
       label: 'tools.measure',
       entries: [toolEntry('measure', 'measure')],
+    },
+    // Graphite 13-2, Zoom tools / magnifying glass: click zooms by a factor,
+    // dragging a box fits that area; Ctrl/Alt reverses the direction.
+    {
+      id: 'zoom',
+      label: 'tools.zoom',
+      entries: [toolEntry('zoom', 'zoomIn')],
     },
   ];
 

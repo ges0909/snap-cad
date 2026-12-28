@@ -2184,6 +2184,7 @@
       return eyeDropperSource ? 'eyeDropperTarget' : 'eyeDropperSource';
     if (activeTool === 'measure')
       return measureStart ? 'measureSecond' : 'measureFirst';
+    if (activeTool === 'zoom') return 'zoomTool';
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
     if (activeTool === 'cornerTrim')
@@ -4859,6 +4860,8 @@
     let panGesture = false;
     // Stroke zoom (Graphite 13-3): Shift+Ctrl+Alt+drag, see pointerDown.
     let strokeZoomStart: ScreenPoint | null = null;
+    // Zoom tool (Graphite 13-2): click or drag a box, Ctrl/Alt zooms out.
+    let zoomGestureStart: ScreenPoint | null = null;
     let pointerStartWorld: Vector2 | null = null;
     let pointerStartScreen: { x: number; y: number } | null = null;
     let pointerHadDrawingOperation = false;
@@ -4909,6 +4912,7 @@
       constructionGestureStart = null;
       panGesture = false;
       strokeZoomStart = null;
+      zoomGestureStart = null;
       moved = false;
       pointerStartWorld = null;
       pointerStartScreen = null;
@@ -5368,6 +5372,24 @@
         sceneElement.setPointerCapture(event.pointerId);
         return;
       }
+      if (event.button === 0 && activeTool === 'zoom') {
+        // Zoom tool (Graphite 13-2): click zooms by a factor around the click
+        // point, dragging a box fits that area; Ctrl/Alt zooms out.
+        const bounds = sceneElement.getBoundingClientRect();
+        zoomGestureStart = {
+          x: event.clientX - bounds.left,
+          y: event.clientY - bounds.top,
+        };
+        activePointer = event.pointerId;
+        snapOverride = null;
+        snapOverrideKey = null;
+        lastX = event.clientX;
+        lastY = event.clientY;
+        moved = false;
+        lastPointerDown = null;
+        sceneElement.setPointerCapture(event.pointerId);
+        return;
+      }
       if (event.button === 0) {
         const now = performance.now();
         const isDoubleClick =
@@ -5697,6 +5719,21 @@
         lastY = event.clientY;
         updateAssistant(event);
         overlay.drawSelectionRect(strokeZoomStart, screen);
+        return;
+      }
+      if (zoomGestureStart && activePointer === event.pointerId) {
+        // Rubber-band rectangle for the zoom tool's box zoom.
+        const bounds = sceneElement.getBoundingClientRect();
+        const screen = {
+          x: event.clientX - bounds.left,
+          y: event.clientY - bounds.top,
+        };
+        if (Math.hypot(event.clientX - lastX, event.clientY - lastY) > 2)
+          moved = true;
+        lastX = event.clientX;
+        lastY = event.clientY;
+        updateAssistant(event);
+        overlay.drawSelectionRect(zoomGestureStart, screen);
         return;
       }
       // While locked, allow pan and marquee selection but no edit previews.
@@ -7163,6 +7200,48 @@
     };
     const pointerUp = (event: PointerEvent) => {
       if (activePointer !== event.pointerId) return;
+      if (zoomGestureStart) {
+        const start = zoomGestureStart;
+        zoomGestureStart = null;
+        const bounds = sceneElement.getBoundingClientRect();
+        const end = {
+          x: event.clientX - bounds.left,
+          y: event.clientY - bounds.top,
+        };
+        const zoomOut = event.ctrlKey || event.altKey;
+        const boxWidth = Math.abs(end.x - start.x);
+        const boxHeight = Math.abs(end.y - start.y);
+        if (moved && boxWidth >= 8 && boxHeight >= 8) {
+          // Dragged box: fit the area, or shrink the screen to it when zooming out.
+          if (zoomOut) {
+            scene.zoomAt(
+              { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+              strokeZoomOutFactor(start, end, scene.camera.viewportSize),
+            );
+          } else {
+            const a = scene.camera.screenToWorld(start);
+            const b = scene.camera.screenToWorld(end);
+            scene.fitBounds(
+              {
+                minX: Math.min(a.x, b.x),
+                minY: Math.min(a.y, b.y),
+                maxX: Math.max(a.x, b.x),
+                maxY: Math.max(a.y, b.y),
+              },
+              0,
+            );
+          }
+        } else {
+          // Click: factor 2 (or 1/2 with Ctrl/Alt), centered on the click point.
+          scene.zoomAt(start, zoomOut ? 0.5 : 2);
+          const { width, height } = scene.camera.viewportSize;
+          scene.panBy(width / 2 - start.x, height / 2 - start.y);
+        }
+        syncViewportReadout();
+        refreshZoomOverlay();
+        endPointerGesture();
+        return;
+      }
       if (strokeZoomStart) {
         const start = strokeZoomStart;
         strokeZoomStart = null;
