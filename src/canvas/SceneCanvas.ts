@@ -199,6 +199,11 @@ export class SceneCanvas {
     this.camera.zoomAt(point, factor);
     this.render();
   }
+  zoomPrevious(): boolean {
+    const changed = this.camera.zoomPrevious();
+    if (changed) this.render();
+    return changed;
+  }
 
   fitToContent(): void {
     if (!this.document) return;

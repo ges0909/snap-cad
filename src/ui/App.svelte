@@ -313,6 +313,7 @@
   let overlay: OverlayCanvas;
   let selectedEntityIds = $state<string[]>([]);
   let zoomPercent = $state('100%');
+  let canZoomPrevious = $state(false);
   let cursorPosition = $state({ x: 0, y: 0 });
   let snapType = $state<SnapType | null>(null);
   // Offset of the cursor from the running operation's start point, if any.
@@ -1173,7 +1174,7 @@
     });
   }
   /** Shows another document and resets all transient tool, HUD and pointer state. */
-  function applyDocument(next: SnapCadDocument) {
+  function applyDocument(next: SnapCadDocument, resetZoomHistory = false) {
     documentRevision += 1;
     const settings = normalizeDrawingSettings(
       next.drawingSettings ?? applicationDrawingSettings(),
@@ -1181,6 +1182,7 @@
     drawing = { ...next, drawingSettings: settings };
     applyDrawingSettings(settings);
     scene.setDocument(drawing);
+    if (resetZoomHistory) scene.camera.clearZoomHistory();
     syncViewportReadout();
     scene.clearSelection();
     resetTransientInteractionState();
@@ -1189,7 +1191,7 @@
     assistant.reset();
   }
   function replaceDrawing(next: SnapCadDocument, resetHistory = false) {
-    applyDocument(next);
+    applyDocument(next, resetHistory);
     if (resetHistory) {
       documentHistory.clear();
       savedContent = serializeDocument(drawing);
@@ -4578,12 +4580,8 @@
     });
   }
 
-  function zoomBy(factor: number) {
+  function refreshZoomOverlay() {
     if (!scene || !overlay) return;
-    const { width, height } = scene.camera.viewportSize;
-    scene.zoomAt({ x: width / 2, y: height / 2 }, factor);
-    syncGridPattern();
-    zoomPercent = `${Math.round(scene.camera.scale * 100)}%`;
     overlay.drawAssistant(
       scene.camera,
       [],
@@ -4599,24 +4597,25 @@
     );
   }
 
+  function zoomBy(factor: number) {
+    if (!scene) return;
+    const { width, height } = scene.camera.viewportSize;
+    scene.zoomAt({ x: width / 2, y: height / 2 }, factor);
+    syncViewportReadout();
+    refreshZoomOverlay();
+  }
+
   function fitDrawing() {
-    if (!scene || !overlay) return;
+    if (!scene) return;
     scene.fitToContent();
-    syncGridPattern();
-    zoomPercent = `${Math.round(scene.camera.scale * 100)}%`;
-    overlay.drawAssistant(
-      scene.camera,
-      [],
-      [],
-      null,
-      null,
-      hitRadiusPx,
-      assistantReleaseRadiusPx,
-      null,
-      undefined,
-      null,
-      selectionGrips(),
-    );
+    syncViewportReadout();
+    refreshZoomOverlay();
+  }
+
+  function zoomPrevious() {
+    if (!scene?.zoomPrevious()) return;
+    syncViewportReadout();
+    refreshZoomOverlay();
   }
 
   function applyTheme(theme: ResolvedTheme) {
@@ -4743,7 +4742,10 @@
   }
   function syncViewportReadout() {
     syncGridPattern();
-    if (scene) zoomPercent = `${Math.round(scene.camera.scale * 100)}%`;
+    if (scene) {
+      zoomPercent = `${Math.round(scene.camera.scale * 100)}%`;
+      canZoomPrevious = scene.camera.canZoomPrevious;
+    }
   }
 
   let cachedSnapSource: SnapCadDocument['entities'] | null = null;
@@ -7261,8 +7263,7 @@
         { x: event.clientX - bounds.left, y: event.clientY - bounds.top },
         factor,
       );
-      syncGridPattern();
-      zoomPercent = `${Math.round(scene.camera.scale * 100)}%`;
+      syncViewportReadout();
       updateAssistant(
         new PointerEvent('pointermove', {
           clientX: event.clientX,
@@ -7852,6 +7853,7 @@
     zoomIn: () => zoomBy(1.2),
     zoomOut: () => zoomBy(1 / 1.2),
     fit: fitDrawing,
+    zoomPrevious,
     newDrawing: () => newDrawing(),
     openDrawing: () => {
       void openDrawing();
@@ -8091,6 +8093,7 @@
     {snapEnabled}
     {layerMenuOpen}
     {zoomPercent}
+    {canZoomPrevious}
     layers={drawing.layers}
     activeLayerId={drawing.activeLayerId}
     {layersOpen}

@@ -60,6 +60,7 @@
     | 'origin'
     | 'zoomIn'
     | 'zoomOut'
+    | 'zoomPrevious'
     | 'fit'
     | 'layers'
     | 'settings'
@@ -359,6 +360,10 @@
     <circle cx="11" cy="11" r="6.5" /><path d="m16 16 5 5M11 8v6M8 11h6" />
   {:else if name === 'zoomOut'}
     <circle cx="11" cy="11" r="6.5" /><path d="m16 16 5 5M8 11h6" />
+  {:else if name === 'zoomPrevious'}
+    <circle cx="11" cy="11" r="6.5" /><path
+      d="m16 16 5 5M14 8l-4 3 4 3M10 11h5"
+    />
   {:else if name === 'fit'}
     <path
       d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"

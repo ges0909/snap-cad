@@ -110,16 +110,17 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 
 ## Layer und Darstellung
 
-| Deutsch      | Englisch    | Schlüssel            | Bedeutung                                                                                                                   |
-| ------------ | ----------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Layer        | Layers      | `layers.title`       | Folien, auf denen Objekte liegen. Jeder Layer hat Farbe, Linienstärke und Linientyp und lässt sich ausblenden oder sperren. |
-| Geometrie    | Geometry    | `layers.drawingName` | Name des ersten Layers einer neuen Zeichnung, für die gezeichneten Objekte. Der zweite heißt „Bemaßung“.                    |
-| Gesperrt     | Locked      | `layers.locked`      | Layer ist sichtbar und fangbar, aber nicht auswählbar oder änderbar.                                                        |
-| Linienstärke | Line Weight | `layers.lineWidth`   | Dicke der Linien in Zeichnungseinheiten.                                                                                    |
-| Linientyp    | Line Style  | `layers.lineStyle`   | Durchgezogen, gestrichelt, Strichpunkt oder verdeckt.                                                                       |
-| Schraffieren | Hatch       | `menu.hatch`         | Geschlossene Fläche mit einem Linienmuster füllen.                                                                          |
-| Füllen       | Fill        | `menu.fill`          | Geschlossene Fläche vollflächig füllen.                                                                                     |
-| Zoom Alles   | Zoom All    | `menu.fit`           | Ansicht so zoomen, dass die ganze Zeichnung sichtbar ist.                                                                   |
+| Deutsch         | Englisch      | Schlüssel             | Bedeutung                                                                                                                   |
+| --------------- | ------------- | --------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Layer           | Layers        | `layers.title`        | Folien, auf denen Objekte liegen. Jeder Layer hat Farbe, Linienstärke und Linientyp und lässt sich ausblenden oder sperren. |
+| Geometrie       | Geometry      | `layers.drawingName`  | Name des ersten Layers einer neuen Zeichnung, für die gezeichneten Objekte. Der zweite heißt „Bemaßung“.                    |
+| Gesperrt        | Locked        | `layers.locked`       | Layer ist sichtbar und fangbar, aber nicht auswählbar oder änderbar.                                                        |
+| Linienstärke    | Line Weight   | `layers.lineWidth`    | Dicke der Linien in Zeichnungseinheiten.                                                                                    |
+| Linientyp       | Line Style    | `layers.lineStyle`    | Durchgezogen, gestrichelt, Strichpunkt oder verdeckt.                                                                       |
+| Schraffieren    | Hatch         | `menu.hatch`          | Geschlossene Fläche mit einem Linienmuster füllen.                                                                          |
+| Füllen          | Fill          | `menu.fill`           | Geschlossene Fläche vollflächig füllen.                                                                                     |
+| Zoom Alles      | Zoom All      | `menu.fit`            | Ansicht so zoomen, dass die ganze Zeichnung sichtbar ist.                                                                   |
+| Vorheriger Zoom | Zoom Previous | `canvas.zoomPrevious` | Zur vorherigen Vergrößerung zurückkehren, bis zu fünf Schritte.                                                             |
 
 ## Einstellungen
 

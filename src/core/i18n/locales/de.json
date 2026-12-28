@@ -16,7 +16,8 @@
     "drawingCanvas": "CAD-Zeichenfläche",
     "zoomOut": "Verkleinern",
     "zoomIn": "Vergrößern",
-    "zoomReset": "Zoom auf 100 % zurücksetzen"
+    "zoomReset": "Zoom auf 100 % zurücksetzen",
+    "zoomPrevious": "Vorheriger Zoom"
   },
   "statusMessage": {
     "fileError": "Dateizugriff fehlgeschlagen.",

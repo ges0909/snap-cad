@@ -16,7 +16,8 @@
     "drawingCanvas": "CAD drawing canvas",
     "zoomOut": "Zoom out",
     "zoomIn": "Zoom in",
-    "zoomReset": "Reset zoom to 100%"
+    "zoomReset": "Reset zoom to 100%",
+    "zoomPrevious": "Zoom Previous"
   },
   "statusMessage": {
     "fileError": "Could not access the file.",

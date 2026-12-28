@@ -41,4 +41,56 @@ describe('ViewportCamera', () => {
     expect(bottomRight.x).toBeLessThanOrEqual(750);
     expect(bottomRight.y).toBeLessThanOrEqual(550);
   });
+
+  it('restores the previous magnification around the current viewport center', () => {
+    const camera = new ViewportCamera();
+    camera.resize(800, 600);
+    const center = { x: 400, y: 300 };
+    camera.zoomAt(center, 2);
+    camera.panBy(50, -20);
+    const before = camera.screenToWorld(center);
+
+    expect(camera.canZoomPrevious).toBe(true);
+    expect(camera.zoomPrevious()).toBe(true);
+    expect(camera.scale).toBe(1);
+    const after = camera.screenToWorld(center);
+    expect(after.x).toBeCloseTo(before.x);
+    expect(after.y).toBeCloseTo(before.y);
+    expect(camera.canZoomPrevious).toBe(false);
+    expect(camera.zoomPrevious()).toBe(false);
+  });
+
+  it('walks back at most five magnification steps', () => {
+    const camera = new ViewportCamera();
+    camera.resize(800, 600);
+    const center = { x: 400, y: 300 };
+    for (let index = 0; index < 6; index++) camera.zoomAt(center, 2);
+
+    const restored: number[] = [];
+    while (camera.canZoomPrevious) {
+      camera.zoomPrevious();
+      restored.push(camera.scale);
+    }
+    expect(restored).toEqual([32, 16, 8, 4, 2]);
+    expect(camera.scale).toBe(2);
+  });
+
+  it('records fit zoom, ignores no-op fits and clears history explicitly', () => {
+    const camera = new ViewportCamera();
+    camera.resize(800, 600);
+    const bounds = { minX: -50, minY: -25, maxX: 50, maxY: 25 };
+    camera.fitBounds(bounds, 50);
+    const fitted = camera.scale;
+    expect(camera.canZoomPrevious).toBe(true);
+
+    camera.clearZoomHistory();
+    expect(camera.canZoomPrevious).toBe(false);
+    camera.fitBounds(bounds, 50);
+    expect(camera.canZoomPrevious).toBe(false);
+
+    camera.zoomAt({ x: 400, y: 300 }, 2);
+    expect(camera.canZoomPrevious).toBe(true);
+    camera.zoomPrevious();
+    expect(camera.scale).toBe(fitted);
+  });
 });

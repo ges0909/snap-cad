@@ -31,6 +31,7 @@
     zoomReset: () => void;
     zoomIn: () => void;
     zoomOut: () => void;
+    zoomPrevious: () => void;
     fit: () => void;
     toggleGrid: () => void;
     toggleOrigin: () => void;
@@ -49,6 +50,7 @@
     snapEnabled,
     layerMenuOpen,
     zoomPercent,
+    canZoomPrevious,
     layers,
     activeLayerId,
     layersOpen,
@@ -74,6 +76,7 @@
     snapEnabled: boolean;
     layerMenuOpen: boolean;
     zoomPercent: string;
+    canZoomPrevious: boolean;
     layers: readonly LayerData[];
     activeLayerId: string;
     layersOpen: boolean;
@@ -408,6 +411,15 @@
       onclick={actions.fit}
     >
       <ToolIcon name="fit" />
+    </button>
+    <button
+      class="menu-trigger zoom-step"
+      aria-label={tr('canvas.zoomPrevious')}
+      title={tr('canvas.zoomPrevious')}
+      disabled={!canZoomPrevious}
+      onclick={actions.zoomPrevious}
+    >
+      <ToolIcon name="zoomPrevious" />
     </button>
     <span class="control-divider"></span>
     <div class="layer-menu-wrap">
