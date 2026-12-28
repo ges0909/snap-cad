@@ -2,6 +2,7 @@
   type IconName =
     | 'select'
     | 'eyeDropper'
+    | 'tracer'
     | 'measure'
     | 'line'
     | 'polyline'
@@ -108,6 +109,12 @@
     <path d="m5 3 14 10-7 1-3 6L5 3Z" />
   {:else if name === 'eyeDropper'}
     <path d="m14 5 5 5M12 7l5 5-8 8H4v-5l8-8Z" /><path d="m14 5 2-2 5 5-2 2" />
+  {:else if name === 'tracer'}
+    <path d="M5 5h14v14H5Z" /><path d="m5 5 4 4m10 6-4-4" /><circle
+      cx="12"
+      cy="12"
+      r="1.6"
+    />
   {:else if name === 'measure'}
     <path d="m3 17 14-14 4 4L7 21l-4-4Z" /><path
       d="m7 13 2 2M10 10l2 2M13 7l2 2"

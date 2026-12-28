@@ -153,7 +153,7 @@ function entityIntersectsSegment(
   );
 }
 
-function isSelectableEntity(
+export function isSelectableEntity(
   entity: GeometryEntityData,
   layers: readonly LayerData[],
   predicate: ((entity: GeometryEntityData) => boolean) | null,

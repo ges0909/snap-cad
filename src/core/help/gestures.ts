@@ -39,6 +39,7 @@ export interface HeldModifiers {
 export type HelpStep =
   | 'selectTool'
   | 'selectLine'
+  | 'tracer'
   | 'selectPolygon'
   | 'eyeDropperSource'
   | 'eyeDropperTarget'
@@ -236,6 +237,14 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     {
       modifiers: ['shift'],
       gesture: 'drag',
+      action: 'help.action.addToSelection',
+    },
+  ],
+  tracer: [
+    { modifiers: [], gesture: 'click', action: 'help.action.pickObject' },
+    {
+      modifiers: ['shift'],
+      gesture: 'click',
       action: 'help.action.addToSelection',
     },
   ],
@@ -584,6 +593,7 @@ export const HELP_STEPS = Object.keys(STEP_ITEMS) as HelpStep[];
 export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   selectTool: 'tools.select',
   selectLine: 'tools.selectLine',
+  tracer: 'tools.tracer',
   selectPolygon: 'tools.selectPolygon',
   eyeDropperSource: 'tools.eyeDropper',
   eyeDropperTarget: 'tools.eyeDropper',

@@ -26,6 +26,7 @@
     selectableHatchIds,
     HATCH_PATTERNS,
   } from '../core/entities/hatch';
+  import { traceBoundaryLoop } from '../core/entities/tracer';
   import {
     entitiesEnclosedByPolygon,
     entitiesIntersectingSegment,
@@ -2195,6 +2196,7 @@
   // Step the active tool waits for; the message line shows the matching gestures.
   function helpStep(): HelpStep | null {
     if (activeTool === 'selectLine') return 'selectLine';
+    if (activeTool === 'tracer') return 'tracer';
     if (activeTool === 'selectPolygon') return 'selectPolygon';
     if (activeTool === 'eyeDropper')
       return eyeDropperSource ? 'eyeDropperTarget' : 'eyeDropperSource';
@@ -5485,6 +5487,7 @@
         if (
           activeTool !== 'selectLine' &&
           activeTool !== 'selectPolygon' &&
+          activeTool !== 'tracer' &&
           activeTool !== 'measure'
         )
           chooseTool('select');
@@ -6231,6 +6234,26 @@
         selectionMaskPredicate(),
       );
       applyEntitySelection(hits, event.shiftKey, hatchHits, dimensionHits);
+    };
+    const tracerClick = (event: PointerEvent, screen: ScreenPoint) => {
+      const hit = scene.hitAt(screen);
+      if (!hit) {
+        if (!event.shiftKey) applyEntitySelection(new Set(), false, null, null);
+        return;
+      }
+      const raw = scene.camera.screenToWorld(screen);
+      const ids = traceBoundaryLoop(
+        drawing.entities,
+        drawing.layers,
+        hit.id,
+        raw,
+        selectionMaskPredicate(),
+      );
+      if (!ids) {
+        setStatusMessage(tr('statusMessage.tracerNoLoop'));
+        return;
+      }
+      applyEntitySelection(new Set(ids), event.shiftKey, null, null);
     };
     const addSelectPolygonPoint = (world: Vector2) => {
       const last = polygonPoints[polygonPoints.length - 1];
@@ -7507,6 +7530,7 @@
         if (
           activeTool !== 'selectLine' &&
           activeTool !== 'selectPolygon' &&
+          activeTool !== 'tracer' &&
           activeTool !== 'measure'
         )
           chooseTool('select');
@@ -7630,6 +7654,8 @@
           if (!moved) addSelectPolygonPoint(world);
         } else if (activeTool === 'selectLine') {
           finishSelectLine(event, screen);
+        } else if (activeTool === 'tracer') {
+          if (!moved) tracerClick(event, screen);
         } else if (activeTool === 'select') {
           finishSelectClick(event, screen, world);
         } else if (!moved && activeTool === 'cornerTrim') {

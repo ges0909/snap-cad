@@ -25,6 +25,7 @@ export type ActiveTool =
   | 'select'
   | 'selectLine'
   | 'selectPolygon'
+  | 'tracer'
   | 'eyeDropper'
   | 'measure'
   | 'zoom'

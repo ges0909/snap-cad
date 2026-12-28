@@ -19,6 +19,7 @@
   type RailIcon =
     | 'select'
     | 'eyeDropper'
+    | 'tracer'
     | 'measure'
     | 'zoomIn'
     | 'line'
@@ -146,6 +147,7 @@
         toolEntry('select', 'select'),
         toolEntry('selectLine', 'line'),
         toolEntry('selectPolygon', 'polyline'),
+        toolEntry('tracer', 'tracer'),
         toolEntry('eyeDropper', 'eyeDropper'),
       ],
     },
