@@ -232,6 +232,10 @@ export function validateDocument(
           !Number.isInteger(settings.hitRadiusPx) ||
           settings.hitRadiusPx < 0 ||
           settings.hitRadiusPx > 100)) ||
+      (settings.dimensionLeadingZeros !== undefined &&
+        typeof settings.dimensionLeadingZeros !== 'boolean') ||
+      (settings.dimensionTrailingZeros !== undefined &&
+        typeof settings.dimensionTrailingZeros !== 'boolean') ||
       typeof settings.percentPoint !== 'number' ||
       !Number.isFinite(settings.percentPoint) ||
       settings.percentPoint < 1 ||

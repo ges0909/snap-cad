@@ -33,6 +33,10 @@ export interface DrawingSettings {
   nudgeDistance?: number;
   /** Assistant capture radius in screen pixels; missing in older files, then 12. */
   hitRadiusPx?: number;
+  /** Dimension texts show a leading zero for values below 1; missing in older files, then true. */
+  dimensionLeadingZeros?: boolean;
+  /** Dimension texts pad trailing zeros up to the precision; missing in older files, then true. */
+  dimensionTrailingZeros?: boolean;
   percentPoint: number;
   snapFilter: SnapFilter;
   baseAngles: string;

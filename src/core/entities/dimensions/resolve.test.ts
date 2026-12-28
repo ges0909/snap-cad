@@ -89,6 +89,34 @@ describe('resolveDimension memo', () => {
     expect(after).not.toBe(before);
   });
 
+  it('formats the measurement text according to the zero settings', () => {
+    const line = createLine('line-a', 0.5);
+    const document = createDocument(line);
+    const dimension = createDimension();
+    // Default (older files without the settings): toFixed rendering.
+    expect(resolveDimension(dimension, document).text).toBe('0.50');
+    const noTrailing = resolveDimension(dimension, {
+      ...document,
+      drawingSettings: {
+        ...document.drawingSettings,
+        dimensionTrailingZeros: false,
+      } as SnapCadDocument['drawingSettings'],
+    });
+    expect(noTrailing.text).toBe('0.5');
+    const neither = resolveDimension(dimension, {
+      ...document,
+      drawingSettings: {
+        ...document.drawingSettings,
+        dimensionLeadingZeros: false,
+        dimensionTrailingZeros: false,
+      } as SnapCadDocument['drawingSettings'],
+    });
+    expect(neither.text).toBe('.5');
+    // The memoized geometry is invalidated by the format change.
+    expect(neither).not.toBe(noTrailing);
+    expect(resolveDimension(dimension, document).text).toBe('0.50');
+  });
+
   it('recomputes for a replaced dimension object (edited dimension)', () => {
     const document = createDocument(createLine('line-a'));
     const dimension = createDimension();

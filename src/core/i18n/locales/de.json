@@ -384,6 +384,8 @@
     "title": "Zeichnung",
     "units": "Einheiten",
     "precision": "Präzision",
+    "leadingZeros": "Führende Nullen",
+    "trailingZeros": "Nachgestellte Nullen",
     "gridAndSnap": "Raster und Fang",
     "snapFilter": "Fangtypen",
     "defaultLayer": "Standard für neue Layer",

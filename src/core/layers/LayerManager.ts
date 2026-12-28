@@ -40,6 +40,8 @@ export function normalizeDrawingSettings(
     gridSubdivisions: settings.gridSubdivisions ?? 1,
     nudgeDistance: settings.nudgeDistance ?? 1,
     hitRadiusPx: settings.hitRadiusPx ?? SNAP_RADIUS_PX,
+    dimensionLeadingZeros: settings.dimensionLeadingZeros ?? true,
+    dimensionTrailingZeros: settings.dimensionTrailingZeros ?? true,
     percentPoint: settings.percentPoint ?? 50,
     snapFilter: { ...DEFAULT_SNAP_FILTER, ...settings.snapFilter },
     baseAngles: settings.baseAngles ?? '0;90',

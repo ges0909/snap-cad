@@ -79,6 +79,30 @@
           onPrecisionChange(Number(event.currentTarget.value))}
       />
     </label>
+    <label class="settings-row">
+      {tr('drawingSettings.leadingZeros')}
+      <input
+        type="checkbox"
+        checked={settings.dimensionLeadingZeros ?? true}
+        aria-label={tr('drawingSettings.leadingZeros')}
+        onchange={(event) =>
+          onSettingsChange({
+            dimensionLeadingZeros: event.currentTarget.checked,
+          })}
+      />
+    </label>
+    <label class="settings-row">
+      {tr('drawingSettings.trailingZeros')}
+      <input
+        type="checkbox"
+        checked={settings.dimensionTrailingZeros ?? true}
+        aria-label={tr('drawingSettings.trailingZeros')}
+        onchange={(event) =>
+          onSettingsChange({
+            dimensionTrailingZeros: event.currentTarget.checked,
+          })}
+      />
+    </label>
   </section>
 
   <section class="settings-section">

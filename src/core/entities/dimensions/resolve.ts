@@ -18,6 +18,7 @@ import {
   subtract,
   type Vector2,
 } from '../../math/Vector2';
+import { dimensionNumberFormat, formatDimensionNumber } from './format';
 import { measurePerpendicularBaseline } from './perpendicularBaseline';
 import { measurePerpendicularChain } from './perpendicularChain';
 
@@ -198,6 +199,7 @@ export function resolveAnchor(
 interface ResolveCacheEntry {
   entities: readonly GeometryEntityData[];
   precision: number;
+  formatKey: string;
   geometry: DimensionGeometry;
 }
 
@@ -248,13 +250,16 @@ export function selectArcLengthSubArc(
 
 export function resolveDimension(
   dimension: DimensionEntityData,
-  document: Pick<SnapCadDocument, 'entities' | 'precision'>,
+  document: Pick<SnapCadDocument, 'entities' | 'precision' | 'drawingSettings'>,
 ): DimensionGeometry {
+  const format = dimensionNumberFormat(document);
+  const formatKey = `${format.leadingZeros}|${format.trailingZeros}`;
   const cached = resolveCache.get(dimension);
   if (
     cached &&
     cached.entities === document.entities &&
-    cached.precision === document.precision
+    cached.precision === document.precision &&
+    cached.formatKey === formatKey
   ) {
     return cached.geometry;
   }
@@ -262,6 +267,7 @@ export function resolveDimension(
   resolveCache.set(dimension, {
     entities: document.entities,
     precision: document.precision,
+    formatKey,
     geometry,
   });
   return geometry;
@@ -269,8 +275,11 @@ export function resolveDimension(
 
 function computeDimensionGeometry(
   dimension: DimensionEntityData,
-  document: Pick<SnapCadDocument, 'entities' | 'precision'>,
+  document: Pick<SnapCadDocument, 'entities' | 'precision' | 'drawingSettings'>,
 ): DimensionGeometry {
+  const numberFormat = dimensionNumberFormat(document);
+  const fmt = (value: number) =>
+    formatDimensionNumber(value, document.precision, numberFormat);
   if (dimension.type === 'dimension_linear') {
     const first = resolveAnchor(dimension.anchor1, document.entities);
     const second = resolveAnchor(dimension.anchor2, document.entities);
@@ -295,12 +304,9 @@ function computeDimensionGeometry(
       ],
       terminators: lineTerminators(offsetA, offsetB),
       text: withTolerances(
-        dimensionText(
-          dimension.textOverride,
-          measured.toFixed(document.precision),
-        ),
+        dimensionText(dimension.textOverride, fmt(measured)),
         dimension,
-        document.precision,
+        fmt,
       ),
       textPosition: midpoint(offsetA, offsetB),
     };
@@ -325,12 +331,9 @@ function computeDimensionGeometry(
       ],
       terminators: lineTerminators(offsetA, offsetB),
       text: withTolerances(
-        dimensionText(
-          dimension.textOverride,
-          distance(first, second).toFixed(document.precision),
-        ),
+        dimensionText(dimension.textOverride, fmt(distance(first, second))),
         dimension,
-        document.precision,
+        fmt,
       ),
       textPosition: midpoint(offsetA, offsetB),
     };
@@ -384,12 +387,9 @@ function computeDimensionGeometry(
       ],
       terminators: lineTerminators(dimensionStart, dimensionEnd),
       text: withTolerances(
-        dimensionText(
-          dimension.textOverride,
-          measurement.distance.toFixed(document.precision),
-        ),
+        dimensionText(dimension.textOverride, fmt(measurement.distance)),
         dimension,
-        document.precision,
+        fmt,
       ),
       textPosition: midpoint(dimensionStart, dimensionEnd),
       perpendicular: {
@@ -451,12 +451,9 @@ function computeDimensionGeometry(
       ],
       terminators: lineTerminators(endA, endB),
       text: withTolerances(
-        dimensionText(
-          dimension.textOverride,
-          measurement.value.toFixed(document.precision),
-        ),
+        dimensionText(dimension.textOverride, fmt(measurement.value)),
         dimension,
-        document.precision,
+        fmt,
       ),
       textPosition: midpoint(endA, endB),
       perpendicular: {
@@ -492,9 +489,7 @@ function computeDimensionGeometry(
         fromAngle(dimension.leaderAngle, radius + dimension.leaderLength).y,
     };
     const value =
-      dimension.mode === 'radius'
-        ? `R${radius.toFixed(document.precision)}`
-        : `Ø${(radius * 2).toFixed(document.precision)}`;
+      dimension.mode === 'radius' ? `R${fmt(radius)}` : `Ø${fmt(radius * 2)}`;
     const isDiameter = dimension.mode === 'diameter';
     const leaderDirection = fromAngle(dimension.leaderAngle, 1);
     return {
@@ -520,7 +515,7 @@ function computeDimensionGeometry(
       text: withTolerances(
         dimensionText(dimension.textOverride, value),
         dimension,
-        document.precision,
+        fmt,
       ),
       textPosition: leaderEnd,
     };
@@ -609,12 +604,9 @@ function computeDimensionGeometry(
       })),
       arc: { center, radius, startAngle, endAngle },
       text: withTolerances(
-        dimensionText(
-          dimension.textOverride,
-          measured.toFixed(document.precision),
-        ),
+        dimensionText(dimension.textOverride, fmt(measured)),
         dimension,
-        document.precision,
+        fmt,
       ),
       textPosition: pointAt(center, radius, textAngle),
     };
@@ -748,12 +740,9 @@ function computeDimensionGeometry(
     })),
     arc: { center, radius: dimension.arcRadius, startAngle, endAngle },
     text: withTolerances(
-      dimensionText(
-        dimension.textOverride,
-        `${degrees.toFixed(document.precision)}°`,
-      ),
+      dimensionText(dimension.textOverride, `${fmt(degrees)}°`),
       dimension,
-      document.precision,
+      fmt,
     ),
     textPosition,
   };
@@ -777,13 +766,13 @@ function dimensionText(override: string | undefined, value: string): string {
 function withTolerances(
   text: string,
   dimension: { toleranceUpper?: number; toleranceLower?: number },
-  precision: number,
+  fmt: (value: number) => string,
 ): string {
   const parts: string[] = [];
   if (dimension.toleranceUpper !== undefined)
-    parts.push(`+${Math.abs(dimension.toleranceUpper).toFixed(precision)}`);
+    parts.push(`+${fmt(Math.abs(dimension.toleranceUpper))}`);
   if (dimension.toleranceLower !== undefined)
-    parts.push(`-${Math.abs(dimension.toleranceLower).toFixed(precision)}`);
+    parts.push(`-${fmt(Math.abs(dimension.toleranceLower))}`);
   return parts.length > 0 ? `${text} ${parts.join('/')}` : text;
 }
 function nearestMidpointIndex(

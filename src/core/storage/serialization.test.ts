@@ -105,6 +105,8 @@ describe('document serialization', () => {
         gridColor: '#abcdef',
         gridSubdivisions: 4,
         hitRadiusPx: 4,
+        dimensionLeadingZeros: false,
+        dimensionTrailingZeros: false,
         percentPoint: 25,
         snapFilter: { endpoint: false, grid: false },
         baseAngles: '0;45;90',
@@ -123,6 +125,17 @@ describe('document serialization', () => {
         drawingSettings: { ...document.drawingSettings!, gridSpacing: -1 },
       }),
     ).toThrow('invalid drawing settings');
+    for (const key of [
+      'dimensionLeadingZeros',
+      'dimensionTrailingZeros',
+    ] as const) {
+      expect(() =>
+        serializeDocument({
+          ...document,
+          drawingSettings: { ...document.drawingSettings!, [key]: 'yes' },
+        } as unknown as SnapCadDocument),
+      ).toThrow('invalid drawing settings');
+    }
     for (const hitRadiusPx of [0, 100]) {
       const boundary = {
         ...document,
