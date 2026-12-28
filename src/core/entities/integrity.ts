@@ -77,6 +77,8 @@ export function dimensionsWithTargets(
       return entityIds.has(dimension.targetEntityId) ? [dimension] : [];
     if (dimension.type === 'dimension_arcLength')
       return entityIds.has(dimension.targetEntityId) ? [dimension] : [];
+    if (dimension.type === 'dimension_centerLine')
+      return entityIds.has(dimension.targetEntityId) ? [dimension] : [];
     if (dimension.type === 'dimension_angular')
       return entityIds.has(dimension.line1EntityId) &&
         entityIds.has(dimension.line2EntityId)
@@ -354,10 +356,14 @@ export function remapDimensionsForSplit(
         },
       ];
     }
-    if (dimension.type === 'dimension_arcLength') {
-      // No fragment carries the original full sweep, so the dimension cannot
+    if (
+      dimension.type === 'dimension_arcLength' ||
+      dimension.type === 'dimension_centerLine'
+    ) {
+      // No fragment carries the original full sweep (arcLength) or keeps the
+      // original circle/arc id (centerLine), so the dimension cannot
       // re-target; it stays unchanged and the orphan prune downstream removes
-      // it when its arc was the split original.
+      // it when its target was the split original.
       return [dimension];
     }
     const anchor1 = remapAnchor(dimension.anchor1, original, fragments);
@@ -430,7 +436,8 @@ export function remapDimensionsForPolylineChamfer(
     if (
       dimension.type === 'dimension_radial' ||
       dimension.type === 'dimension_angular' ||
-      dimension.type === 'dimension_arcLength'
+      dimension.type === 'dimension_arcLength' ||
+      dimension.type === 'dimension_centerLine'
     )
       return dimension;
     const anchor1 = remap(dimension.anchor1);

@@ -130,7 +130,8 @@ export function mergeImportedDocument(
     }
     if (
       dimension.type === 'dimension_radial' ||
-      dimension.type === 'dimension_arcLength'
+      dimension.type === 'dimension_arcLength' ||
+      dimension.type === 'dimension_centerLine'
     ) {
       return {
         ...dimension,

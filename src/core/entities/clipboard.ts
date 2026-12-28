@@ -85,6 +85,8 @@ function dimensionReferences(dimension: DimensionEntityData): string[] {
   if (dimension.type === 'dimension_radial') return [dimension.targetEntityId];
   if (dimension.type === 'dimension_arcLength')
     return [dimension.targetEntityId];
+  if (dimension.type === 'dimension_centerLine')
+    return [dimension.targetEntityId];
   if (dimension.type === 'dimension_angular')
     return [dimension.line1EntityId, dimension.line2EntityId];
   return [dimension.anchor1.entityId, dimension.anchor2.entityId].filter(
@@ -266,6 +268,11 @@ export function pasteFromClipboard(
         targetEntityId: entityIdMap.get(dimension.targetEntityId)!,
       };
     if (dimension.type === 'dimension_arcLength')
+      return {
+        ...withFreshBase(dimension),
+        targetEntityId: entityIdMap.get(dimension.targetEntityId)!,
+      };
+    if (dimension.type === 'dimension_centerLine')
       return {
         ...withFreshBase(dimension),
         targetEntityId: entityIdMap.get(dimension.targetEntityId)!,

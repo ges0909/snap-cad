@@ -137,6 +137,11 @@ export function convertDocumentUnits(
           ...scaledTolerances(dimension),
           arcOffset: dimension.arcOffset * factor,
         };
+      case 'dimension_centerLine':
+        return {
+          ...scaleLineWidth(dimension),
+          overlap: dimension.overlap * factor,
+        };
     }
   });
   return {

@@ -309,8 +309,10 @@ export function exportDxf(
   }
   const toleranced = document.dimensions.filter(
     (dimension) =>
-      dimension.toleranceUpper !== undefined ||
-      dimension.toleranceLower !== undefined,
+      'toleranceUpper' in dimension &&
+      (dimension.toleranceUpper !== undefined ||
+        ('toleranceLower' in dimension &&
+          dimension.toleranceLower !== undefined)),
   );
   if (toleranced.length > 0)
     onWarning?.(
@@ -412,6 +414,12 @@ export function exportDxf(
     if (dimension.type === 'dimension_arcLength') {
       onWarning?.(
         `DXF export skips dimension ${dimension.id} (${dimension.type}): arc length dimensions are not supported by the export.`,
+      );
+      continue;
+    }
+    if (dimension.type === 'dimension_centerLine') {
+      onWarning?.(
+        `DXF export skips dimension ${dimension.id} (${dimension.type}): center line dimensions are not supported by the export.`,
       );
       continue;
     }
@@ -848,7 +856,9 @@ function dxfPoint(code: number, point: Point2D): string[] {
 
 /** DXF group 1: empty = measured value, `<>` stands for the measured value inside a text (our `#`). */
 function dxfText(dimension: DimensionEntityData): string {
-  const text = (dimension.textOverride ?? '#').replaceAll('#', '<>');
+  const override =
+    'textOverride' in dimension ? dimension.textOverride : undefined;
+  const text = (override ?? '#').replaceAll('#', '<>');
   return text === '<>' ? '' : text;
 }
 function textOverrideFromDxf(text: string): { textOverride?: string } {

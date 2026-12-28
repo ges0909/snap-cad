@@ -306,8 +306,9 @@ test('dimension lock rejects delete and text edits but allows copy', async ({
   );
   // Blur the HUD field so Ctrl+S reaches the app shortcut again.
   await textField.blur();
+  const savedDimension = (await savedDrawing(page)).dimensions[0]!;
   expect(
-    (await savedDrawing(page)).dimensions[0]!.textOverride,
+    'textOverride' in savedDimension ? savedDimension.textOverride : undefined,
   ).toBeUndefined();
   await page.keyboard.press('Escape');
 

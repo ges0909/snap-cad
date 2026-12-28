@@ -502,6 +502,14 @@ export function setDimensionText(
       params.dimensionId,
     );
   }
+  if (dim.type === 'dimension_centerLine') {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Center line dimensions have no measurement text',
+      params.dimensionId,
+    );
+  }
 
   const updated: DimensionEntityData = {
     ...dim,
@@ -559,6 +567,15 @@ export function setDimensionTolerance(
       document,
       'NON_FINITE_NUMBER',
       'Tolerance values must be finite',
+    );
+  }
+
+  if (dim.type === 'dimension_centerLine') {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Center line dimensions have no tolerances',
+      params.dimensionId,
     );
   }
 

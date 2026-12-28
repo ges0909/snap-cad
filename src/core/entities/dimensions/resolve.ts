@@ -618,6 +618,42 @@ function computeDimensionGeometry(
     };
   }
 
+  if (dimension.type === 'dimension_centerLine') {
+    const entity = document.entities.find(
+      (candidate) => candidate.id === dimension.targetEntityId,
+    );
+    if (!entity || (entity.type !== 'circle' && entity.type !== 'arc')) {
+      // Missing target: no phantom geometry, mirroring the radial fallback.
+      return {
+        dimensionId: dimension.id,
+        segments: [],
+        terminators: [],
+        text: '',
+        textPosition: { x: 0, y: 0 },
+      };
+    }
+    const center = asVector(entity.center);
+    const reach = entity.radius + dimension.overlap;
+    // Two perpendicular center lines through the center; each arm reaches
+    // `overlap` past the target outline. No measurement text.
+    return {
+      dimensionId: dimension.id,
+      segments: [
+        [
+          { x: center.x - reach, y: center.y },
+          { x: center.x + reach, y: center.y },
+        ],
+        [
+          { x: center.x, y: center.y - reach },
+          { x: center.x, y: center.y + reach },
+        ],
+      ],
+      terminators: [],
+      text: '',
+      textPosition: center,
+    };
+  }
+
   const first = document.entities.find(
     (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
       entity.id === dimension.line1EntityId && entity.type === 'line',
@@ -676,6 +712,7 @@ function computeDimensionGeometry(
     textPosition,
   };
 }
+
 function lineTerminators(a: Vector2, b: Vector2): DimensionTerminator[] {
   const direction =
     length(subtract(b, a)) > 0 ? normalize(subtract(b, a)) : { x: 1, y: 0 };

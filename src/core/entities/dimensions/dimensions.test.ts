@@ -1334,3 +1334,73 @@ describe('dimension label hits', () => {
     ).toBeNull();
   });
 });
+
+describe('buildActiveDimension center line', () => {
+  const layers = [
+    {
+      id: 'layer-0',
+      name: 'Layer 0',
+      color: '#000000',
+      lineWidth: 1,
+      lineStyle: 'solid' as const,
+      visible: true,
+      locked: false,
+    },
+    {
+      id: 'layer-dimensions',
+      name: 'Dimensions',
+      color: '#7fa8c9',
+      lineWidth: 0.8,
+      lineStyle: 'solid' as const,
+      visible: true,
+      locked: false,
+    },
+  ];
+  const circle: GeometryEntityData = {
+    id: 'circle-1',
+    type: 'circle',
+    layerId: 'layer-0',
+    center: { x: 10, y: 20 },
+    radius: 5,
+  };
+  const base = {
+    activeTool: 'dimensionCenterLine',
+    dimensionPoints: [],
+    dimensionAnchors: [],
+    dimensionCenterLineTargetId: 'circle-1',
+    layers,
+    activeLayerId: 'layer-0',
+    entities: [circle],
+    place: { x: 0, y: 0 },
+    id: 'dim-cl',
+  };
+
+  it('builds a center line dimension on the dimensions layer', () => {
+    expect(
+      buildActiveDimension({ ...base, dimensionCenterLineOverlap: 3 }),
+    ).toEqual({
+      id: 'dim-cl',
+      type: 'dimension_centerLine',
+      layerId: 'layer-dimensions',
+      targetEntityId: 'circle-1',
+      overlap: 3,
+      lineStyle: 'center',
+    });
+  });
+
+  it('prefers the HUD distance override and rejects non-circle targets', () => {
+    expect(
+      buildActiveDimension({
+        ...base,
+        dimensionCenterLineOverlap: 3,
+        distanceOverride: 7,
+      }),
+    ).toMatchObject({ overlap: 7 });
+    expect(
+      buildActiveDimension({
+        ...base,
+        dimensionCenterLineTargetId: 'missing',
+      }),
+    ).toBeNull();
+  });
+});

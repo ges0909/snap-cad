@@ -114,3 +114,70 @@ describe('resolveDimension memo', () => {
     expect(resolveDimension(dimension, document)).toBe(after);
   });
 });
+
+describe('center line dimensions', () => {
+  const circle = {
+    id: 'circle-1',
+    type: 'circle' as const,
+    layerId: 'layer-0',
+    center: { x: 10, y: 20 },
+    radius: 5,
+  };
+  const centerLine = {
+    id: 'dim-cl',
+    type: 'dimension_centerLine' as const,
+    layerId: 'layer-0',
+    targetEntityId: 'circle-1',
+    overlap: 3,
+    lineStyle: 'center' as const,
+  };
+  const documentWith = (entities: SnapCadDocument['entities']) => ({
+    ...createDocument(createLine('line-a')),
+    entities,
+  });
+
+  it('draws two perpendicular arms reaching overlap past the outline', () => {
+    const geometry = resolveDimension(centerLine, documentWith([circle]));
+    expect(geometry.text).toBe('');
+    expect(geometry.terminators).toEqual([]);
+    expect(geometry.segments).toEqual([
+      [
+        { x: 2, y: 20 },
+        { x: 18, y: 20 },
+      ],
+      [
+        { x: 10, y: 12 },
+        { x: 10, y: 28 },
+      ],
+    ]);
+  });
+
+  it('follows center and radius edits of the target', () => {
+    const moved = { ...circle, center: { x: 0, y: 0 }, radius: 10 };
+    const geometry = resolveDimension(centerLine, documentWith([moved]));
+    expect(geometry.segments[0]).toEqual([
+      { x: -13, y: 0 },
+      { x: 13, y: 0 },
+    ]);
+  });
+
+  it('resolves arcs and returns empty geometry for missing targets', () => {
+    const arc = {
+      id: 'arc-1',
+      type: 'arc' as const,
+      layerId: 'layer-0',
+      center: { x: 1, y: 1 },
+      radius: 4,
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+      counterClockwise: true,
+    };
+    const onArc = resolveDimension(
+      { ...centerLine, targetEntityId: 'arc-1' },
+      documentWith([arc]),
+    );
+    expect(onArc.segments).toHaveLength(2);
+    const missing = resolveDimension(centerLine, documentWith([]));
+    expect(missing.segments).toEqual([]);
+  });
+});

@@ -3,6 +3,7 @@ import type {
   DimensionEntityData,
   GeometryEntityData,
   LayerData,
+  LinearDimensionData,
   SnapCadDocument,
 } from '../../storage/DocumentSchema';
 import {
@@ -38,7 +39,7 @@ function documentWith(
   };
 }
 
-function linearDimension(): DimensionEntityData {
+function linearDimension(): LinearDimensionData {
   return {
     id: 'dimension',
     layerId: layer.id,

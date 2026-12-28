@@ -692,3 +692,34 @@ describe('ASCII DXF interchange', () => {
     expect(importDxf(dxf).layers.map((layer) => layer.name)).toEqual(['Walls']);
   });
 });
+
+describe('center line dimension serialization', () => {
+  const centerLine = {
+    id: 'dim-cl',
+    type: 'dimension_centerLine',
+    layerId: 'layer-0',
+    targetEntityId: 'circle',
+    overlap: 3,
+    lineStyle: 'center',
+  } as const;
+
+  it('round trips and rejects invalid overlap or target refs', () => {
+    const document: SnapCadDocument = {
+      ...sample,
+      dimensions: [...sample.dimensions, centerLine],
+    };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+    expect(() =>
+      serializeDocument({
+        ...document,
+        dimensions: [{ ...centerLine, overlap: -1 }],
+      }),
+    ).toThrow('invalid geometry');
+    expect(() =>
+      serializeDocument({
+        ...document,
+        dimensions: [{ ...centerLine, targetEntityId: '' }],
+      }),
+    ).toThrow('invalid geometry');
+  });
+});

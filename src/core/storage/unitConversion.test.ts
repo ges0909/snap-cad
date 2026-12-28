@@ -133,6 +133,14 @@ function createDocument(
         endAngle: 1.2,
         toleranceLower: 1,
       },
+      {
+        id: 'dim-center-line',
+        type: 'dimension_centerLine',
+        layerId: 'layer',
+        targetEntityId: 'circle',
+        overlap: 6,
+        lineStyle: 'center',
+      },
     ],
     hatches: [
       {
@@ -228,6 +236,14 @@ describe('convertDocumentUnits', () => {
     expect(arcLength.startAngle).toBe(0.2);
     expect(arcLength.midAngle).toBe(0.7);
     expect(arcLength.endAngle).toBe(1.2);
+
+    const centerLine = result.dimensions.find(
+      (d) => d.id === 'dim-center-line',
+    );
+    if (centerLine?.type !== 'dimension_centerLine')
+      throw new Error('expected center line dimension');
+    expect(centerLine.overlap).toBeCloseTo(0.6, 12);
+    expect(centerLine.lineStyle).toBe('center');
 
     const hatch = result.hatches?.[0];
     expect(hatch?.spacing).toBeCloseTo(0.2, 12);

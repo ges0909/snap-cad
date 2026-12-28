@@ -279,6 +279,16 @@ interface ArcLengthDimensionData extends LockableEntityBaseData {
   toleranceLower?: number;
 }
 
+/** Center lines through a circle or arc center (Graphite 12-19). Each arm
+ *  extends `overlap` beyond the target outline; the geometry is recomputed
+ *  from the current target on every resolution, so center/radius edits follow. */
+export interface CenterLineDimensionData extends LockableEntityBaseData {
+  type: 'dimension_centerLine';
+  targetEntityId: string;
+  /** How far each arm reaches past the circle/arc outline, document units. */
+  overlap: number;
+}
+
 export type DimensionEntityData =
   | LinearDimensionData
   | AlignedDimensionData
@@ -286,7 +296,8 @@ export type DimensionEntityData =
   | PerpendicularChainDimensionData
   | RadialDimensionData
   | AngularDimensionData
-  | ArcLengthDimensionData;
+  | ArcLengthDimensionData
+  | CenterLineDimensionData;
 
 export interface HatchEntityData extends LockableEntityBaseData {
   type: 'hatch';

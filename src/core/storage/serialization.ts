@@ -529,7 +529,13 @@ export function validateDocument(
         optionalAngle(value.startAngle) &&
         optionalAngle(value.midAngle) &&
         optionalAngle(value.endAngle);
-    }
+    } else if (value.type === 'dimension_centerLine')
+      validDimension =
+        typeof value.targetEntityId === 'string' &&
+        value.targetEntityId.length > 0 &&
+        typeof value.overlap === 'number' &&
+        Number.isFinite(value.overlap) &&
+        value.overlap >= 0;
     if (!validDimension)
       throw new Error(`Dimension ${value.id} contains invalid geometry`);
     dimensionIds.add(value.id);

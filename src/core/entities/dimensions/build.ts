@@ -153,6 +153,9 @@ export function buildActiveDimension(input: {
   dimensionArcLengthStartAngle?: number | null;
   dimensionArcLengthMidAngle?: number | null;
   dimensionArcLengthEndAngle?: number | null;
+  dimensionCenterLineTargetId?: string | null;
+  /** Default arm overlap in document units (HUD distance overrides it). */
+  dimensionCenterLineOverlap?: number;
   dimensionAngularLines?: string[];
   dimensionPerpendicularBaselineId?: string | null;
   dimensionBaselineIndex?: number;
@@ -177,6 +180,8 @@ export function buildActiveDimension(input: {
     dimensionArcLengthStartAngle,
     dimensionArcLengthMidAngle,
     dimensionArcLengthEndAngle,
+    dimensionCenterLineTargetId = null,
+    dimensionCenterLineOverlap = 3,
     dimensionAngularLines = [],
     dimensionPerpendicularBaselineId = null,
     dimensionBaselineIndex = 0,
@@ -446,6 +451,21 @@ export function buildActiveDimension(input: {
       };
     }
     return dimension;
+  }
+  if (activeTool === 'dimensionCenterLine' && dimensionCenterLineTargetId) {
+    const entity = entities.find(
+      (candidate) => candidate.id === dimensionCenterLineTargetId,
+    );
+    if (!entity || (entity.type !== 'circle' && entity.type !== 'arc'))
+      return null;
+    return {
+      id,
+      type: 'dimension_centerLine',
+      layerId,
+      targetEntityId: entity.id,
+      overlap: distanceOverride ?? dimensionCenterLineOverlap,
+      lineStyle: 'center',
+    };
   }
   if (activeTool === 'dimensionAngular' && dimensionAngularLines.length === 2) {
     const first = entities.find(

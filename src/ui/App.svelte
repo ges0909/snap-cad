@@ -427,6 +427,7 @@
   let dimensionRadialTargetId = $state<string | null>(null);
   let dimensionRadialMode = $state<'radius' | 'diameter'>('radius');
   let dimensionArcLengthTargetId = $state<string | null>(null);
+  let dimensionCenterLineTargetId = $state<string | null>(null);
   let dimensionArcLengthStartAngle = $state<number | null>(null);
   let dimensionArcLengthMidAngle = $state<number | null>(null);
   let dimensionArcLengthEndAngle = $state<number | null>(null);
@@ -1096,6 +1097,7 @@
     resetDimensionChain();
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
+    dimensionCenterLineTargetId = null;
     dimensionArcLengthStartAngle = null;
     dimensionArcLengthMidAngle = null;
     dimensionArcLengthEndAngle = null;
@@ -1477,6 +1479,7 @@
     resetDimensionChain();
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
+    dimensionCenterLineTargetId = null;
     dimensionArcLengthStartAngle = null;
     dimensionArcLengthMidAngle = null;
     dimensionArcLengthEndAngle = null;
@@ -2088,6 +2091,8 @@
   let statusFields = $derived.by(() => {
     // toolMachine is not reactive; operationActive drives drawing-field changes.
     void operationActive;
+    if (activeTool === 'dimensionCenterLine')
+      return dimensionCenterLineTargetId !== null ? ['overlap'] : [];
     if (isDimensionTool(activeTool))
       return dimensionDistanceReady() ? ['distance'] : [];
     return activeInputFields();
@@ -2799,6 +2804,8 @@
       return dimensionRadialTargetId !== null;
     if (activeTool === 'dimensionArcLength')
       return dimensionArcLengthTargetId !== null;
+    if (activeTool === 'dimensionCenterLine')
+      return dimensionCenterLineTargetId !== null;
     if (activeTool === 'dimensionAngular')
       return dimensionAngularLines.length === 2;
     if (activeTool === 'dimensionAuto')
@@ -2808,7 +2815,7 @@
 
   function commitDimensionDistance(): void {
     if (isLocked(agentSession)) return;
-    const raw = hudValues.distance?.trim();
+    const raw = (hudValues.distance ?? hudValues.overlap)?.trim();
     if (!raw) return;
     const value = evaluateExpression(raw, drawing.units);
     if (value === null) {
@@ -2826,6 +2833,7 @@
     dimensionAnchors = [];
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
+    dimensionCenterLineTargetId = null;
     dimensionArcLengthStartAngle = null;
     dimensionArcLengthMidAngle = null;
     dimensionArcLengthEndAngle = null;
@@ -3080,6 +3088,14 @@
     scene.setDocument(drawing);
   }
 
+  function selectedDimensionHasText(): boolean {
+    if (selectedDimensionIds.length !== 1) return false;
+    const dimension = drawing.dimensions.find(
+      (candidate) => candidate.id === selectedDimensionIds[0],
+    );
+    return !!dimension && dimension.type !== 'dimension_centerLine';
+  }
+
   function syncDimensionTextDrafts() {
     const single =
       selectedDimensionIds.length === 1
@@ -3088,6 +3104,12 @@
           )
         : undefined;
     if (!single) return;
+    if (single.type === 'dimension_centerLine') {
+      dimensionTextDraft = '#';
+      dimTolUpperDraft = '';
+      dimTolLowerDraft = '';
+      return;
+    }
     dimensionTextDraft = single.textOverride ?? '#';
     dimTolUpperDraft = single.toleranceUpper?.toString() ?? '';
     dimTolLowerDraft = single.toleranceLower?.toString() ?? '';
@@ -3102,6 +3124,10 @@
     if (!id || !dimension) return;
     if (dimension.locked) {
       setStatusMessage(tr('statusMessage.entityLocked'));
+      return;
+    }
+    if (dimension.type === 'dimension_centerLine') {
+      setStatusMessage(tr('statusMessage.dimensionTextUnsupported'));
       return;
     }
     const parseTolerance = (raw: string): number | undefined | null => {
@@ -3961,6 +3987,8 @@
       dimensionArcLengthStartAngle,
       dimensionArcLengthMidAngle,
       dimensionArcLengthEndAngle,
+      dimensionCenterLineTargetId,
+      dimensionCenterLineOverlap: 3 / MM_PER_UNIT[drawing.units],
       dimensionAngularLines,
       dimensionPerpendicularBaselineId,
       layers: drawing.layers,
@@ -3989,6 +4017,10 @@
     }
     if (activeTool === 'dimensionRadial')
       return dimensionRadialTargetId ? 'dimRadialPlace' : 'dimRadial';
+    if (activeTool === 'dimensionCenterLine')
+      return dimensionCenterLineTargetId
+        ? 'dimCenterLinePlace'
+        : 'dimCenterLinePick';
     if (activeTool === 'dimensionArcLength') {
       if (dimensionArcLengthEndAngle !== null) return 'dimArcLengthPlace';
       if (dimensionArcLengthMidAngle !== null) return 'dimArcLengthEnd';
@@ -7099,6 +7131,16 @@
           dimensionRadialTargetId = hit.id;
       }
     };
+    const centerLineDimensionClick = (screen: ScreenPoint, world: Vector2) => {
+      if (dimensionCenterLineTargetId) {
+        addActiveDimension(world);
+        dimensionCenterLineTargetId = null;
+      } else {
+        const hit = scene.hitAt(screen);
+        if (hit && (hit.type === 'circle' || hit.type === 'arc'))
+          dimensionCenterLineTargetId = hit.id;
+      }
+    };
     const arcLengthDimensionClick = (screen: ScreenPoint, world: Vector2) => {
       const resetPicks = () => {
         dimensionArcLengthTargetId = null;
@@ -7212,6 +7254,7 @@
         dimensionAnchors = [];
         dimensionRadialTargetId = null;
         dimensionArcLengthTargetId = null;
+        dimensionCenterLineTargetId = null;
         dimensionArcLengthStartAngle = null;
         dimensionArcLengthMidAngle = null;
         dimensionArcLengthEndAngle = null;
@@ -7523,6 +7566,8 @@
           linearDimensionClick(event, world);
         } else if (!moved && activeTool === 'dimensionRadial') {
           radialDimensionClick(screen, world);
+        } else if (!moved && activeTool === 'dimensionCenterLine') {
+          centerLineDimensionClick(screen, world);
         } else if (!moved && activeTool === 'dimensionArcLength') {
           arcLengthDimensionClick(screen, world);
         } else if (!moved && activeTool === 'dimensionAngular') {
@@ -7900,6 +7945,7 @@
           dimensionChainPoint !== null ||
           dimensionRadialTargetId !== null ||
           dimensionArcLengthTargetId !== null ||
+          dimensionCenterLineTargetId !== null ||
           dimensionAngularLines.length > 0 ||
           dimensionAutoTool !== null ||
           dimensionAutoFirstLineId !== null ||
@@ -7932,6 +7978,7 @@
           resetDimensionChain();
           dimensionRadialTargetId = null;
           dimensionArcLengthTargetId = null;
+          dimensionCenterLineTargetId = null;
           dimensionArcLengthStartAngle = null;
           dimensionArcLengthMidAngle = null;
           dimensionArcLengthEndAngle = null;
@@ -8518,7 +8565,7 @@
         actions={contextMenuActions}
       />
     {/if}
-    {#if activeTool === 'select' && selectedDimensionIds.length === 1}
+    {#if activeTool === 'select' && selectedDimensionHasText()}
       <DimensionTextHud
         language={locale}
         bind:dimensionTextDraft

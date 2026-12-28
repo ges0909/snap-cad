@@ -792,21 +792,24 @@ export class SceneCanvas {
 
     context.setLineDash([]);
     drawTerminators(context, geometry.terminators, toScreen);
-    const text = toScreen(geometry.textPosition);
-    const scale = textStyle.scale;
-    context.font = textStyle.font;
-    const width = context.measureText(geometry.text).width;
-    context.textAlign = 'center';
-    context.textBaseline = 'bottom';
-    context.fillStyle = this.theme.tokens.dimensionTextBg;
-    context.fillRect(
-      text.x - width / 2 - 4 * scale,
-      text.y - 17 * scale,
-      width + 8 * scale,
-      16 * scale,
-    );
-    context.fillStyle = color;
-    context.fillText(geometry.text, text.x, text.y - 3 * scale);
+    // Center line dimensions carry no measurement text.
+    if (geometry.text) {
+      const text = toScreen(geometry.textPosition);
+      const scale = textStyle.scale;
+      context.font = textStyle.font;
+      const width = context.measureText(geometry.text).width;
+      context.textAlign = 'center';
+      context.textBaseline = 'bottom';
+      context.fillStyle = this.theme.tokens.dimensionTextBg;
+      context.fillRect(
+        text.x - width / 2 - 4 * scale,
+        text.y - 17 * scale,
+        width + 8 * scale,
+        16 * scale,
+      );
+      context.fillStyle = color;
+      context.fillText(geometry.text, text.x, text.y - 3 * scale);
+    }
     context.restore();
   }
 
