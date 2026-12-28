@@ -35,6 +35,7 @@
     fit: () => void;
     toggleGrid: () => void;
     toggleOrigin: () => void;
+    toggleShowPoints: () => void;
   };
 
   let {
@@ -48,6 +49,7 @@
     units,
     showOrigin,
     snapEnabled,
+    showPoints,
     layerMenuOpen,
     zoomPercent,
     canZoomPrevious,
@@ -74,6 +76,7 @@
     units: UnitSystem;
     showOrigin: boolean;
     snapEnabled: boolean;
+    showPoints: boolean;
     layerMenuOpen: boolean;
     zoomPercent: string;
     canZoomPrevious: boolean;
@@ -378,6 +381,15 @@
       onclick={actions.toggleSnap}
     >
       <ToolIcon name="snap" />
+    </button>
+    <button
+      class="menu-trigger"
+      aria-label={tr('status.showPoints')}
+      title={tr('status.showPoints')}
+      aria-pressed={showPoints}
+      onclick={actions.toggleShowPoints}
+    >
+      <ToolIcon name="grip" />
     </button>
     <span class="control-divider"></span>
     <button

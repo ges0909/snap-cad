@@ -328,7 +328,8 @@
     "grid": "Grid",
     "gridTooFine": "too fine at this zoom, zoom in or change the grid spacing",
     "snap": "Snap",
-    "origin": "Origin"
+    "origin": "Origin",
+    "showPoints": "Show points"
   },
   "theme": {
     "selector": "Theme",

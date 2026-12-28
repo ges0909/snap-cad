@@ -484,6 +484,8 @@
     return () => clearInterval(timer);
   });
   let showOrigin = $state(initialPreferences.showOrigin ?? true);
+  // Show Points (Graphite 9-8): display control points of all selected entities.
+  let showPoints = $state(initialPreferences.showPoints ?? false);
   // First-start card; Help > Getting started shows it again.
   let introSeen = $state(initialPreferences.introSeen ?? false);
   let snapFilter = $state<SnapFilter>({
@@ -1509,7 +1511,7 @@
         null,
         undefined,
         null,
-        selectionGrips(),
+        displayedGrips(),
       );
   }
 
@@ -1802,7 +1804,7 @@
       null,
       undefined,
       null,
-      selectionGrips(),
+      displayedGrips(),
     );
   }
 
@@ -2652,6 +2654,22 @@
     return entity && !entity.locked ? entityGrips(entity) : [];
   }
 
+  /**
+   * Control points drawn as squares. A single selection keeps its interactive
+   * grips; with Show Points enabled, multi-selections display the control
+   * points of every selected, unlocked entity (Graphite 9-8).
+   */
+  function displayedGrips() {
+    if (!showPoints || selectedEntityIds.length <= 1) return selectionGrips();
+    if (activeTool !== 'select') return [];
+    return selectedEntityIds.flatMap((id) => {
+      const entity = entityMap.get(id);
+      return entity && !entity.locked
+        ? entityPoints(entity).map((point) => point.point)
+        : [];
+    });
+  }
+
   function selectedPointPositions() {
     return selectedPoints.flatMap((selected) => {
       const entity = entityMap.get(selected.entityId);
@@ -3177,7 +3195,7 @@
       null,
       undefined,
       null,
-      selectionGrips(),
+      displayedGrips(),
     );
   }
 
@@ -4058,7 +4076,7 @@
         null,
         undefined,
         null,
-        selectionGrips(),
+        displayedGrips(),
       );
     }
     operationActive = toolMachine.isActive;
@@ -4619,7 +4637,7 @@
       null,
       undefined,
       null,
-      selectionGrips(),
+      displayedGrips(),
     );
   }
 
@@ -4713,6 +4731,7 @@
       gridEnabled,
       snapEnabled,
       showOrigin,
+      showPoints,
       introSeen,
       gridSpacing,
       gridColor,
@@ -4852,7 +4871,7 @@
         null,
         undefined,
         null,
-        selectionGrips(),
+        displayedGrips(),
         -1,
         selectedPointPositions(),
       );
@@ -4949,7 +4968,7 @@
           null,
           undefined,
           null,
-          selectionGrips(),
+          displayedGrips(),
           -1,
           selectedPointPositions(),
         );
@@ -5124,7 +5143,7 @@
         preview,
         contextGuide,
         dimensionPreview,
-        selectionGrips(),
+        displayedGrips(),
         gripDrag?.index ?? -1,
         selectedPointPositions(),
         !transformBasePoint && operationActive ? activeLayer.color : undefined,
@@ -5242,6 +5261,27 @@
       endChain();
     };
     /** Starts dragging the selected control points when the cursor is on one of them. */
+    /** Control point of a selected, unlocked entity under the cursor (Show Points). */
+    const displayedPointAt = (cursor: {
+      x: number;
+      y: number;
+    }): { entityId: string; index: number } | null => {
+      if (hitRadiusPx === 0) return null;
+      for (const id of selectedEntityIds) {
+        const entity = drawing.entities.find(
+          (candidate) => candidate.id === id,
+        );
+        if (!entity || entity.locked) continue;
+        for (const point of entityPoints(entity)) {
+          const screen = scene.camera.worldToScreen(point.point);
+          if (
+            Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <= hitRadiusPx
+          )
+            return { entityId: id, index: point.index };
+        }
+      }
+      return null;
+    };
     const startPointsDrag = (cursor: { x: number; y: number }): boolean => {
       if (hitRadiusPx === 0) return false;
       const hit = selectedPointPositions().findIndex((position) => {
@@ -5525,6 +5565,29 @@
         !event.shiftKey
       ) {
         if (startPointsDrag(cursor)) return;
+      }
+      if (event.button === 0 && activeTool === 'select' && showPoints) {
+        // Show Points: clicking a displayed control point selects it for
+        // dragging (Shift toggles it additively), like a marquee-collected point.
+        const hit = displayedPointAt(cursor);
+        if (hit) {
+          const exists = selectedPoints.some(
+            (point) =>
+              point.entityId === hit.entityId && point.index === hit.index,
+          );
+          selectedPoints = event.shiftKey
+            ? exists
+              ? selectedPoints.filter(
+                  (point) =>
+                    !(
+                      point.entityId === hit.entityId &&
+                      point.index === hit.index
+                    ),
+                )
+              : [...selectedPoints, hit]
+            : [hit];
+          if (startPointsDrag(cursor)) return;
+        }
       }
       if (
         event.button === 0 &&
@@ -7898,7 +7961,7 @@
           null,
           undefined,
           null,
-          selectionGrips(),
+          displayedGrips(),
         );
         if (activeTool === 'selectPolygon')
           overlay.drawSelectionPolygon(
@@ -8119,6 +8182,11 @@
     zoomReset: () => zoomBy(1 / scene.camera.scale),
     toggleOrigin: () => {
       showOrigin = !showOrigin;
+    },
+    toggleShowPoints: () => {
+      showPoints = !showPoints;
+      if (!showPoints) selectedPoints = [];
+      refreshAssistant();
     },
     toggleSnap: () => {
       snapEnabled = !snapEnabled;
@@ -8369,6 +8437,7 @@
     units={drawing.units}
     {showOrigin}
     {snapEnabled}
+    {showPoints}
     {layerMenuOpen}
     {zoomPercent}
     {canZoomPrevious}

@@ -328,7 +328,8 @@
     "grid": "Raster",
     "gridTooFine": "bei diesem Zoom zu fein, vergrößern oder Rasterabstand ändern",
     "snap": "Fang",
-    "origin": "Ursprung"
+    "origin": "Ursprung",
+    "showPoints": "Punkte anzeigen"
   },
   "theme": {
     "selector": "Design",
