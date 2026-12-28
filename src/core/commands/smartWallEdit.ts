@@ -534,10 +534,10 @@ export function applySmartWallEdit(
 /**
  * Inserts entities like draw commits: smart walls resolve against the
  * same-layer walls (they yield like a freshly drawn wall, sequentially in
- * array order), other entities are appended unchanged. Used by the UI copy
- * mode for rotate/mirror so copies get fresh ids/sources and resolve like
- * newly inserted walls while the originals stay untouched. One call is one
- * atomic operation. Pure TypeScript: no DOM, no host globals.
+ * array order), other entities are appended unchanged. Used by UI and agent
+ * copy modes so copies get fresh ids/sources and resolve like newly inserted
+ * walls while the originals stay untouched. One call is one atomic operation.
+ * Pure TypeScript: no DOM, no host globals.
  */
 export function applySmartWallInsert(
   document: SnapCadDocument,

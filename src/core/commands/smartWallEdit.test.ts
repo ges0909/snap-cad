@@ -18,7 +18,7 @@ import {
 import { convertDocumentUnits } from '../storage/unitConversion';
 import { parseDocument, serializeDocument } from '../storage/serialization';
 import { applySmartWallEdit, applySmartWallInsert } from './smartWallEdit';
-import { mirror, move, remove, rotate } from './edit';
+import { copy, mirror, move, remove, rotate } from './edit';
 import { makeIdFactory } from '../testHelpers';
 
 const createId = makeIdFactory('new');
@@ -1026,6 +1026,153 @@ describe('applySmartWallInsert (copy mode)', () => {
     if (!outcome.ok) return;
     expect(outcome.document.entities).toEqual([line]);
     expect(outcome.changedIds).toEqual(['l1']);
+  });
+});
+
+describe('smart wall copy commands', () => {
+  it('matches insert resolution and keeps the copied source wall unchanged', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 20, 0));
+    doc = drawWall(doc, wall('b', 40, -5, 40, 15));
+    const source = doc.entities.find((entity) => entity.id === 'b')!;
+    const directIds = makeIdFactory('copy');
+    const directCopies = cloneEntities([source], { x: -31, y: 0 }, directIds);
+    const direct = applySmartWallInsert(doc, directCopies, directIds);
+    const commandIds = makeIdFactory('copy');
+    const viaCommand = copy(
+      doc,
+      { entityIds: ['b'], delta: { x: -31, y: 0 } },
+      commandIds,
+    );
+
+    expect(direct.ok).toBe(true);
+    expect(viaCommand.ok).toBe(true);
+    if (!direct.ok || !viaCommand.ok) return;
+    expect(viaCommand.document).toEqual(direct.document);
+    expect(
+      viaCommand.document.entities.find((entity) => entity.id === 'b'),
+    ).toEqual(source);
+    expect(walls(viaCommand.document)).toHaveLength(5);
+    const ids = viaCommand.document.entities.map((entity) => entity.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const copiedWalls = walls(viaCommand.document).filter((entity) =>
+      entity.wallSources?.some((source) => source.id.startsWith('copy-')),
+    );
+    expect(copiedWalls).toHaveLength(2);
+    for (const copied of copiedWalls) {
+      expect(copied.id).not.toBe('b');
+      expect(copied.wallSources?.some((source) => source.id === 'b')).toBe(
+        false,
+      );
+    }
+    expect(doc.entities.find((entity) => entity.id === 'b')).toEqual(source);
+  });
+
+  it('merges a collinear copy into the existing wall with a deterministic id', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 0, 0, 10, 0));
+    doc = drawWall(doc, wall('b', 100, 0, 110, 0));
+    const first = copy(
+      doc,
+      { entityIds: ['b'], delta: { x: -90, y: 0 } },
+      makeIdFactory('copy'),
+    );
+    const second = copy(
+      doc,
+      { entityIds: ['b'], delta: { x: -90, y: 0 } },
+      makeIdFactory('copy'),
+    );
+
+    expect(first.ok).toBe(true);
+    expect(second.ok).toBe(true);
+    if (!first.ok || !second.ok) return;
+    expect(second.document).toEqual(first.document);
+    const result = walls(first.document);
+    expect(result).toHaveLength(2);
+    const merged = result.find((entity) => entity.id === 'a')!;
+    expect(spanX(merged)[0]).toBeCloseTo(0);
+    expect(spanX(merged)[1]).toBeCloseTo(20);
+    expect(merged.wallSources?.map((source) => source.id).sort()).toEqual([
+      'a',
+      'copy-1',
+    ]);
+    expect(result.find((entity) => entity.id === 'b')).toEqual(
+      doc.entities.find((entity) => entity.id === 'b'),
+    );
+  });
+
+  it('rejects locked and hidden layer copies without changing the document', () => {
+    for (const layerId of ['L3', 'L4']) {
+      const doc = makeDoc([wall('a', 0, 0, 10, 0, 2, layerId)]);
+      const before = serializeDocument(doc);
+      const result = copy(
+        doc,
+        { entityIds: ['a'], delta: { x: 5, y: 0 } },
+        makeIdFactory('copy'),
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.document).toBe(doc);
+        expect(serializeDocument(result.document)).toBe(before);
+      }
+    }
+  });
+
+  it('freezes removed dimension anchors when a copy merges into a wall', () => {
+    let doc = makeDoc([]);
+    doc = drawWall(doc, wall('a', 100, 0, 200, 0, 10));
+    doc = drawWall(doc, wall('b', 300, 0, 400, 0, 10));
+    doc = {
+      ...doc,
+      dimensions: [
+        {
+          id: 'd',
+          type: 'dimension_aligned',
+          layerId: 'L1',
+          anchor1: {
+            entityId: 'a',
+            anchorType: 'vertex',
+            vertexIndex: 0,
+            fallbackPoint: { x: 100, y: 0 },
+          },
+          anchor2: {
+            entityId: 'a',
+            anchorType: 'vertex',
+            vertexIndex: 1,
+            fallbackPoint: { x: 200, y: 0 },
+          },
+          offsetDistance: 1,
+        },
+      ],
+    };
+    const result = copy(
+      doc,
+      { entityIds: ['b'], delta: { x: -300, y: 0 } },
+      makeIdFactory('copy'),
+    );
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const dimension = result.document.dimensions[0]!;
+    if (dimension.type !== 'dimension_aligned')
+      throw new Error('expected aligned');
+    expect(dimension.anchor1).toMatchObject({
+      entityId: '',
+      fallbackPoint: { x: 100, y: 0 },
+    });
+    expect(dimension.anchor2).toMatchObject({
+      entityId: 'a',
+      vertexIndex: 1,
+    });
+    for (const anchor of [dimension.anchor1, dimension.anchor2]) {
+      if (anchor.entityId) {
+        expect(
+          result.document.entities.some(
+            (entity) => entity.id === anchor.entityId,
+          ),
+        ).toBe(true);
+      }
+    }
   });
 });
 

@@ -18,7 +18,7 @@ import {
 import { reassignToLayer } from '../layers/LayerManager';
 import { hatchesWithBoundaries } from '../entities/integrity';
 import { isSmartWall } from '../entities/smartWall';
-import { applySmartWallEdit } from './smartWallEdit';
+import { applySmartWallEdit, applySmartWallInsert } from './smartWallEdit';
 import type {
   CommandFailure,
   CommandOutcome,
@@ -157,10 +157,19 @@ export function copy(
   if (!result.ok) return result.error;
 
   const copies = cloneEntities(result.entities, params.delta, generateId);
+  const outcome = applySmartWallInsert(document, copies, generateId);
+  if (!outcome.ok) {
+    return fail(
+      document,
+      outcome.error.code,
+      outcome.error.message,
+      outcome.error.entityId,
+    );
+  }
   return {
     ok: true,
-    document: { ...document, entities: [...document.entities, ...copies] },
-    changedIds: copies.map((e) => e.id),
+    document: outcome.document,
+    changedIds: outcome.changedIds,
     data: { entities: copies },
   };
 }

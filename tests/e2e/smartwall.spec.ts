@@ -364,3 +364,74 @@ test('Ctrl+rotate copies the wall: originals stay, copies resolve like new walls
   drawing = await savedDrawing(page);
   expect(drawing.entities).toHaveLength(4);
 });
+
+test('Ctrl+move copies a wall into a crossing like a new wall, one undo restores all', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await disableSnap(page);
+  await selectSmartWall(page);
+  await page.mouse.click(origin.x - 100, origin.y);
+  await page.mouse.click(origin.x + 100, origin.y);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(origin.x + 300, origin.y - 80);
+  await page.mouse.click(origin.x + 300, origin.y + 80);
+  await page.keyboard.press('Escape');
+
+  const before = await savedDrawing(page);
+  expect(before.entities).toHaveLength(2);
+  const sourceBefore = before.entities.find(
+    (entity) =>
+      entity.type === 'polyline' &&
+      Math.min(...entity.vertices.map((vertex) => vertex.x)) > 250,
+  )!;
+
+  await page.keyboard.press('v');
+  await page.mouse.click(origin.x + 302, origin.y);
+  await page.keyboard.press('m');
+  await page.mouse.click(origin.x + 302, origin.y);
+  await page.keyboard.down('Control');
+  await page.mouse.click(origin.x + 2, origin.y);
+  await page.keyboard.up('Control');
+
+  let drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(5);
+  expect(
+    drawing.entities.find((entity) => entity.id === sourceBefore.id),
+  ).toEqual(sourceBefore);
+  const spans = wallSpans(drawing);
+  expect(spans.filter((span) => span.minX > 250)).toHaveLength(1);
+  expect(
+    spans.filter(
+      (span) => span.minX >= -5 && span.maxX <= 5 && span.maxY - span.minY > 20,
+    ),
+  ).toHaveLength(2);
+
+  await page.keyboard.press('Control+z');
+  drawing = await savedDrawing(page);
+  expect(drawing.entities).toEqual(before.entities);
+});
+
+test('Esc before a move-copy commit creates neither copy nor history', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await disableSnap(page);
+  await selectSmartWall(page);
+  await page.mouse.click(origin.x - 100, origin.y);
+  await page.mouse.click(origin.x + 100, origin.y);
+  await page.keyboard.press('Escape');
+  const before = await savedDrawing(page);
+
+  await page.keyboard.press('v');
+  await page.mouse.click(origin.x, origin.y - 2);
+  await page.keyboard.press('m');
+  await page.mouse.click(origin.x, origin.y - 2);
+  await page.keyboard.press('Escape');
+
+  const after = await savedDrawing(page);
+  expect(after.entities).toEqual(before.entities);
+  await page.keyboard.press('Control+z');
+  const undone = await savedDrawing(page);
+  expect(undone.entities).toHaveLength(0);
+});

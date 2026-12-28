@@ -1780,10 +1780,23 @@
     const ids = new Set(selectedEntityIds);
     const selected = drawing.entities.filter((entity) => ids.has(entity.id));
     if (copyMode) {
-      recordChange();
       const copies = cloneEntities(selected, delta, createId);
-      drawing.entities = [...drawing.entities, ...copies];
-      selectedEntityIds = copies.map((entity) => entity.id);
+      const outcome = commands.applySmartWallInsert(
+        drawing,
+        copies,
+        createId,
+        WALL_MERGE_TOLERANCE_PX / scene.camera.scale,
+      );
+      if (!outcome.ok) {
+        setStatusMessage(tr('statusMessage.invalidInput'));
+        clearTransformState();
+        return;
+      }
+      recordChange();
+      drawing = outcome.document;
+      selectedEntityIds = copies
+        .map((entity) => entity.id)
+        .filter((id) => drawing.entities.some((entity) => entity.id === id));
       selectedDimensionIds = [];
       selectedHatchIds = [];
       selectedPoints = [];
