@@ -14,12 +14,6 @@ export async function canvasCenter(page: Page): Promise<Point> {
 }
 
 export async function openApp(page: Page): Promise<Point> {
-  // Skip the first-start card; keeps preferences other init scripts have set.
-  await page.addInitScript(() => {
-    const key = 'snapcad.preferences';
-    const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
-    localStorage.setItem(key, JSON.stringify({ introSeen: true, ...stored }));
-  });
   await page.goto('/');
   await expect(page.locator('canvas.scene')).toBeVisible();
   return canvasCenter(page);
@@ -238,11 +232,6 @@ export async function openAppWithAgent(
   page: Page,
   bridge: TestBridge,
 ): Promise<void> {
-  await page.addInitScript(() => {
-    const key = 'snapcad.preferences';
-    const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
-    localStorage.setItem(key, JSON.stringify({ introSeen: true, ...stored }));
-  });
   await page.goto(`/?agent=ws://127.0.0.1:${bridge.port}&token=${AGENT_TOKEN}`);
   await expect(page.locator('canvas.scene')).toBeVisible();
   // The pairing params are removed from the address bar after connecting.

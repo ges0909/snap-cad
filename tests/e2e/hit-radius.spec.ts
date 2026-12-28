@@ -69,7 +69,6 @@ async function useEndpointOnlySnaps(page: Page): Promise<void> {
     localStorage.setItem(
       'snapcad.preferences',
       JSON.stringify({
-        introSeen: true,
         gridEnabled: false,
         snapFilter: {
           intersection: false,

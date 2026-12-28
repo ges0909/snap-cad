@@ -105,10 +105,7 @@ async function openApp(
     // Merge so a reload keeps the preferences the app persisted meanwhile.
     const key = 'snapcad.preferences';
     const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
-    localStorage.setItem(
-      key,
-      JSON.stringify({ introSeen: true, ...prefs, ...stored }),
-    );
+    localStorage.setItem(key, JSON.stringify({ ...prefs, ...stored }));
   }, preferences);
   await page.goto(`/?agent=ws://127.0.0.1:${bridge.port}&token=${AGENT_TOKEN}`);
   await expect(page.locator('canvas.scene')).toBeVisible();

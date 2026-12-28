@@ -281,7 +281,6 @@
   import StatusBar from './StatusBar.svelte';
   import ToolRail from './ToolRail.svelte';
   import ContextMenu from './ContextMenu.svelte';
-  import IntroCard from './IntroCard.svelte';
   import HatchDialog from './HatchDialog.svelte';
   import ShortcutsDialog from './ShortcutsDialog.svelte';
   import AgentConnectDialog from './AgentConnectDialog.svelte';
@@ -497,8 +496,6 @@
   let showOrigin = $state(initialPreferences.showOrigin ?? true);
   // Show Points (Graphite 9-8): display control points of all selected entities.
   let showPoints = $state(initialPreferences.showPoints ?? false);
-  // First-start card; Help > Getting started shows it again.
-  let introSeen = $state(initialPreferences.introSeen ?? false);
   let snapFilter = $state<SnapFilter>({
     ...initialDrawingSettings.snapFilter,
   });
@@ -3425,11 +3422,6 @@
     keyboardOpen = true;
   }
 
-  function openIntro() {
-    helpMenuOpen = false;
-    introSeen = false;
-  }
-
   function openEditObjects() {
     const entity = drawing.entities.find(
       (candidate) => candidate.id === selectedEntityIds[0],
@@ -4941,7 +4933,6 @@
       snapEnabled,
       showOrigin,
       showPoints,
-      introSeen,
       gridSpacing,
       gridColor,
       gridSubdivisions,
@@ -8674,7 +8665,6 @@
       void exportDrawingDxf();
     },
     openKeyboardShortcuts: () => openKeyboardShortcuts(),
-    openIntro: () => openIntro(),
     undo: () => undo(),
     redo: () => redo(),
     openAgentConnect: () => {
@@ -8948,9 +8938,6 @@
       <canvas bind:this={overlayElement} class="overlay" aria-hidden="true"
       ></canvas>
     </div>
-    {#if !introSeen}
-      <IntroCard language={locale} onClose={() => (introSeen = true)} />
-    {/if}
     {#if contextMenu}
       <ContextMenu
         menu={contextMenu}

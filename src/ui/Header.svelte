@@ -21,7 +21,6 @@
     importDxf: () => void;
     exportDxf: () => void;
     openKeyboardShortcuts: () => void;
-    openIntro: () => void;
     undo: () => void;
     redo: () => void;
     openAgentConnect: () => void;
@@ -352,9 +351,6 @@
         tabindex="-1"
         onkeydown={onMenuKeydown}
       >
-        <button role="menuitem" onclick={actions.openIntro}>
-          <ToolIcon name="help" /><span>{tr('menu.intro')}</span>
-        </button>
         <button role="menuitem" onclick={actions.openKeyboardShortcuts}>
           <ToolIcon name="keyboard" /><span>
             {tr('menu.keyboardShortcuts')}

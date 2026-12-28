@@ -150,7 +150,6 @@ test('opens legacy files with one subdivision and snaps only to major grid point
     localStorage.setItem(
       'snapcad.preferences',
       JSON.stringify({
-        introSeen: true,
         snapFilter: {
           intersection: false,
           endpoint: false,
