@@ -28,6 +28,7 @@ function createDocument(
     drawingSettings: normalizeDrawingSettings({
       gridSpacing: 10,
       nudgeDistance: 5,
+      hitRadiusPx: 7,
     }),
     entities: [
       {
@@ -234,6 +235,7 @@ describe('convertDocumentUnits', () => {
     expect(result.layers[0].lineWidth).toBeCloseTo(0.1, 12);
     expect(result.drawingSettings?.gridSpacing).toBeCloseTo(1, 12);
     expect(result.drawingSettings?.nudgeDistance).toBeCloseTo(0.5, 12);
+    expect(result.drawingSettings?.hitRadiusPx).toBe(7);
     if (!source.drawingSettings) throw new Error('expected drawing settings');
     expect(result.drawingSettings?.defaultLayerStyle.lineWidth).toBeCloseTo(
       source.drawingSettings.defaultLayerStyle.lineWidth * 0.1,
@@ -299,6 +301,15 @@ describe('convertDocumentUnits', () => {
     if (line?.type !== 'line') throw new Error('expected line');
     expect(line.end.x).toBeCloseTo(2540, 9);
     expect(line.end.y).toBeCloseTo(1270, 9);
+  });
+
+  it('keeps hit radius unchanged through a unit round trip', () => {
+    const result = convertDocumentUnits(
+      convertDocumentUnits(createDocument('mm'), 'inch'),
+      'mm',
+    );
+    expect(result.drawingSettings?.hitRadiusPx).toBe(7);
+    expect(result.drawingSettings?.gridSpacing).toBeCloseTo(10, 12);
   });
 
   it('returns the same document when the unit does not change', () => {

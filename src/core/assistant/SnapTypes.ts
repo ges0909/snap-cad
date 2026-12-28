@@ -64,7 +64,9 @@ export const SNAP_PRIORITY: readonly SnapType[] = [
 ];
 
 export const SNAP_RADIUS_PX = 12;
-export const SNAP_RELEASE_RADIUS_PX = 14;
+export function snapReleaseRadiusPx(hitRadiusPx: number): number {
+  return hitRadiusPx === 0 ? 0 : hitRadiusPx + 2;
+}
 export const WAKE_DWELL_MS = 300;
 export const MAX_WAKE_POINTS = 8;
 // Default guide directions through awakened points.

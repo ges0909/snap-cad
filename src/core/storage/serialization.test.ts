@@ -101,6 +101,7 @@ describe('document serialization', () => {
       ...sample,
       drawingSettings: {
         gridSpacing: 5,
+        hitRadiusPx: 4,
         percentPoint: 25,
         snapFilter: { endpoint: false, grid: false },
         baseAngles: '0;45;90',
@@ -118,6 +119,36 @@ describe('document serialization', () => {
         ...document,
         drawingSettings: { ...document.drawingSettings!, gridSpacing: -1 },
       }),
+    ).toThrow('invalid drawing settings');
+    for (const hitRadiusPx of [0, 100]) {
+      const boundary = {
+        ...document,
+        drawingSettings: { ...document.drawingSettings!, hitRadiusPx },
+      };
+      expect(parseDocument(serializeDocument(boundary))).toEqual(boundary);
+    }
+    for (const hitRadiusPx of [
+      -1,
+      101,
+      1.5,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+    ]) {
+      expect(() =>
+        serializeDocument({
+          ...document,
+          drawingSettings: { ...document.drawingSettings!, hitRadiusPx },
+        }),
+      ).toThrow('invalid drawing settings');
+    }
+    expect(() =>
+      serializeDocument({
+        ...document,
+        drawingSettings: {
+          ...document.drawingSettings!,
+          hitRadiusPx: '12',
+        },
+      } as unknown as SnapCadDocument),
     ).toThrow('invalid drawing settings');
     expect(() =>
       serializeDocument({

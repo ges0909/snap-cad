@@ -325,6 +325,11 @@ body {
 .settings-row select {
   min-width: 140px;
 }
+.settings-help {
+  flex-basis: 100%;
+  color: var(--sl-text-muted);
+  font-size: var(--sl-font-sm);
+}
 .drawing-settings-dialog {
   width: min(680px, calc(100% - 32px));
 }

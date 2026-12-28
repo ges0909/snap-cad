@@ -2,7 +2,7 @@
   import Dialog from './Dialog.svelte';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import ColorSelect from './ColorSelect.svelte';
-  import type { SnapType } from '../core/assistant/SnapTypes';
+  import { SNAP_RADIUS_PX, type SnapType } from '../core/assistant/SnapTypes';
   import {
     LINE_STYLES,
     type DrawingSettings,
@@ -97,6 +97,29 @@
             ),
           })}
       />
+    </label>
+    <label class="settings-row">
+      {tr('drawingSettings.hitRadius')}
+      <input
+        type="number"
+        min="0"
+        max="100"
+        step="1"
+        value={settings.hitRadiusPx ?? SNAP_RADIUS_PX}
+        aria-label={tr('drawingSettings.hitRadius')}
+        aria-describedby="hit-radius-help"
+        onchange={(event) => {
+          const value = event.currentTarget.valueAsNumber;
+          onSettingsChange({
+            hitRadiusPx: Number.isFinite(value)
+              ? Math.max(0, Math.min(100, Math.round(value)))
+              : SNAP_RADIUS_PX,
+          });
+        }}
+      />
+      <small id="hit-radius-help" class="settings-help">
+        {tr('drawingSettings.hitRadiusHelp')}
+      </small>
     </label>
     <label class="settings-row">
       {tr('drawingSettings.nudgeDistance')}

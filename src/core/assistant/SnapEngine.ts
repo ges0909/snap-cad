@@ -32,7 +32,7 @@ import {
   MAX_WAKE_POINTS,
   SNAP_PRIORITY,
   SNAP_RADIUS_PX,
-  SNAP_RELEASE_RADIUS_PX,
+  snapReleaseRadiusPx,
   WAKE_DWELL_MS,
   type ConstructionLine,
   type SnapCandidate,
@@ -67,6 +67,7 @@ interface SnapOptions {
   showConstructionLines?: boolean;
   snapOverride?: SnapType | 'none';
   gridSpacing?: number;
+  hitRadiusPx?: number;
   percentPoint?: number;
   /** Base guide angles through wake points and the anchor; defaults to [0, pi/2]. */
   baseAngles?: readonly number[];
@@ -156,6 +157,9 @@ export class SnapEngine {
   ): SnapResult | null {
     if (!Number.isFinite(zoom) || zoom <= 0)
       throw new RangeError('Zoom must be a positive finite number');
+    const hitRadiusPx = options.hitRadiusPx ?? SNAP_RADIUS_PX;
+    const releaseRadiusPx = snapReleaseRadiusPx(hitRadiusPx);
+    if (hitRadiusPx === 0) this.reset();
     if (options.snapOverride === 'none') return (this.previous = null);
     if (options.lockedConstraint) {
       const { type, origin, direction, entityId } = options.lockedConstraint;
@@ -164,15 +168,18 @@ export class SnapEngine {
         x: origin.x + direction.x,
         y: origin.y + direction.y,
       });
-      return (this.previous = {
+      const result = {
         type,
         point,
         entityIds: [entityId],
         screenDistance: distance(cursor, point) * zoom,
-      });
+      };
+      this.previous = hitRadiusPx === 0 ? null : result;
+      return result;
     }
-    const worldRadius = SNAP_RADIUS_PX / zoom;
-    const queryRadius = SNAP_RELEASE_RADIUS_PX / zoom;
+    if (hitRadiusPx === 0 && !options.snapOverride) return null;
+    const worldRadius = hitRadiusPx / zoom;
+    const queryRadius = releaseRadiusPx / zoom;
     if (this.indexedEntities !== entities) {
       this.spatialIndex.load(
         entities.map((value) => ({ ...entityBounds(value), value })),
@@ -214,11 +221,10 @@ export class SnapEngine {
           eligible(options.filter, candidate.type),
         );
     if (this.previous && eligible(options.filter, this.previous.type)) {
-      const releaseRadius = SNAP_RELEASE_RADIUS_PX / zoom;
       const retained = enabled.find(
         (candidate) =>
           candidateKey(candidate) === candidateKey(this.previous!) &&
-          distance(cursor, candidate.point) <= releaseRadius,
+          distance(cursor, candidate.point) <= releaseRadiusPx / zoom,
       );
       if (retained)
         return (this.previous = this.toResult(retained, cursor, zoom));
@@ -231,15 +237,15 @@ export class SnapEngine {
           (candidate) =>
             candidate.screenDistance <=
             (options.shiftHeld && candidate.type === 'align'
-              ? SNAP_RELEASE_RADIUS_PX
-              : SNAP_RADIUS_PX),
+              ? releaseRadiusPx
+              : hitRadiusPx),
         )
         .sort(
           (a, b) =>
             SNAP_PRIORITY.indexOf(a.type) - SNAP_PRIORITY.indexOf(b.type) ||
             a.screenDistance - b.screenDistance,
         )[0] ?? null;
-    this.previous = best;
+    this.previous = hitRadiusPx === 0 ? null : best;
     return best;
   }
 

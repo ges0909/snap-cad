@@ -372,7 +372,9 @@
     "gridAndSnap": "Grid and snapping",
     "snapFilter": "Snap types",
     "defaultLayer": "Default for new layers",
-    "nudgeDistance": "Nudge distance (arrow keys)"
+    "nudgeDistance": "Nudge distance (arrow keys)",
+    "hitRadius": "Hit radius (px)",
+    "hitRadiusHelp": "Screen pixels, 0–100. 0 disables proximity snapping; otherwise release is 2 px larger."
   },
   "colors": {
     "custom": "Custom color…"

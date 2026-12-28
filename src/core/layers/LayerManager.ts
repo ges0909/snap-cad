@@ -1,4 +1,4 @@
-import type { SnapFilter } from '../assistant/SnapTypes';
+import { SNAP_RADIUS_PX, type SnapFilter } from '../assistant/SnapTypes';
 import { CONSTRUCTION_LAYER_ID } from '../assistant/PermanentConstruction';
 import type {
   DrawingSettings,
@@ -35,6 +35,7 @@ export function normalizeDrawingSettings(
   return {
     gridSpacing: settings.gridSpacing ?? 10,
     nudgeDistance: settings.nudgeDistance ?? 1,
+    hitRadiusPx: settings.hitRadiusPx ?? SNAP_RADIUS_PX,
     percentPoint: settings.percentPoint ?? 50,
     snapFilter: { ...DEFAULT_SNAP_FILTER, ...settings.snapFilter },
     baseAngles: settings.baseAngles ?? '0;90',

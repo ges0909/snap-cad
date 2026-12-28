@@ -1,6 +1,6 @@
 import {
   SNAP_RADIUS_PX,
-  SNAP_RELEASE_RADIUS_PX,
+  snapReleaseRadiusPx,
   type ConstructionLine,
   type SnapResult,
   type WakePoint,
@@ -94,6 +94,11 @@ export class OverlayCanvas {
     this.context?.clearRect(0, 0, this.viewportWidth, this.viewportHeight);
   }
 
+  resetAssistant(): void {
+    this.visibleGuideIds.clear();
+    this.clear();
+  }
+
   setTheme(theme: ResolvedTheme): void {
     this.theme = theme;
   }
@@ -184,6 +189,8 @@ export class OverlayCanvas {
     lines: readonly ConstructionLine[],
     result: SnapResult | null,
     cursor: { x: number; y: number } | null,
+    hitRadiusPx = SNAP_RADIUS_PX,
+    releaseRadiusPx = snapReleaseRadiusPx(hitRadiusPx),
     preview: GeometryEntityData | readonly GeometryEntityData[] | null = null,
     contextGuide?: {
       start: { x: number; y: number };
@@ -206,30 +213,33 @@ export class OverlayCanvas {
       if (!activeGuideIds.has(id)) this.visibleGuideIds.delete(id);
     }
     const pointerWorld = cursor ? camera.screenToWorld(cursor) : null;
-    const visibleLines = pointerWorld
-      ? lines.filter((line) => {
-          const directionLength =
-            Math.hypot(line.direction.x, line.direction.y) || 1;
-          const offsetX = pointerWorld.x - line.origin.x;
-          const offsetY = pointerWorld.y - line.origin.y;
-          const distance =
-            (Math.abs(offsetX * line.direction.y - offsetY * line.direction.x) /
-              directionLength) *
-            camera.scale;
-          const threshold = this.visibleGuideIds.has(line.id)
-            ? SNAP_RELEASE_RADIUS_PX
-            : SNAP_RADIUS_PX;
-          if (distance <= threshold) {
-            this.visibleGuideIds.add(line.id);
-            return true;
-          }
-          this.visibleGuideIds.delete(line.id);
-          return false;
-        })
-      : [];
-    if (!pointerWorld) this.visibleGuideIds.clear();
+    const visibleLines =
+      pointerWorld && hitRadiusPx > 0
+        ? lines.filter((line) => {
+            const directionLength =
+              Math.hypot(line.direction.x, line.direction.y) || 1;
+            const offsetX = pointerWorld.x - line.origin.x;
+            const offsetY = pointerWorld.y - line.origin.y;
+            const distance =
+              (Math.abs(
+                offsetX * line.direction.y - offsetY * line.direction.x,
+              ) /
+                directionLength) *
+              camera.scale;
+            const threshold = this.visibleGuideIds.has(line.id)
+              ? releaseRadiusPx
+              : hitRadiusPx;
+            if (distance <= threshold) {
+              this.visibleGuideIds.add(line.id);
+              return true;
+            }
+            this.visibleGuideIds.delete(line.id);
+            return false;
+          })
+        : [];
+    if (!pointerWorld || hitRadiusPx === 0) this.visibleGuideIds.clear();
 
-    for (const wake of wakePoints) {
+    for (const wake of hitRadiusPx > 0 ? wakePoints : []) {
       const screen = camera.worldToScreen(wake.point);
       if (cursor && Math.hypot(cursor.x - screen.x, cursor.y - screen.y) < 2)
         continue;

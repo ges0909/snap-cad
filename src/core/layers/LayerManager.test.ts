@@ -40,12 +40,17 @@ describe('default layers and document helpers', () => {
     expect(document.drawingSettings).toMatchObject({
       gridSpacing: 5,
       nudgeDistance: 1,
+      hitRadiusPx: 12,
       percentPoint: 50,
       baseAngles: '0;90',
       additionalAngles: '45;-45',
       snapFilter: { endpoint: false, grid: true },
       defaultLayerStyle: { color: '#e2e8f0', lineWidth: 1 },
     });
+    expect(
+      createEmptyDocument(names, { hitRadiusPx: 0 }).drawingSettings
+        ?.hitRadiusPx,
+    ).toBe(0);
   });
 
   it('routes dimensions to the dimensions layer and falls back to the active layer', () => {

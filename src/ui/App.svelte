@@ -60,10 +60,12 @@
   import { SceneCanvas } from '../canvas/SceneCanvas';
   import { OverlayCanvas } from '../canvas/OverlayCanvas';
   import { SnapEngine } from '../core/assistant/SnapEngine';
-  import type {
-    SnapFilter,
-    SnapResult,
-    SnapType,
+  import {
+    SNAP_RADIUS_PX,
+    snapReleaseRadiusPx,
+    type SnapFilter,
+    type SnapResult,
+    type SnapType,
   } from '../core/assistant/SnapTypes';
   import {
     applyGrip,
@@ -475,6 +477,10 @@
   let gridEnabled = $state(initialPreferences.gridEnabled ?? true);
   let gridSpacing = $state(initialDrawingSettings.gridSpacing);
   let nudgeDistance = $state(initialDrawingSettings.nudgeDistance ?? 1);
+  let hitRadiusPx = $state(
+    initialDrawingSettings.hitRadiusPx ?? SNAP_RADIUS_PX,
+  );
+  let assistantReleaseRadiusPx = $derived(snapReleaseRadiusPx(hitRadiusPx));
   let percentPoint = $state(initialDrawingSettings.percentPoint);
   let gridStepPx = $state(20);
   // Grid is drawn and snapped to only while enabled and spaced at least 5 px apart.
@@ -641,6 +647,7 @@
   let drawingSettings = $derived<DrawingSettings>({
     gridSpacing,
     nudgeDistance,
+    hitRadiusPx,
     percentPoint,
     snapFilter,
     baseAngles: baseAnglesInput,
@@ -1095,6 +1102,7 @@
   function applyDrawingSettings(settings: DrawingSettings) {
     gridSpacing = settings.gridSpacing;
     nudgeDistance = settings.nudgeDistance ?? 1;
+    hitRadiusPx = settings.hitRadiusPx ?? SNAP_RADIUS_PX;
     percentPoint = settings.percentPoint;
     snapFilter = { ...settings.snapFilter };
     baseAnglesInput = settings.baseAngles;
@@ -1105,10 +1113,16 @@
     if (isLocked(agentSession)) return;
     const next = normalizeDrawingSettings({ ...drawingSettings, ...changes });
     if (JSON.stringify(drawingSettings) === JSON.stringify(next)) return;
+    const hitRadiusChanged = next.hitRadiusPx !== drawingSettings.hitRadiusPx;
     recordChange();
     drawing = { ...drawing, drawingSettings: next };
     applyDrawingSettings(next);
     scene.setDocument(drawing);
+    if (hitRadiusChanged) {
+      assistant.reset();
+      overlay.resetAssistant();
+      refreshAssistant();
+    }
     syncGridPattern();
   }
   function updateDocumentUnits(units: UnitSystem) {
@@ -1125,7 +1139,7 @@
     scene.clearSelection();
     resetTransientInteractionState();
     resetPointerInteraction?.();
-    overlay.clear();
+    overlay.resetAssistant();
     assistant.reset();
     syncGridPattern();
   }
@@ -1157,7 +1171,7 @@
     scene.clearSelection();
     resetTransientInteractionState();
     resetPointerInteraction?.();
-    overlay.clear();
+    overlay.resetAssistant();
     assistant.reset();
   }
   function replaceDrawing(next: SnapCadDocument, resetHistory = false) {
@@ -1459,6 +1473,8 @@
         [],
         null,
         null,
+        hitRadiusPx,
+        assistantReleaseRadiusPx,
         null,
         undefined,
         null,
@@ -1750,6 +1766,8 @@
       [],
       null,
       null,
+      hitRadiusPx,
+      assistantReleaseRadiusPx,
       null,
       undefined,
       null,
@@ -3058,6 +3076,8 @@
       [],
       null,
       null,
+      hitRadiusPx,
+      assistantReleaseRadiusPx,
       null,
       undefined,
       null,
@@ -3929,6 +3949,8 @@
         [],
         null,
         null,
+        hitRadiusPx,
+        assistantReleaseRadiusPx,
         null,
         undefined,
         null,
@@ -4243,6 +4265,8 @@
         [],
         null,
         null,
+        hitRadiusPx,
+        assistantReleaseRadiusPx,
       );
   }
 
@@ -4455,7 +4479,7 @@
       scene.fitToContent();
       syncViewportReadout();
       assistant.reset();
-      overlay.clear();
+      overlay.resetAssistant();
       if (dxfWarning) setStatusMessage(tr('statusMessage.dxfImportIncomplete'));
       else setStatusMessage(tr('statusMessage.imported'));
     });
@@ -4490,6 +4514,8 @@
       [],
       null,
       null,
+      hitRadiusPx,
+      assistantReleaseRadiusPx,
       null,
       undefined,
       null,
@@ -4508,6 +4534,8 @@
       [],
       null,
       null,
+      hitRadiusPx,
+      assistantReleaseRadiusPx,
       null,
       undefined,
       null,
@@ -4712,6 +4740,8 @@
         [],
         currentSnap,
         cursor,
+        hitRadiusPx,
+        assistantReleaseRadiusPx,
         null,
         undefined,
         null,
@@ -4801,6 +4831,8 @@
           [],
           null,
           null,
+          hitRadiusPx,
+          assistantReleaseRadiusPx,
           null,
           undefined,
           null,
@@ -4881,6 +4913,7 @@
               snapOverride: snapOverride ?? undefined,
               // 0 disables the grid snap candidate while the grid is not drawn.
               gridSpacing: gridVisible ? gridSpacing : 0,
+              hitRadiusPx,
               percentPoint: percentPoint / 100,
               lockedConstraint,
               baseAngles,
@@ -4949,9 +4982,10 @@
       const dimensionPreview = activeDimension
         ? resolveDimension(activeDimension, drawing)
         : null;
-      const linesVisible = assistantActive && !constructionGuidesSuppressed;
+      const guidesVisible = assistantActive && !constructionGuidesSuppressed;
+      const linesVisible = guidesVisible && hitRadiusPx > 0;
       const contextGuide =
-        linesVisible &&
+        guidesVisible &&
         activeAnchor &&
         currentSnap &&
         (currentSnap.type === 'tangent' || currentSnap.type === 'perpendicular')
@@ -4959,7 +4993,7 @@
           : undefined;
       overlay.drawAssistant(
         scene.camera,
-        assistantActive ? assistant.getWakePoints() : [],
+        assistantActive && hitRadiusPx > 0 ? assistant.getWakePoints() : [],
         linesVisible
           ? assistant.getConstructionLines(
               activeAnchor,
@@ -4969,6 +5003,8 @@
           : [],
         currentSnap,
         cursor,
+        hitRadiusPx,
+        assistantReleaseRadiusPx,
         preview,
         contextGuide,
         dimensionPreview,
@@ -4980,7 +5016,12 @@
       );
       if (activeTool === 'selectPolygon')
         overlay.drawSelectionPolygon(scene.camera, polygonPoints, cursor);
-      if (assistantActive && scheduleWake && !constructionGuidesSuppressed) {
+      if (
+        assistantActive &&
+        hitRadiusPx > 0 &&
+        scheduleWake &&
+        !constructionGuidesSuppressed
+      ) {
         wakeTimer = setTimeout(() => {
           wakeTimer = undefined;
           updateAssistant(event, false);
@@ -5400,6 +5441,8 @@
           [],
           null,
           currentScreen,
+          hitRadiusPx,
+          assistantReleaseRadiusPx,
           preview,
           undefined,
           null,
@@ -7438,6 +7481,8 @@
           [],
           null,
           null,
+          hitRadiusPx,
+          assistantReleaseRadiusPx,
           null,
           undefined,
           null,
@@ -7658,7 +7703,11 @@
     },
     toggleSnap: () => {
       snapEnabled = !snapEnabled;
-      if (!snapEnabled) overlay.clear();
+      if (!snapEnabled) {
+        assistant.reset();
+        overlay.resetAssistant();
+        refreshAssistant();
+      }
     },
     zoomIn: () => zoomBy(1.2),
     zoomOut: () => zoomBy(1 / 1.2),

@@ -372,7 +372,9 @@
     "gridAndSnap": "Raster und Fang",
     "snapFilter": "Fangtypen",
     "defaultLayer": "Standard für neue Layer",
-    "nudgeDistance": "Verschiebeschritt (Pfeiltasten)"
+    "nudgeDistance": "Verschiebeschritt (Pfeiltasten)",
+    "hitRadius": "Fangradius (px)",
+    "hitRadiusHelp": "Bildschirmpixel, 0–100. 0 deaktiviert nähebasiertes Fangen; sonst ist der Release-Radius 2 px größer."
   },
   "colors": {
     "custom": "Eigene Farbe…"

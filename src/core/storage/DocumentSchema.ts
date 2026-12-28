@@ -27,6 +27,8 @@ export interface DrawingSettings {
   gridSpacing: number;
   /** Arrow-key step in drawing units; missing in older files, then 1. */
   nudgeDistance?: number;
+  /** Assistant capture radius in screen pixels; missing in older files, then 12. */
+  hitRadiusPx?: number;
   percentPoint: number;
   snapFilter: SnapFilter;
   baseAngles: string;

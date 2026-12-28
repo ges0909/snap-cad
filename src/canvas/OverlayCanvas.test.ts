@@ -1,10 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { ConstructionLine } from '../core/assistant/SnapTypes';
+import {
+  SNAP_RADIUS_PX,
+  snapReleaseRadiusPx,
+  type ConstructionLine,
+} from '../core/assistant/SnapTypes';
 import type { ArcEntityData } from '../core/storage/DocumentSchema';
 import { OverlayCanvas } from './OverlayCanvas';
 import { ViewportCamera } from './ViewportCamera';
 
 vi.stubGlobal('window', { devicePixelRatio: 1 });
+
+const DEFAULT_RADII = [
+  SNAP_RADIUS_PX,
+  snapReleaseRadiusPx(SNAP_RADIUS_PX),
+] as const;
 
 interface RecordedCall {
   method: string;
@@ -66,7 +75,15 @@ describe('OverlayCanvas', () => {
   it('draws arc previews counterclockwise when counterClockwise is undefined', () => {
     const calls: RecordedCall[] = [];
     const overlay = new OverlayCanvas(createMockCanvas(calls));
-    overlay.drawAssistant(createCamera(), [], [], null, null, createArc());
+    overlay.drawAssistant(
+      createCamera(),
+      [],
+      [],
+      null,
+      null,
+      ...DEFAULT_RADII,
+      createArc(),
+    );
     expect(calls.filter((call) => call.method === 'arc').at(-1)?.args[5]).toBe(
       true,
     );
@@ -75,7 +92,15 @@ describe('OverlayCanvas', () => {
   it('draws arc previews clockwise when counterClockwise is false', () => {
     const calls: RecordedCall[] = [];
     const overlay = new OverlayCanvas(createMockCanvas(calls));
-    overlay.drawAssistant(createCamera(), [], [], null, null, createArc(false));
+    overlay.drawAssistant(
+      createCamera(),
+      [],
+      [],
+      null,
+      null,
+      ...DEFAULT_RADII,
+      createArc(false),
+    );
     expect(calls.filter((call) => call.method === 'arc').at(-1)?.args[5]).toBe(
       false,
     );
@@ -93,13 +118,85 @@ describe('OverlayCanvas', () => {
       angle: 0,
       wakePointId: 'wake',
     };
-    overlay.drawAssistant(createCamera(), [], [line], null, { x: 400, y: 300 });
+    overlay.drawAssistant(
+      createCamera(),
+      [],
+      [line],
+      null,
+      { x: 400, y: 300 },
+      ...DEFAULT_RADII,
+    );
     const moves = calls.filter((call) => call.method === 'moveTo');
     const lineEnds = calls.filter((call) => call.method === 'lineTo');
     expect(moves).toHaveLength(1);
     expect(lineEnds).toHaveLength(1);
     expect(moves[0]!.args).toEqual([0, 300]);
     expect(lineEnds[0]!.args).toEqual([800, 300]);
+  });
+
+  it('uses the configured capture and release radii for guide visibility', () => {
+    const calls: RecordedCall[] = [];
+    const overlay = new OverlayCanvas(createMockCanvas(calls));
+    const camera = createCamera();
+    const line: ConstructionLine = {
+      id: 'guide',
+      origin: { x: 0, y: 0 },
+      direction: { x: 1, y: 0 },
+      angle: 0,
+      wakePointId: 'wake',
+    };
+    const draw = (y: number) =>
+      overlay.drawAssistant(
+        camera,
+        [],
+        [line],
+        null,
+        { x: 400, y },
+        4,
+        snapReleaseRadiusPx(4),
+      );
+    const moves = () => calls.filter((call) => call.method === 'moveTo').length;
+
+    draw(295); // 5 px: outside capture 4.
+    expect(moves()).toBe(0);
+    draw(296); // 4 px: inside capture.
+    expect(moves()).toBe(1);
+    draw(295); // 5 px: retained through release 6.
+    expect(moves()).toBe(2);
+    draw(293); // 7 px: outside release.
+    expect(moves()).toBe(2);
+  });
+
+  it('hides guides at zero and clears their retained visibility', () => {
+    const calls: RecordedCall[] = [];
+    const overlay = new OverlayCanvas(createMockCanvas(calls));
+    const camera = createCamera();
+    const line: ConstructionLine = {
+      id: 'guide',
+      origin: { x: 0, y: 0 },
+      direction: { x: 1, y: 0 },
+      angle: 0,
+      wakePointId: 'wake',
+    };
+    const draw = (y: number, hitRadiusPx: number) =>
+      overlay.drawAssistant(
+        camera,
+        [],
+        [line],
+        null,
+        { x: 400, y },
+        hitRadiusPx,
+        snapReleaseRadiusPx(hitRadiusPx),
+      );
+    const moves = () => calls.filter((call) => call.method === 'moveTo').length;
+
+    draw(300, 12);
+    expect(moves()).toBe(1);
+    draw(300, 0);
+    expect(moves()).toBe(1);
+    // Without the zero reset, 13 px would retain the guide through release 14.
+    draw(287, 12);
+    expect(moves()).toBe(1);
   });
 
   it('skips guide lines that do not intersect the viewport', () => {
@@ -114,10 +211,17 @@ describe('OverlayCanvas', () => {
       angle: 0,
       wakePointId: 'wake',
     };
-    overlay.drawAssistant(createCamera(), [], [line], null, {
-      x: 400,
-      y: -9700,
-    });
+    overlay.drawAssistant(
+      createCamera(),
+      [],
+      [line],
+      null,
+      {
+        x: 400,
+        y: -9700,
+      },
+      ...DEFAULT_RADII,
+    );
     expect(calls.filter((call) => call.method === 'moveTo')).toHaveLength(0);
     expect(calls.filter((call) => call.method === 'lineTo')).toHaveLength(0);
   });
@@ -136,8 +240,15 @@ describe('OverlayCanvas', () => {
     const overlay = new OverlayCanvas(canvas);
     expect(rectReads).toBe(1); // constructor -> resize
     overlay.clear();
-    overlay.drawAssistant(createCamera(), [], [], null, null);
-    overlay.drawAssistant(createCamera(), [], [], null, { x: 400, y: 300 });
+    overlay.drawAssistant(createCamera(), [], [], null, null, ...DEFAULT_RADII);
+    overlay.drawAssistant(
+      createCamera(),
+      [],
+      [],
+      null,
+      { x: 400, y: 300 },
+      ...DEFAULT_RADII,
+    );
     expect(rectReads).toBe(1);
     const clear = calls.filter((call) => call.method === 'clearRect').at(-1);
     expect(clear?.args).toEqual([0, 0, 800, 600]);

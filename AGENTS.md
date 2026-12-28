@@ -86,7 +86,8 @@ snapcad/
 ### Drafting Assistant
 
 - Follow `docs/guides/Graphite_v13SE_UG.md` for predictive snapping, wake points, construction guides, and precision input (the DBP* manuals are denylisted — see Product Guide above).
-- Default screen-space capture radius: `12px`; release radius: `14px`. Keep snap filtering and localized point labels working.
+- Drawing setting `hitRadiusPx` controls the Drafting Assistant capture radius in **screen pixels**, not document units: integer `0`–`100`, default `12`, and missing legacy values normalize to `12`. The release radius is `0` when the setting is `0`, otherwise `hitRadiusPx + 2`, preserving the default `12px`/`14px` behavior. World-space radii are divided by zoom; unit changes never scale the pixel value. Keep snap filtering and localized point labels working.
+- At `hitRadiusPx === 0`, proximity snapping, new wake points and proximity-based construction guides are disabled, and previous snap, hover, wake and visible-guide state is cleared. Numeric HUD input and explicit locked tangent/perpendicular constraints still work; keyboard snap overrides resolve only at exact distance `0`. Object selection, grips, tool-specific pick radii and the smart-wall merge tolerance are separate and unchanged.
 - Wake points infer construction guides horizontal/vertical plus parallel/perpendicular to the hovered edge. Origin snap (`0,0`) is available via the `z` keyboard override.
 - **Editing Quick Index** (Graphite v13SE, Chapter 10, _Editing Objects_): `10-6` Move Tool (`Shift` = Select, `Ctrl`/`Option` = Copy, Status Line `X`/`Y`); `10-8`–`10-15` Duplicate & Offset; `10-16`–`10-17` Selection-tool drag-move & Nudge; `10-18`–`10-19` Copy with Selection/Geometry/Transformation tools; `10-19`–`10-20` Sizing with Move Tool; `10-21`–`10-23` Cut/Copy/Paste.
 

@@ -25,15 +25,145 @@ describe('SnapEngine', () => {
     ).toBe('endpoint');
   });
 
-  it('keeps the previous snap through the 14px release radius', () => {
+  it('uses 12px capture and 14px release by default', () => {
     const engine = new SnapEngine();
     const pointEntity = [line('point', { x: 0, y: 0 }, { x: 0, y: 0 })];
-    expect(engine.solve({ x: 0, y: 0 }, pointEntity, 1, 0)?.type).toBe(
+    const options = { filter: { grid: false, origin: false } };
+    expect(engine.solve({ x: 0, y: 0 }, pointEntity, 1, 0, options)?.type).toBe(
       'endpoint',
     );
-    expect(engine.solve({ x: 13, y: 0 }, pointEntity, 1, 1)?.type).toBe(
+    expect(
+      engine.solve({ x: 13, y: 0 }, pointEntity, 1, 1, options)?.type,
+    ).toBe('endpoint');
+    expect(
+      engine.solve({ x: 15, y: 0 }, pointEntity, 1, 2, options),
+    ).toBeNull();
+
+    const fresh = new SnapEngine();
+    expect(fresh.solve({ x: 13, y: 0 }, pointEntity, 1, 0, options)).toBeNull();
+  });
+
+  it('derives capture 4 and release 6 from a custom hit radius', () => {
+    const pointEntity = [line('point', { x: 0, y: 0 }, { x: 0, y: 0 })];
+    const options = {
+      hitRadiusPx: 4,
+      filter: { grid: false, origin: false },
+    };
+    const engine = new SnapEngine();
+    expect(engine.solve({ x: 0, y: 0 }, pointEntity, 1, 0, options)?.type).toBe(
       'endpoint',
     );
+    expect(engine.solve({ x: 5, y: 0 }, pointEntity, 1, 1, options)?.type).toBe(
+      'endpoint',
+    );
+    expect(engine.solve({ x: 7, y: 0 }, pointEntity, 1, 2, options)).toBeNull();
+
+    const fresh = new SnapEngine();
+    expect(fresh.solve({ x: 5, y: 0 }, pointEntity, 1, 0, options)).toBeNull();
+    expect(fresh.solve({ x: 4, y: 0 }, pointEntity, 1, 1, options)?.type).toBe(
+      'endpoint',
+    );
+  });
+
+  it('keeps the configured radius in screen pixels when zoom changes', () => {
+    const pointEntity = [line('point', { x: 0, y: 0 }, { x: 0, y: 0 })];
+    const options = {
+      hitRadiusPx: 4,
+      filter: { grid: false, origin: false },
+    };
+    expect(
+      new SnapEngine().solve({ x: 2, y: 0 }, pointEntity, 2, 0, options)?.type,
+    ).toBe('endpoint');
+    expect(
+      new SnapEngine().solve({ x: 2.01, y: 0 }, pointEntity, 2, 0, options),
+    ).toBeNull();
+  });
+
+  it('uses the configured radius for wake points and align release', () => {
+    const pointEntity = [line('point', { x: 0, y: 0 }, { x: 0, y: 0 })];
+    const options = {
+      hitRadiusPx: 4,
+      filter: { grid: false, origin: false },
+    };
+    const wakeEngine = new SnapEngine();
+    wakeEngine.solve({ x: 5, y: 0 }, pointEntity, 1, 0, options);
+    wakeEngine.solve({ x: 5, y: 0 }, pointEntity, 1, 400, options);
+    expect(wakeEngine.getWakePoints()).toHaveLength(0);
+    wakeEngine.solve({ x: 4, y: 0 }, pointEntity, 1, 500, options);
+    wakeEngine.solve({ x: 4, y: 0 }, pointEntity, 1, 900, options);
+    expect(wakeEngine.getWakePoints()).toHaveLength(1);
+
+    const alignEngine = new SnapEngine();
+    alignEngine.solve({ x: 0, y: 0 }, pointEntity, 1, 0, options);
+    alignEngine.solve({ x: 0, y: 0 }, pointEntity, 1, 300, options);
+    const alignOptions = {
+      ...options,
+      filter: { ...options.filter, endpoint: false },
+    };
+    expect(
+      alignEngine.solve({ x: 100, y: 5 }, pointEntity, 1, 301, alignOptions),
+    ).toBeNull();
+    expect(
+      alignEngine.solve({ x: 100, y: 5 }, pointEntity, 1, 302, {
+        ...alignOptions,
+        shiftHeld: true,
+      }),
+    ).toMatchObject({ type: 'align', point: { x: 100, y: 0 } });
+  });
+
+  it('disables proximity snapping at zero and clears transient state', () => {
+    const engine = new SnapEngine();
+    const pointEntity = [line('point', { x: 0, y: 0 }, { x: 0, y: 0 })];
+    const options = { filter: { grid: false, origin: false } };
+    engine.solve({ x: 0, y: 0 }, pointEntity, 1, 0, options);
+    engine.solve({ x: 0, y: 0 }, pointEntity, 1, 300, options);
+    expect(engine.getWakePoints()).toHaveLength(1);
+
+    expect(
+      engine.solve({ x: 0, y: 0 }, pointEntity, 1, 301, {
+        ...options,
+        hitRadiusPx: 0,
+      }),
+    ).toBeNull();
+    expect(engine.getWakePoints()).toHaveLength(0);
+    expect(engine.getConstructionLines()).toHaveLength(0);
+    // The cleared previous snap must not survive through the default release radius.
+    expect(
+      engine.solve({ x: 13, y: 0 }, pointEntity, 1, 302, options),
+    ).toBeNull();
+
+    expect(
+      engine.solve({ x: 5, y: 3 }, [], 1, 303, {
+        hitRadiusPx: 0,
+        lockedConstraint: {
+          type: 'perpendicular',
+          origin: { x: 0, y: 0 },
+          direction: { x: 1, y: 0 },
+          entityId: 'base',
+        },
+      }),
+    ).toMatchObject({
+      type: 'perpendicular',
+      point: { x: 5, y: 0 },
+      screenDistance: 3,
+    });
+    expect(
+      engine.solve({ x: 0, y: 0 }, pointEntity, 1, 304, {
+        hitRadiusPx: 0,
+        snapOverride: 'endpoint',
+      }),
+    ).toMatchObject({ type: 'endpoint', point: { x: 0, y: 0 } });
+    expect(
+      engine.solve({ x: 1, y: 0 }, pointEntity, 1, 305, {
+        hitRadiusPx: 0,
+        snapOverride: 'endpoint',
+      }),
+    ).toBeNull();
+    expect(engine.getWakePoints()).toHaveLength(0);
+    // Explicit constraints at zero do not become retained proximity snaps.
+    expect(
+      engine.solve({ x: 13, y: 0 }, pointEntity, 1, 306, options),
+    ).toBeNull();
   });
 
   it('wakes hovered snap points after 300ms and keeps the last eight', () => {

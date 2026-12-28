@@ -214,6 +214,11 @@ export function validateDocument(
         (typeof settings.nudgeDistance !== 'number' ||
           !Number.isFinite(settings.nudgeDistance) ||
           settings.nudgeDistance <= 0)) ||
+      (settings.hitRadiusPx !== undefined &&
+        (typeof settings.hitRadiusPx !== 'number' ||
+          !Number.isInteger(settings.hitRadiusPx) ||
+          settings.hitRadiusPx < 0 ||
+          settings.hitRadiusPx > 100)) ||
       typeof settings.percentPoint !== 'number' ||
       !Number.isFinite(settings.percentPoint) ||
       settings.percentPoint < 1 ||
