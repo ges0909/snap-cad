@@ -56,6 +56,7 @@ test('center line dimension picks a circle and commits with the default overlap'
   expect(dimension.targetEntityId).toBe(circle!.id);
   expect(dimension.overlap).toBeCloseTo(3, 6);
   expect(dimension.lineStyle).toBe('center');
+  expect(dimension).not.toHaveProperty('threadSymbol');
 
   // The resolved geometry is a cross through the center, reaching the
   // overlap past the outline, and it carries no measurement text.
@@ -66,6 +67,26 @@ test('center line dimension picks a circle and commits with the default overlap'
     expect(Math.hypot(start.x - 0, start.y - 0)).toBeCloseTo(53, 6);
     expect(Math.hypot(end.x - 0, end.y - 0)).toBeCloseTo(53, 6);
   }
+});
+
+test('Ctrl+click on a circle adds the thread symbol', async ({ page }) => {
+  const origin = await openApp(page);
+  await drawCircle(page, origin);
+
+  await selectRailTool(page, 'dimension', 'dimensionCenterLine');
+  await page.keyboard.down('Control');
+  await page.mouse.click(origin.x + 50, origin.y);
+  await page.keyboard.up('Control');
+  await page.mouse.click(origin.x + 200, origin.y + 200);
+
+  const drawing = await savedDrawing(page);
+  const dimension = onlyCenterLine(drawing);
+  expect(dimension.threadSymbol).toBe(true);
+  // The resolved geometry carries the 270 degree arc at 75% of the radius.
+  const geometry = resolveDimension(dimension, drawing);
+  expect(geometry.arc?.radius).toBeCloseTo(37.5, 6);
+  expect(geometry.arc?.startAngle).toBe(0);
+  expect(geometry.arc?.endAngle).toBeCloseTo((3 * Math.PI) / 2, 6);
 });
 
 test('the HUD overlap field overrides the default and Escape resets the pick', async ({

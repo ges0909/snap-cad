@@ -156,6 +156,8 @@ export function buildActiveDimension(input: {
   dimensionCenterLineTargetId?: string | null;
   /** Default arm overlap in document units (HUD distance overrides it). */
   dimensionCenterLineOverlap?: number;
+  /** Ctrl/Option+click on a circle adds the thread symbol (Graphite 12-19). */
+  dimensionCenterLineThread?: boolean;
   dimensionBalloonAnchor?: DimensionAnchorRef | null;
   dimensionBalloonText?: string;
   /** Frame diameter in document units. */
@@ -186,6 +188,7 @@ export function buildActiveDimension(input: {
     dimensionArcLengthEndAngle,
     dimensionCenterLineTargetId = null,
     dimensionCenterLineOverlap = 3,
+    dimensionCenterLineThread = false,
     dimensionBalloonAnchor = null,
     dimensionBalloonText = '1',
     dimensionBalloonWidth = 10,
@@ -487,6 +490,9 @@ export function buildActiveDimension(input: {
       targetEntityId: entity.id,
       overlap: distanceOverride ?? dimensionCenterLineOverlap,
       lineStyle: 'center',
+      ...(entity.type === 'circle' && dimensionCenterLineThread
+        ? { threadSymbol: true }
+        : {}),
     };
   }
   if (activeTool === 'dimensionAngular' && dimensionAngularLines.length === 2) {

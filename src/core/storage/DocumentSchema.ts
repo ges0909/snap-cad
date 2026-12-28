@@ -297,6 +297,10 @@ export interface CenterLineDimensionData extends LockableEntityBaseData {
   targetEntityId: string;
   /** How far each arm reaches past the circle/arc outline, document units. */
   overlap: number;
+  /** ISO-style thread symbol (270° arc at 75% of the radius, gap lower
+   *  right) on circle targets; Graphite 12-19 Ctrl/Option+click. The guide
+   *  does not specify the geometry, so the ratio is product-fixed. */
+  threadSymbol?: boolean;
 }
 
 /** Balloon label attached to geometry (Graphite 12-20). anchor is the

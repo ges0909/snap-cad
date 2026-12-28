@@ -225,6 +225,39 @@ describe('center line dimensions', () => {
     const missing = resolveDimension(centerLine, documentWith([]));
     expect(missing.segments).toEqual([]);
   });
+
+  it('adds the thread symbol arc on circles only', () => {
+    const threaded = resolveDimension(
+      { ...centerLine, threadSymbol: true },
+      documentWith([circle]),
+    );
+    expect(threaded.arc).toEqual({
+      center: { x: 10, y: 20 },
+      radius: 3.75,
+      startAngle: 0,
+      endAngle: (3 * Math.PI) / 2,
+    });
+    // No flag, no arc; arcs as targets never carry a thread symbol.
+    expect(
+      resolveDimension(centerLine, documentWith([circle])).arc,
+    ).toBeUndefined();
+    const arc = {
+      id: 'arc-1',
+      type: 'arc' as const,
+      layerId: 'layer-0',
+      center: { x: 1, y: 1 },
+      radius: 4,
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+      counterClockwise: true,
+    };
+    expect(
+      resolveDimension(
+        { ...centerLine, targetEntityId: 'arc-1', threadSymbol: true },
+        documentWith([arc]),
+      ).arc,
+    ).toBeUndefined();
+  });
 });
 
 describe('balloon dimensions', () => {

@@ -434,6 +434,7 @@
   let dimensionRadialMode = $state<'radius' | 'diameter'>('radius');
   let dimensionArcLengthTargetId = $state<string | null>(null);
   let dimensionCenterLineTargetId = $state<string | null>(null);
+  let dimensionCenterLineThread = $state(false);
   let dimensionBalloonAnchor = $state<DimensionAnchorRef | null>(null);
   let dimensionArcLengthStartAngle = $state<number | null>(null);
   let dimensionArcLengthMidAngle = $state<number | null>(null);
@@ -1105,6 +1106,7 @@
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
     dimensionCenterLineTargetId = null;
+    dimensionCenterLineThread = false;
     dimensionBalloonAnchor = null;
     dimensionArcLengthStartAngle = null;
     dimensionArcLengthMidAngle = null;
@@ -1488,6 +1490,7 @@
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
     dimensionCenterLineTargetId = null;
+    dimensionCenterLineThread = false;
     dimensionBalloonAnchor = null;
     dimensionArcLengthStartAngle = null;
     dimensionArcLengthMidAngle = null;
@@ -2915,6 +2918,7 @@
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
     dimensionCenterLineTargetId = null;
+    dimensionCenterLineThread = false;
     dimensionBalloonAnchor = null;
     dimensionArcLengthStartAngle = null;
     dimensionArcLengthMidAngle = null;
@@ -4091,6 +4095,7 @@
       dimensionArcLengthEndAngle,
       dimensionCenterLineTargetId,
       dimensionCenterLineOverlap: 3 / MM_PER_UNIT[drawing.units],
+      dimensionCenterLineThread,
       dimensionBalloonAnchor,
       dimensionBalloonText: hudValues.text ?? defaultBalloonText(),
       dimensionBalloonWidth: balloonWidthDraft(),
@@ -7504,15 +7509,25 @@
         );
       }
     };
-    const centerLineDimensionClick = (screen: ScreenPoint, world: Vector2) => {
+    const centerLineDimensionClick = (
+      event: PointerEvent,
+      screen: ScreenPoint,
+      world: Vector2,
+    ) => {
       if (dimensionCenterLineTargetId) {
         addActiveDimension(world);
         dimensionCenterLineTargetId = null;
+        dimensionCenterLineThread = false;
         dimensionBalloonAnchor = null;
       } else {
         const hit = scene.hitAt(screen);
-        if (hit && (hit.type === 'circle' || hit.type === 'arc'))
+        if (hit && (hit.type === 'circle' || hit.type === 'arc')) {
           dimensionCenterLineTargetId = hit.id;
+          // Ctrl/Option+click on a circle adds the thread symbol (Graphite
+          // 12-19); arcs never carry one.
+          dimensionCenterLineThread =
+            (event.ctrlKey || event.altKey) && hit.type === 'circle';
+        }
       }
     };
     const arcLengthDimensionClick = (screen: ScreenPoint, world: Vector2) => {
@@ -7629,6 +7644,7 @@
         dimensionRadialTargetId = null;
         dimensionArcLengthTargetId = null;
         dimensionCenterLineTargetId = null;
+        dimensionCenterLineThread = false;
         dimensionBalloonAnchor = null;
         dimensionArcLengthStartAngle = null;
         dimensionArcLengthMidAngle = null;
@@ -7947,7 +7963,7 @@
         } else if (!moved && activeTool === 'dimensionBalloon') {
           balloonDimensionClick(world);
         } else if (!moved && activeTool === 'dimensionCenterLine') {
-          centerLineDimensionClick(screen, world);
+          centerLineDimensionClick(event, screen, world);
         } else if (!moved && activeTool === 'dimensionArcLength') {
           arcLengthDimensionClick(screen, world);
         } else if (!moved && activeTool === 'dimensionAngular') {
@@ -8360,6 +8376,7 @@
           dimensionRadialTargetId = null;
           dimensionArcLengthTargetId = null;
           dimensionCenterLineTargetId = null;
+          dimensionCenterLineThread = false;
           dimensionBalloonAnchor = null;
           dimensionArcLengthStartAngle = null;
           dimensionArcLengthMidAngle = null;

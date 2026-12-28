@@ -765,6 +765,20 @@ describe('center line dimension serialization', () => {
         dimensions: [{ ...centerLine, targetEntityId: '' }],
       }),
     ).toThrow('invalid geometry');
+    expect(() =>
+      serializeDocument({
+        ...document,
+        dimensions: [{ ...centerLine, threadSymbol: 'yes' }],
+      } as unknown as SnapCadDocument),
+    ).toThrow('invalid geometry');
+  });
+
+  it('round trips the thread symbol flag', () => {
+    const document: SnapCadDocument = {
+      ...sample,
+      dimensions: [{ ...centerLine, threadSymbol: true }],
+    };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
   });
 });
 

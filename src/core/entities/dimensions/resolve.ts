@@ -673,7 +673,9 @@ function computeDimensionGeometry(
     const center = asVector(entity.center);
     const reach = entity.radius + dimension.overlap;
     // Two perpendicular center lines through the center; each arm reaches
-    // `overlap` past the target outline. No measurement text.
+    // `overlap` past the target outline. No measurement text. A thread
+    // symbol adds an ISO-style 270° arc at 75% of the radius with the gap
+    // in the lower right (product-fixed ratio; the guide gives no geometry).
     return {
       dimensionId: dimension.id,
       segments: [
@@ -689,6 +691,16 @@ function computeDimensionGeometry(
       terminators: [],
       text: '',
       textPosition: center,
+      ...(dimension.threadSymbol && entity.type === 'circle'
+        ? {
+            arc: {
+              center,
+              radius: entity.radius * 0.75,
+              startAngle: 0,
+              endAngle: (3 * Math.PI) / 2,
+            },
+          }
+        : {}),
     };
   }
 

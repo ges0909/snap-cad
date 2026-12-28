@@ -1388,6 +1388,19 @@ describe('buildActiveDimension center line', () => {
     });
   });
 
+  it('adds the thread symbol only for Ctrl+click on a circle', () => {
+    expect(
+      buildActiveDimension({
+        ...base,
+        dimensionCenterLineOverlap: 3,
+        dimensionCenterLineThread: true,
+      }),
+    ).toMatchObject({ threadSymbol: true });
+    expect(
+      buildActiveDimension({ ...base, dimensionCenterLineOverlap: 3 }),
+    ).not.toHaveProperty('threadSymbol');
+  });
+
   it('prefers the HUD distance override and rejects non-circle targets', () => {
     expect(
       buildActiveDimension({

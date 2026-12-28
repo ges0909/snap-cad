@@ -547,7 +547,9 @@ export function validateDocument(
         value.targetEntityId.length > 0 &&
         typeof value.overlap === 'number' &&
         Number.isFinite(value.overlap) &&
-        value.overlap >= 0;
+        value.overlap >= 0 &&
+        (value.threadSymbol === undefined ||
+          typeof value.threadSymbol === 'boolean');
     else if (value.type === 'dimension_balloon')
       validDimension =
         validAnchor(value.anchor) &&
