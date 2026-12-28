@@ -2266,7 +2266,8 @@
       (hit.type !== 'line' &&
         hit.type !== 'polyline' &&
         hit.type !== 'rectangle' &&
-        hit.type !== 'arc') ||
+        hit.type !== 'arc' &&
+        hit.type !== 'circle') ||
       isSmartWall(hit) ||
       hatchBoundaryIds(drawing.hatches).has(hit.id)
     )
@@ -7242,7 +7243,8 @@
         (hit.type === 'line' ||
           hit.type === 'polyline' ||
           hit.type === 'rectangle' ||
-          hit.type === 'arc')
+          hit.type === 'arc' ||
+          hit.type === 'circle')
       ) {
         if (rejectLockedEntity(hit)) return;
         if (isSmartWall(hit)) {
@@ -7269,8 +7271,12 @@
             ...trimmed,
           ];
           // A split keeps the id on one fragment only: remap anchors that
-          // belonged to the other fragments before pruning orphans.
-          if (trimmed.length > 1) {
+          // belonged to the other fragments before pruning orphans. A type
+          // change (circle to arc) remaps even with one fragment.
+          if (
+            trimmed.length > 1 ||
+            trimmed.some((entity) => entity.type !== hit.type)
+          ) {
             drawing.dimensions = remapDimensionsForSplit(
               drawing.dimensions,
               hit,

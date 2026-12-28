@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { ArcEntityData, LineEntityData } from '../storage/DocumentSchema';
+import type {
+  ArcEntityData,
+  CircleEntityData,
+  LineEntityData,
+} from '../storage/DocumentSchema';
 import { arcContainsAngle } from '../entities/geometry';
 import {
   cornerTrimAtPoint,
   cornerTrimLinePair,
   trimArcAtPoint,
+  trimCircleAtPoint,
   trimEntityAtPoint,
   trimLineAtPoint,
 } from './trim';
@@ -625,5 +630,104 @@ describe('trimArcAtPoint', () => {
       'trim',
     );
     expect(result).toHaveLength(2);
+  });
+});
+
+describe('trimCircleAtPoint', () => {
+  const circle = (
+    overrides: Partial<CircleEntityData> = {},
+  ): CircleEntityData => ({
+    id: 'target',
+    layerId: 'layer-0',
+    type: 'circle',
+    center: { x: 0, y: 0 },
+    radius: 10,
+    ...overrides,
+  });
+  // Vertical cutters at x=-5 and x=5 cross the circle at 120 deg and 60 deg.
+  const cutters = [verticalCutter(-5, 'left'), verticalCutter(5, 'right')];
+
+  it('removes the picked interval and keeps one complementary arc', () => {
+    // Pick at the top (90 deg), between the crossings at 60 and 120 deg.
+    const result = trimCircleAtPoint(circle(), cutters, { x: 0, y: 10 }, 0.5);
+    expect(result).toHaveLength(1);
+    const fragment = result![0]!;
+    expect(fragment.type).toBe('arc');
+    expect(fragment.id).toBe('target');
+    expect(fragment.radius).toBe(10);
+    expect(fragment.center).toEqual({ x: 0, y: 0 });
+    expect(fragment.counterClockwise).toBe(true);
+    // The ring minus [60, 120 deg] runs from 120 deg around to 60 deg.
+    expect(fragment.startAngle).toBeCloseTo((2 * Math.PI) / 3);
+    expect(fragment.endAngle).toBeCloseTo(Math.PI / 3);
+    // The removed pick angle is gone, the opposite side remains.
+    expect(
+      arcContainsAngle(
+        fragment.startAngle,
+        fragment.endAngle,
+        Math.PI / 2,
+        true,
+      ),
+    ).toBe(false);
+    expect(
+      arcContainsAngle(fragment.startAngle, fragment.endAngle, Math.PI, true),
+    ).toBe(true);
+  });
+
+  it('keeps only the picked interval in relimit mode', () => {
+    const result = trimCircleAtPoint(
+      circle(),
+      cutters,
+      { x: 0, y: 10 },
+      0.5,
+      'relimit',
+    );
+    expect(result).toHaveLength(1);
+    expect(result![0]!.startAngle).toBeCloseTo(Math.PI / 3);
+    expect(result![0]!.endAngle).toBeCloseTo((2 * Math.PI) / 3);
+  });
+
+  it('wraps around angle 0 when the first interval is picked', () => {
+    // Pick at 30 deg: the interval [0, 60 deg] is removed.
+    const pick = {
+      x: 10 * Math.cos(Math.PI / 6),
+      y: 10 * Math.sin(Math.PI / 6),
+    };
+    const result = trimCircleAtPoint(circle(), cutters, pick, 0.5);
+    expect(result).toHaveLength(1);
+    expect(result![0]!.startAngle).toBeCloseTo(Math.PI / 3);
+    expect(result![0]!.endAngle).toBeCloseTo(0);
+  });
+
+  it('carries style overrides onto the arc fragment', () => {
+    const result = trimCircleAtPoint(
+      circle({ color: '#ff0000', lineWidth: 0.5 }),
+      cutters,
+      { x: 0, y: 10 },
+      0.5,
+    );
+    expect(result![0]!.color).toBe('#ff0000');
+    expect(result![0]!.lineWidth).toBe(0.5);
+    expect(result![0]!.layerId).toBe('layer-0');
+  });
+
+  it('returns null without crossings or with a pick off the circle', () => {
+    expect(trimCircleAtPoint(circle(), [], { x: 0, y: 10 }, 0.5)).toBeNull();
+    expect(
+      trimCircleAtPoint(circle(), cutters, { x: 0, y: 5 }, 0.5),
+    ).toBeNull();
+  });
+
+  it('is wired into trimEntityAtPoint', () => {
+    const result = trimEntityAtPoint(
+      circle(),
+      cutters,
+      { x: 0, y: 10 },
+      0.5,
+      ids(),
+      'trim',
+    );
+    expect(result).toHaveLength(1);
+    expect(result![0]!.type).toBe('arc');
   });
 });

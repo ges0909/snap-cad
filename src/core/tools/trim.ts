@@ -1,5 +1,6 @@
 import type {
   ArcEntityData,
+  CircleEntityData,
   EllipseEntityData,
   GeometryEntityData,
   LineEntityData,
@@ -222,6 +223,8 @@ export function trimEntityAtPoint(
     return trimLineAtPoint(target, entities, pick, tolerance, createId, mode);
   if (target.type === 'arc')
     return trimArcAtPoint(target, entities, pick, tolerance, createId, mode);
+  if (target.type === 'circle')
+    return trimCircleAtPoint(target, entities, pick, tolerance, mode);
   if (target.type !== 'polyline' && target.type !== 'rectangle') return null;
   const vertices =
     target.type === 'rectangle'
@@ -301,46 +304,35 @@ export function trimEntityAtPoint(
   );
 }
 
-/** Cut offsets along an arc's sweep where boundary entities cross it:
+/** Cut offsets along a swept circle where boundary entities cross it:
  *  sorted, deduplicated, strictly interior. Boundaries contribute their
  *  segments (lines, polylines, rectangles), their circle filtered by the
- *  arc sweep (circles, arcs) or their outline (ellipses). */
-function arcCutOffsets(
-  target: ArcEntityData,
+ *  target sweep (circles, arcs) or their outline (ellipses). */
+function sweepCutOffsets(
+  center: Vector2,
+  radius: number,
+  targetId: string,
   entities: readonly GeometryEntityData[],
+  contains: (hit: Vector2) => boolean,
+  offsetOf: (hit: Vector2) => number,
+  sweep: number,
 ): number[] {
-  const center = asVector(target.center);
-  const counterClockwise = target.counterClockwise !== false;
-  const sweep = counterClockwise
-    ? normalizedAngle(target.endAngle - target.startAngle)
-    : normalizedAngle(target.startAngle - target.endAngle);
-  const offsetOf = (hit: Vector2): number => {
-    const radians = angle(subtract(hit, center));
-    return counterClockwise
-      ? normalizedAngle(radians - target.startAngle)
-      : normalizedAngle(target.startAngle - radians);
-  };
   const offsets: number[] = [];
   for (const entity of entities) {
-    if (entity.id === target.id) continue;
+    if (entity.id === targetId) continue;
     const collect = (hit: Vector2) => {
-      if (!arcContainsPoint(target, hit)) return;
+      if (!contains(hit)) return;
       const offset = offsetOf(hit);
       if (offset > 1e-8 && offset < sweep - 1e-8) offsets.push(offset);
     };
     for (const [start, end] of cutterSegments(entity)) {
-      for (const hit of segmentCircleIntersections(
-        start,
-        end,
-        center,
-        target.radius,
-      ))
+      for (const hit of segmentCircleIntersections(start, end, center, radius))
         collect(hit);
     }
     if (entity.type === 'circle' || entity.type === 'arc') {
       for (const hit of circleIntersections(
         center,
-        target.radius,
+        radius,
         asVector(entity.center),
         entity.radius,
       )) {
@@ -348,11 +340,7 @@ function arcCutOffsets(
         collect(hit);
       }
     } else if (entity.type === 'ellipse') {
-      for (const hit of circleEllipseIntersections(
-        center,
-        target.radius,
-        entity,
-      ))
+      for (const hit of circleEllipseIntersections(center, radius, entity))
         collect(hit);
     }
   }
@@ -362,6 +350,31 @@ function arcCutOffsets(
       (value, index, values) =>
         index === 0 || Math.abs(value - values[index - 1]!) > 1e-8,
     );
+}
+
+function arcCutOffsets(
+  target: ArcEntityData,
+  entities: readonly GeometryEntityData[],
+): number[] {
+  const center = asVector(target.center);
+  const counterClockwise = target.counterClockwise !== false;
+  const sweep = counterClockwise
+    ? normalizedAngle(target.endAngle - target.startAngle)
+    : normalizedAngle(target.startAngle - target.endAngle);
+  return sweepCutOffsets(
+    center,
+    target.radius,
+    target.id,
+    entities,
+    (hit) => arcContainsPoint(target, hit),
+    (hit) => {
+      const radians = angle(subtract(hit, center));
+      return counterClockwise
+        ? normalizedAngle(radians - target.startAngle)
+        : normalizedAngle(target.startAngle - radians);
+    },
+    sweep,
+  );
 }
 
 /** Trims the swept interval of an arc containing `pick`; returns untouched
@@ -433,6 +446,64 @@ export function trimArcAtPoint(
       endAngle: angleAt(sweep),
     });
   return fragments.length > 0 ? fragments : null;
+}
+
+/** Trims the picked interval of a circle. A circle is a closed ring, so the
+ *  remainder is exactly one arc running from the interval end around to its
+ *  start; in 'relimit' mode only the picked interval is kept as an arc. The
+ *  result always changes the entity type from circle to arc and keeps the
+ *  target id. Returns null when no boundary crosses the circle. */
+export function trimCircleAtPoint(
+  target: CircleEntityData,
+  entities: readonly GeometryEntityData[],
+  pick: Vector2,
+  tolerance: number,
+  mode: 'trim' | 'relimit' = 'trim',
+): ArcEntityData[] | null {
+  const center = asVector(target.center);
+  if (
+    target.radius <= EDIT_EPSILON ||
+    Math.abs(distance(pick, center) - target.radius) > tolerance
+  )
+    return null;
+  const cuts = sweepCutOffsets(
+    center,
+    target.radius,
+    target.id,
+    entities,
+    () => true,
+    (hit) => normalizedAngle(angle(subtract(hit, center))),
+    TAU,
+  );
+  if (cuts.length === 0) return null;
+  const pickOffset = normalizedAngle(angle(subtract(pick, center)));
+  const sorted = [0, ...cuts, TAU];
+  const interval = pickInterval(sorted, pickOffset);
+  if (interval < 0) return null;
+  const tA = sorted[interval]!,
+    tB = sorted[interval + 1]!;
+  if (tB - tA <= 1e-8) return null;
+  const angleAt = (offset: number): number => {
+    const wrapped = normalizedAngle(offset);
+    return Math.atan2(Math.sin(wrapped), Math.cos(wrapped));
+  };
+  const arc = (startAngle: number, endAngle: number): ArcEntityData => ({
+    id: target.id,
+    layerId: target.layerId,
+    groupId: target.groupId,
+    color: target.color,
+    lineWidth: target.lineWidth,
+    lineStyle: target.lineStyle,
+    type: 'arc',
+    center: { x: center.x, y: center.y },
+    radius: target.radius,
+    startAngle,
+    endAngle,
+    counterClockwise: true,
+  });
+  if (mode === 'relimit') return [arc(angleAt(tA), angleAt(tB))];
+  // Ring minus the picked interval: one arc from tB around to tA.
+  return [arc(angleAt(tB), angleAt(tA))];
 }
 
 interface CornerCandidate {
