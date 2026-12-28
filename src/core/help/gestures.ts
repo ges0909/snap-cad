@@ -35,8 +35,9 @@ export interface HeldModifiers {
   alt: boolean;
 }
 
-/** Next step of a drawing, dimension, edit or transform tool. */
+/** Next tool step or tool-level gesture shown in the reference dialog. */
 export type HelpStep =
+  | 'selectTool'
   | 'selectLine'
   | 'selectPolygon'
   | 'eyeDropperSource'
@@ -219,6 +220,9 @@ const copyClick = (action: TranslationKey = 'help.action.copy'): HelpItem => ({
 });
 
 const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
+  selectTool: [
+    { modifiers: [], gesture: 'dblClick', action: 'help.action.selectAll' },
+  ],
   selectLine: [
     { modifiers: [], gesture: 'drag', action: 'help.action.drawSelectionLine' },
     {
@@ -552,6 +556,7 @@ export const HELP_STEPS = Object.keys(STEP_ITEMS) as HelpStep[];
 
 /** Tool name of each step, for grouping in the shortcuts dialog. */
 export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
+  selectTool: 'tools.select',
   selectLine: 'tools.selectLine',
   selectPolygon: 'tools.selectPolygon',
   eyeDropperSource: 'tools.eyeDropper',

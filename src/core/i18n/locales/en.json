@@ -374,7 +374,7 @@
     "defaultLayer": "Default for new layers",
     "nudgeDistance": "Nudge distance (arrow keys)",
     "hitRadius": "Hit radius (px)",
-    "hitRadiusHelp": "Screen pixels, 0–100. 0 disables proximity snapping; otherwise release is 2 px larger."
+    "hitRadiusHelp": "Screen pixels, 0–100. 0 disables proximity snapping and single-click selection without clearing it. Marquee and Select All (double-click the Select tool) still work. Otherwise release is 2 px larger."
   },
   "colors": {
     "custom": "Custom color…"
@@ -403,6 +403,7 @@
     },
     "action": {
       "select": "select",
+      "selectAll": "select all objects",
       "deselect": "clear selection",
       "box": "selection box",
       "crossing": "touched objects",

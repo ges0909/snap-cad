@@ -1,7 +1,25 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
-import { fileMenu, openApp, overlayInk, type Point } from './helpers';
+import {
+  drawAndSelectRectangle,
+  fileMenu,
+  openApp,
+  overlayInk,
+  selectRailTool,
+  type Point,
+} from './helpers';
+
+const field = (page: Page, name: string) =>
+  page.locator('.statusbar').getByLabel(name, { exact: true });
+
+async function drag(page: Page, from: Point, to: Point): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+}
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -181,6 +199,166 @@ test('persists the value through save, open, undo and redo', async ({
   page.once('dialog', (dialog) => void dialog.accept());
   await openFile(page, 'drawing.snap', JSON.stringify(saved));
   expect((await savedDrawing(page)).drawingSettings?.hitRadiusPx).toBe(4);
+});
+
+test('object picks use the default 12px and the configured radius', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await page.keyboard.press('l');
+  await page.mouse.click(origin.x - 100, origin.y);
+  await page.mouse.click(origin.x + 100, origin.y);
+  await page.keyboard.press('v');
+
+  await page.mouse.click(origin.x, origin.y + 10);
+  await expect(field(page, 'Length')).toBeVisible();
+  await page.mouse.click(origin.x - 250, origin.y - 180);
+  await expect(field(page, 'Length')).toHaveCount(0);
+
+  await openDrawingSettings(page);
+  await setHitRadius(page, 4);
+  await page.mouse.click(origin.x, origin.y + 5);
+  await expect(field(page, 'Length')).toHaveCount(0);
+  await page.mouse.click(origin.x, origin.y + 4);
+  await expect(field(page, 'Length')).toBeVisible();
+});
+
+test('zero preserves entity selection and leaves marquee available', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  const rectangle = await drawAndSelectRectangle(page, origin);
+  const lineStart = { x: origin.x + 220, y: origin.y + 120 };
+  const lineEnd = { x: origin.x + 320, y: origin.y + 120 };
+  await page.keyboard.press('l');
+  await page.mouse.click(lineStart.x, lineStart.y);
+  await page.mouse.click(lineEnd.x, lineEnd.y);
+  await page.keyboard.press('v');
+  await page.mouse.click(origin.x, rectangle.bl.y);
+  await expect(field(page, 'Width')).toBeVisible();
+
+  await openDrawingSettings(page);
+  await setHitRadius(page, 0);
+  await drag(
+    page,
+    { x: lineStart.x - 20, y: lineStart.y - 20 },
+    { x: lineEnd.x + 20, y: lineEnd.y + 20 },
+  );
+  await expect(field(page, 'Width')).toHaveCount(0);
+  await expect(field(page, 'Length')).toBeVisible();
+
+  await page.mouse.click(origin.x, rectangle.bl.y);
+  await expect(field(page, 'Length')).toBeVisible();
+  await expect(field(page, 'Width')).toHaveCount(0);
+  await page.mouse.click(origin.x - 250, origin.y - 180);
+  await expect(field(page, 'Length')).toBeVisible();
+});
+
+test('dimension picks use the radius and zero preserves their selection', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await page.keyboard.press('l');
+  await page.mouse.click(origin.x - 100, origin.y);
+  await page.mouse.click(origin.x + 100, origin.y);
+  await page.keyboard.press('v');
+  await page.keyboard.press('d');
+  await page.keyboard.press('d');
+  await page.mouse.click(origin.x - 100, origin.y);
+  await page.mouse.click(origin.x + 100, origin.y);
+  await page.mouse.click(origin.x, origin.y + 40);
+  await page.keyboard.press('v');
+
+  await page.mouse.click(origin.x + 60, origin.y + 50);
+  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+
+  await openDrawingSettings(page);
+  await setHitRadius(page, 0);
+  await page.mouse.click(origin.x - 50, origin.y);
+  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+  await expect(field(page, 'Length')).toHaveCount(0);
+  await page.mouse.click(origin.x - 250, origin.y - 180);
+  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+});
+
+test('zero preserves a hatch selection through empty, entity and Eye Dropper clicks', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  const rectangle = await drawAndSelectRectangle(page, origin, 40, 20);
+  await page.keyboard.press('Control+b');
+  await page.mouse.click(origin.x, origin.y);
+
+  await openDrawingSettings(page);
+  await setHitRadius(page, 0);
+  await page.mouse.click(origin.x - 250, origin.y - 180);
+  await selectRailTool(page, 'select', 'eyeDropper');
+  await page.mouse.click(origin.x - 250, origin.y - 180);
+  await page.mouse.click(origin.x, rectangle.bl.y);
+  await page.keyboard.press('Delete');
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(1);
+  expect(drawing.hatches ?? []).toEqual([]);
+});
+
+test('grips use the configured radius and zero blocks grip drags', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  const rectangle = await drawAndSelectRectangle(page, origin);
+
+  await openDrawingSettings(page);
+  await setHitRadius(page, 0);
+  await drag(page, rectangle.tr, {
+    x: rectangle.tr.x + 40,
+    y: rectangle.tr.y + 20,
+  });
+  const unchanged = await savedDrawing(page);
+  expect(unchanged.entities[0]).toMatchObject({
+    type: 'rectangle',
+    width: 200,
+    height: 100,
+  });
+
+  await openDrawingSettings(page);
+  await setHitRadius(page, 12);
+  await page.mouse.click(origin.x, rectangle.bl.y);
+  await expect(field(page, 'Width')).toHaveValue('200.00');
+  await drag(
+    page,
+    { x: rectangle.tr.x + 10, y: rectangle.tr.y },
+    { x: rectangle.tr.x + 40, y: rectangle.tr.y },
+  );
+  await expect(field(page, 'Width')).toHaveValue('240.00');
+  await expect(field(page, 'Height')).toHaveValue('100.00');
+});
+
+test('double-clicking the Selection tool selects all at zero with the mask', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  const circle = { x: origin.x + 300, y: origin.y };
+  await page.keyboard.press('c');
+  await page.mouse.click(circle.x, circle.y);
+  await page.mouse.click(circle.x + 50, circle.y);
+  await page.keyboard.press('v');
+
+  await page.mouse.click(origin.x - 250, origin.y - 180, {
+    button: 'right',
+  });
+  await page.getByRole('menuitem', { name: 'Selection Mask' }).click();
+  await page.getByLabel('Circle', { exact: true }).uncheck();
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await page.mouse.click(origin.x - 250, origin.y - 180);
+  await expect(field(page, 'Width')).toHaveCount(0);
+
+  await openDrawingSettings(page);
+  await setHitRadius(page, 0);
+  await page.locator('[data-group="select"] .group-tool').dblclick();
+  await expect(field(page, 'Width')).toHaveValue('200.00');
+  await expect(field(page, 'Height')).toHaveValue('100.00');
 });
 
 test.describe('German dialog', () => {

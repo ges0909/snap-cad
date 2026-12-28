@@ -611,7 +611,6 @@
   let savedContent = '';
   const DOUBLE_CLICK_MS = 350;
   const DOUBLE_CLICK_DISTANCE_PX = 6;
-  const GRIP_HIT_RADIUS_PX = 8;
   /** Screen-space tolerance for merging hand-drawn walls (half the snap capture radius). */
   const WALL_MERGE_TOLERANCE_PX = 6;
   const WAKE_DEBOUNCE_MS = 301;
@@ -1103,6 +1102,7 @@
     gridSpacing = settings.gridSpacing;
     nudgeDistance = settings.nudgeDistance ?? 1;
     hitRadiusPx = settings.hitRadiusPx ?? SNAP_RADIUS_PX;
+    scene.setHitRadius(hitRadiusPx);
     percentPoint = settings.percentPoint;
     snapFilter = { ...settings.snapFilter };
     baseAnglesInput = settings.baseAngles;
@@ -2217,7 +2217,7 @@
       hit,
       trimCandidates(),
       world,
-      8 / scene.camera.scale,
+      scene.hitRadiusWorld,
       () => 'trim-preview',
       relimit ? 'trim' : 'relimit',
     );
@@ -2229,7 +2229,7 @@
   ) {
     const hit = scene.hitAt(screen);
     if (!hit || hatchBoundaryIds(drawing.hatches).has(hit.id)) return null;
-    const tolerance = 8 / scene.camera.scale;
+    const tolerance = scene.hitRadiusWorld;
     return activeTool === 'split'
       ? splitEntityAtPoint(hit, world, tolerance, () => 'split-preview')
       : extendEntityAtPoint(hit, trimCandidates(true), world, tolerance);
@@ -2266,8 +2266,10 @@
   // on a shared corner and would always resolve to the same side.
   // Resolves the tool target under the cursor from all hit candidates, not
   // just the topmost: a previous treatment (chamfer line, fillet arc) lies on
-  // top of its corner and yields to the edges under it, and an already picked
-  // side yields to the other side under the cursor.
+  // top of its corner and yields to a non-bridge edge under it. Remaining
+  // candidates use raw-cursor distance, so adjacent sides stay unambiguous
+  // when both are inside the hit radius; an already picked side yields to the
+  // nearest other side.
   function preferredTarget<T>(
     screen: { x: number; y: number },
     resolve: (entity: GeometryEntityData) => { target: T; key: string } | null,
@@ -2275,15 +2277,28 @@
   ): { target: T; key: string } | null {
     const resolved = scene.hitAll(screen).flatMap((entity) => {
       const result = resolve(entity);
-      return result ? [{ ...result, entity }] : [];
+      return result
+        ? [
+            {
+              ...result,
+              entity,
+              distance: scene.distanceToEntity(entity, screen),
+            },
+          ]
+        : [];
     });
     if (resolved.length === 0) return null;
     const start =
       resolved.length > 1 &&
-      isCornerBridge(resolved[0]!.entity, drawing.entities)
+      isCornerBridge(resolved[0]!.entity, drawing.entities) &&
+      resolved
+        .slice(1)
+        .some(
+          (candidate) => !isCornerBridge(candidate.entity, drawing.entities),
+        )
         ? 1
         : 0;
-    const rest = resolved.slice(start);
+    const rest = resolved.slice(start).sort((a, b) => a.distance - b.distance);
     const preferred =
       rest.find((candidate) => candidate.key !== firstKey) ?? rest[0]!;
     return { target: preferred.target, key: preferred.key };
@@ -2293,7 +2308,7 @@
     x: number;
     y: number;
   }): { target: ChamferTarget; key: string } | null {
-    const tolerance = 8 / scene.camera.scale;
+    const tolerance = scene.hitRadiusWorld;
     const raw = scene.camera.screenToWorld(screen);
     const firstKey = chamferFirst?.key ?? null;
     return preferredTarget<ChamferTarget>(
@@ -2429,7 +2444,7 @@
     x: number;
     y: number;
   }): { target: FilletTarget; key: string } | null {
-    const tolerance = 8 / scene.camera.scale;
+    const tolerance = scene.hitRadiusWorld;
     const raw = scene.camera.screenToWorld(screen);
     const firstKey = filletFirst?.key ?? null;
     return preferredTarget<FilletTarget>(
@@ -2487,11 +2502,12 @@
 
   // Index of the grip of the single selected entity under the screen point, or -1.
   function gripIndexAt(screenPoint: { x: number; y: number }): number {
+    if (hitRadiusPx === 0) return -1;
     return selectionGrips().findIndex((grip) => {
       const screen = scene.camera.worldToScreen(grip);
       return (
         Math.hypot(screen.x - screenPoint.x, screen.y - screenPoint.y) <=
-        GRIP_HIT_RADIUS_PX
+        hitRadiusPx
       );
     });
   }
@@ -2512,6 +2528,7 @@
     screenPoint: { x: number; y: number },
     world: { x: number; y: number },
   ): HoverContext {
+    if (hitRadiusPx === 0) return 'empty';
     if (gripIndexAt(screenPoint) >= 0) return 'grip';
     if (dimensionTextAt(world)) return 'dimension';
     const hit = scene.hitAt(screenPoint);
@@ -2520,7 +2537,7 @@
         ? 'selectedObject'
         : 'object';
     if (
-      dimensionHitAt(drawing.dimensions, drawing, world, 8 / scene.camera.scale)
+      dimensionHitAt(drawing.dimensions, drawing, world, scene.hitRadiusWorld)
     )
       return 'dimension';
     return 'empty';
@@ -3150,7 +3167,7 @@
             drawing.dimensions,
             drawing,
             scene.camera.screenToWorld(screenPoint),
-            8 / scene.camera.scale,
+            scene.hitRadiusWorld,
           )
         : null);
     if (dimensionId) {
@@ -4724,6 +4741,7 @@
 
   onMount(() => {
     scene = new SceneCanvas(sceneElement);
+    scene.setHitRadius(hitRadiusPx);
     overlay = new OverlayCanvas(overlayElement);
     applyTheme(activeTheme);
     scene.setShowOrigin(showOrigin);
@@ -5118,11 +5136,11 @@
     };
     /** Starts dragging the selected control points when the cursor is on one of them. */
     const startPointsDrag = (cursor: { x: number; y: number }): boolean => {
+      if (hitRadiusPx === 0) return false;
       const hit = selectedPointPositions().findIndex((position) => {
         const screen = scene.camera.worldToScreen(position);
         return (
-          Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <=
-          GRIP_HIT_RADIUS_PX
+          Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <= hitRadiusPx
         );
       });
       if (hit >= 0) {
@@ -5679,6 +5697,10 @@
       selectedPoints = [];
     };
     const eyeDropperAt = (screen: ScreenPoint) => {
+      if (hitRadiusPx === 0) {
+        chooseTool('select');
+        return;
+      }
       const world = scene.camera.screenToWorld(screen);
       // Same pick priority as the select tool: dimension label, geometry,
       // dimension body, hatch area.
@@ -5692,7 +5714,7 @@
               drawing.dimensions,
               drawing,
               world,
-              8 / scene.camera.scale,
+              scene.hitRadiusWorld,
             ));
       const hatchId =
         !hit && !dimensionId
@@ -5836,6 +5858,7 @@
       screen: ScreenPoint,
       world: Vector2,
     ) => {
+      if (!moved && hitRadiusPx === 0) return;
       const additive = event.shiftKey || event.ctrlKey || event.metaKey;
       const labelDimension = moved
         ? null
@@ -5854,7 +5877,7 @@
               drawing.dimensions,
               drawing,
               world,
-              8 / scene.camera.scale,
+              scene.hitRadiusWorld,
             )
           : null);
       const hatchId =
@@ -5967,7 +5990,7 @@
       const replacement = splitEntityAtPoint(
         hit,
         world,
-        8 / scene.camera.scale,
+        scene.hitRadiusWorld,
         createId,
       );
       if (replacement) commitEntityReplacement(hit, replacement);
@@ -5985,7 +6008,7 @@
         hit,
         trimCandidates(true),
         world,
-        8 / scene.camera.scale,
+        scene.hitRadiusWorld,
       );
       if (replacement) commitEntityReplacement(hit, [replacement]);
       else setStatusMessage(tr('statusMessage.extendFailed'));
@@ -6448,7 +6471,7 @@
       world: Vector2,
     ) => {
       if (isLocked(agentSession)) return;
-      const tolerance = 8 / scene.camera.scale;
+      const tolerance = scene.hitRadiusWorld;
       const noTrim = event.ctrlKey || event.altKey;
       if (event.shiftKey) {
         const corners = cornerTrimAtPoint(
@@ -6528,7 +6551,7 @@
           hit,
           trimEntities,
           world,
-          8 / scene.camera.scale,
+          scene.hitRadiusWorld,
           createId,
           relimit ? 'relimit' : 'trim',
         )?.map(refreshWallProvenance);
@@ -6558,7 +6581,7 @@
           const corners = cornerTrimAtPoint(
             trimEntities,
             world,
-            8 / scene.camera.scale,
+            scene.hitRadiusWorld,
           );
           if (corners) commitCornerTrim(corners);
         }
@@ -7977,6 +8000,7 @@
     {circleMode}
     {ellipseMode}
     onSelect={chooseTool}
+    onSelectAll={selectAllEntities}
     onOperation={openOperationDialog}
     onArcModeChange={setArcMode}
     onCircleModeChange={setCircleMode}

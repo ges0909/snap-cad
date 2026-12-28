@@ -277,6 +277,7 @@
     circleMode,
     ellipseMode,
     onSelect,
+    onSelectAll,
     onOperation,
     onArcModeChange,
     onCircleModeChange,
@@ -291,6 +292,7 @@
     circleMode: CircleMode;
     ellipseMode: EllipseMode;
     onSelect: (tool: ActiveTool) => void;
+    onSelectAll: () => void;
     onOperation: (kind: OperationKind) => void;
     onArcModeChange: (mode: ArcMode) => void;
     onCircleModeChange: (mode: CircleMode) => void;
@@ -451,6 +453,12 @@
     selectEntry(group, entry);
   }
 
+  function doubleClickGroup(group: RailGroup, event: MouseEvent): void {
+    if (group.id !== 'select' || currentEntry(group).tool !== 'select') return;
+    event.preventDefault();
+    onSelectAll();
+  }
+
   function onMainKeydown(event: KeyboardEvent, group: RailGroup): void {
     if (event.key !== 'ArrowDown' || group.entries.length < 2) return;
     event.preventDefault();
@@ -530,6 +538,7 @@
         data-tool={group.mainEntry?.id ?? currentEntry(group).id}
         disabled={groupDisabled(group)}
         onclick={(event) => toggleGroup(group, event)}
+        ondblclick={(event) => doubleClickGroup(group, event)}
         onkeydown={(event) => onMainKeydown(event, group)}
       >
         <ToolIcon name={currentEntry(group).icon} />

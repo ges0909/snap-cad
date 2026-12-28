@@ -8,6 +8,7 @@ import {
   highlightStates,
   hintFor,
   stepHint,
+  toolReferenceItems,
   type HelpItem,
 } from './gestures';
 
@@ -107,6 +108,14 @@ describe('help gestures', () => {
       'normal',
       'normal',
     ]);
+  });
+
+  it('lists double-click Select All on the Selection tool', () => {
+    const entry = toolReferenceItems().find(
+      ({ tool, item }) =>
+        tool === 'tools.select' && item.action === 'help.action.selectAll',
+    );
+    expect(entry?.item.gesture).toBe('dblClick');
   });
 
   it('offers duplicating only once the tool has drawn something', () => {

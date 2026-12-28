@@ -22,6 +22,7 @@ import {
   getBuiltInTheme,
   type ResolvedTheme,
 } from '../core/theme/ThemeDefinition';
+import { SNAP_RADIUS_PX } from '../core/assistant/SnapTypes';
 import { ViewportCamera } from './ViewportCamera';
 import { getCanvasTextStyle, type CanvasTextStyle } from './textStyle';
 
@@ -38,6 +39,7 @@ export class SceneCanvas {
   readonly camera = new ViewportCamera();
   private theme: ResolvedTheme = getBuiltInTheme('dark')!;
   private showOrigin = true;
+  private hitRadiusPx = SNAP_RADIUS_PX;
   private selectedDimensions: ReadonlySet<string> = new Set();
   private selectedHatches: ReadonlySet<string> = new Set();
   private context: CanvasRenderingContext2D | null;
@@ -122,6 +124,14 @@ export class SceneCanvas {
   setShowOrigin(show: boolean): void {
     this.showOrigin = show;
     this.render();
+  }
+
+  setHitRadius(radiusPx: number): void {
+    this.hitRadiusPx = radiusPx;
+  }
+
+  get hitRadiusWorld(): number {
+    return this.hitRadiusPx / this.camera.scale;
   }
 
   setTheme(theme: ResolvedTheme): void {
@@ -268,6 +278,7 @@ export class SceneCanvas {
     screenPoint: { x: number; y: number },
     additive = false,
   ): GeometryEntityData | null {
+    if (this.hitRadiusPx === 0) return null;
     const hit = this.hitAt(screenPoint);
     if (!additive) this.selected.clear();
     if (hit) {
@@ -290,10 +301,18 @@ export class SceneCanvas {
     return this.hitAll(screenPoint)[0] ?? null;
   }
 
+  distanceToEntity(
+    entity: GeometryEntityData,
+    screenPoint: { x: number; y: number },
+  ): number {
+    return this.entityDistance(entity, this.camera.screenToWorld(screenPoint));
+  }
+
   /** All selectable entities under the cursor, topmost first. */
   hitAll(screenPoint: { x: number; y: number }): GeometryEntityData[] {
+    if (this.hitRadiusPx === 0) return [];
     const world = this.camera.screenToWorld(screenPoint);
-    const tolerance = 8 / this.camera.scale;
+    const tolerance = this.hitRadiusWorld;
     const order = this.entityOrder;
     return this.index
       .search({
@@ -305,7 +324,8 @@ export class SceneCanvas {
       .sort((a, b) => (order.get(b.id) ?? -1) - (order.get(a.id) ?? -1))
       .filter(
         (entity) =>
-          this.isSelectable(entity) && this.hitEntity(entity, world, tolerance),
+          this.isSelectable(entity) &&
+          this.entityDistance(entity, world) <= tolerance,
       );
   }
 
@@ -576,34 +596,31 @@ export class SceneCanvas {
     context.restore();
   }
 
-  private hitEntity(
+  private entityDistance(
     entity: GeometryEntityData,
     point: { x: number; y: number },
-    tolerance: number,
-  ): boolean {
-    const segmentHit = (
+  ): number {
+    const segmentDistance = (
       start: { x: number; y: number },
       end: { x: number; y: number },
-    ) => distance(point, projectPointToSegment(point, start, end)) <= tolerance;
-    if (entity.type === 'line') return segmentHit(entity.start, entity.end);
+    ) => distance(point, projectPointToSegment(point, start, end));
+    if (entity.type === 'line')
+      return segmentDistance(entity.start, entity.end);
     if (entity.type === 'circle')
-      return (
-        Math.abs(distance(point, entity.center) - entity.radius) <= tolerance
-      );
+      return Math.abs(distance(point, entity.center) - entity.radius);
     if (entity.type === 'arc') {
       const angle = Math.atan2(
         point.y - entity.center.y,
         point.x - entity.center.x,
       );
-      return (
-        Math.abs(distance(point, entity.center) - entity.radius) <= tolerance &&
-        arcContainsAngle(
-          entity.startAngle,
-          entity.endAngle,
-          angle,
-          entity.counterClockwise,
-        )
-      );
+      return arcContainsAngle(
+        entity.startAngle,
+        entity.endAngle,
+        angle,
+        entity.counterClockwise,
+      )
+        ? Math.abs(distance(point, entity.center) - entity.radius)
+        : Infinity;
     }
     if (entity.type === 'rectangle') {
       const corners = rectangleCorners(
@@ -612,8 +629,13 @@ export class SceneCanvas {
         entity.height,
         entity.rotation,
       );
-      return corners.some((corner, index) =>
-        segmentHit(corner, corners[(index + 1) % corners.length]!),
+      return corners.reduce(
+        (minimum, corner, index) =>
+          Math.min(
+            minimum,
+            segmentDistance(corner, corners[(index + 1) % corners.length]!),
+          ),
+        Infinity,
       );
     }
     if (entity.type === 'ellipse') {
@@ -646,14 +668,17 @@ export class SceneCanvas {
         prevX = wx;
         prevY = wy;
       }
-      return minDist <= tolerance;
+      return minDist;
     }
     const edges = entity.vertices
       .slice(1)
       .map((vertex, index) => [entity.vertices[index]!, vertex] as const);
     if (entity.closed && entity.vertices.length > 1)
       edges.push([entity.vertices.at(-1)!, entity.vertices[0]!] as const);
-    return edges.some(([start, end]) => segmentHit(start, end));
+    return edges.reduce(
+      (minimum, [start, end]) => Math.min(minimum, segmentDistance(start, end)),
+      Infinity,
+    );
   }
 
   private drawSolidHatch(

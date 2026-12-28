@@ -374,7 +374,7 @@
     "defaultLayer": "Standard für neue Layer",
     "nudgeDistance": "Verschiebeschritt (Pfeiltasten)",
     "hitRadius": "Fangradius (px)",
-    "hitRadiusHelp": "Bildschirmpixel, 0–100. 0 deaktiviert nähebasiertes Fangen; sonst ist der Release-Radius 2 px größer."
+    "hitRadiusHelp": "Bildschirmpixel, 0–100. 0 deaktiviert nähebasiertes Fangen und die Einzelklick-Auswahl, ohne die Auswahl zu löschen. Rahmenauswahl und Alles auswählen (Doppelklick auf das Auswahlwerkzeug) bleiben verfügbar; sonst ist der Release-Radius 2 px größer."
   },
   "colors": {
     "custom": "Eigene Farbe…"
@@ -403,6 +403,7 @@
     },
     "action": {
       "select": "auswählen",
+      "selectAll": "alle Objekte auswählen",
       "deselect": "Auswahl aufheben",
       "box": "Auswahlrahmen",
       "crossing": "berührte Objekte",

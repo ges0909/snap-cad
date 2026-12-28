@@ -137,6 +137,56 @@ describe('SceneCanvas', () => {
     expect(scene.hitAt(originScreen)?.id).toBe('bottom');
   });
 
+  it('hitAt uses the configured screen radius at every zoom', () => {
+    const scene = new SceneCanvas(createMockCanvas([]));
+    scene.setDocument(createDocument([createLine('line')]));
+
+    expect(scene.hitAt({ x: 400, y: 288 })?.id).toBe('line');
+    expect(scene.hitAt({ x: 400, y: 287 })).toBeNull();
+
+    scene.setHitRadius(4);
+    expect(scene.hitAt({ x: 400, y: 296 })?.id).toBe('line');
+    expect(scene.hitAt({ x: 400, y: 295 })).toBeNull();
+
+    scene.zoomAt(originScreen, 2);
+    expect(scene.hitAt({ x: 400, y: 296 })?.id).toBe('line');
+    expect(scene.hitAt({ x: 400, y: 295 })).toBeNull();
+  });
+
+  it('distanceToEntity returns the world distance used for hit testing', () => {
+    const scene = new SceneCanvas(createMockCanvas([]));
+    const line = createLine('line');
+    scene.setDocument(createDocument([line]));
+
+    expect(scene.distanceToEntity(line, originScreen)).toBe(0);
+    expect(scene.distanceToEntity(line, { x: 400, y: 288 })).toBe(12);
+    scene.zoomAt(originScreen, 2);
+    expect(scene.distanceToEntity(line, { x: 400, y: 296 })).toBe(2);
+  });
+
+  it('zero disables hits without clearing the current selection', () => {
+    const scene = new SceneCanvas(createMockCanvas([]));
+    scene.setDocument(createDocument([createLine('line')]));
+    scene.setSelectedIds(['line']);
+    scene.setHitRadius(0);
+
+    expect(scene.hitAt(originScreen)).toBeNull();
+    expect(scene.hitAll(originScreen)).toEqual([]);
+    expect(scene.selectAt(originScreen)).toBeNull();
+    expect(scene.getSelectedIds()).toEqual(['line']);
+    expect(scene.selectAt({ x: 0, y: 0 })).toBeNull();
+    expect(scene.getSelectedIds()).toEqual(['line']);
+  });
+
+  it('zero leaves marquee selection available', () => {
+    const scene = new SceneCanvas(createMockCanvas([]));
+    scene.setDocument(createDocument([createLine('line')]));
+    scene.setHitRadius(0);
+
+    scene.selectInRectangle({ x: 0, y: 0 }, { x: 800, y: 600 });
+    expect(scene.getSelectedIds()).toEqual(['line']);
+  });
+
   it('hitAt skips hidden line styles and invisible or locked layers', () => {
     const scene = new SceneCanvas(createMockCanvas([]));
     scene.setDocument(
