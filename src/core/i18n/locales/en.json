@@ -415,6 +415,7 @@
       "copy": "copy",
       "reshape": "change shape",
       "moveWhole": "move object",
+      "pan": "pan view",
       "remove": "delete",
       "enterSize": "enter size",
       "setStart": "set start point",

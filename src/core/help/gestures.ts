@@ -4,7 +4,7 @@ import type { TranslationKey } from '../i18n';
 // shortcuts dialog. Pure data and helpers: no DOM, no UI imports.
 
 /** `copy` stands for Ctrl or Alt, including copy and trim/relimit gestures. */
-type HelpModifier = 'shift' | 'copy';
+type HelpModifier = 'shift' | 'copy' | 'space';
 type HelpGesture =
   | 'click'
   | 'dblClick'
@@ -725,8 +725,17 @@ export function allHelpItems(context: HoverContext): readonly HelpItem[] {
 
 /** Key labels of the modifiers, in the same English spelling as the shortcuts dialog. */
 export function modifierKeys(item: HelpItem): string[] {
-  const labels = { shift: 'Shift', copy: 'Ctrl/Alt' } as const;
+  const labels = { shift: 'Shift', copy: 'Ctrl/Alt', space: 'Space' } as const;
   return item.modifiers.map((modifier) => labels[modifier]);
+}
+
+/**
+ * Gestures that work in every tool, shown in the message line while their
+ * modifier is held instead of repeating them in every context hint
+ * (Spacebar pan, Graphite 13-4).
+ */
+export function globalHelpItems(): readonly HelpItem[] {
+  return [{ modifiers: ['space'], gesture: 'drag', action: 'help.action.pan' }];
 }
 
 /** Gestures that are keys and therefore shown as a key cap. */

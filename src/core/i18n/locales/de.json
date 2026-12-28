@@ -415,6 +415,7 @@
       "copy": "kopieren",
       "reshape": "Form ändern",
       "moveWhole": "Objekt verschieben",
+      "pan": "Ansicht verschieben",
       "remove": "löschen",
       "enterSize": "Größe eingeben",
       "setStart": "Startpunkt setzen",

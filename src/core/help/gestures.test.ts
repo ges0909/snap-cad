@@ -5,8 +5,10 @@ import {
   HELP_STEPS,
   allHelpItems,
   formatHint,
+  globalHelpItems,
   highlightStates,
   hintFor,
+  modifierKeys,
   stepHint,
   toolReferenceItems,
   type HelpItem,
@@ -123,6 +125,18 @@ describe('help gestures', () => {
       stepHint('rectStart', { hasLastEntity }).map((item) => item.action);
     expect(actions(true)).toContain('help.action.duplicateLast');
     expect(actions(false)).not.toContain('help.action.duplicateLast');
+  });
+
+  it('lists spacebar pan once as a global gesture', () => {
+    const items = globalHelpItems();
+    expect(items).toHaveLength(1);
+    expect(items[0]!.modifiers).toEqual(['space']);
+    expect(items[0]!.gesture).toBe('drag');
+    expect(items[0]!.action).toBe('help.action.pan');
+    expect(modifierKeys(items[0]!)).toEqual(['Space']);
+    for (const dictionary of Object.values(LOCALES)) {
+      expect(() => formatHint(items, translator(dictionary))).not.toThrow();
+    }
   });
 
   it('treats Ctrl and Alt alike for copy and relimit', () => {

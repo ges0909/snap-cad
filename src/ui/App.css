@@ -600,6 +600,12 @@ canvas {
 .scene.select-mode.cursor-resize {
   cursor: nwse-resize;
 }
+.scene.cursor-pan {
+  cursor: grab;
+}
+.scene.cursor-pan:active {
+  cursor: grabbing;
+}
 .overlay {
   pointer-events: none;
 }

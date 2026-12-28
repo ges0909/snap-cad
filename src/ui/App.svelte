@@ -135,6 +135,7 @@
     type EntityParameterValues,
   } from '../core/entities/parameters';
   import {
+    globalHelpItems,
     hintFor,
     stepHint,
     type HelpStep,
@@ -332,6 +333,8 @@
   let heldCtrl = $state(false);
   let heldAlt = $state(false);
   let heldCopy = $derived(heldCtrl || heldAlt);
+  // Spacebar pan: while Space is held, a left-drag pans instead of using the tool.
+  let spacePanActive = $state(false);
   let transformBasePoint = $state<Point2D | null>(null);
   let gripDrag = $state<{
     entityId: string;
@@ -2593,6 +2596,7 @@
 
   // Pointer shape announces the action before the drag starts and follows Shift/Ctrl/Alt.
   let sceneClass = $derived.by(() => {
+    if (spacePanActive) return 'scene cursor-pan';
     if (activeTool !== 'select') return 'scene';
     let shape = 'default';
     if (hoverContext === 'selectedObject' && !heldShift)
@@ -5294,6 +5298,24 @@
         selectDragCandidate = false;
       }
       if (event.button !== 0 && event.button !== 1) return;
+      if (event.button === 0 && spacePanActive) {
+        // Spacebar pan: drag moves the view only, the running operation and
+        // the document stay untouched (Graphite 13-4, Spacebar Pan).
+        activePointer = event.pointerId;
+        snapOverride = null;
+        snapOverrideKey = null;
+        lockedConstraint = undefined;
+        tangentGestureStart = null;
+        lastX = event.clientX;
+        lastY = event.clientY;
+        moved = false;
+        panGesture = true;
+        pointerHadDrawingOperation = operationActive;
+        pointerStartedDrawingOperation = false;
+        lastPointerDown = null;
+        sceneElement.setPointerCapture(event.pointerId);
+        return;
+      }
       if (event.button === 0) {
         const now = performance.now();
         const isDoubleClick =
@@ -5928,6 +5950,7 @@
       }
     };
     const doubleClick = (event: MouseEvent) => {
+      if (spacePanActive) return;
       if (activeTool !== 'selectPolygon' || event.button !== 0) return;
       if (performance.now() < polygonDoubleClickBlockedUntil) {
         polygonDoubleClickBlockedUntil = 0;
@@ -7312,6 +7335,23 @@
       const hudInput =
         event.target instanceof Element &&
         !!event.target.closest('.hud-field input');
+      if (event.key === ' ' && !textEntry) {
+        if (activePointer !== null) {
+          // Space during a drag still clears a snap override.
+          event.preventDefault();
+          snapOverride = null;
+          snapOverrideKey = null;
+          if (lastPointerEvent) updateAssistant(lastPointerEvent, false);
+          if (pointerStartedDrawingOperation && lastPointerEvent)
+            updateFirstPointFromPointer(lastPointerEvent);
+          return;
+        }
+        // Keep keyboard activation of focused buttons working.
+        if (event.target instanceof HTMLButtonElement) return;
+        event.preventDefault();
+        spacePanActive = true;
+        return;
+      }
       // While agent session is locked, block editing shortcuts.
       // Allow: Escape, zoom (Ctrl+0, +/-), pan.
       if (isLocked(agentSession)) {
@@ -7356,15 +7396,6 @@
         '%': 'percent',
       };
       if (activePointer !== null && !textEntry) {
-        if (event.key === ' ') {
-          snapOverride = null;
-          snapOverrideKey = null;
-          event.preventDefault();
-          if (lastPointerEvent) updateAssistant(lastPointerEvent, false);
-          if (pointerStartedDrawingOperation && lastPointerEvent)
-            updateFirstPointFromPointer(lastPointerEvent);
-          return;
-        }
         const override =
           snapKeys[event.key.toLowerCase()] ??
           (event.key === '%' ? 'percent' : undefined);
@@ -7738,6 +7769,7 @@
     sceneElement.addEventListener('wheel', wheel, { passive: false });
     window.addEventListener('keydown', keyDown);
     const keyUp = (event: KeyboardEvent) => {
+      if (event.key === ' ') spacePanActive = false;
       if (snapOverrideKey && event.key.toLowerCase() === snapOverrideKey) {
         snapOverride = null;
         snapOverrideKey = null;
@@ -7763,7 +7795,12 @@
     const warnUnsavedChanges = (event: BeforeUnloadEvent) => {
       if (isDirty) event.preventDefault();
     };
+    // A window blur while Space is held must not leave the pan mode stuck.
+    const resetSpacePan = () => {
+      spacePanActive = false;
+    };
     window.addEventListener('keyup', keyUp);
+    window.addEventListener('blur', resetSpacePan);
     window.addEventListener('pointerdown', closeContextMenu);
     window.addEventListener('beforeunload', warnUnsavedChanges);
     return () => {
@@ -7779,6 +7816,7 @@
       sceneElement.removeEventListener('wheel', wheel);
       window.removeEventListener('keydown', keyDown);
       window.removeEventListener('keyup', keyUp);
+      window.removeEventListener('blur', resetSpacePan);
       window.removeEventListener('pointerdown', closeContextMenu);
       window.removeEventListener('beforeunload', warnUnsavedChanges);
       if (wakeTimer) clearTimeout(wakeTimer);
@@ -8205,11 +8243,13 @@
     precision={drawing.precision}
     units={drawing.units}
     {statusMessage}
-    helpItems={activeTool === 'select'
-      ? hintItems
-      : helpStep()
-        ? stepHint(helpStep()!, { hasLastEntity: lastCreatedEntity !== null })
-        : []}
+    helpItems={spacePanActive
+      ? globalHelpItems()
+      : activeTool === 'select'
+        ? hintItems
+        : helpStep()
+          ? stepHint(helpStep()!, { hasLastEntity: lastCreatedEntity !== null })
+          : []}
     held={{ shift: heldShift, ctrl: heldCtrl, alt: heldAlt }}
     items={statusInputItems}
     {activeTool}
