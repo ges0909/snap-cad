@@ -409,6 +409,25 @@ describe('document serialization', () => {
     ).toThrow('invalid hatch or layer reference');
   });
 
+  it('round trips the infinite construction flag and rejects invalid values', () => {
+    const line: LineEntityData = {
+      id: 'line',
+      type: 'line',
+      layerId: 'layer-0',
+      start: { x: 1, y: 2 },
+      end: { x: 3, y: 4 },
+      infiniteConstruction: true,
+    };
+    const document: SnapCadDocument = { ...sample, entities: [line] };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+    expect(() =>
+      serializeDocument({
+        ...sample,
+        entities: [{ ...line, infiniteConstruction: 'yes' }],
+      } as unknown as SnapCadDocument),
+    ).toThrow('invalid geometry');
+  });
+
   it('round trips arrowheads and rejects invalid arrowhead values', () => {
     const line: LineEntityData = {
       id: 'line',

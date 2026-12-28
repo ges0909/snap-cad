@@ -7,6 +7,7 @@
     activeTool,
     dimensionRadialMode = $bindable(),
     trimRelimit = $bindable(),
+    constructionInfinite = $bindable(),
     wallFlip,
     onToggleWallFlip,
   }: {
@@ -14,6 +15,7 @@
     activeTool: ActiveTool;
     dimensionRadialMode: 'radius' | 'diameter';
     trimRelimit: boolean;
+    constructionInfinite: boolean;
     wallFlip: boolean;
     onToggleWallFlip: () => void;
   } = $props();
@@ -66,6 +68,17 @@
         onclick={() => (trimRelimit = true)}
       >
         {tr('tools.relimit')}
+      </button>
+    </div>
+  {/if}
+  {#if activeTool === 'constructionLine'}
+    <div class="hud-modes">
+      <button
+        class={constructionInfinite ? 'hud-mode active' : 'hud-mode'}
+        aria-pressed={constructionInfinite}
+        onclick={() => (constructionInfinite = !constructionInfinite)}
+      >
+        {tr('tools.constructionInfinite')}
       </button>
     </div>
   {/if}

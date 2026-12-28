@@ -143,6 +143,7 @@
     "polyline": "Polyline",
     "midPointLine": "Mid-Point Line",
     "constructionLine": "Construction Line",
+    "constructionInfinite": "Infinite",
     "smartWall": "Smart Wall",
     "smartWallFlip": "Flip side",
     "parallelLine": "Parallel Line",

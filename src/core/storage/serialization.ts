@@ -323,7 +323,9 @@ export function validateDocument(
         isPoint(value.end) &&
         validArrowheads(value) &&
         (value.cornerConnector === undefined ||
-          typeof value.cornerConnector === 'boolean');
+          typeof value.cornerConnector === 'boolean') &&
+        (value.infiniteConstruction === undefined ||
+          typeof value.infiniteConstruction === 'boolean');
     else if (value.type === 'circle')
       validGeometry =
         isPoint(value.center) &&

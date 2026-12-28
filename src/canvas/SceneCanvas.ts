@@ -9,7 +9,12 @@ import { arcContainsAngle, rectangleCorners } from '../core/entities/geometry';
 import { arrowheadTriangles } from '../core/entities/arrowheads';
 import { SpatialIndex } from '../core/spatial/SpatialIndex';
 import { entityBounds, marqueeMatches } from '../core/entities/geometry';
-import { distance, equals, projectPointToSegment } from '../core/math/Vector2';
+import {
+  distance,
+  equals,
+  projectPointToLine,
+  projectPointToSegment,
+} from '../core/math/Vector2';
 import { resolveDimension } from '../core/entities/dimensions';
 import { invalidateDimensionResolveCache } from '../core/entities/dimensions/resolve';
 import {
@@ -337,19 +342,37 @@ export class SceneCanvas {
     const world = this.camera.screenToWorld(screenPoint);
     const tolerance = this.hitRadiusWorld;
     const order = this.entityOrder;
-    return this.index
+    const hits = this.index
       .search({
         minX: world.x - tolerance,
         minY: world.y - tolerance,
         maxX: world.x + tolerance,
         maxY: world.y + tolerance,
       })
-      .sort((a, b) => (order.get(b.id) ?? -1) - (order.get(a.id) ?? -1))
       .filter(
         (entity) =>
           this.isSelectable(entity) &&
           this.entityDistance(entity, world) <= tolerance,
       );
+    // Infinite construction lines are hit along their whole supporting
+    // line, but the spatial index only holds the stored segment bbox, so
+    // they need a separate pass. Marquee selection intentionally keeps
+    // using the stored segment bounds.
+    if (this.document) {
+      for (const entity of this.document.entities) {
+        if (
+          entity.type === 'line' &&
+          entity.infiniteConstruction &&
+          !hits.some((hit) => hit.id === entity.id) &&
+          this.isSelectable(entity) &&
+          this.entityDistance(entity, world) <= tolerance
+        )
+          hits.push(entity);
+      }
+    }
+    return hits.sort(
+      (a, b) => (order.get(b.id) ?? -1) - (order.get(a.id) ?? -1),
+    );
   }
 
   selectInRectangle(
@@ -541,8 +564,32 @@ export class SceneCanvas {
     context.beginPath();
 
     if (entity.type === 'line') {
-      this.moveTo(context, entity.start);
-      this.lineTo(context, entity.end);
+      if (entity.infiniteConstruction && !equals(entity.start, entity.end)) {
+        // Infinite construction line: draw the supporting line across the
+        // whole viewport, centered on the stored segment's midpoint.
+        const dx = entity.end.x - entity.start.x;
+        const dy = entity.end.y - entity.start.y;
+        const length = Math.hypot(dx, dy);
+        const dir = { x: dx / length, y: dy / length };
+        const mid = {
+          x: (entity.start.x + entity.end.x) / 2,
+          y: (entity.start.y + entity.end.y) / 2,
+        };
+        const viewport = this.camera.viewportSize;
+        const extent =
+          Math.hypot(viewport.width, viewport.height) / this.camera.scale;
+        this.moveTo(context, {
+          x: mid.x - dir.x * extent,
+          y: mid.y - dir.y * extent,
+        });
+        this.lineTo(context, {
+          x: mid.x + dir.x * extent,
+          y: mid.y + dir.y * extent,
+        });
+      } else {
+        this.moveTo(context, entity.start);
+        this.lineTo(context, entity.end);
+      }
       if (equals(entity.start, entity.end)) {
         // A zero-length line is a point; Graphite marks it with a +.
         const center = this.camera.worldToScreen(entity.start);
@@ -636,8 +683,14 @@ export class SceneCanvas {
       start: { x: number; y: number },
       end: { x: number; y: number },
     ) => distance(point, projectPointToSegment(point, start, end));
-    if (entity.type === 'line')
+    if (entity.type === 'line') {
+      if (entity.infiniteConstruction && !equals(entity.start, entity.end))
+        return distance(
+          point,
+          projectPointToLine(point, entity.start, entity.end),
+        );
       return segmentDistance(entity.start, entity.end);
+    }
     if (entity.type === 'circle')
       return Math.abs(distance(point, entity.center) - entity.radius);
     if (entity.type === 'arc') {

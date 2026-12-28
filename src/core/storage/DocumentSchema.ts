@@ -83,6 +83,10 @@ export interface LineEntityData extends GeometryEntityBaseData, ArrowheadData {
    *  tools, so re-treating a corner replaces only its own previous
    *  connector (cornerConnector in tools/cornerConnector.ts). */
   cornerConnector?: boolean;
+  /** Infinite construction line: rendered across the whole viewport along
+   *  the supporting line through start/end (Graphite infinite construction
+   *  lines). Hit-testing uses the supporting line, not the stored segment. */
+  infiniteConstruction?: boolean;
 }
 
 export interface CircleEntityData extends GeometryEntityBaseData {

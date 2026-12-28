@@ -186,6 +186,10 @@ export function exportDxf(
         onWarning?.(
           `DXF export drops the arrowheads on ${entity.type} ${entity.id}: arrowheads are not supported by the DXF exporter.`,
         );
+      if (entity.type === 'line' && entity.infiniteConstruction)
+        onWarning?.(
+          `DXF export drops the infinite construction marker on line ${entity.id}: the exported line keeps only its stored segment.`,
+        );
     }
     if (entity.type === 'line') {
       lines.push(

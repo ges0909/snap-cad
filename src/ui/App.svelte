@@ -369,6 +369,7 @@
   let dimTolUpperDraft = $state('');
   let dimTolLowerDraft = $state('');
   let trimRelimit = $state(false);
+  let constructionInfinite = $state(false);
   let extendFirst = $state<{ entityId: string; pick: Vector2 } | null>(null);
   let cornerTrimFirst = $state<{
     entityId: string;
@@ -4119,6 +4120,13 @@
   function finishEntity(entity: GeometryEntityData | null) {
     if (isLocked(agentSession)) return;
     if (!entity) return;
+    if (
+      activeTool === 'constructionLine' &&
+      constructionInfinite &&
+      entity.type === 'line'
+    ) {
+      entity = { ...entity, infiniteConstruction: true };
+    }
     recordChange();
     let added: GeometryEntityData | null = entity;
     if (isSmartWall(entity)) {
@@ -8699,12 +8707,13 @@
         onapply={applyDimensionText}
       />
     {/if}
-    {#if activeTool === 'dimensionRadial' || activeTool === 'trim' || activeTool === 'smartWall'}
+    {#if activeTool === 'dimensionRadial' || activeTool === 'trim' || activeTool === 'smartWall' || activeTool === 'constructionLine'}
       <ToolModesHud
         language={locale}
         {activeTool}
         bind:dimensionRadialMode
         bind:trimRelimit
+        bind:constructionInfinite
         {wallFlip}
         onToggleWallFlip={toggleWallFlip}
       />
