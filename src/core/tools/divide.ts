@@ -44,6 +44,26 @@ const lerpPoint = (a: Point2D, b: Point2D, t: number): Point2D => ({
 });
 
 /**
+ * Divide fragments are independent geometry, not the original corner
+ * connector, and internal fragment ends are artificial division points:
+ * strip the connector marker from every fragment and keep arrowheads only
+ * on the original outer ends (first fragment arrowStart, last arrowEnd).
+ * arrowWidth stays as width metadata on every fragment. Fragment order
+ * follows the division, so this holds for clockwise arcs too.
+ */
+function cleanFragmentMarkers<T extends LineEntityData | ArcEntityData>(
+  fragments: T[],
+): T[] {
+  return fragments.map((fragment, index) => {
+    const cleaned = { ...fragment };
+    delete cleaned.cornerConnector;
+    if (index > 0) delete cleaned.arrowStart;
+    if (index < fragments.length - 1) delete cleaned.arrowEnd;
+    return cleaned;
+  });
+}
+
+/**
  * Caps the total fragments one divide creates (count x selection size), same
  * semantics as MAX_DUPLICATE_COPIES in commands/edit.ts: a huge count would
  * otherwise spawn fragments synchronously and freeze the tab.
@@ -57,12 +77,14 @@ function divideLine(
   createId: () => string,
 ): LineEntityData[] | null {
   if (distance(target.start, target.end) <= EPSILON) return null;
-  return Array.from({ length: count }, (_, index) => ({
-    ...target,
-    id: createId(),
-    start: lerpPoint(target.start, target.end, index / count),
-    end: lerpPoint(target.start, target.end, (index + 1) / count),
-  }));
+  return cleanFragmentMarkers(
+    Array.from({ length: count }, (_, index) => ({
+      ...target,
+      id: createId(),
+      start: lerpPoint(target.start, target.end, index / count),
+      end: lerpPoint(target.start, target.end, (index + 1) / count),
+    })),
+  );
 }
 
 /** N arc fragments of equal sweep. Center, radius and direction stay untouched. */
@@ -80,12 +102,14 @@ function divideArc(
     : norm(target.startAngle - target.endAngle);
   if (sweep <= EPSILON) return null;
   const sign = counterClockwise ? 1 : -1;
-  return Array.from({ length: count }, (_, index) => ({
-    ...target,
-    id: createId(),
-    startAngle: target.startAngle + (sign * sweep * index) / count,
-    endAngle: target.startAngle + (sign * sweep * (index + 1)) / count,
-  }));
+  return cleanFragmentMarkers(
+    Array.from({ length: count }, (_, index) => ({
+      ...target,
+      id: createId(),
+      startAngle: target.startAngle + (sign * sweep * index) / count,
+      endAngle: target.startAngle + (sign * sweep * (index + 1)) / count,
+    })),
+  );
 }
 
 /**

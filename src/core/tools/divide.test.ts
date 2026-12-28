@@ -790,6 +790,143 @@ describe('planDivide', () => {
     }
   });
 
+  it('strips the cornerConnector marker from line fragments and leaves the input unchanged', () => {
+    const target = line(
+      'l',
+      { x: 0, y: 0 },
+      { x: 12, y: 0 },
+      {
+        cornerConnector: true,
+      },
+    );
+    const before = JSON.stringify(target);
+    const plan = planDivide([target], 3, ids());
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    const fragments = plan.parts[0]!.fragments as LineEntityData[];
+    expect(fragments).toHaveLength(3);
+    for (const fragment of fragments) {
+      expect('cornerConnector' in fragment).toBe(false);
+    }
+    expect(JSON.stringify(target)).toBe(before);
+    expect(target.cornerConnector).toBe(true);
+  });
+
+  it('strips the cornerConnector marker from arc fragments', () => {
+    const target = arc('a', 0, Math.PI / 2, true, { cornerConnector: true });
+    const plan = planDivide([target], 3, ids());
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    const fragments = plan.parts[0]!.fragments as ArcEntityData[];
+    expect(fragments).toHaveLength(3);
+    for (const fragment of fragments) {
+      expect('cornerConnector' in fragment).toBe(false);
+    }
+    expect(target.cornerConnector).toBe(true);
+  });
+
+  it('keeps arrowheads only on the original outer ends of a divided line', () => {
+    const target = line(
+      'l',
+      { x: 0, y: 0 },
+      { x: 12, y: 0 },
+      {
+        arrowStart: true,
+        arrowEnd: true,
+        arrowWidth: 2,
+      },
+    );
+    const plan = planDivide([target], 3, ids());
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    const fragments = plan.parts[0]!.fragments as LineEntityData[];
+    expect(fragments).toHaveLength(3);
+    expect(fragments[0]!.arrowStart).toBe(true);
+    expect(fragments[0]!.arrowEnd).toBeUndefined();
+    expect(fragments[1]!.arrowStart).toBeUndefined();
+    expect(fragments[1]!.arrowEnd).toBeUndefined();
+    expect(fragments[2]!.arrowStart).toBeUndefined();
+    expect(fragments[2]!.arrowEnd).toBe(true);
+    // arrowWidth stays as width metadata on every fragment.
+    for (const fragment of fragments) expect(fragment.arrowWidth).toBe(2);
+  });
+
+  it('creates no opposite arrowhead when only one is set', () => {
+    const target = line(
+      'l',
+      { x: 0, y: 0 },
+      { x: 12, y: 0 },
+      {
+        arrowEnd: true,
+      },
+    );
+    const plan = planDivide([target], 2, ids());
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    const fragments = plan.parts[0]!.fragments as LineEntityData[];
+    expect(fragments[0]!.arrowStart).toBeUndefined();
+    expect(fragments[0]!.arrowEnd).toBeUndefined();
+    expect(fragments[1]!.arrowStart).toBeUndefined();
+    expect(fragments[1]!.arrowEnd).toBe(true);
+  });
+
+  it('keeps arc arrowheads on the original outer sweep ends in both directions', () => {
+    for (const counterClockwise of [true, false]) {
+      const target = arc('a', 0, Math.PI / 2, counterClockwise, {
+        arrowStart: true,
+        arrowEnd: true,
+      });
+      const plan = planDivide([target], 2, ids());
+      expect(plan.ok).toBe(true);
+      if (!plan.ok) return;
+      const fragments = plan.parts[0]!.fragments as ArcEntityData[];
+      expect(fragments).toHaveLength(2);
+      // The first fragment starts at the original start angle, the last one
+      // ends at the original end angle, in either sweep direction.
+      expect(fragments[0]!.startAngle).toBeCloseTo(target.startAngle, 9);
+      expect(norm(fragments[1]!.endAngle)).toBeCloseTo(
+        norm(target.endAngle),
+        9,
+      );
+      expect(fragments[0]!.arrowStart).toBe(true);
+      expect(fragments[0]!.arrowEnd).toBeUndefined();
+      expect(fragments[1]!.arrowStart).toBeUndefined();
+      expect(fragments[1]!.arrowEnd).toBe(true);
+    }
+  });
+
+  it('copies no marker or arrowhead fields through copyBase on type changes', () => {
+    // Foreign or legacy data can carry fields the schema does not define for
+    // these types; copyBase must not propagate them to the new types.
+    const targets = [
+      {
+        ...circle('ci', { x: 0, y: 0 }, 5),
+        cornerConnector: true,
+        arrowStart: true,
+        arrowEnd: true,
+        arrowWidth: 3,
+      } as CircleEntityData,
+      {
+        ...rectangle('r', { x: 20, y: 0 }, 10, 5),
+        cornerConnector: true,
+        arrowStart: true,
+        arrowEnd: true,
+        arrowWidth: 3,
+      } as RectangleEntityData,
+    ];
+    const plan = planDivide(targets, 2, ids());
+    expect(plan.ok).toBe(true);
+    if (!plan.ok) return;
+    for (const part of plan.parts) {
+      for (const fragment of part.fragments) {
+        expect('cornerConnector' in fragment).toBe(false);
+        expect('arrowStart' in fragment).toBe(false);
+        expect('arrowEnd' in fragment).toBe(false);
+        expect('arrowWidth' in fragment).toBe(false);
+      }
+    }
+  });
+
   it('does not mutate the input entities', () => {
     const targets = [
       line('l', { x: 0, y: 0 }, { x: 10, y: 0 }),

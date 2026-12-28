@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
-import { openApp, type Point } from './helpers';
+import { openApp, selectRailTool, type Point } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   // Without the File System Access API, saving falls back to a download.
@@ -377,4 +377,123 @@ test('selection -> Divide… splits a closed polyline along its perimeter', asyn
   expect(undone.entities[0]!.type).toBe('polyline');
   await page.keyboard.press('Control+Shift+z');
   expect((await savedDrawing(page)).entities).toHaveLength(2);
+});
+
+test('dividing a chamfer connector strips its marker and re-treating keeps the fragments', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  // L corner: horizontal line in, vertical line up (world y up = screen up).
+  await page.keyboard.press('l');
+  await page.mouse.click(origin.x - 100, origin.y);
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.click(origin.x, origin.y - 100);
+  await page.keyboard.press('Escape');
+
+  // Chamfer with distance 30: the connector line carries the cornerConnector
+  // marker, so re-treating the corner would replace it.
+  await selectRailTool(page, 'filletChamfer', 'chamfer');
+  const distance = page
+    .locator('.statusbar')
+    .getByLabel('Distance', { exact: true });
+  await distance.fill('30');
+  await page.keyboard.press('Enter');
+  await page.mouse.click(origin.x - 50, origin.y);
+  await page.mouse.click(origin.x, origin.y - 50);
+
+  let drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(3);
+  const connector = drawing.entities.find(
+    (entity) => entity.type === 'line' && entity.cornerConnector === true,
+  );
+  if (!connector || connector.type !== 'line')
+    throw new Error('expected a tagged chamfer connector');
+  // World to screen: the origin is world (0,0), y up, 1 px = 1 unit.
+  const mid = {
+    x: origin.x + (connector.start.x + connector.end.x) / 2,
+    y: origin.y - (connector.start.y + connector.end.y) / 2,
+  };
+
+  // Divide the connector into two fragments.
+  await page.mouse.click(mid.x, mid.y);
+  const dialog = await openDivideDialog(page, mid);
+  await dialog.getByRole('spinbutton').fill('2');
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await expect(dialog).toBeHidden();
+
+  drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(4);
+  // Fragments are independent geometry: none carries the connector marker.
+  for (const entity of drawing.entities) {
+    expect('cornerConnector' in entity).toBe(false);
+  }
+  const fragmentIds = drawing.entities.map((entity) => entity.id);
+
+  // Re-treating the corner adds a new connector but never deletes a fragment.
+  await selectRailTool(page, 'filletChamfer', 'chamfer');
+  await distance.fill('40');
+  await page.keyboard.press('Enter');
+  await page.mouse.click(origin.x - 50, origin.y);
+  await page.mouse.click(origin.x, origin.y - 50);
+
+  drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(5);
+  for (const id of fragmentIds) {
+    expect(drawing.entities.some((entity) => entity.id === id)).toBe(true);
+  }
+  // Exactly the new connector carries the marker.
+  const tagged = drawing.entities.filter(
+    (entity) => 'cornerConnector' in entity && entity.cornerConnector === true,
+  );
+  expect(tagged).toHaveLength(1);
+});
+
+test('dividing a line with arrowheads keeps them only on the outer ends', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectLine(page, origin);
+
+  // Arrowheads at both ends via Edit Objects.
+  await page.keyboard.press('Control+i');
+  const editDialog = page.getByRole('dialog');
+  await editDialog.getByLabel('Arrow at start').check();
+  await editDialog.getByLabel('Arrow at end').check();
+  await editDialog.getByLabel('Arrowhead width').fill('10');
+  await editDialog.getByRole('button', { name: 'Apply' }).click();
+  await page.keyboard.press('Escape');
+
+  // Divide the line into three fragments.
+  await page.mouse.click(origin.x, origin.y);
+  const dialog = await openDivideDialog(page, origin);
+  await dialog.getByRole('spinbutton').fill('3');
+  await dialog.getByRole('button', { name: 'OK' }).click();
+  await expect(dialog).toBeHidden();
+
+  const divided = await savedDrawing(page);
+  expect(divided.entities).toHaveLength(3);
+  const lines = divided.entities
+    .filter((entity) => entity.type === 'line')
+    .sort((a, b) => a.start.x - b.start.x);
+  expect(lines).toHaveLength(3);
+  // Outer ends keep their original arrowheads, internal division points get
+  // none; arrowWidth stays as width metadata on every fragment.
+  expect(lines[0]!.arrowStart).toBe(true);
+  expect(lines[0]!.arrowEnd).toBeUndefined();
+  expect(lines[1]!.arrowStart).toBeUndefined();
+  expect(lines[1]!.arrowEnd).toBeUndefined();
+  expect(lines[2]!.arrowStart).toBeUndefined();
+  expect(lines[2]!.arrowEnd).toBe(true);
+  for (const line of lines) expect(line.arrowWidth).toBe(10);
+
+  // Exactly one undo step restores the original line with both arrowheads.
+  await page.keyboard.press('Control+z');
+  const undone = await savedDrawing(page);
+  expect(undone.entities).toHaveLength(1);
+  expect(undone.entities[0]).toMatchObject({
+    arrowStart: true,
+    arrowEnd: true,
+    arrowWidth: 10,
+  });
 });
