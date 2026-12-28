@@ -724,7 +724,7 @@ test.describe('shortcuts dialog', () => {
       dialog.getByRole('heading', { name: 'Tool variants' }),
     ).toBeVisible();
     await expect(dialog).toContainText('Trim: keep interval');
-    await expect(dialog).toContainText('Ctrl+Click');
+    await expect(dialog).toContainText('Ctrl/Alt+Click');
     await expect(dialog).toContainText('Polyline: end polyline');
   });
 
