@@ -462,6 +462,7 @@
       "keepInterval": "keep interval",
       "splitAt": "click the split point",
       "selectBoundary": "select boundary",
+      "currentPen": "current pen",
       "extendEnd": "open end or target line",
       "extendBoundary": "Theoretical intersection",
       "cornerInside": "inside corner",

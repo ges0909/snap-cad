@@ -430,6 +430,12 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
       action: 'help.action.selectBoundary',
       contextual: true,
     },
+    {
+      modifiers: ['copy'],
+      gesture: 'click',
+      action: 'help.action.currentPen',
+      contextual: true,
+    },
   ],
   extend: [click('help.action.extendEnd')],
   extendBoundary: [

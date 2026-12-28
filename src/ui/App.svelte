@@ -6557,12 +6557,18 @@
       if (preserveSelection) {
         // Boundary mode keeps the boundary objects selected so several
         // targets can be segmented against them; ids of replaced entities
-        // drop out.
+        // drop out. Assign only on real changes: a new array with the same
+        // ids would retrigger the selection $effect and revert a manual
+        // active-layer choice to the selection's layer.
         const remaining = new Set(drawing.entities.map((entity) => entity.id));
-        selectedEntityIds = [...preserveSelection].filter((id) =>
-          remaining.has(id),
-        );
-        scene.setSelectedIds(selectedEntityIds);
+        const next = [...preserveSelection].filter((id) => remaining.has(id));
+        if (
+          next.length !== selectedEntityIds.length ||
+          next.some((id, index) => id !== selectedEntityIds[index])
+        ) {
+          selectedEntityIds = next;
+          scene.setSelectedIds(selectedEntityIds);
+        }
       } else {
         scene.clearSelection();
         selectedEntityIds = [];
@@ -6570,7 +6576,27 @@
       assistant.clearWakePoints();
       clearStatusMessage();
     };
-    const splitAt = (screen: ScreenPoint, world: Vector2, shiftKey = false) => {
+    // Ctrl/Option = Current pen (Graphite Segment tool): the fragments get
+    // what a newly drawn entity gets - the active layer and no per-entity
+    // style overrides (product-fixed interpretation; Graphite's pen is
+    // independent of layers, SnapCAD couples pen characteristics to layers).
+    const applyCurrentPen = (
+      fragments: GeometryEntityData[],
+    ): GeometryEntityData[] =>
+      fragments.map((fragment) => ({
+        ...fragment,
+        layerId: drawing.activeLayerId,
+        color: undefined,
+        lineWidth: undefined,
+        lineStyle: undefined,
+      }));
+
+    const splitAt = (
+      screen: ScreenPoint,
+      world: Vector2,
+      shiftKey = false,
+      currentPen = false,
+    ) => {
       const hit = scene.hitAt(screen);
       // Shift+click toggles a boundary object in the selection (Graphite
       // Segment tool: Shift = Select boundary).
@@ -6602,7 +6628,12 @@
           entityIntersectionPoints(hit, boundary),
         );
         const fragments = splitEntityAtPoints(hit, points, createId);
-        if (fragments) commitEntityReplacement(hit, fragments, boundaryIds);
+        if (fragments)
+          commitEntityReplacement(
+            hit,
+            currentPen ? applyCurrentPen(fragments) : fragments,
+            boundaryIds,
+          );
         else setStatusMessage(tr('statusMessage.splitNoIntersections'));
         return;
       }
@@ -6620,7 +6651,11 @@
         scene.hitRadiusWorld,
         createId,
       );
-      if (replacement) commitEntityReplacement(selected, replacement);
+      if (replacement)
+        commitEntityReplacement(
+          selected,
+          currentPen ? applyCurrentPen(replacement) : replacement,
+        );
       else setStatusMessage(tr('statusMessage.splitFailed'));
     };
     const extendAt = (
@@ -7846,7 +7881,7 @@
         } else if (!moved && activeTool === 'trim') {
           trimAt(event, screen, world);
         } else if (!moved && activeTool === 'split') {
-          splitAt(screen, world, event.shiftKey);
+          splitAt(screen, world, event.shiftKey, event.ctrlKey || event.altKey);
         } else if (!moved && activeTool === 'extend') {
           extendAt(screen, world, event.ctrlKey || event.altKey);
         } else if (!moved && activeTool === 'fillet') {

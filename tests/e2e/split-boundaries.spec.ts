@@ -227,3 +227,51 @@ test('an ellipse works as a boundary', async ({ page }) => {
   expect(Math.abs(spans[0]![1])).toBeCloseTo(ellipse.radiusX);
   expect(Math.abs(spans[2]![0])).toBeCloseTo(ellipse.radiusX);
 });
+
+test('Ctrl+click gives the fragments the current pen (active layer, no overrides)', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawLine(
+    page,
+    { x: origin.x - 150, y: origin.y },
+    { x: origin.x + 150, y: origin.y },
+  );
+  await drawLine(
+    page,
+    { x: origin.x, y: origin.y - 100 },
+    { x: origin.x, y: origin.y + 100 },
+  );
+
+  // Select the boundary first: selecting it would activate its layer again.
+  await page.keyboard.press('v');
+  await page.mouse.click(origin.x, origin.y - 50);
+
+  // A new layer becomes the active layer.
+  const sidebar = page.getByRole('complementary', { name: 'Layers' });
+  if (!(await sidebar.isVisible()))
+    await page.getByRole('button', { name: 'Toggle layer sidebar' }).click();
+  await sidebar.getByRole('button', { name: 'New Layer' }).click();
+
+  await selectRailTool(page, 'trim', 'split');
+  await page.keyboard.down('Control');
+  await page.mouse.click(origin.x - 100, origin.y);
+  await page.keyboard.up('Control');
+
+  const drawing = await savedDrawing(page);
+  const lines = linesOf(drawing);
+  expect(lines).toHaveLength(3);
+  const boundary = lines.find(
+    (line) => Math.abs(line.start.x - line.end.x) < 1e-9,
+  )!;
+  expect(boundary.layerId).toBe('layer-0');
+  const fragments = lines.filter((line) => line.id !== boundary.id);
+  expect(fragments).toHaveLength(2);
+  expect(drawing.activeLayerId).not.toBe('layer-0');
+  for (const fragment of fragments) {
+    expect(fragment.layerId).toBe(drawing.activeLayerId);
+    expect(fragment).not.toHaveProperty('color');
+    expect(fragment).not.toHaveProperty('lineWidth');
+    expect(fragment).not.toHaveProperty('lineStyle');
+  }
+});
