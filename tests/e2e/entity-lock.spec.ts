@@ -195,6 +195,9 @@ test('corner trim cannot extend a locked line', async ({ page }) => {
   await page.mouse.click(lockedLine.x, lockedLine.y);
   await setLock(page, lockedLine, true);
   const before = await savedDrawing(page);
+  // Clear the selection: a non-empty selection means boundary mode, where
+  // the corner-trim fallback does not run.
+  await page.mouse.click(origin.x - 200, origin.y + 150);
   await page.keyboard.press('t');
   await page.mouse.click(origin.x, origin.y);
 

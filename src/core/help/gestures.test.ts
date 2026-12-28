@@ -149,9 +149,11 @@ describe('help gestures', () => {
     const trim = stepHint('trim');
     expect(highlightStates(trim, { ...none, ctrl: true })).toEqual([
       'dim',
+      'dim',
       'active',
     ]);
     expect(highlightStates(trim, { ...none, alt: true })).toEqual([
+      'dim',
       'dim',
       'active',
     ]);

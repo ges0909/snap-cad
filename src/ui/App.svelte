@@ -2273,9 +2273,16 @@
     )
       return null;
     const relimit = trimRelimit !== (heldCtrl || heldAlt);
+    // Boundary mode mirrors the click path: a non-empty selection that does
+    // not contain the hit cuts alone.
+    const boundaryIds = new Set(selectedEntityIds);
+    const cutters =
+      boundaryIds.size > 0 && !boundaryIds.has(hit.id)
+        ? drawing.entities.filter((entity) => boundaryIds.has(entity.id))
+        : trimCandidates();
     return trimEntityAtPoint(
       hit,
-      trimCandidates(),
+      cutters,
       world,
       scene.hitRadiusWorld,
       () => 'trim-preview',
@@ -7234,10 +7241,33 @@
       world: Vector2,
     ) => {
       if (isLocked(agentSession)) return;
-      const hit = scene.selectAt(screen);
-      selectedEntityIds = scene.getSelectedIds();
-      const trimEntities = trimCandidates();
+      const hit = scene.hitAt(screen);
       const relimit = trimRelimit !== (event.ctrlKey || event.altKey);
+      // Shift+click toggles a boundary object in the selection (Graphite
+      // Trim/Relimit: Shift = Select boundary).
+      if (event.shiftKey) {
+        if (!hit || rejectLockedEntity(hit)) return;
+        const ids = new Set(selectedEntityIds);
+        if (ids.has(hit.id)) ids.delete(hit.id);
+        else ids.add(hit.id);
+        selectedEntityIds = [...ids];
+        scene.setSelectedIds(selectedEntityIds);
+        return;
+      }
+      // Boundary mode (Graphite Trim/Relimit workflow): the selection holds
+      // the cutting objects; the clicked target outside the selection trims
+      // at its intersections with them only. Otherwise the click selects the
+      // hit like before and every visible entity cuts.
+      const boundaryIds = new Set(selectedEntityIds);
+      const boundaryMode =
+        !!hit && boundaryIds.size > 0 && !boundaryIds.has(hit.id);
+      if (!boundaryMode) {
+        scene.selectAt(screen);
+        selectedEntityIds = scene.getSelectedIds();
+      }
+      const trimEntities = boundaryMode
+        ? drawing.entities.filter((entity) => boundaryIds.has(entity.id))
+        : trimCandidates();
       if (
         hit &&
         (hit.type === 'line' ||
@@ -7285,11 +7315,13 @@
           }
           pruneOrphanedHatches();
           pruneOrphanedDimensions(entitiesBefore);
-          scene.clearSelection();
-          selectedEntityIds = [];
+          if (!boundaryMode) {
+            scene.clearSelection();
+            selectedEntityIds = [];
+          }
           scene.setDocument(drawing);
           assistant.clearWakePoints();
-        } else if (!relimit && hit.type === 'line') {
+        } else if (!relimit && hit.type === 'line' && !boundaryMode) {
           const corners = cornerTrimAtPoint(
             trimEntities,
             world,

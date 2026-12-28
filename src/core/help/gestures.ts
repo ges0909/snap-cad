@@ -393,6 +393,14 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   arcTangentEnd: [click('help.action.endPoint')],
   trim: [
     click('help.action.removeInterval'),
+    // Message line only: the static shortcuts dialog has no room for
+    // another row at 1280x720 (de).
+    {
+      modifiers: ['shift'],
+      gesture: 'click',
+      action: 'help.action.selectBoundary',
+      contextual: true,
+    },
     {
       modifiers: ['copy'],
       gesture: 'click',
@@ -401,6 +409,12 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   ],
   relimit: [
     click('help.action.keepInterval'),
+    {
+      modifiers: ['shift'],
+      gesture: 'click',
+      action: 'help.action.selectBoundary',
+      contextual: true,
+    },
     {
       modifiers: ['copy'],
       gesture: 'click',
