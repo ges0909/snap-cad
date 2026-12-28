@@ -2265,7 +2265,8 @@
       !hit ||
       (hit.type !== 'line' &&
         hit.type !== 'polyline' &&
-        hit.type !== 'rectangle') ||
+        hit.type !== 'rectangle' &&
+        hit.type !== 'arc') ||
       isSmartWall(hit) ||
       hatchBoundaryIds(drawing.hatches).has(hit.id)
     )
@@ -7240,7 +7241,8 @@
         hit &&
         (hit.type === 'line' ||
           hit.type === 'polyline' ||
-          hit.type === 'rectangle')
+          hit.type === 'rectangle' ||
+          hit.type === 'arc')
       ) {
         if (rejectLockedEntity(hit)) return;
         if (isSmartWall(hit)) {

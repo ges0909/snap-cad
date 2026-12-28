@@ -1,10 +1,41 @@
 import { describe, expect, it } from 'vitest';
+import type { ArcEntityData, LineEntityData } from '../storage/DocumentSchema';
+import { arcContainsAngle } from '../entities/geometry';
 import {
   cornerTrimAtPoint,
   cornerTrimLinePair,
+  trimArcAtPoint,
   trimEntityAtPoint,
   trimLineAtPoint,
 } from './trim';
+
+const arc = (
+  startAngle: number,
+  endAngle: number,
+  counterClockwise = true,
+): ArcEntityData => ({
+  id: 'target',
+  layerId: 'layer-0',
+  type: 'arc',
+  center: { x: 0, y: 0 },
+  radius: 10,
+  startAngle,
+  endAngle,
+  counterClockwise,
+});
+
+const verticalCutter = (x: number, id: string): LineEntityData => ({
+  id,
+  layerId: 'layer-0',
+  type: 'line',
+  start: { x, y: -20 },
+  end: { x, y: 20 },
+});
+
+const ids = () => {
+  let count = 0;
+  return () => `fresh-${++count}`;
+};
 
 describe('trimLineAtPoint', () => {
   it('removes the segment between two cutting intersections', () => {
@@ -467,5 +498,132 @@ describe('cornerTrimAtPoint', () => {
     expect(
       cornerTrimAtPoint([horizontal, vertical], { x: 100, y: 100 }, 1),
     ).toBeNull();
+  });
+});
+
+describe('trimArcAtPoint', () => {
+  // Upper half arc from angle 0 to pi (counterclockwise), radius 10.
+  // Vertical cutters at x=-5 and x=5 cross it at 120 deg and 60 deg.
+  const cutters = [verticalCutter(-5, 'left'), verticalCutter(5, 'right')];
+
+  it('removes the picked interval between two crossings', () => {
+    // Pick near the top (90 deg), between the two crossings.
+    const result = trimArcAtPoint(
+      arc(0, Math.PI),
+      cutters,
+      { x: 0, y: 10 },
+      0.5,
+      ids(),
+      'trim',
+    );
+    expect(result).toHaveLength(2);
+    const [first, second] = result!;
+    // First fragment: 0 deg to 60 deg (keeps the target id).
+    expect(first!.id).toBe('target');
+    expect(first!.startAngle).toBeCloseTo(0);
+    expect(first!.endAngle).toBeCloseTo(Math.PI / 3);
+    // Second fragment: 120 deg to 180 deg (fresh id).
+    expect(second!.id).toBe('fresh-1');
+    expect(second!.startAngle).toBeCloseTo((2 * Math.PI) / 3);
+    expect(second!.endAngle).toBeCloseTo(Math.PI);
+  });
+
+  it('keeps only the picked interval in relimit mode', () => {
+    const result = trimArcAtPoint(
+      arc(0, Math.PI),
+      cutters,
+      { x: 0, y: 10 },
+      0.5,
+      ids(),
+      'relimit',
+    );
+    expect(result).toHaveLength(1);
+    expect(result![0]!.startAngle).toBeCloseTo(Math.PI / 3);
+    expect(result![0]!.endAngle).toBeCloseTo((2 * Math.PI) / 3);
+  });
+
+  it('keeps a single side when the pick is at the arc start', () => {
+    // Pick near angle 30 deg: the removed interval is [0, 60 deg], so the
+    // remaining [60, 180 deg] stays one arc (further crossings on the kept
+    // side do not split it, same as trimLineAtPoint).
+    const result = trimArcAtPoint(
+      arc(0, Math.PI),
+      cutters,
+      { x: 10 * Math.cos(Math.PI / 6), y: 10 * Math.sin(Math.PI / 6) },
+      0.5,
+      ids(),
+      'trim',
+    );
+    expect(result).toHaveLength(1);
+    expect(result![0]!.id).toBe('target');
+    expect(result![0]!.startAngle).toBeCloseTo(Math.PI / 3);
+    expect(result![0]!.endAngle).toBeCloseTo(Math.PI);
+  });
+
+  it('handles clockwise arcs', () => {
+    // Same upper half but clockwise: start pi, end 0.
+    const result = trimArcAtPoint(
+      arc(Math.PI, 0, false),
+      cutters,
+      { x: 0, y: 10 },
+      0.5,
+      ids(),
+      'trim',
+    );
+    expect(result).toHaveLength(2);
+    for (const fragment of result!) {
+      expect(fragment.counterClockwise).toBe(false);
+      // Every fragment angle still lies on the original upper half.
+      expect(
+        arcContainsAngle(0, Math.PI, fragment.startAngle, true) ||
+          Math.abs(fragment.startAngle) < 1e-9 ||
+          Math.abs(fragment.startAngle - Math.PI) < 1e-9,
+      ).toBe(true);
+    }
+    const sweeps = result!.map((fragment) =>
+      Math.abs(fragment.endAngle - fragment.startAngle),
+    );
+    expect(sweeps[0]!).toBeCloseTo(Math.PI / 3);
+    expect(sweeps[1]!).toBeCloseTo(Math.PI / 3);
+  });
+
+  it('returns null without crossings or for off-arc picks', () => {
+    expect(
+      trimArcAtPoint(arc(0, Math.PI), [], { x: 0, y: 10 }, 0.5, ids(), 'trim'),
+    ).toBeNull();
+    // Pick on the lower half, outside the arc sweep.
+    expect(
+      trimArcAtPoint(
+        arc(0, Math.PI),
+        cutters,
+        { x: 0, y: -10 },
+        0.5,
+        ids(),
+        'trim',
+      ),
+    ).toBeNull();
+    // Pick far from the arc radius.
+    expect(
+      trimArcAtPoint(
+        arc(0, Math.PI),
+        cutters,
+        { x: 0, y: 5 },
+        0.5,
+        ids(),
+        'trim',
+      ),
+    ).toBeNull();
+  });
+
+  it('is wired into trimEntityAtPoint', () => {
+    const result = trimEntityAtPoint(
+      arc(0, Math.PI),
+      cutters,
+      { x: 0, y: 10 },
+      0.5,
+      ids(),
+      'trim',
+    );
+    expect(result).toHaveLength(2);
   });
 });

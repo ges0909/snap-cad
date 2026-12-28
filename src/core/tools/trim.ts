@@ -220,6 +220,8 @@ export function trimEntityAtPoint(
 ): GeometryEntityData[] | null {
   if (target.type === 'line')
     return trimLineAtPoint(target, entities, pick, tolerance, createId, mode);
+  if (target.type === 'arc')
+    return trimArcAtPoint(target, entities, pick, tolerance, createId, mode);
   if (target.type !== 'polyline' && target.type !== 'rectangle') return null;
   const vertices =
     target.type === 'rectangle'
@@ -297,6 +299,140 @@ export function trimEntityAtPoint(
   return chains.map((chain, index) =>
     chainEntity(target, index === 0 ? target.id : createId(), chain),
   );
+}
+
+/** Cut offsets along an arc's sweep where boundary entities cross it:
+ *  sorted, deduplicated, strictly interior. Boundaries contribute their
+ *  segments (lines, polylines, rectangles), their circle filtered by the
+ *  arc sweep (circles, arcs) or their outline (ellipses). */
+function arcCutOffsets(
+  target: ArcEntityData,
+  entities: readonly GeometryEntityData[],
+): number[] {
+  const center = asVector(target.center);
+  const counterClockwise = target.counterClockwise !== false;
+  const sweep = counterClockwise
+    ? normalizedAngle(target.endAngle - target.startAngle)
+    : normalizedAngle(target.startAngle - target.endAngle);
+  const offsetOf = (hit: Vector2): number => {
+    const radians = angle(subtract(hit, center));
+    return counterClockwise
+      ? normalizedAngle(radians - target.startAngle)
+      : normalizedAngle(target.startAngle - radians);
+  };
+  const offsets: number[] = [];
+  for (const entity of entities) {
+    if (entity.id === target.id) continue;
+    const collect = (hit: Vector2) => {
+      if (!arcContainsPoint(target, hit)) return;
+      const offset = offsetOf(hit);
+      if (offset > 1e-8 && offset < sweep - 1e-8) offsets.push(offset);
+    };
+    for (const [start, end] of cutterSegments(entity)) {
+      for (const hit of segmentCircleIntersections(
+        start,
+        end,
+        center,
+        target.radius,
+      ))
+        collect(hit);
+    }
+    if (entity.type === 'circle' || entity.type === 'arc') {
+      for (const hit of circleIntersections(
+        center,
+        target.radius,
+        asVector(entity.center),
+        entity.radius,
+      )) {
+        if (entity.type === 'arc' && !arcContainsPoint(entity, hit)) continue;
+        collect(hit);
+      }
+    } else if (entity.type === 'ellipse') {
+      for (const hit of circleEllipseIntersections(
+        center,
+        target.radius,
+        entity,
+      ))
+        collect(hit);
+    }
+  }
+  return offsets
+    .sort((a, b) => a - b)
+    .filter(
+      (value, index, values) =>
+        index === 0 || Math.abs(value - values[index - 1]!) > 1e-8,
+    );
+}
+
+/** Trims the swept interval of an arc containing `pick`; returns untouched
+ *  when no valid cutting hit exists. In 'relimit' mode only the picked
+ *  interval is kept as a single arc. Fragments keep the sweep direction;
+ *  the first keeps the target id, a second fragment gets a fresh id. */
+export function trimArcAtPoint(
+  target: ArcEntityData,
+  entities: readonly GeometryEntityData[],
+  pick: Vector2,
+  tolerance: number,
+  createId: () => string,
+  mode: 'trim' | 'relimit' = 'trim',
+): ArcEntityData[] | null {
+  const center = asVector(target.center);
+  if (
+    target.radius <= EDIT_EPSILON ||
+    Math.abs(distance(pick, center) - target.radius) > tolerance
+  )
+    return null;
+  const counterClockwise = target.counterClockwise !== false;
+  const sweep = counterClockwise
+    ? normalizedAngle(target.endAngle - target.startAngle)
+    : normalizedAngle(target.startAngle - target.endAngle);
+  if (sweep <= EDIT_EPSILON) return null;
+  const radians = angle(subtract(pick, center));
+  if (
+    !arcContainsAngle(
+      target.startAngle,
+      target.endAngle,
+      radians,
+      counterClockwise,
+    )
+  )
+    return null;
+  const pickOffset = counterClockwise
+    ? normalizedAngle(radians - target.startAngle)
+    : normalizedAngle(target.startAngle - radians);
+  const cuts = arcCutOffsets(target, entities);
+  const sorted = [0, ...cuts, sweep];
+  if (sorted.length <= 2) return null;
+  const interval = pickInterval(sorted, pickOffset);
+  if (interval < 0) return null;
+  const tA = sorted[interval]!,
+    tB = sorted[interval + 1]!;
+  const angleAt = (offset: number): number => {
+    const raw = counterClockwise
+      ? target.startAngle + offset
+      : target.startAngle - offset;
+    return Math.atan2(Math.sin(raw), Math.cos(raw));
+  };
+  if (mode === 'relimit') {
+    if (tB - tA <= 1e-8) return null;
+    return [{ ...target, startAngle: angleAt(tA), endAngle: angleAt(tB) }];
+  }
+  const fragments: ArcEntityData[] = [];
+  if (tA > 1e-8)
+    fragments.push({
+      ...target,
+      id: target.id,
+      startAngle: angleAt(0),
+      endAngle: angleAt(tA),
+    });
+  if (tB < sweep - 1e-8)
+    fragments.push({
+      ...target,
+      id: fragments.length === 0 ? target.id : createId(),
+      startAngle: angleAt(tB),
+      endAngle: angleAt(sweep),
+    });
+  return fragments.length > 0 ? fragments : null;
 }
 
 interface CornerCandidate {
