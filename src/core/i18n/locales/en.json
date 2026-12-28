@@ -418,6 +418,7 @@
       "reshape": "change shape",
       "moveWhole": "move object",
       "pan": "pan view",
+      "strokeZoom": "stroke zoom",
       "remove": "delete",
       "enterSize": "enter size",
       "setStart": "set start point",

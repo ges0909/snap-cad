@@ -4,7 +4,7 @@ import type { TranslationKey } from '../i18n';
 // shortcuts dialog. Pure data and helpers: no DOM, no UI imports.
 
 /** `copy` stands for Ctrl or Alt, including copy and trim/relimit gestures. */
-type HelpModifier = 'shift' | 'copy' | 'space';
+type HelpModifier = 'shift' | 'copy' | 'space' | 'ctrl' | 'alt';
 type HelpGesture =
   | 'click'
   | 'dblClick'
@@ -731,7 +731,13 @@ export function allHelpItems(context: HoverContext): readonly HelpItem[] {
 
 /** Key labels of the modifiers, in the same English spelling as the shortcuts dialog. */
 export function modifierKeys(item: HelpItem): string[] {
-  const labels = { shift: 'Shift', copy: 'Ctrl/Alt', space: 'Space' } as const;
+  const labels = {
+    shift: 'Shift',
+    copy: 'Ctrl/Alt',
+    space: 'Space',
+    ctrl: 'Ctrl',
+    alt: 'Alt',
+  } as const;
   return item.modifiers.map((modifier) => labels[modifier]);
 }
 
@@ -742,6 +748,20 @@ export function modifierKeys(item: HelpItem): string[] {
  */
 export function globalHelpItems(): readonly HelpItem[] {
   return [{ modifiers: ['space'], gesture: 'drag', action: 'help.action.pan' }];
+}
+
+/**
+ * Stroke zoom (Graphite 13-3). Shift+Ctrl is SnapCAD's construction-line
+ * gesture, so stroke zoom uses Shift+Ctrl+Alt as a documented deviation.
+ */
+export function strokeZoomHelpItems(): readonly HelpItem[] {
+  return [
+    {
+      modifiers: ['shift', 'ctrl', 'alt'],
+      gesture: 'drag',
+      action: 'help.action.strokeZoom',
+    },
+  ];
 }
 
 /** Gestures that are keys and therefore shown as a key cap. */

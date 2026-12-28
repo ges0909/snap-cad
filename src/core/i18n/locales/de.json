@@ -418,6 +418,7 @@
       "reshape": "Form ändern",
       "moveWhole": "Objekt verschieben",
       "pan": "Ansicht verschieben",
+      "strokeZoom": "Zoom-Geste",
       "remove": "löschen",
       "enterSize": "Größe eingeben",
       "setStart": "Startpunkt setzen",

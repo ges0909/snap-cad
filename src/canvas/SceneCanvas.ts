@@ -199,6 +199,13 @@ export class SceneCanvas {
     this.camera.zoomAt(point, factor);
     this.render();
   }
+  fitBounds(
+    bounds: { minX: number; minY: number; maxX: number; maxY: number },
+    padding = 48,
+  ): void {
+    this.camera.fitBounds(bounds, padding);
+    this.render();
+  }
   zoomPrevious(): boolean {
     const changed = this.camera.zoomPrevious();
     if (changed) this.render();

@@ -137,12 +137,17 @@
   } from '../core/entities/parameters';
   import {
     globalHelpItems,
+    strokeZoomHelpItems,
     hintFor,
     stepHint,
     type HelpStep,
     type HoverContext,
   } from '../core/help/gestures';
   import { commandForKey, toolForKey } from '../core/help/shortcuts';
+  import {
+    strokeZoomKind,
+    strokeZoomOutFactor,
+  } from '../core/tools/strokeZoom';
   import {
     cornerTrimAtPoint,
     cornerTrimLinePair,
@@ -4852,6 +4857,8 @@
     let lastY = 0;
     let moved = false;
     let panGesture = false;
+    // Stroke zoom (Graphite 13-3): Shift+Ctrl+Alt+drag, see pointerDown.
+    let strokeZoomStart: ScreenPoint | null = null;
     let pointerStartWorld: Vector2 | null = null;
     let pointerStartScreen: { x: number; y: number } | null = null;
     let pointerHadDrawingOperation = false;
@@ -4901,6 +4908,7 @@
       tangentGestureStart = null;
       constructionGestureStart = null;
       panGesture = false;
+      strokeZoomStart = null;
       moved = false;
       pointerStartWorld = null;
       pointerStartScreen = null;
@@ -5336,6 +5344,30 @@
         sceneElement.setPointerCapture(event.pointerId);
         return;
       }
+      if (
+        event.button === 0 &&
+        event.ctrlKey &&
+        event.shiftKey &&
+        event.altKey
+      ) {
+        // Stroke zoom (Graphite 13-3): drag diagonally to zoom without leaving
+        // the current tool. Shift+Ctrl alone is the construction-line gesture,
+        // so stroke zoom uses Shift+Ctrl+Alt (documented deviation).
+        const bounds = sceneElement.getBoundingClientRect();
+        strokeZoomStart = {
+          x: event.clientX - bounds.left,
+          y: event.clientY - bounds.top,
+        };
+        activePointer = event.pointerId;
+        snapOverride = null;
+        snapOverrideKey = null;
+        lastX = event.clientX;
+        lastY = event.clientY;
+        moved = false;
+        lastPointerDown = null;
+        sceneElement.setPointerCapture(event.pointerId);
+        return;
+      }
       if (event.button === 0) {
         const now = performance.now();
         const isDoubleClick =
@@ -5652,6 +5684,21 @@
       scene.setSelectedIds(selectedEntityIds);
     };
     const pointerMove = (event: PointerEvent) => {
+      if (strokeZoomStart && activePointer === event.pointerId) {
+        // Rubber-band rectangle for the pending stroke zoom.
+        const bounds = sceneElement.getBoundingClientRect();
+        const screen = {
+          x: event.clientX - bounds.left,
+          y: event.clientY - bounds.top,
+        };
+        if (Math.hypot(event.clientX - lastX, event.clientY - lastY) > 2)
+          moved = true;
+        lastX = event.clientX;
+        lastY = event.clientY;
+        updateAssistant(event);
+        overlay.drawSelectionRect(strokeZoomStart, screen);
+        return;
+      }
       // While locked, allow pan and marquee selection but no edit previews.
       if (isLocked(agentSession)) {
         const bounds = sceneElement.getBoundingClientRect();
@@ -7116,6 +7163,50 @@
     };
     const pointerUp = (event: PointerEvent) => {
       if (activePointer !== event.pointerId) return;
+      if (strokeZoomStart) {
+        const start = strokeZoomStart;
+        strokeZoomStart = null;
+        const bounds = sceneElement.getBoundingClientRect();
+        const end = {
+          x: event.clientX - bounds.left,
+          y: event.clientY - bounds.top,
+        };
+        const kind = moved ? strokeZoomKind(start, end) : null;
+        if (kind === 'in') {
+          // Upper left → lower right: fit the stroked area to the viewport.
+          const a = scene.camera.screenToWorld(start);
+          const b = scene.camera.screenToWorld(end);
+          scene.fitBounds(
+            {
+              minX: Math.min(a.x, b.x),
+              minY: Math.min(a.y, b.y),
+              maxX: Math.max(a.x, b.x),
+              maxY: Math.max(a.y, b.y),
+            },
+            0,
+          );
+          syncViewportReadout();
+          refreshZoomOverlay();
+        } else if (kind === 'out') {
+          // Upper right → lower left: shrink the current screen to the stroke.
+          const factor = strokeZoomOutFactor(
+            start,
+            end,
+            scene.camera.viewportSize,
+          );
+          scene.zoomAt(
+            { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 },
+            factor,
+          );
+          syncViewportReadout();
+          refreshZoomOverlay();
+        } else if (kind === 'previous') {
+          // Reverse diagonals restore the previous magnification.
+          zoomPrevious();
+        }
+        endPointerGesture();
+        return;
+      }
       if (isLocked(agentSession) && !panGesture) {
         if (
           activeTool !== 'selectLine' &&
@@ -8306,11 +8397,15 @@
     {statusMessage}
     helpItems={spacePanActive
       ? globalHelpItems()
-      : activeTool === 'select'
-        ? hintItems
-        : helpStep()
-          ? stepHint(helpStep()!, { hasLastEntity: lastCreatedEntity !== null })
-          : []}
+      : heldShift && heldCtrl && heldAlt
+        ? strokeZoomHelpItems()
+        : activeTool === 'select'
+          ? hintItems
+          : helpStep()
+            ? stepHint(helpStep()!, {
+                hasLastEntity: lastCreatedEntity !== null,
+              })
+            : []}
     held={{ shift: heldShift, ctrl: heldCtrl, alt: heldAlt }}
     items={statusInputItems}
     {activeTool}
