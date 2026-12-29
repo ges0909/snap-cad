@@ -235,7 +235,8 @@ export function buildActiveDimension(input: {
     };
   }
   if (
-    activeTool === 'dimensionPerpendicularBaseline' &&
+    (activeTool === 'dimensionPerpendicularBaseline' ||
+      activeTool === 'dimensionPerpendicularOrdinate') &&
     dimensionPoints.length === 2 &&
     dimensionAnchors.length === 2
   ) {
@@ -255,13 +256,24 @@ export function buildActiveDimension(input: {
     const target = resolveAnchor(dimensionAnchors[1]!, entities);
     const measurement = measurePerpendicularBaseline(baseline, target);
     if (!measurement || measurement.distance <= 1e-9) return null;
-    const stackedOffset = perpendicularBaselineOffset(
-      base,
-      measurement.projection,
-      dimensionBaselineIndex,
-      dimensionBaselineSpacing,
-      measurement.direction,
-    );
+    // Ordinate keeps one fixed offset (first target fixes the side) instead of
+    // stacking like the baseline tool.
+    const offset =
+      activeTool === 'dimensionPerpendicularOrdinate'
+        ? perpendicularChainOffset(
+            base,
+            measurement.projection,
+            dimensionBaselineSpacing,
+            measurement.direction,
+            dimensionOrdinateOffset,
+          )
+        : perpendicularBaselineOffset(
+            base,
+            measurement.projection,
+            dimensionBaselineIndex,
+            dimensionBaselineSpacing,
+            measurement.direction,
+          );
     return {
       id,
       type: 'dimension_perpendicularBaseline',
@@ -269,7 +281,7 @@ export function buildActiveDimension(input: {
       baselineEntityId: baseline.id,
       anchor1: dimensionAnchors[0]!,
       anchor2: dimensionAnchors[1]!,
-      offsetDistance: distanceOverride ?? stackedOffset,
+      offsetDistance: distanceOverride ?? offset,
     };
   }
   if (

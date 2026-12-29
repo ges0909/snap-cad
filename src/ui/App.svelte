@@ -4155,6 +4155,11 @@
       nextStep: 'dimVerticalOrdinateNext',
       zeroLengthKey: 'statusMessage.verticalOrdinateZeroLength',
     },
+    dimensionPerpendicularOrdinate: {
+      baseStep: 'dimPerpendicularOrdinateBase',
+      nextStep: 'dimPerpendicularOrdinateNext',
+      zeroLengthKey: 'statusMessage.perpendicularOrdinateZeroLength',
+    },
   } as const satisfies Record<
     BaselineDimensionTool,
     {
@@ -7567,6 +7572,7 @@
       event: PointerEvent,
       screen: ScreenPoint,
       world: Vector2,
+      tool: BaselineDimensionTool,
     ) => {
       if (dimensionPoints.length === 0) {
         const picked = pickPerpendicularBaselineAnchor(screen);
@@ -7581,10 +7587,19 @@
           currentSnap,
           drawing.entities,
         );
-        if (!addActiveDimension(world, anchor)) {
-          setStatusMessage(tr('statusMessage.perpendicularBaselineZeroLength'));
+        const dimension = addActiveDimension(world, anchor);
+        if (!dimension) {
+          setStatusMessage(tr(BASELINE_TOOL_DETAILS[tool].zeroLengthKey));
           return;
         }
+        // Ordinate keeps one fixed offset: the first created dimension fixes
+        // it, later picks never flip the side.
+        if (
+          isOrdinateDimensionTool(tool) &&
+          dimensionOrdinateOffset === null &&
+          dimension.type === 'dimension_perpendicularBaseline'
+        )
+          dimensionOrdinateOffset = dimension.offsetDistance;
         dimensionBaselineCount += 1;
       }
       constructionGuidesSuppressed = true;
@@ -8135,8 +8150,12 @@
           chamferAt(screen, world);
         } else if (!moved && activeTool === 'chamferAngular') {
           angularChamferAt(screen, world);
-        } else if (!moved && activeTool === 'dimensionPerpendicularBaseline') {
-          perpendicularBaselineDimensionClick(event, screen, world);
+        } else if (
+          !moved &&
+          (activeTool === 'dimensionPerpendicularBaseline' ||
+            activeTool === 'dimensionPerpendicularOrdinate')
+        ) {
+          perpendicularBaselineDimensionClick(event, screen, world, activeTool);
         } else if (!moved && isBaselineDimensionTool(activeTool)) {
           baselineDimensionClick(event, world, activeTool);
         } else if (!moved && isChainDimensionTool(activeTool)) {

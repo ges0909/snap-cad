@@ -55,6 +55,7 @@
     | 'dimensionPerpendicularChain'
     | 'dimensionHorizontalOrdinate'
     | 'dimensionVerticalOrdinate'
+    | 'dimensionPerpendicularOrdinate'
     | 'trim'
     | 'cornerTrim'
     | 'split'

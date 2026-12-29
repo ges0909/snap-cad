@@ -3,8 +3,13 @@ import type {
   DimensionAnchorRef,
   GeometryEntityData,
   LayerData,
+  LineEntityData,
 } from '../../storage/DocumentSchema';
-import { buildActiveDimension } from '.';
+import {
+  buildActiveDimension,
+  makeDimensionAnchor,
+  makeLineParameterAnchor,
+} from '.';
 
 const layers: LayerData[] = [
   {
@@ -210,5 +215,110 @@ describe('vertical ordinate dimensions', () => {
         'expected a linear dimension',
       );
     }
+  });
+});
+
+describe('perpendicular ordinate dimensions', () => {
+  const baseline: LineEntityData = {
+    id: 'baseline',
+    type: 'line',
+    layerId: 'layer-0',
+    start: { x: 0, y: 0 },
+    end: { x: 100, y: 0 },
+  };
+  const perpEntities: GeometryEntityData[] = [baseline, ...entities];
+  const baseAnchor = makeLineParameterAnchor({ x: 10, y: 0 }, baseline)!;
+
+  const build = (
+    target: { x: number; y: number },
+    fixedOffset: number | null,
+    id: string,
+    stackIndex = 0,
+  ) => {
+    const dimension = buildActiveDimension({
+      activeTool: 'dimensionPerpendicularOrdinate',
+      dimensionPoints: [{ x: 10, y: 0 }, target],
+      dimensionAnchors: [
+        baseAnchor,
+        makeDimensionAnchor(target, null, perpEntities),
+      ],
+      dimensionPerpendicularBaselineId: baseline.id,
+      dimensionBaselineSpacing: 10,
+      dimensionBaselineIndex: stackIndex,
+      dimensionOrdinateOffset: fixedOffset,
+      layers,
+      activeLayerId: 'layer-0',
+      entities: perpEntities,
+      place: target,
+      id,
+    });
+    if (!dimension || dimension.type !== 'dimension_perpendicularBaseline')
+      throw new Error('expected a perpendicular baseline dimension');
+    return dimension;
+  };
+
+  it('measures the lot distance from the unchanged base with one fixed offset', () => {
+    const first = build({ x: 30, y: 40 }, null, 'dim-1');
+    expect(first).toMatchObject({
+      type: 'dimension_perpendicularBaseline',
+      layerId: 'layer-dimensions',
+      baselineEntityId: 'baseline',
+      offsetDistance: 10,
+    });
+    expect(first.anchor1).toEqual(baseAnchor);
+    expect(first.anchor1.anchorType).toBe('line_parameter');
+    // No stacking: later targets reuse the fixed offset, index irrelevant.
+    expect(
+      build({ x: 60, y: -20 }, first.offsetDistance, 'dim-2', 4).offsetDistance,
+    ).toBe(10);
+    expect(
+      build({ x: 60, y: -20 }, first.offsetDistance, 'dim-2b', 4).anchor1,
+    ).toEqual(baseAnchor);
+  });
+
+  it('keeps the fixed side when a later projection lies before the base', () => {
+    const first = build({ x: 30, y: 40 }, null, 'dim-1');
+    expect(first.offsetDistance).toBe(10);
+    // Projection at x=-20 lies before the base at x=10: a fresh pick would
+    // fix -10, but the fixed offset wins.
+    expect(
+      build({ x: -20, y: 30 }, first.offsetDistance, 'dim-2').offsetDistance,
+    ).toBe(10);
+    expect(build({ x: -20, y: 30 }, null, 'dim-fresh').offsetDistance).toBe(
+      -10,
+    );
+  });
+
+  it('builds no dimension for a target on the baseline', () => {
+    for (const fixedOffset of [null, 10]) {
+      expect(() => build({ x: 50, y: 0 }, fixedOffset, 'dim-zero')).toThrow(
+        'expected a perpendicular baseline dimension',
+      );
+    }
+  });
+
+  it('leaves perpendicular baseline stacking unchanged', () => {
+    const stacked = buildActiveDimension({
+      activeTool: 'dimensionPerpendicularBaseline',
+      dimensionPoints: [
+        { x: 10, y: 0 },
+        { x: 30, y: 40 },
+      ],
+      dimensionAnchors: [
+        baseAnchor,
+        makeDimensionAnchor({ x: 30, y: 40 }, null, perpEntities),
+      ],
+      dimensionPerpendicularBaselineId: baseline.id,
+      dimensionBaselineSpacing: 10,
+      dimensionBaselineIndex: 2,
+      layers,
+      activeLayerId: 'layer-0',
+      entities: perpEntities,
+      place: { x: 30, y: 40 },
+      id: 'dim-stacked',
+    });
+    if (!stacked || stacked.type !== 'dimension_perpendicularBaseline')
+      throw new Error('expected a perpendicular baseline dimension');
+    expect(stacked.offsetDistance).toBe(30);
   });
 });

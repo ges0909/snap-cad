@@ -183,6 +183,7 @@ test('D cycles through the expanded dimension tool order', async ({ page }) => {
     'dimensionBalloon',
     'dimensionHorizontalOrdinate',
     'dimensionVerticalOrdinate',
+    'dimensionPerpendicularOrdinate',
   ];
 
   for (const tool of order) {

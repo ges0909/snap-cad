@@ -140,6 +140,8 @@ export type HelpStep =
   | 'dimHorizontalOrdinateNext'
   | 'dimVerticalOrdinateBase'
   | 'dimVerticalOrdinateNext'
+  | 'dimPerpendicularOrdinateBase'
+  | 'dimPerpendicularOrdinateNext'
   | 'dimRadial'
   | 'dimRadialPlace'
   | 'dimArcLength'
@@ -613,6 +615,16 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
       contextual: true,
     },
   ],
+  dimPerpendicularOrdinateBase: [click('help.action.pickBaselineLine')],
+  dimPerpendicularOrdinateNext: [
+    click('help.action.setNext'),
+    {
+      modifiers: [],
+      gesture: 'dblClick',
+      action: 'help.action.finishDimensionChain',
+      contextual: true,
+    },
+  ],
   dimRadial: [
     click('help.action.pickCircle'),
     { modifiers: [], gesture: 'tab', action: 'shortcuts.radialMode' },
@@ -760,6 +772,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   dimHorizontalOrdinateNext: 'tools.dimensionHorizontalOrdinate',
   dimVerticalOrdinateBase: 'tools.dimensionVerticalOrdinate',
   dimVerticalOrdinateNext: 'tools.dimensionVerticalOrdinate',
+  dimPerpendicularOrdinateBase: 'tools.dimensionPerpendicularOrdinate',
+  dimPerpendicularOrdinateNext: 'tools.dimensionPerpendicularOrdinate',
   dimRadial: 'tools.dimensionRadial',
   dimRadialPlace: 'tools.dimensionRadial',
   dimBalloonAnchor: 'tools.dimensionBalloon',

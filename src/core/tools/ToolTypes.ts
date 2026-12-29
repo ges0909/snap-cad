@@ -7,7 +7,9 @@ export type BaselineDimensionTool =
   | 'dimensionPerpendicularBaseline'
   | OrdinateDimensionTool;
 export type OrdinateDimensionTool =
-  'dimensionHorizontalOrdinate' | 'dimensionVerticalOrdinate';
+  | 'dimensionHorizontalOrdinate'
+  | 'dimensionVerticalOrdinate'
+  | 'dimensionPerpendicularOrdinate';
 export type ChainDimensionTool =
   | 'dimensionHorizontalChain'
   | 'dimensionVerticalChain'
@@ -69,6 +71,7 @@ export const DIMENSION_TOOLS = [
   'dimensionBalloon',
   'dimensionHorizontalOrdinate',
   'dimensionVerticalOrdinate',
+  'dimensionPerpendicularOrdinate',
 ] as const satisfies readonly DimensionTool[];
 
 export function isBaselineDimensionTool(
@@ -80,7 +83,8 @@ export function isBaselineDimensionTool(
     tool === 'dimensionObliqueBaseline' ||
     tool === 'dimensionPerpendicularBaseline' ||
     tool === 'dimensionHorizontalOrdinate' ||
-    tool === 'dimensionVerticalOrdinate'
+    tool === 'dimensionVerticalOrdinate' ||
+    tool === 'dimensionPerpendicularOrdinate'
   );
 }
 
@@ -93,7 +97,8 @@ export function isOrdinateDimensionTool(
 ): tool is OrdinateDimensionTool {
   return (
     tool === 'dimensionHorizontalOrdinate' ||
-    tool === 'dimensionVerticalOrdinate'
+    tool === 'dimensionVerticalOrdinate' ||
+    tool === 'dimensionPerpendicularOrdinate'
   );
 }
 
