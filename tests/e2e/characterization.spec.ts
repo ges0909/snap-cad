@@ -840,6 +840,91 @@ test.describe('operations on a selected rectangle', () => {
     expect(moved.rotation).toBeCloseTo(Math.PI / 6, 6);
   });
 
+  test('Edit Objects shows common geometry for multi-selections and applies to all', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    // Two concentric circles, radii 60 and 30.
+    await page.keyboard.press('c');
+    await page.mouse.click(origin.x, origin.y);
+    await page.mouse.click(origin.x + 60, origin.y);
+    await page.keyboard.press('c');
+    await page.mouse.click(origin.x, origin.y);
+    await page.mouse.click(origin.x + 30, origin.y);
+    await page.keyboard.press('v');
+    await page.mouse.click(origin.x + 60, origin.y); // select the outer circle
+    await page.keyboard.down('Shift');
+    await page.mouse.click(origin.x + 30, origin.y); // add the inner circle
+    await page.keyboard.up('Shift');
+
+    await page.keyboard.press('Control+i');
+    const dialog = page.getByRole('dialog');
+    // Guide 10-25: the common center shows, the differing radius stays blank.
+    await expect(dialog.getByLabel('Center X', { exact: true })).toHaveValue(
+      '0',
+    );
+    await expect(dialog.getByLabel('Radius', { exact: true })).toHaveValue('');
+    await dialog.getByLabel('Center X', { exact: true }).fill('10');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    await page.keyboard.press('Escape');
+
+    let drawing = await savedDrawing(page);
+    let circles = drawing.entities.filter((entity) => entity.type === 'circle');
+    expect(circles).toHaveLength(2);
+    for (const circle of circles) {
+      if (circle.type !== 'circle') throw new Error('expected circle');
+      expect(circle.center.x).toBeCloseTo(10, 6);
+    }
+    expect(
+      circles
+        .map((circle) => (circle.type === 'circle' ? circle.radius : 0))
+        .sort((a, b) => a - b),
+    ).toEqual([30, 60]);
+
+    // The radius is still not common; filling it applies to both circles.
+    await page.keyboard.press('Control+i');
+    await expect(dialog.getByLabel('Radius', { exact: true })).toHaveValue('');
+    await dialog.getByLabel('Radius', { exact: true }).fill('50');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    await page.keyboard.press('Escape');
+
+    drawing = await savedDrawing(page);
+    circles = drawing.entities.filter((entity) => entity.type === 'circle');
+    expect(circles).toHaveLength(2);
+    for (const circle of circles) {
+      if (circle.type !== 'circle') throw new Error('expected circle');
+      expect(circle.radius).toBeCloseTo(50, 6);
+      expect(circle.center.x).toBeCloseTo(10, 6);
+    }
+  });
+
+  test('Edit Objects shows no geometry fields for mixed selections', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await page.keyboard.press('l');
+    await page.mouse.click(origin.x - 100, origin.y);
+    await page.mouse.click(origin.x - 20, origin.y);
+    await page.keyboard.press('c');
+    await page.mouse.click(origin.x + 60, origin.y);
+    await page.mouse.click(origin.x + 100, origin.y);
+    await page.keyboard.press('v');
+    await page.mouse.click(origin.x - 60, origin.y); // select the line
+    await page.keyboard.down('Shift');
+    await page.mouse.click(origin.x + 100, origin.y); // add the circle
+    await page.keyboard.up('Shift');
+
+    await page.keyboard.press('Control+i');
+    const dialog = page.getByRole('dialog');
+    await expect(
+      dialog.getByLabel('Start X', { exact: true }),
+    ).not.toBeVisible();
+    await expect(
+      dialog.getByLabel('Center X', { exact: true }),
+    ).not.toBeVisible();
+    await page.keyboard.press('Escape');
+  });
+
   test('Edit Objects shows no geometry fields for a rectangle', async ({
     page,
   }) => {

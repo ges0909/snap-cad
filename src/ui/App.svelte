@@ -48,8 +48,9 @@
   import { DEFAULT_ARROWHEAD_WIDTH } from '../core/entities/arrowheads';
   import {
     EMPTY_GEOMETRY_DRAFTS,
+    applyCommonGeometryDrafts,
     applyGeometryDrafts,
-    geometryDraftsFor,
+    commonGeometryDraftsFor,
     sameGeometry,
     type GeometryEditKind,
   } from '../core/entities/editGeometry';
@@ -3838,17 +3839,18 @@
     editValues.arrowStart = !!arrowSource?.arrowStart;
     editValues.arrowEnd = !!arrowSource?.arrowEnd;
     editValues.arrowWidth = arrowSource?.arrowWidth ?? DEFAULT_ARROWHEAD_WIDTH;
-    // Geometry fields (Graphite 10-24) only for a single plain entity;
-    // geometryDraftsFor returns null for rectangles and smart walls.
-    const single =
-      selectedEntityIds.length === 1 &&
-      selectedDimensionIds.length === 0 &&
-      selectedHatchIds.length === 0
-        ? entity
-        : null;
-    const drafts = single ? geometryDraftsFor(single) : null;
-    editGeometry = drafts ? (single!.type as GeometryEditKind) : null;
-    Object.assign(editValues, drafts ?? EMPTY_GEOMETRY_DRAFTS);
+    // Geometry fields (Graphite 10-24/10-25): the common values across the
+    // selected plain entities, blank when a value is not common. Mixed-type
+    // selections, rectangles and smart walls get no geometry fields.
+    const geometryEntities =
+      selectedDimensionIds.length === 0 && selectedHatchIds.length === 0
+        ? drawing.entities.filter((candidate) =>
+            selectedEntityIds.includes(candidate.id),
+          )
+        : [];
+    const common = commonGeometryDraftsFor(geometryEntities);
+    editGeometry = common?.kind ?? null;
+    Object.assign(editValues, common?.drafts ?? EMPTY_GEOMETRY_DRAFTS);
     editError = undefined;
     editOpen = true;
   }
@@ -3921,39 +3923,35 @@
     );
     const canMoveToTarget =
       !!targetLayer && !targetLayer.locked && targetLayer.visible;
-    // Geometry drafts (Graphite 10-24) edit a single plain entity atomically
-    // with the style changes; invalid values reject the whole apply.
-    const geometrySource =
-      editGeometry && selectedEntityIds.length === 1
-        ? drawing.entities.find((entity) => entity.id === selectedEntityIds[0])
-        : undefined;
-    let geometryUpdate: GeometryEntityData | null = null;
-    if (geometrySource && editGeometry) {
-      const result = applyGeometryDrafts(
-        geometrySource,
-        editValues,
-        drawing.units,
-      );
+    // Geometry drafts (Graphite 10-24/10-25) edit the selected plain entities
+    // atomically with the style changes; invalid values reject the whole
+    // apply. A single entity keeps the strict semantics (empty rejects),
+    // multi-selections treat blank fields as unchanged.
+    const geometryTargets = editGeometry
+      ? drawing.entities.filter((entity) => ids.has(entity.id))
+      : [];
+    const geometryUpdates = new Map<string, GeometryEntityData>();
+    for (const target of geometryTargets) {
+      const result =
+        geometryTargets.length === 1
+          ? applyGeometryDrafts(target, editValues, drawing.units)
+          : applyCommonGeometryDrafts(target, editValues, drawing.units);
       if (!result.ok) {
         rejectEditObjects('statusMessage.invalidInput');
         return;
       }
-      geometryUpdate = result.entity;
+      geometryUpdates.set(target.id, result.entity);
     }
-    const geometryChanged =
-      !!geometryUpdate &&
-      !!geometrySource &&
-      !sameGeometry(geometrySource, geometryUpdate);
+    const geometryChanged = geometryTargets.some(
+      (target) => !sameGeometry(target, geometryUpdates.get(target.id)!),
+    );
     const entities = drawing.entities.map((entity) => {
       if (
         !ids.has(entity.id) ||
         (entity.locked && (!editLockable || editValues.locked))
       )
         return entity;
-      const base =
-        geometryUpdate && entity.id === geometryUpdate.id
-          ? geometryUpdate
-          : entity;
+      const base = geometryUpdates.get(entity.id) ?? entity;
       const style = {
         layerId: canMoveToTarget ? editValues.layerId : entity.layerId,
         color: editValues.color,

@@ -8,7 +8,9 @@ import type {
 } from '../storage/DocumentSchema';
 import {
   EMPTY_GEOMETRY_DRAFTS,
+  applyCommonGeometryDrafts,
   applyGeometryDrafts,
+  commonGeometryDraftsFor,
   geometryDraftsFor,
   sameGeometry,
 } from './editGeometry';
@@ -361,6 +363,122 @@ describe('applyGeometryDrafts', () => {
   it('rejects unsupported types', () => {
     expect(
       applyGeometryDrafts(
+        {
+          id: 'r1',
+          type: 'rectangle',
+          layerId: 'layer-0',
+          origin: { x: 0, y: 0 },
+          width: 100,
+          height: 50,
+        },
+        EMPTY_GEOMETRY_DRAFTS,
+        'mm',
+      ).ok,
+    ).toBe(false);
+  });
+});
+
+describe('commonGeometryDraftsFor', () => {
+  const concentricA: CircleEntityData = {
+    id: 'c1',
+    type: 'circle',
+    layerId: 'layer-0',
+    center: { x: 10, y: 20 },
+    radius: 30,
+  };
+  const concentricB: CircleEntityData = {
+    id: 'c2',
+    type: 'circle',
+    layerId: 'layer-0',
+    center: { x: 10, y: 20 },
+    radius: 50,
+  };
+
+  it('shows common values and blanks the rest (guide 10-25)', () => {
+    const common = commonGeometryDraftsFor([concentricA, concentricB]);
+    expect(common?.kind).toBe('circle');
+    expect(common?.drafts).toMatchObject({
+      centerX: '10',
+      centerY: '20',
+      radius: '',
+    });
+  });
+
+  it('blanks every differing field', () => {
+    const common = commonGeometryDraftsFor([
+      concentricA,
+      { ...concentricB, center: { x: 99, y: 20 } },
+    ]);
+    expect(common?.drafts).toMatchObject({
+      centerX: '',
+      centerY: '20',
+      radius: '',
+    });
+  });
+
+  it('returns the own drafts for a single entity', () => {
+    expect(commonGeometryDraftsFor([circle])).toEqual({
+      kind: 'circle',
+      drafts: geometryDraftsFor(circle),
+    });
+  });
+
+  it('returns null for empty, mixed-type and unsupported selections', () => {
+    expect(commonGeometryDraftsFor([])).toBeNull();
+    expect(commonGeometryDraftsFor([circle, line])).toBeNull();
+    expect(
+      commonGeometryDraftsFor([
+        circle,
+        {
+          id: 'r1',
+          type: 'rectangle',
+          layerId: 'layer-0',
+          origin: { x: 0, y: 0 },
+          width: 100,
+          height: 50,
+        },
+      ]),
+    ).toBeNull();
+    expect(
+      commonGeometryDraftsFor([
+        { ...polyline, id: 'p1' },
+        { ...polyline, id: 'p2', wallThickness: 5 },
+      ]),
+    ).toBeNull();
+  });
+});
+
+describe('applyCommonGeometryDrafts', () => {
+  it('keeps blank fields unchanged and applies filled ones', () => {
+    const result = applyCommonGeometryDrafts(
+      circle,
+      { ...EMPTY_GEOMETRY_DRAFTS, centerX: '60', radius: '' },
+      'mm',
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.entity).toMatchObject({
+      center: { x: 60, y: 50 },
+      radius: 25,
+    });
+  });
+
+  it('rejects invalid filled values atomically', () => {
+    expect(
+      applyCommonGeometryDrafts(
+        circle,
+        { ...EMPTY_GEOMETRY_DRAFTS, radius: '-5' },
+        'mm',
+      ).ok,
+    ).toBe(false);
+  });
+
+  it('rejects unsupported entities', () => {
+    expect(
+      applyCommonGeometryDrafts(line, EMPTY_GEOMETRY_DRAFTS, 'mm').ok,
+    ).toBe(true);
+    expect(
+      applyCommonGeometryDrafts(
         {
           id: 'r1',
           type: 'rectangle',

@@ -232,6 +232,62 @@ export function applyGeometryDrafts(
 const samePoint = (a: Point2D, b: Point2D): boolean =>
   a.x === b.x && a.y === b.y;
 
+/** Field keys of the geometry drafts, for common-value merging. */
+const DRAFT_KEYS = Object.keys(
+  EMPTY_GEOMETRY_DRAFTS,
+) as (keyof GeometryEditDrafts)[];
+
+/**
+ * Common geometry drafts for a multi-selection (Graphite 10-25: „only the
+ * common information is displayed. Entries are blank when the information
+ * isn't common"). All entities must share one supported type; per field the
+ * shared formatted value is shown, otherwise the field stays blank. Returns
+ * null for empty, mixed-type or unsupported selections (rectangles, smart
+ * walls). A single entity yields its own drafts.
+ */
+export function commonGeometryDraftsFor(
+  entities: readonly GeometryEntityData[],
+): { kind: GeometryEditKind; drafts: GeometryEditDrafts } | null {
+  const first = entities[0];
+  if (!first) return null;
+  const firstDrafts = geometryDraftsFor(first);
+  if (!firstDrafts) return null;
+  const kind = first.type as GeometryEditKind;
+  const all: GeometryEditDrafts[] = [firstDrafts];
+  for (const entity of entities.slice(1)) {
+    if (entity.type !== kind) return null;
+    const drafts = geometryDraftsFor(entity);
+    if (!drafts) return null;
+    all.push(drafts);
+  }
+  const merged = { ...EMPTY_GEOMETRY_DRAFTS };
+  for (const key of DRAFT_KEYS) {
+    const value = all[0]![key];
+    merged[key] = all.every((drafts) => drafts[key] === value) ? value : '';
+  }
+  return { kind, drafts: merged };
+}
+
+/**
+ * Lenient variant of applyGeometryDrafts for multi-selections: blank draft
+ * fields keep the entity's current value (blank means „not common“, not
+ * „clear“), filled fields apply. Single-entity edits keep the strict
+ * applyGeometryDrafts semantics (empty rejects).
+ */
+export function applyCommonGeometryDrafts(
+  entity: GeometryEntityData,
+  values: GeometryEditDrafts,
+  units: UnitSystem,
+): GeometryEditResult {
+  const current = geometryDraftsFor(entity);
+  if (!current) return { ok: false };
+  const merged = { ...values };
+  for (const key of DRAFT_KEYS) {
+    if (!merged[key].trim()) merged[key] = current[key];
+  }
+  return applyGeometryDrafts(entity, merged, units);
+}
+
 /** Value-based geometry comparison for the Edit Objects no-op check. */
 export function sameGeometry(
   a: GeometryEntityData,
