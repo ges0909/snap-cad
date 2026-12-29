@@ -466,6 +466,8 @@
       "enterRadiusAngle": "enter radius / angle",
       "enterAngle": "enter angle",
       "enterFactor": "enter factor",
+      "scaleRefStart": "beginning reference point",
+      "scaleRefEnd": "ending reference point",
       "enterFactorAngle": "enter factor / angle",
       "enterDistance": "enter distance",
       "enterDistanceAngle": "enter distance / angle",

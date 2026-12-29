@@ -90,6 +90,7 @@
     moveEntityPoints,
     rectangleCorners,
     rotateEntity,
+    referenceScaleFactor,
     scaleEntity,
     stretchEntity,
     translateEntity,
@@ -361,6 +362,8 @@
   // Spacebar pan: while Space is held, a left-drag pans instead of using the tool.
   let spacePanActive = $state(false);
   let transformBasePoint = $state<Point2D | null>(null);
+  /** Beginning reference point of the Graphite 10-7 Expand/Shrink workflow. */
+  let scaleRefStart = $state<Point2D | null>(null);
   let gripDrag = $state<{
     entityId: string;
     index: number;
@@ -1119,6 +1122,7 @@
   }
   function resetTransientInteractionState() {
     transformBasePoint = null;
+    scaleRefStart = null;
     gripDrag = null;
     balloonDrag = null;
     lastCreatedEntity = null;
@@ -1525,6 +1529,7 @@
     guideSuppressionPosition = null;
     operationActive = false;
     transformBasePoint = null;
+    scaleRefStart = null;
     resetBaselineChain();
     resetDimensionChain();
     dimensionRadialTargetId = null;
@@ -1846,6 +1851,7 @@
 
   function clearTransformState() {
     transformBasePoint = null;
+    scaleRefStart = null;
     operationActive = false;
     hudValues = {};
     assistant.clearWakePoints();
@@ -2156,6 +2162,42 @@
     }
   }
 
+  /**
+   * Graphite 10-7 Expand/Shrink reference points: the first click after the
+   * anchor stores the beginning reference point, the second commits the scale
+   * so the beginning reference meets the clicked ending reference.
+   */
+  function commitScalePointer(target: Vector2, copyModifier: boolean) {
+    if (
+      !transformBasePoint ||
+      !(copyModifier ? canCopySelection() : canTransformSelection())
+    ) {
+      clearTransformState();
+      return;
+    }
+    const base = transformBasePoint;
+    if (!scaleRefStart) {
+      scaleRefStart = { ...target };
+      return;
+    }
+    const factor = referenceScaleFactor(base, scaleRefStart, target);
+    if (factor === null) {
+      // Beginning reference on the anchor: re-pick it with the next click.
+      scaleRefStart = null;
+      setStatusMessage(tr('operations.invalid'));
+      return;
+    }
+    if (factor <= 0 || !Number.isFinite(factor)) {
+      // Ending reference on the anchor: keep the beginning reference for a retry.
+      setStatusMessage(tr('operations.invalid'));
+      return;
+    }
+    applyEntityTransform(
+      (entity) => scaleEntity(entity, base, factor)!,
+      copyModifier,
+    );
+  }
+
   // Finite value typed into a status-line field, or undefined while empty or invalid.
   function typedValue(field: string): number | undefined {
     const draft = hudValues[field];
@@ -2184,9 +2226,14 @@
       return selected.map((entity) => mirrorEntity(entity, base, target));
     }
     if (activeTool === 'scale') {
-      // Scale has no pointer reference; the preview follows the typed factor.
-      const factor = typedValue('factor');
-      if (factor === undefined || factor <= 0) return null;
+      // Typed factor wins; otherwise the preview follows the cursor once the
+      // beginning reference point is set (Graphite 10-7 Expand/Shrink).
+      const factor =
+        typedValue('factor') ??
+        (scaleRefStart
+          ? referenceScaleFactor(base, scaleRefStart, target)
+          : undefined);
+      if (factor === undefined || factor === null || factor <= 0) return null;
       return selected.flatMap(
         (entity) => scaleEntity(entity, base, factor) ?? [],
       );
@@ -2399,6 +2446,8 @@
       scale: ['scaleBase', 'scaleFactor'],
       stretch: ['stretchBase', 'stretchValues'],
     };
+    if (activeTool === 'scale' && transformBasePoint && scaleRefStart)
+      return 'scaleRefEnd';
     const pair = steps[activeTool];
     if (pair) return pair[transformBasePoint ? 1 : 0];
     return null;
@@ -8335,6 +8384,12 @@
             (pointerStartedDrawingOperation && moved)
           )
             commitPointerTransform(world, event.ctrlKey || event.altKey);
+        } else if (activeTool === 'scale' && transformBasePoint) {
+          if (
+            pointerHadDrawingOperation ||
+            (pointerStartedDrawingOperation && moved)
+          )
+            commitScalePointer(world, event.ctrlKey || event.altKey);
         } else if (isDrawingTool(activeTool)) {
           if (
             pointerHadDrawingOperation ||
@@ -8823,6 +8878,7 @@
           }
           endChain();
           transformBasePoint = null;
+          scaleRefStart = null;
           resetBaselineChain();
           resetDimensionChain();
           dimensionRadialTargetId = null;

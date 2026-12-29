@@ -113,6 +113,7 @@ export type HelpStep =
   | 'mirrorSecond'
   | 'scaleBase'
   | 'scaleFactor'
+  | 'scaleRefEnd'
   | 'stretchBase'
   | 'stretchValues'
   | 'dimAutoFirst'
@@ -543,6 +544,16 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   scaleFactor: [
     type('help.action.enterFactor'),
     { modifiers: ['copy'], gesture: 'enter', action: 'help.action.copy' },
+    click('help.action.scaleRefStart'),
+  ],
+  scaleRefEnd: [
+    click('help.action.scaleRefEnd'),
+    {
+      modifiers: ['copy'],
+      gesture: 'click',
+      action: 'help.action.copy',
+      contextual: true,
+    },
   ],
   stretchBase: [click('help.action.setAnchor')],
   stretchValues: [
@@ -781,6 +792,7 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   mirrorSecond: 'tools.mirror',
   scaleBase: 'tools.scale',
   scaleFactor: 'tools.scale',
+  scaleRefEnd: 'tools.scale',
   stretchBase: 'tools.stretch',
   stretchValues: 'tools.stretch',
   dimAutoFirst: 'tools.dimensionAuto',

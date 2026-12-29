@@ -215,6 +215,10 @@ snapcad/
 - Workflow like Scale: click the fixed point, then type `factor` and `angle` (degrees) in the HUD and press Enter; the overlay preview follows the typed values. `Ctrl`/`Alt` at Enter commits a stretched copy. One undo step; locked entities, hidden/locked layers and `agent_running` block the commit like every transform tool. Dimension anchors on line endpoints and polyline vertices follow the moved geometry automatically.
 - No hotkey (the tool rail button is the visible way); no agent/MCP command.
 
+### Scale (Expand/Shrink)
+
+- `scale` (`Shift+S`, Transform subpalette) resizes the selection proportionally around a clicked anchor (`scaleEntity` in `src/core/entities/geometry.ts`). Two commit paths: type `factor` in the HUD and press Enter (existing), or the Graphite 10-7 reference-point workflow — click the anchor, click the **beginning reference point**, click the **ending reference point**; the factor is the distance ratio `referenceScaleFactor(anchor, start, end)` so the beginning reference meets the ending reference. The overlay preview follows the cursor once the beginning reference is set (typed factor wins). `Ctrl`/`Alt` at the committing click or Enter creates a scaled copy. A beginning reference on the anchor is rejected with a localized message and re-picked with the next click; an ending reference on the anchor rejects without clearing the beginning reference. One undo step; locked entities, hidden/locked layers and `agent_running` block the commit like every transform tool. `Esc`, tool changes, Undo/Redo and unit changes clear the transient reference state. Graphite's Shift=Select during the tool is not implemented.
+
 ### Base Line Dimensions
 
 - `dimensionHorizontalBaseline` and `dimensionVerticalBaseline` (Dimension subpalette, `D` cycle) create independent horizontal or vertical `dimension_linear` entities from one associative base anchor. The first click stores the base point and `makeDimensionAnchor`; every later click creates one dimension from that unchanged base to a new `makeDimensionAnchor` target on the normal dimensions layer. Each created dimension is one undo step.

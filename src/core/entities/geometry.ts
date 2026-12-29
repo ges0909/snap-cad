@@ -566,6 +566,22 @@ export function mirrorEntity(
   };
 }
 
+/**
+ * Scale factor from two reference points (Graphite 10-7 Expand/Shrink): the
+ * ratio of the anchor-to-end distance to the anchor-to-start distance, so the
+ * beginning reference point meets the ending reference point. Returns null
+ * when the beginning reference coincides with the anchor.
+ */
+export function referenceScaleFactor(
+  anchor: Point2D,
+  start: Point2D,
+  end: Point2D,
+): number | null {
+  const startDistance = Math.hypot(start.x - anchor.x, start.y - anchor.y);
+  if (startDistance <= 1e-10) return null;
+  return Math.hypot(end.x - anchor.x, end.y - anchor.y) / startDistance;
+}
+
 /** Scales the entity relative to `anchor` by `factor`; returns null for non-positive or non-finite factors. */
 export function scaleEntity(
   entity: GeometryEntityData,

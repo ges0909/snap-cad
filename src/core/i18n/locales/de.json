@@ -466,6 +466,8 @@
       "enterRadiusAngle": "Radius / Winkel eingeben",
       "enterAngle": "Winkel eingeben",
       "enterFactor": "Faktor eingeben",
+      "scaleRefStart": "Anfangs-Referenzpunkt",
+      "scaleRefEnd": "End-Referenzpunkt",
       "enterFactorAngle": "Faktor / Winkel eingeben",
       "enterDistance": "Abstand eingeben",
       "enterDistanceAngle": "Abstand / Winkel eingeben",

@@ -13,6 +13,7 @@ import {
   mirrorEntity,
   moveEntityPoints,
   rectangleCorners,
+  referenceScaleFactor,
   rotateEntity,
   scaleEntity,
   stretchEntity,
@@ -1080,5 +1081,32 @@ describe('ellipse entities', () => {
     expect(grips[1]!.y).toBeCloseTo(0); // +x quadrant
     expect(grips[2]!.x).toBeCloseTo(0);
     expect(grips[2]!.y).toBeCloseTo(5); // +y quadrant
+  });
+});
+
+describe('referenceScaleFactor', () => {
+  it('returns the distance ratio of the two reference points', () => {
+    expect(
+      referenceScaleFactor({ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 25 }),
+    ).toBeCloseTo(2.5);
+    expect(
+      referenceScaleFactor(
+        { x: 5, y: 5 },
+        { x: 5, y: 5 + 4 },
+        { x: 5 + 2, y: 5 },
+      ),
+    ).toBeCloseTo(0.5);
+  });
+
+  it('returns null when the beginning reference coincides with the anchor', () => {
+    expect(
+      referenceScaleFactor({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 10, y: 0 }),
+    ).toBeNull();
+  });
+
+  it('returns 0 when the ending reference coincides with the anchor', () => {
+    expect(
+      referenceScaleFactor({ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 0 }),
+    ).toBe(0);
   });
 });
