@@ -582,6 +582,29 @@ export function referenceScaleFactor(
   return Math.hypot(end.x - anchor.x, end.y - anchor.y) / startDistance;
 }
 
+/**
+ * Stretch axis and factor from two reference points (Graphite 10-7 Stretch):
+ * the axis angle runs from the anchor through the beginning reference, and
+ * the factor projects the ending reference onto that axis relative to the
+ * beginning reference, so the beginning reference meets the ending
+ * reference's axis projection. Returns null when the beginning reference
+ * coincides with the anchor.
+ */
+export function referenceStretchAxis(
+  anchor: Point2D,
+  start: Point2D,
+  end: Point2D,
+): { angle: number; factor: number } | null {
+  const dx = start.x - anchor.x;
+  const dy = start.y - anchor.y;
+  const startDistance = Math.hypot(dx, dy);
+  if (startDistance <= 1e-10) return null;
+  const ux = dx / startDistance;
+  const uy = dy / startDistance;
+  const along = (end.x - anchor.x) * ux + (end.y - anchor.y) * uy;
+  return { angle: Math.atan2(dy, dx), factor: along / startDistance };
+}
+
 /** Scales the entity relative to `anchor` by `factor`; returns null for non-positive or non-finite factors. */
 export function scaleEntity(
   entity: GeometryEntityData,

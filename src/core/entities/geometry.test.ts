@@ -14,6 +14,7 @@ import {
   moveEntityPoints,
   rectangleCorners,
   referenceScaleFactor,
+  referenceStretchAxis,
   rotateEntity,
   scaleEntity,
   stretchEntity,
@@ -1108,5 +1109,43 @@ describe('referenceScaleFactor', () => {
     expect(
       referenceScaleFactor({ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 0 }),
     ).toBe(0);
+  });
+});
+
+describe('referenceStretchAxis', () => {
+  it('takes the angle from the beginning reference and the factor from the end projection', () => {
+    const axis = referenceStretchAxis(
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 25, y: 7 },
+    );
+    expect(axis).not.toBeNull();
+    expect(axis!.angle).toBeCloseTo(0);
+    expect(axis!.factor).toBeCloseTo(2.5);
+  });
+
+  it('supports angled axes', () => {
+    const axis = referenceStretchAxis(
+      { x: 0, y: 0 },
+      { x: 10, y: 10 },
+      { x: 30, y: 30 },
+    );
+    expect(axis!.angle).toBeCloseTo(Math.PI / 4);
+    expect(axis!.factor).toBeCloseTo(3);
+  });
+
+  it('returns null when the beginning reference coincides with the anchor', () => {
+    expect(
+      referenceStretchAxis({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 10, y: 0 }),
+    ).toBeNull();
+  });
+
+  it('returns a non-positive factor when the end projects behind the anchor', () => {
+    const axis = referenceStretchAxis(
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: -5, y: 0 },
+    );
+    expect(axis!.factor).toBeCloseTo(-0.5);
   });
 });

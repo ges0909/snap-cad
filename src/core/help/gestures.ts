@@ -114,6 +114,7 @@ export type HelpStep =
   | 'scaleBase'
   | 'scaleFactor'
   | 'scaleRefEnd'
+  | 'stretchRefEnd'
   | 'stretchBase'
   | 'stretchValues'
   | 'dimAutoFirst'
@@ -544,10 +545,10 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   scaleFactor: [
     type('help.action.enterFactor'),
     { modifiers: ['copy'], gesture: 'enter', action: 'help.action.copy' },
-    click('help.action.scaleRefStart'),
+    click('help.action.referenceStart'),
   ],
   scaleRefEnd: [
-    click('help.action.scaleRefEnd'),
+    click('help.action.referenceEnd'),
     {
       modifiers: ['copy'],
       gesture: 'click',
@@ -559,6 +560,16 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   stretchValues: [
     type('help.action.enterFactorAngle'),
     { modifiers: ['copy'], gesture: 'enter', action: 'help.action.copy' },
+    click('help.action.referenceStart'),
+  ],
+  stretchRefEnd: [
+    click('help.action.referenceEnd'),
+    {
+      modifiers: ['copy'],
+      gesture: 'click',
+      action: 'help.action.copy',
+      contextual: true,
+    },
   ],
   dimAutoFirst: [click('help.action.pickObject')],
   dimAutoSecond: [click('help.action.pickSecondLine')],
@@ -795,6 +806,7 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   scaleRefEnd: 'tools.scale',
   stretchBase: 'tools.stretch',
   stretchValues: 'tools.stretch',
+  stretchRefEnd: 'tools.stretch',
   dimAutoFirst: 'tools.dimensionAuto',
   dimAutoSecond: 'tools.dimensionAuto',
   dimFirst: 'tools.dimensionLinear',

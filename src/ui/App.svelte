@@ -91,6 +91,7 @@
     rectangleCorners,
     rotateEntity,
     referenceScaleFactor,
+    referenceStretchAxis,
     scaleEntity,
     stretchEntity,
     translateEntity,
@@ -364,6 +365,8 @@
   let transformBasePoint = $state<Point2D | null>(null);
   /** Beginning reference point of the Graphite 10-7 Expand/Shrink workflow. */
   let scaleRefStart = $state<Point2D | null>(null);
+  /** Beginning reference point of the Graphite 10-7 Stretch workflow. */
+  let stretchRefStart = $state<Point2D | null>(null);
   let gripDrag = $state<{
     entityId: string;
     index: number;
@@ -1123,6 +1126,7 @@
   function resetTransientInteractionState() {
     transformBasePoint = null;
     scaleRefStart = null;
+    stretchRefStart = null;
     gripDrag = null;
     balloonDrag = null;
     lastCreatedEntity = null;
@@ -1530,6 +1534,7 @@
     operationActive = false;
     transformBasePoint = null;
     scaleRefStart = null;
+    stretchRefStart = null;
     resetBaselineChain();
     resetDimensionChain();
     dimensionRadialTargetId = null;
@@ -1852,6 +1857,7 @@
   function clearTransformState() {
     transformBasePoint = null;
     scaleRefStart = null;
+    stretchRefStart = null;
     operationActive = false;
     hudValues = {};
     assistant.clearWakePoints();
@@ -2198,6 +2204,53 @@
     );
   }
 
+  /**
+   * Graphite 10-7 Stretch reference points: the first click after the fixed
+   * point stores the beginning reference (it defines the axis angle), the
+   * second commits the stretch along that axis so the beginning reference
+   * meets the ending reference's axis projection.
+   */
+  function commitStretchPointer(target: Vector2, copyModifier: boolean) {
+    if (
+      !transformBasePoint ||
+      !(copyModifier ? canCopySelection() : canTransformSelection())
+    ) {
+      clearTransformState();
+      return;
+    }
+    const base = transformBasePoint;
+    if (!stretchRefStart) {
+      stretchRefStart = { ...target };
+      return;
+    }
+    const axis = referenceStretchAxis(base, stretchRefStart, target);
+    if (axis === null) {
+      // Beginning reference on the fixed point: re-pick it with the next click.
+      stretchRefStart = null;
+      setStatusMessage(tr('operations.invalid'));
+      return;
+    }
+    if (axis.factor <= 0 || !Number.isFinite(axis.factor)) {
+      // Ending reference projecting behind the fixed point: keep the
+      // beginning reference for a retry.
+      setStatusMessage(tr('operations.invalid'));
+      return;
+    }
+    const ids = new Set(selectedEntityIds);
+    if (
+      drawing.entities.some(
+        (entity) => ids.has(entity.id) && !canStretchEntity(entity),
+      )
+    ) {
+      setStatusMessage(tr('statusMessage.stretchUnsupported'));
+      return;
+    }
+    applyEntityTransform(
+      (entity) => stretchEntity(entity, base, axis.angle, axis.factor)!,
+      copyModifier,
+    );
+  }
+
   // Finite value typed into a status-line field, or undefined while empty or invalid.
   function typedValue(field: string): number | undefined {
     const draft = hudValues[field];
@@ -2239,12 +2292,20 @@
       );
     }
     if (activeTool === 'stretch') {
-      // Stretch has no pointer reference; the preview follows the typed values.
-      const factor = typedValue('factor');
+      // Typed values win; otherwise the preview follows the cursor once the
+      // beginning reference point is set (Graphite 10-7 Stretch).
+      const reference =
+        stretchRefStart &&
+        typedValue('factor') === undefined &&
+        typedValue('angle') === undefined
+          ? referenceStretchAxis(base, stretchRefStart, target)
+          : null;
+      const factor = typedValue('factor') ?? reference?.factor;
       const degrees = typedValue('angle');
-      if (factor === undefined || factor <= 0 || degrees === undefined)
+      const radians =
+        degrees !== undefined ? (degrees * Math.PI) / 180 : reference?.angle;
+      if (factor === undefined || factor <= 0 || radians === undefined)
         return null;
-      const radians = (degrees * Math.PI) / 180;
       return selected.flatMap(
         (entity) => stretchEntity(entity, base, radians, factor) ?? [],
       );
@@ -2448,6 +2509,8 @@
     };
     if (activeTool === 'scale' && transformBasePoint && scaleRefStart)
       return 'scaleRefEnd';
+    if (activeTool === 'stretch' && transformBasePoint && stretchRefStart)
+      return 'stretchRefEnd';
     const pair = steps[activeTool];
     if (pair) return pair[transformBasePoint ? 1 : 0];
     return null;
@@ -8390,6 +8453,12 @@
             (pointerStartedDrawingOperation && moved)
           )
             commitScalePointer(world, event.ctrlKey || event.altKey);
+        } else if (activeTool === 'stretch' && transformBasePoint) {
+          if (
+            pointerHadDrawingOperation ||
+            (pointerStartedDrawingOperation && moved)
+          )
+            commitStretchPointer(world, event.ctrlKey || event.altKey);
         } else if (isDrawingTool(activeTool)) {
           if (
             pointerHadDrawingOperation ||
@@ -8879,6 +8948,7 @@
           endChain();
           transformBasePoint = null;
           scaleRefStart = null;
+          stretchRefStart = null;
           resetBaselineChain();
           resetDimensionChain();
           dimensionRadialTargetId = null;

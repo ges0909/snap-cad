@@ -113,3 +113,107 @@ test('stretch rejects a circle with a localized message and changes nothing', as
   if (circle.type !== 'circle') throw new Error('expected circle');
   expect(circle.radius).toBeCloseTo(80);
 });
+
+test.describe('stretch reference points (Graphite 10-7 Stretch)', () => {
+  test('two reference clicks stretch along the axis they define', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectLine(page, origin);
+    await selectRailTool(page, 'transform', 'stretch');
+    // Fixed point on the left endpoint, beginning reference on the right
+    // endpoint (axis 0°), ending reference twice as far: factor 2.
+    await page.mouse.click(origin.x - 120, origin.y);
+    await page.mouse.click(origin.x + 120, origin.y);
+    await page.mouse.click(origin.x + 360, origin.y);
+    const line = onlyLine(await savedDrawing(page));
+    expect(line.start.x).toBeCloseTo(-120);
+    expect(line.start.y).toBeCloseTo(0);
+    expect(line.end.x).toBeCloseTo(360);
+    expect(line.end.y).toBeCloseTo(0);
+
+    // One undo restores the drawn line.
+    await page.keyboard.press('Control+z');
+    const restored = onlyLine(await savedDrawing(page));
+    expect(restored.start.x).toBeCloseTo(-120);
+    expect(restored.end.x).toBeCloseTo(120);
+  });
+
+  test('the beginning reference defines an angled axis', async ({ page }) => {
+    const origin = await openApp(page);
+    await drawAndSelectLine(page, origin);
+    await selectRailTool(page, 'transform', 'stretch');
+    // Fixed point on the left endpoint; beginning reference at world (0,120)
+    // defines a 45° axis; ending reference at world (120,240) projects to
+    // factor 2 along that axis.
+    await page.mouse.click(origin.x - 120, origin.y);
+    await page.mouse.click(origin.x, origin.y - 120);
+    await page.mouse.click(origin.x + 120, origin.y - 240);
+    const line = onlyLine(await savedDrawing(page));
+    expect(line.start.x).toBeCloseTo(-120);
+    expect(line.start.y).toBeCloseTo(0);
+    expect(line.end.x).toBeCloseTo(240);
+    expect(line.end.y).toBeCloseTo(120);
+  });
+
+  test('Ctrl at the ending reference commits a stretched copy', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectLine(page, origin);
+    await selectRailTool(page, 'transform', 'stretch');
+    await page.mouse.click(origin.x - 120, origin.y);
+    await page.mouse.click(origin.x + 120, origin.y);
+    await page.keyboard.down('Control');
+    await page.mouse.click(origin.x + 360, origin.y);
+    await page.keyboard.up('Control');
+    const drawing = await savedDrawing(page);
+    const lines = drawing.entities.filter((entity) => entity.type === 'line');
+    expect(lines).toHaveLength(2);
+    const ends = lines
+      .map((line) => (line.type === 'line' ? line.end.x : 0))
+      .sort((a, b) => a - b);
+    expect(ends[0]).toBeCloseTo(120);
+    expect(ends[1]).toBeCloseTo(360);
+  });
+
+  test('a beginning reference on the fixed point is rejected and re-picked', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectLine(page, origin);
+    await selectRailTool(page, 'transform', 'stretch');
+    await page.mouse.click(origin.x - 120, origin.y); // fixed point
+    await page.mouse.click(origin.x - 120, origin.y); // beginning reference on it
+    await page.mouse.click(origin.x + 360, origin.y); // degenerate axis
+    await expect(page.locator('.status-message')).toContainText(
+      'Invalid values or path.',
+    );
+    expect(onlyLine(await savedDrawing(page)).end.x).toBeCloseTo(120);
+
+    // The next click re-picks the beginning reference, then the end commits.
+    await page.mouse.click(origin.x + 120, origin.y);
+    await page.mouse.click(origin.x + 360, origin.y);
+    expect(onlyLine(await savedDrawing(page)).end.x).toBeCloseTo(360);
+  });
+
+  test('unsupported selections reject the reference workflow atomically', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    // Draw and select a circle (not stretchable).
+    await page.keyboard.press('c');
+    await page.mouse.click(origin.x, origin.y);
+    await page.mouse.click(origin.x + 60, origin.y);
+    await page.keyboard.press('v');
+    await page.mouse.click(origin.x + 60, origin.y);
+    await selectRailTool(page, 'transform', 'stretch');
+    await page.mouse.click(origin.x - 120, origin.y);
+    await page.mouse.click(origin.x + 120, origin.y);
+    await page.mouse.click(origin.x + 360, origin.y);
+    await expect(page.locator('.status-message')).toContainText('Stretch');
+    const drawing = await savedDrawing(page);
+    expect(drawing.entities).toHaveLength(1);
+    expect(drawing.entities[0]!.type).toBe('circle');
+  });
+});
