@@ -4,7 +4,9 @@ export type BaselineDimensionTool =
   | 'dimensionHorizontalBaseline'
   | 'dimensionVerticalBaseline'
   | 'dimensionObliqueBaseline'
-  | 'dimensionPerpendicularBaseline';
+  | 'dimensionPerpendicularBaseline'
+  | OrdinateDimensionTool;
+export type OrdinateDimensionTool = 'dimensionHorizontalOrdinate';
 export type ChainDimensionTool =
   | 'dimensionHorizontalChain'
   | 'dimensionVerticalChain'
@@ -64,6 +66,7 @@ export const DIMENSION_TOOLS = [
   'dimensionPerpendicularChain',
   'dimensionCenterLine',
   'dimensionBalloon',
+  'dimensionHorizontalOrdinate',
 ] as const satisfies readonly DimensionTool[];
 
 export function isBaselineDimensionTool(
@@ -73,8 +76,19 @@ export function isBaselineDimensionTool(
     tool === 'dimensionHorizontalBaseline' ||
     tool === 'dimensionVerticalBaseline' ||
     tool === 'dimensionObliqueBaseline' ||
-    tool === 'dimensionPerpendicularBaseline'
+    tool === 'dimensionPerpendicularBaseline' ||
+    tool === 'dimensionHorizontalOrdinate'
   );
+}
+
+/**
+ * Ordinate tools share the baseline workflow (unchanged base anchor) but keep
+ * one fixed offset for every dimension instead of stacking (Graphite 12-8).
+ */
+export function isOrdinateDimensionTool(
+  tool: string,
+): tool is OrdinateDimensionTool {
+  return tool === 'dimensionHorizontalOrdinate';
 }
 
 export function isChainDimensionTool(tool: string): tool is ChainDimensionTool {

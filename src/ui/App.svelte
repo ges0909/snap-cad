@@ -237,6 +237,7 @@
     DIMENSION_TOOLS,
     isBaselineDimensionTool,
     isChainDimensionTool,
+    isOrdinateDimensionTool,
     isDimensionTool,
     isDrawingTool,
     isTransformTool,
@@ -420,6 +421,9 @@
   let dimensionAnchors = $state<DimensionAnchorRef[]>([]);
   let dimensionBaselineCount = $state(0);
   let dimensionPerpendicularBaselineId = $state<string | null>(null);
+  // Ordinate dimensions share the baseline base anchor but keep one fixed
+  // signed offset (no stacking); the first target fixes it.
+  let dimensionOrdinateOffset = $state<number | null>(null);
   // Chain dimensions: the previous target point becomes anchor1 of the next
   // segment, and the first segment fixes the shared signed offset.
   let dimensionChainPoint = $state<Vector2 | null>(null);
@@ -1076,6 +1080,7 @@
     dimensionAnchors = [];
     dimensionBaselineCount = 0;
     dimensionPerpendicularBaselineId = null;
+    dimensionOrdinateOffset = null;
   }
   function resetDimensionChain() {
     dimensionChainPoint = null;
@@ -4132,6 +4137,11 @@
       nextStep: 'dimPerpendicularBaselineNext',
       zeroLengthKey: 'statusMessage.perpendicularBaselineZeroLength',
     },
+    dimensionHorizontalOrdinate: {
+      baseStep: 'dimHorizontalOrdinateBase',
+      nextStep: 'dimHorizontalOrdinateNext',
+      zeroLengthKey: 'statusMessage.horizontalOrdinateZeroLength',
+    },
   } as const satisfies Record<
     BaselineDimensionTool,
     {
@@ -4206,6 +4216,7 @@
           : dimensionAnchors,
       dimensionBaselineIndex: dimensionBaselineCount,
       dimensionBaselineSpacing: 10 / MM_PER_UNIT[drawing.units],
+      dimensionOrdinateOffset,
       dimensionChainOffset,
       dimensionChainIndex: dimensionChainCount,
       dimensionChainDirection,
@@ -7556,10 +7567,19 @@
         dimensionAnchors = [anchor];
         dimensionBaselineCount = 0;
       } else {
-        if (!addActiveDimension(world, anchor)) {
+        const dimension = addActiveDimension(world, anchor);
+        if (!dimension) {
           setStatusMessage(tr(BASELINE_TOOL_DETAILS[tool].zeroLengthKey));
           return;
         }
+        // Ordinate dimensions share one fixed offset: the first created
+        // dimension fixes it, later picks never flip the side.
+        if (
+          isOrdinateDimensionTool(tool) &&
+          dimensionOrdinateOffset === null &&
+          dimension.type === 'dimension_linear'
+        )
+          dimensionOrdinateOffset = dimension.offsetDistance;
         dimensionBaselineCount += 1;
       }
       constructionGuidesSuppressed = true;

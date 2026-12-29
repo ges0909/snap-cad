@@ -17,6 +17,7 @@ import { dimensionLayerId } from '../../layers/LayerManager';
 import {
   isBaselineDimensionTool,
   isChainDimensionTool,
+  isOrdinateDimensionTool,
 } from '../../tools/ToolTypes';
 import {
   asVector,
@@ -168,6 +169,8 @@ export function buildActiveDimension(input: {
   dimensionPerpendicularBaselineId?: string | null;
   dimensionBaselineIndex?: number;
   dimensionBaselineSpacing?: number;
+  /** Fixed signed offset shared by every ordinate dimension (null until the first). */
+  dimensionOrdinateOffset?: number | null;
   dimensionChainOffset?: number | null;
   dimensionChainIndex?: number;
   dimensionChainDirection?: Vector2 | null;
@@ -199,6 +202,7 @@ export function buildActiveDimension(input: {
     dimensionPerpendicularBaselineId = null,
     dimensionBaselineIndex = 0,
     dimensionBaselineSpacing = 10,
+    dimensionOrdinateOffset = null,
     dimensionChainOffset = null,
     dimensionChainIndex,
     dimensionChainDirection = null,
@@ -287,6 +291,38 @@ export function buildActiveDimension(input: {
       anchor1: dimensionAnchors[0]!,
       anchor2: dimensionAnchors[1]!,
       offsetDistance: distanceOverride ?? stackedOffset,
+    };
+  }
+  if (
+    isOrdinateDimensionTool(activeTool) &&
+    dimensionPoints.length === 2 &&
+    dimensionAnchors.length === 2
+  ) {
+    // Ordinate dimensions measure from the unchanged base point like baseline
+    // dimensions, but every dimension shares one fixed offset instead of
+    // stacking (Graphite 12-8): the first target fixes the side, later picks
+    // never flip it.
+    const first = dimensionPoints[0]!,
+      second = dimensionPoints[1]!;
+    // Horizontal only for now; the vertical variant extends this ternary like
+    // the baseline branch below when dimensionVerticalOrdinate is added.
+    const orientation = 'horizontal';
+    const offset = chainOffset(
+      first,
+      second,
+      dimensionBaselineSpacing,
+      dimensionOrdinateOffset,
+      orientation,
+    );
+    if (offset === null) return null;
+    return {
+      id,
+      type: 'dimension_linear',
+      layerId,
+      orientation,
+      anchor1: dimensionAnchors[0]!,
+      anchor2: dimensionAnchors[1]!,
+      offsetDistance: distanceOverride ?? offset,
     };
   }
   if (

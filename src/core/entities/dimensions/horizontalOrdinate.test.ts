@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  DimensionAnchorRef,
+  GeometryEntityData,
+  LayerData,
+} from '../../storage/DocumentSchema';
+import { buildActiveDimension } from '.';
+
+const layers: LayerData[] = [
+  {
+    id: 'layer-0',
+    name: 'Geometry',
+    color: '#000000',
+    lineWidth: 1,
+    lineStyle: 'solid',
+    visible: true,
+    locked: false,
+  },
+  {
+    id: 'layer-dimensions',
+    name: 'Dimensions',
+    color: '#7fa8c9',
+    lineWidth: 0.8,
+    lineStyle: 'solid',
+    visible: true,
+    locked: false,
+  },
+];
+
+const entities: GeometryEntityData[] = [
+  {
+    id: 'line-1',
+    type: 'line',
+    layerId: 'layer-0',
+    start: { x: 0, y: 0 },
+    end: { x: 10, y: 0 },
+  },
+];
+
+const anchorAt = (x: number): DimensionAnchorRef => ({
+  entityId: 'line-1',
+  anchorType: 'endpoint_start',
+  fallbackPoint: { x, y: 0 },
+});
+
+describe('horizontal ordinate dimensions', () => {
+  const build = (
+    baseX: number,
+    targetX: number,
+    fixedOffset: number | null,
+    id: string,
+    stackIndex = 0,
+  ) => {
+    const dimension = buildActiveDimension({
+      activeTool: 'dimensionHorizontalOrdinate',
+      dimensionPoints: [
+        { x: baseX, y: 0 },
+        { x: targetX, y: 0 },
+      ],
+      dimensionAnchors: [anchorAt(baseX), anchorAt(targetX)],
+      dimensionBaselineSpacing: 10,
+      dimensionBaselineIndex: stackIndex,
+      dimensionOrdinateOffset: fixedOffset,
+      layers,
+      activeLayerId: 'layer-0',
+      entities,
+      place: { x: targetX, y: 0 },
+      id,
+    });
+    if (!dimension || dimension.type !== 'dimension_linear')
+      throw new Error('expected a linear dimension');
+    return dimension;
+  };
+
+  it('measures every dimension from the unchanged base anchor', () => {
+    const first = build(0, 10, null, 'dim-1');
+    const second = build(0, 25, first.offsetDistance, 'dim-2');
+    const third = build(0, 40, first.offsetDistance, 'dim-3');
+    for (const dimension of [first, second, third]) {
+      expect(dimension.anchor1).toEqual(anchorAt(0));
+      expect(dimension).toMatchObject({
+        type: 'dimension_linear',
+        layerId: 'layer-dimensions',
+        orientation: 'horizontal',
+      });
+    }
+    expect(second.anchor2).toEqual(anchorAt(25));
+    expect(third.anchor2).toEqual(anchorAt(40));
+  });
+
+  it('fixes one shared offset from the first pick and never stacks', () => {
+    const first = build(0, 10, null, 'dim-1');
+    expect(first.offsetDistance).toBe(10);
+    // Later targets reuse the fixed offset; the stack index is irrelevant.
+    expect(build(0, 25, first.offsetDistance, 'dim-2', 1).offsetDistance).toBe(
+      10,
+    );
+    expect(build(0, 40, first.offsetDistance, 'dim-3', 7).offsetDistance).toBe(
+      10,
+    );
+  });
+
+  it('keeps the fixed side when a later target lies on the opposite side of the base', () => {
+    const first = build(0, 10, null, 'dim-1');
+    expect(first.offsetDistance).toBe(10);
+    // Right-to-left pick after the offset was fixed: side stays above.
+    expect(
+      build(0, -15, first.offsetDistance, 'dim-reversed').offsetDistance,
+    ).toBe(10);
+    // A fresh chain picked left-to-right first fixes the opposite side.
+    expect(build(0, -15, null, 'dim-left').offsetDistance).toBe(-10);
+  });
+
+  it('builds no dimension for a zero-length pick, fixed offset or not', () => {
+    for (const fixedOffset of [null, 10]) {
+      expect(() => build(5, 5, fixedOffset, 'dim-zero')).toThrow(
+        'expected a linear dimension',
+      );
+    }
+  });
+
+  it('leaves baseline stacking unchanged', () => {
+    const stacked = buildActiveDimension({
+      activeTool: 'dimensionHorizontalBaseline',
+      dimensionPoints: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+      ],
+      dimensionAnchors: [anchorAt(0), anchorAt(10)],
+      dimensionBaselineSpacing: 10,
+      dimensionBaselineIndex: 2,
+      layers,
+      activeLayerId: 'layer-0',
+      entities,
+      place: { x: 10, y: 0 },
+      id: 'dim-baseline',
+    });
+    if (!stacked || stacked.type !== 'dimension_linear')
+      throw new Error('expected a linear dimension');
+    expect(stacked.offsetDistance).toBe(30);
+  });
+});

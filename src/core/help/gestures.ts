@@ -136,6 +136,8 @@ export type HelpStep =
   | 'dimObliqueChainNext'
   | 'dimPerpendicularChainBase'
   | 'dimPerpendicularChainNext'
+  | 'dimHorizontalOrdinateBase'
+  | 'dimHorizontalOrdinateNext'
   | 'dimRadial'
   | 'dimRadialPlace'
   | 'dimArcLength'
@@ -587,6 +589,18 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
       action: 'help.action.finishDimensionChain',
     },
   ],
+  dimHorizontalOrdinateBase: [click('help.action.setBase')],
+  dimHorizontalOrdinateNext: [
+    click('help.action.setNext'),
+    {
+      modifiers: [],
+      gesture: 'dblClick',
+      action: 'help.action.finishDimensionChain',
+      // Situational like the other dimension chains; the static shortcuts
+      // dialog has no room for another row at 1280x720 de.
+      contextual: true,
+    },
+  ],
   dimRadial: [
     click('help.action.pickCircle'),
     { modifiers: [], gesture: 'tab', action: 'shortcuts.radialMode' },
@@ -730,6 +744,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   dimObliqueChainNext: 'tools.dimensionObliqueChain',
   dimPerpendicularChainBase: 'tools.dimensionPerpendicularChain',
   dimPerpendicularChainNext: 'tools.dimensionPerpendicularChain',
+  dimHorizontalOrdinateBase: 'tools.dimensionHorizontalOrdinate',
+  dimHorizontalOrdinateNext: 'tools.dimensionHorizontalOrdinate',
   dimRadial: 'tools.dimensionRadial',
   dimRadialPlace: 'tools.dimensionRadial',
   dimBalloonAnchor: 'tools.dimensionBalloon',

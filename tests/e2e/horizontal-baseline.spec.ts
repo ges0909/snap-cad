@@ -181,6 +181,7 @@ test('D cycles through the expanded dimension tool order', async ({ page }) => {
     'dimensionPerpendicularChain',
     'dimensionCenterLine',
     'dimensionBalloon',
+    'dimensionHorizontalOrdinate',
   ];
 
   for (const tool of order) {

@@ -53,6 +53,7 @@
     | 'dimensionObliqueChain'
     | 'dimensionPerpendicularBaseline'
     | 'dimensionPerpendicularChain'
+    | 'dimensionHorizontalOrdinate'
     | 'trim'
     | 'cornerTrim'
     | 'split'
