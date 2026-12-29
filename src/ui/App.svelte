@@ -41,6 +41,13 @@
   } from '../core/entities/eyeDropper';
   import { DEFAULT_ARROWHEAD_WIDTH } from '../core/entities/arrowheads';
   import {
+    EMPTY_GEOMETRY_DRAFTS,
+    applyGeometryDrafts,
+    geometryDraftsFor,
+    sameGeometry,
+    type GeometryEditKind,
+  } from '../core/entities/editGeometry';
+  import {
     applySmartWall,
     isSmartWall,
     refreshWallProvenance,
@@ -602,7 +609,9 @@
     arrowStart: false,
     arrowEnd: false,
     arrowWidth: DEFAULT_ARROWHEAD_WIDTH,
+    ...EMPTY_GEOMETRY_DRAFTS,
   });
+  let editGeometry = $state<GeometryEditKind | null>(null);
   let editLockable = $state(true);
   let editArrowheads = $state(false);
   let operationValues = $state<OperationValues>({
@@ -3606,6 +3615,17 @@
     editValues.arrowStart = !!arrowSource?.arrowStart;
     editValues.arrowEnd = !!arrowSource?.arrowEnd;
     editValues.arrowWidth = arrowSource?.arrowWidth ?? DEFAULT_ARROWHEAD_WIDTH;
+    // Geometry fields (Graphite 10-24) only for a single plain entity;
+    // geometryDraftsFor returns null for rectangles, ellipses and smart walls.
+    const single =
+      selectedEntityIds.length === 1 &&
+      selectedDimensionIds.length === 0 &&
+      selectedHatchIds.length === 0
+        ? entity
+        : null;
+    const drafts = single ? geometryDraftsFor(single) : null;
+    editGeometry = drafts ? (single!.type as GeometryEditKind) : null;
+    Object.assign(editValues, drafts ?? EMPTY_GEOMETRY_DRAFTS);
     editError = undefined;
     editOpen = true;
   }
@@ -3678,12 +3698,39 @@
     );
     const canMoveToTarget =
       !!targetLayer && !targetLayer.locked && targetLayer.visible;
+    // Geometry drafts (Graphite 10-24) edit a single plain entity atomically
+    // with the style changes; invalid values reject the whole apply.
+    const geometrySource =
+      editGeometry && selectedEntityIds.length === 1
+        ? drawing.entities.find((entity) => entity.id === selectedEntityIds[0])
+        : undefined;
+    let geometryUpdate: GeometryEntityData | null = null;
+    if (geometrySource && editGeometry) {
+      const result = applyGeometryDrafts(
+        geometrySource,
+        editValues,
+        drawing.units,
+      );
+      if (!result.ok) {
+        rejectEditObjects('statusMessage.invalidInput');
+        return;
+      }
+      geometryUpdate = result.entity;
+    }
+    const geometryChanged =
+      !!geometryUpdate &&
+      !!geometrySource &&
+      !sameGeometry(geometrySource, geometryUpdate);
     const entities = drawing.entities.map((entity) => {
       if (
         !ids.has(entity.id) ||
         (entity.locked && (!editLockable || editValues.locked))
       )
         return entity;
+      const base =
+        geometryUpdate && entity.id === geometryUpdate.id
+          ? geometryUpdate
+          : entity;
       const style = {
         layerId: canMoveToTarget ? editValues.layerId : entity.layerId,
         color: editValues.color,
@@ -3695,7 +3742,8 @@
         arrowChangeRequested &&
         (entity.type === 'line' || entity.type === 'arc')
       ) {
-        const arrowed = { ...entity, ...style };
+        // base carries the same type as entity (geometryUpdate keeps it).
+        const arrowed = { ...base, ...style } as LineEntityData | ArcEntityData;
         for (const key of ['arrowStart', 'arrowEnd'] as const) {
           if (editValues[key]) arrowed[key] = true;
           else delete arrowed[key];
@@ -3704,7 +3752,7 @@
         else delete arrowed.arrowWidth;
         updated = arrowed;
       } else {
-        updated = { ...entity, ...style };
+        updated = { ...base, ...style };
       }
       return lockChangeRequested && editLockable
         ? { ...updated, locked: editValues.locked }
@@ -3724,6 +3772,7 @@
         a.locked !== b.locked
       )
         return false;
+      if (!sameGeometry(a, b)) return false;
       if (a.type !== 'line' && a.type !== 'arc') return true;
       if (b.type !== 'line' && b.type !== 'arc') return true;
       return (
@@ -3744,7 +3793,7 @@
     recordChange();
     drawing.entities = entities;
     scene.setDocument(drawing);
-    if (lockChangeRequested) {
+    if (lockChangeRequested || geometryChanged) {
       selectedPoints = [];
       clearTransformState();
     }
@@ -9418,6 +9467,7 @@
     layers={drawing.layers}
     lockable={editLockable}
     arrowheads={editArrowheads}
+    geometry={editGeometry}
     error={editError ? tr(editError) : undefined}
     onapply={applyEditObjects}
     bind:values={editValues}

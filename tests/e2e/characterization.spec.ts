@@ -646,6 +646,127 @@ test.describe('operations on a selected rectangle', () => {
     });
   });
 
+  test('Edit Objects edits line geometry with absolute coordinates', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await page.keyboard.press('l');
+    await page.mouse.click(origin.x - 100, origin.y);
+    await page.mouse.click(origin.x + 100, origin.y);
+    await page.keyboard.press('v');
+    await page.mouse.click(origin.x, origin.y);
+    const before = await savedDrawing(page);
+    const line = before.entities.find((entity) => entity.type === 'line');
+    if (!line || line.type !== 'line') throw new Error('expected line');
+    const fmt = (value: number) => String(parseFloat(value.toFixed(6)));
+
+    await page.keyboard.press('Control+i');
+    const dialog = page.getByRole('dialog');
+    // Prefilled with the absolute world coordinates (Graphite 10-24).
+    await expect(dialog.getByLabel('Start X', { exact: true })).toHaveValue(
+      fmt(line.start.x),
+    );
+    await expect(dialog.getByLabel('End Y', { exact: true })).toHaveValue(
+      fmt(line.end.y),
+    );
+    await dialog
+      .getByLabel('Start X', { exact: true })
+      .fill(fmt(line.start.x + 25));
+    await dialog
+      .getByLabel('End X', { exact: true })
+      .fill(fmt(line.end.x - 25));
+    // Formulas work like in the HUD (Graphite 10-24 Tech Note).
+    await dialog
+      .getByLabel('Start Y', { exact: true })
+      .fill(`${fmt(line.start.y)}+5`);
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    await page.keyboard.press('Escape');
+
+    const after = await savedDrawing(page);
+    const moved = after.entities.find((entity) => entity.type === 'line');
+    if (!moved || moved.type !== 'line') throw new Error('expected line');
+    expect(moved.start.x).toBeCloseTo(line.start.x + 25, 6);
+    expect(moved.start.y).toBeCloseTo(line.start.y + 5, 6);
+    expect(moved.end.x).toBeCloseTo(line.end.x - 25, 6);
+    expect(moved.end.y).toBeCloseTo(line.end.y, 6);
+
+    // The whole apply is one undo step.
+    await page.keyboard.press('Control+z');
+    const undone = await savedDrawing(page);
+    const restored = undone.entities.find((entity) => entity.type === 'line');
+    if (!restored || restored.type !== 'line') throw new Error('expected line');
+    expect(restored.start).toEqual(line.start);
+    expect(restored.end).toEqual(line.end);
+  });
+
+  test('Edit Objects edits circle geometry and rejects invalid input', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await page.keyboard.press('c');
+    await page.mouse.click(origin.x, origin.y);
+    await page.mouse.click(origin.x + 60, origin.y);
+    await page.keyboard.press('v');
+    await page.mouse.click(origin.x + 60, origin.y);
+    const before = await savedDrawing(page);
+    const circle = before.entities.find((entity) => entity.type === 'circle');
+    if (!circle || circle.type !== 'circle') throw new Error('expected circle');
+    const fmt = (value: number) => String(parseFloat(value.toFixed(6)));
+
+    await page.keyboard.press('Control+i');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Center X', { exact: true })).toHaveValue(
+      fmt(circle.center.x),
+    );
+    const radius = dialog.getByLabel('Radius', { exact: true });
+    await expect(radius).toHaveValue(fmt(circle.radius));
+    await radius.fill(fmt(circle.radius * 2));
+    await dialog
+      .getByLabel('Center X', { exact: true })
+      .fill(fmt(circle.center.x + 10));
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    await page.keyboard.press('Escape');
+
+    const after = await savedDrawing(page);
+    const moved = after.entities.find((entity) => entity.type === 'circle');
+    if (!moved || moved.type !== 'circle') throw new Error('expected circle');
+    expect(moved.radius).toBeCloseTo(circle.radius * 2, 6);
+    expect(moved.center.x).toBeCloseTo(circle.center.x + 10, 6);
+
+    // A non-positive radius rejects the apply without document changes.
+    await page.keyboard.press('Control+i');
+    await dialog.getByLabel('Radius', { exact: true }).fill('0');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    await expect(dialog.locator('.dialog-error')).toHaveText(
+      'Invalid input — check the expression and units.',
+    );
+    await page.keyboard.press('Escape');
+    const rejected = await savedDrawing(page);
+    const unchanged = rejected.entities.find(
+      (entity) => entity.type === 'circle',
+    );
+    if (!unchanged || unchanged.type !== 'circle')
+      throw new Error('expected circle');
+    expect(unchanged.radius).toBeCloseTo(circle.radius * 2, 6);
+  });
+
+  test('Edit Objects shows no geometry fields for a rectangle', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin);
+    await page.keyboard.press('Control+i');
+    const dialog = page.getByRole('dialog');
+    // Graphite 10-24: rectangle width/height are not editable in Edit Objects.
+    await expect(
+      dialog.getByLabel('Start X', { exact: true }),
+    ).not.toBeVisible();
+    await expect(
+      dialog.getByLabel('Center X', { exact: true }),
+    ).not.toBeVisible();
+    await page.keyboard.press('Escape');
+  });
+
   test('offset adds a parallel outline', async ({ page }) => {
     const origin = await openApp(page);
     const dialog = await operation(page, origin, 'Offset');

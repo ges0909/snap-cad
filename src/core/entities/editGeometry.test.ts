@@ -1,0 +1,295 @@
+import { describe, expect, it } from 'vitest';
+import type {
+  ArcEntityData,
+  CircleEntityData,
+  LineEntityData,
+  PolylineEntityData,
+  RectangleEntityData,
+} from '../storage/DocumentSchema';
+import {
+  EMPTY_GEOMETRY_DRAFTS,
+  applyGeometryDrafts,
+  geometryDraftsFor,
+  sameGeometry,
+} from './editGeometry';
+
+const line: LineEntityData = {
+  id: 'l1',
+  type: 'line',
+  layerId: 'layer-0',
+  start: { x: 10, y: 20 },
+  end: { x: 110, y: 20 },
+};
+
+const circle: CircleEntityData = {
+  id: 'c1',
+  type: 'circle',
+  layerId: 'layer-0',
+  center: { x: 50, y: 50 },
+  radius: 25,
+};
+
+const arc: ArcEntityData = {
+  id: 'a1',
+  type: 'arc',
+  layerId: 'layer-0',
+  center: { x: 0, y: 0 },
+  radius: 10,
+  startAngle: 0,
+  endAngle: Math.PI / 2,
+  counterClockwise: true,
+};
+
+const polyline: PolylineEntityData = {
+  id: 'p1',
+  type: 'polyline',
+  layerId: 'layer-0',
+  vertices: [
+    { x: 0, y: 0 },
+    { x: 50, y: 0 },
+    { x: 50, y: 50 },
+  ],
+  closed: false,
+};
+
+describe('geometryDraftsFor', () => {
+  it('prefills line start and end coordinates', () => {
+    expect(geometryDraftsFor(line)).toMatchObject({
+      startX: '10',
+      startY: '20',
+      endX: '110',
+      endY: '20',
+    });
+  });
+
+  it('prefills the first and last polyline vertex', () => {
+    expect(geometryDraftsFor(polyline)).toMatchObject({
+      startX: '0',
+      startY: '0',
+      endX: '50',
+      endY: '50',
+    });
+  });
+
+  it('prefills circle and arc center and radius', () => {
+    expect(geometryDraftsFor(circle)).toMatchObject({
+      centerX: '50',
+      centerY: '50',
+      radius: '25',
+    });
+    expect(geometryDraftsFor(arc)).toMatchObject({
+      centerX: '0',
+      centerY: '0',
+      radius: '10',
+    });
+  });
+
+  it('returns null for rectangles, ellipses and smart walls', () => {
+    const rectangle: RectangleEntityData = {
+      id: 'r1',
+      type: 'rectangle',
+      layerId: 'layer-0',
+      origin: { x: 0, y: 0 },
+      width: 100,
+      height: 50,
+    };
+    expect(geometryDraftsFor(rectangle)).toBeNull();
+    expect(
+      geometryDraftsFor({
+        id: 'e1',
+        type: 'ellipse',
+        layerId: 'layer-0',
+        center: { x: 0, y: 0 },
+        radiusX: 20,
+        radiusY: 10,
+      }),
+    ).toBeNull();
+    expect(geometryDraftsFor({ ...polyline, wallThickness: 5 })).toBeNull();
+    expect(
+      geometryDraftsFor({ ...polyline, vertices: [{ x: 0, y: 0 }] }),
+    ).toBeNull();
+  });
+});
+
+describe('applyGeometryDrafts', () => {
+  it('moves line endpoints, accepting formulas and unit suffixes', () => {
+    const result = applyGeometryDrafts(
+      line,
+      {
+        ...EMPTY_GEOMETRY_DRAFTS,
+        startX: '5+5',
+        startY: '20',
+        endX: '10cm',
+        endY: '2cm+1mm',
+      },
+      'mm',
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.entity).toMatchObject({
+      start: { x: 10, y: 20 },
+      end: { x: 100, y: 21 },
+    });
+  });
+
+  it('keeps a zero-length line valid (point object)', () => {
+    const result = applyGeometryDrafts(
+      line,
+      {
+        ...EMPTY_GEOMETRY_DRAFTS,
+        startX: '10',
+        startY: '20',
+        endX: '10',
+        endY: '20',
+      },
+      'mm',
+    );
+    expect(result.ok).toBe(true);
+  });
+
+  it('rejects empty, unparseable and non-finite values atomically', () => {
+    for (const startX of ['', 'abc', '1/0']) {
+      const result = applyGeometryDrafts(
+        line,
+        {
+          ...EMPTY_GEOMETRY_DRAFTS,
+          startX,
+          startY: '20',
+          endX: '110',
+          endY: '20',
+        },
+        'mm',
+      );
+      expect(result.ok).toBe(false);
+    }
+  });
+
+  it('moves only the first and last polyline vertex', () => {
+    const result = applyGeometryDrafts(
+      polyline,
+      {
+        ...EMPTY_GEOMETRY_DRAFTS,
+        startX: '-10',
+        startY: '0',
+        endX: '50',
+        endY: '60',
+      },
+      'mm',
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.entity).toMatchObject({
+      vertices: [
+        { x: -10, y: 0 },
+        { x: 50, y: 0 },
+        { x: 50, y: 60 },
+      ],
+    });
+  });
+
+  it('rejects smart walls and short polylines', () => {
+    expect(
+      applyGeometryDrafts(
+        { ...polyline, wallThickness: 5 },
+        {
+          ...EMPTY_GEOMETRY_DRAFTS,
+          startX: '0',
+          startY: '0',
+          endX: '1',
+          endY: '1',
+        },
+        'mm',
+      ).ok,
+    ).toBe(false);
+  });
+
+  it('edits circle center and radius, rejecting non-positive radii', () => {
+    const moved = applyGeometryDrafts(
+      circle,
+      {
+        ...EMPTY_GEOMETRY_DRAFTS,
+        centerX: '60',
+        centerY: '70',
+        radius: '30',
+      },
+      'mm',
+    );
+    expect(moved.ok).toBe(true);
+    if (!moved.ok) return;
+    expect(moved.entity).toMatchObject({
+      center: { x: 60, y: 70 },
+      radius: 30,
+    });
+    for (const radius of ['0', '-5', '']) {
+      expect(
+        applyGeometryDrafts(
+          circle,
+          {
+            ...EMPTY_GEOMETRY_DRAFTS,
+            centerX: '50',
+            centerY: '50',
+            radius,
+          },
+          'mm',
+        ).ok,
+      ).toBe(false);
+    }
+  });
+
+  it('edits arc center and radius but keeps the sweep', () => {
+    const result = applyGeometryDrafts(
+      arc,
+      {
+        ...EMPTY_GEOMETRY_DRAFTS,
+        centerX: '5',
+        centerY: '5',
+        radius: '20',
+      },
+      'mm',
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.entity).toMatchObject({
+      center: { x: 5, y: 5 },
+      radius: 20,
+      startAngle: 0,
+      endAngle: Math.PI / 2,
+      counterClockwise: true,
+    });
+  });
+
+  it('rejects unsupported types', () => {
+    expect(
+      applyGeometryDrafts(
+        {
+          id: 'r1',
+          type: 'rectangle',
+          layerId: 'layer-0',
+          origin: { x: 0, y: 0 },
+          width: 100,
+          height: 50,
+        },
+        EMPTY_GEOMETRY_DRAFTS,
+        'mm',
+      ).ok,
+    ).toBe(false);
+  });
+});
+
+describe('sameGeometry', () => {
+  it('compares geometry value-based across all types', () => {
+    expect(sameGeometry(line, { ...line, start: { x: 10, y: 20 } })).toBe(true);
+    expect(sameGeometry(line, { ...line, end: { x: 111, y: 20 } })).toBe(false);
+    expect(sameGeometry(line, circle)).toBe(false);
+    expect(
+      sameGeometry(polyline, {
+        ...polyline,
+        vertices: polyline.vertices.map((vertex) => ({ ...vertex })),
+      }),
+    ).toBe(true);
+    expect(sameGeometry(polyline, { ...polyline, closed: true })).toBe(false);
+    expect(sameGeometry(circle, { ...circle, radius: 26 })).toBe(false);
+    expect(sameGeometry(arc, { ...arc, endAngle: 1 })).toBe(false);
+    expect(sameGeometry(arc, { ...arc, counterClockwise: false })).toBe(false);
+  });
+});

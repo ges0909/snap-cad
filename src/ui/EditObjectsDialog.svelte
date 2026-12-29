@@ -1,7 +1,8 @@
 <script lang="ts" module>
   import type { LineStyle } from '../core/storage/DocumentSchema';
+  import type { GeometryEditDrafts } from '../core/entities/editGeometry';
 
-  export interface EditValues {
+  export interface EditValues extends GeometryEditDrafts {
     layerId: string;
     color: string;
     lineWidth: number;
@@ -26,6 +27,7 @@
     layers,
     lockable,
     arrowheads,
+    geometry = null,
     error,
     onapply,
     values = $bindable(),
@@ -36,6 +38,7 @@
     layers: LayerData[];
     lockable: boolean;
     arrowheads: boolean;
+    geometry?: 'line' | 'polyline' | 'circle' | 'arc' | null;
     error?: string;
     onapply: () => void;
     values: EditValues;
@@ -84,6 +87,66 @@
             {tr(`layers.styles.${style}` as TranslationKey)}
           </option>{/each}
       </select>
+      {#if geometry === 'line' || geometry === 'polyline'}
+        <span>{tr('hud.startX')}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          bind:value={values.startX}
+          aria-label={tr('hud.startX')}
+        />
+        <span>{tr('hud.startY')}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          bind:value={values.startY}
+          aria-label={tr('hud.startY')}
+        />
+        <span>{tr('hud.endX')}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          bind:value={values.endX}
+          aria-label={tr('hud.endX')}
+        />
+        <span>{tr('hud.endY')}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          bind:value={values.endY}
+          aria-label={tr('hud.endY')}
+        />
+      {/if}
+      {#if geometry === 'circle' || geometry === 'arc'}
+        <span>{tr('hud.centerX')}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          bind:value={values.centerX}
+          aria-label={tr('hud.centerX')}
+        />
+        <span>{tr('hud.centerY')}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          bind:value={values.centerY}
+          aria-label={tr('hud.centerY')}
+        />
+        <span>{tr('hud.radius')}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          bind:value={values.radius}
+          aria-label={tr('hud.radius')}
+        />
+      {/if}
       {#if arrowheads}
         <span>{tr('arrowheads.start')}</span>
         <input
