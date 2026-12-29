@@ -304,6 +304,18 @@
       "hidden": "Hidden"
     }
   },
+  "layerGroups": {
+    "title": "Layer Groups",
+    "defaultName": "Group",
+    "rename": "Rename",
+    "delete": "Delete",
+    "set": "Set Group",
+    "name": "Name",
+    "workLayer": "Work layer",
+    "matches": "Matches current layer settings",
+    "empty": "No layer groups yet",
+    "maxReached": "Maximum of 255 layer groups reached"
+  },
   "menu": {
     "file": "File",
     "edit": "Edit",

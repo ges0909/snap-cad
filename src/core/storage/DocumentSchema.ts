@@ -23,6 +23,17 @@ export interface LayerData extends LayerStyleData {
   locked: boolean;
 }
 
+/** Recorded layer settings (Graphite 13-9–13-11): per-layer visibility plus
+ *  the work layer. Layers missing from `visible` are hidden when the group is
+ *  applied (layers created after the group was defined). Lock state and style
+ *  are not recorded. */
+export interface LayerGroupData {
+  id: string;
+  name: string;
+  visible: Record<string, boolean>;
+  workLayerId: string;
+}
+
 export interface DrawingSettings {
   gridSpacing: number;
   /** Explicit grid color; missing means the active theme's grid color. */
@@ -346,6 +357,7 @@ export interface SnapCadDocument {
   drawingSettings?: DrawingSettings;
   activeLayerId: string;
   layers: LayerData[];
+  layerGroups?: LayerGroupData[];
   entities: GeometryEntityData[];
   dimensions: DimensionEntityData[];
   hatches?: HatchEntityData[];

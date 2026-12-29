@@ -10,6 +10,12 @@
     reorderLayer,
   } from '../core/layers/LayerManager';
   import {
+    applyLayerGroup,
+    createLayerGroup,
+    effectiveGroupVisibility,
+    layerGroupMatches,
+  } from '../core/layers/layerGroups';
+  import {
     bringForward,
     bringToFront,
     sendBackward,
@@ -290,6 +296,7 @@
   } from '../core/entities/integrity';
   import Header from './Header.svelte';
   import LayerSidebar from './LayerSidebar.svelte';
+  import LayerGroupsDialog from './LayerGroupsDialog.svelte';
   import StatusBar from './StatusBar.svelte';
   import ToolRail from './ToolRail.svelte';
   import ContextMenu from './ContextMenu.svelte';
@@ -664,6 +671,9 @@
   );
   let editingLayerId = $state<string | null>(null);
   let layerNameDraft = $state('');
+  let layerGroupsOpen = $state(false);
+  let selectedGroupId = $state<string | null>(null);
+  let groupNameDraft = $state('');
   let activeLayer = $derived(
     drawing.layers.find((layer) => layer.id === drawing.activeLayerId) ??
       drawing.layers[0]!,
@@ -1351,6 +1361,103 @@
     // layer; selection-driven changes stay view-only.
     drawing.activeLayerId = id;
     if (markDirty) isDirty = true;
+  }
+  function openLayerGroups() {
+    layerGroupsOpen = true;
+    const first = drawing.layerGroups?.[0] ?? null;
+    selectedGroupId = first?.id ?? null;
+    groupNameDraft = first?.name ?? '';
+  }
+  function selectLayerGroup(id: string) {
+    selectedGroupId = id;
+    groupNameDraft =
+      drawing.layerGroups?.find((group) => group.id === id)?.name ?? '';
+  }
+  function createLayerGroupAction() {
+    if (isLocked(agentSession)) return;
+    const group = createLayerGroup(
+      drawing.layers,
+      drawing.activeLayerId,
+      drawing.layerGroups ?? [],
+      tr('layerGroups.defaultName'),
+      createId(),
+    );
+    if (!group) return;
+    recordChange();
+    drawing.layerGroups = [...(drawing.layerGroups ?? []), group];
+    selectedGroupId = group.id;
+    groupNameDraft = group.name;
+  }
+  function deleteLayerGroupAction() {
+    if (isLocked(agentSession)) return;
+    const groups = drawing.layerGroups ?? [];
+    const index = groups.findIndex((group) => group.id === selectedGroupId);
+    if (index < 0) return;
+    recordChange();
+    const remaining = groups.filter((group) => group.id !== selectedGroupId);
+    drawing.layerGroups = remaining;
+    const next = remaining[Math.min(index, remaining.length - 1)] ?? null;
+    selectedGroupId = next?.id ?? null;
+    groupNameDraft = next?.name ?? '';
+  }
+  function renameLayerGroupAction() {
+    if (isLocked(agentSession)) return;
+    const name = groupNameDraft.trim();
+    const groups = drawing.layerGroups ?? [];
+    const target = groups.find((group) => group.id === selectedGroupId);
+    if (!target || !name || name === target.name) return;
+    recordChange();
+    drawing.layerGroups = groups.map((group) =>
+      group.id === target.id ? { ...group, name } : group,
+    );
+  }
+  function setLayerGroupAction() {
+    if (isLocked(agentSession)) return;
+    const group = (drawing.layerGroups ?? []).find(
+      (candidate) => candidate.id === selectedGroupId,
+    );
+    if (!group) return;
+    // No-op applies create no history entry, like the draw-order operations.
+    if (layerGroupMatches(group, drawing.layers, drawing.activeLayerId)) return;
+    const applied = applyLayerGroup(
+      group,
+      drawing.layers,
+      drawing.activeLayerId,
+    );
+    recordChange();
+    drawing.layers = applied.layers;
+    drawing.activeLayerId = applied.activeLayerId;
+    scene.setDocument(drawing);
+    scene.setSelectedIds(scene.getSelectedIds());
+    syncSelectionFromScene();
+  }
+  function toggleGroupLayerVisibility(layerId: string) {
+    if (isLocked(agentSession)) return;
+    const groups = drawing.layerGroups ?? [];
+    const target = groups.find((group) => group.id === selectedGroupId);
+    if (!target) return;
+    recordChange();
+    drawing.layerGroups = groups.map((group) =>
+      group.id === target.id
+        ? {
+            ...group,
+            visible: {
+              ...group.visible,
+              [layerId]: !effectiveGroupVisibility(group, layerId),
+            },
+          }
+        : group,
+    );
+  }
+  function setGroupWorkLayer(layerId: string) {
+    if (isLocked(agentSession)) return;
+    const groups = drawing.layerGroups ?? [];
+    const target = groups.find((group) => group.id === selectedGroupId);
+    if (!target || target.workLayerId === layerId) return;
+    recordChange();
+    drawing.layerGroups = groups.map((group) =>
+      group.id === target.id ? { ...group, workLayerId: layerId } : group,
+    );
   }
   function addLayer() {
     if (isLocked(agentSession)) return;
@@ -8625,6 +8732,7 @@
         ],
         [operationOpen, () => (operationOpen = false)],
         [divideOpen, () => (divideOpen = false)],
+        [layerGroupsOpen, () => (layerGroupsOpen = false)],
         [selectionMaskOpen, closeSelectionMaskDialog],
         [agentConnectOpen, () => (agentConnectOpen = false)],
       ];
@@ -9274,6 +9382,7 @@
   };
   const layerActions = {
     add: () => addLayer(),
+    openGroups: () => openLayerGroups(),
     beginRename: (event: MouseEvent, layer: LayerData) =>
       beginLayerRename(event, layer),
     finishRename: (layer: LayerData, commit: boolean) =>
@@ -9293,6 +9402,18 @@
       updateLayer(id, changes),
     delete: (id: string) => deleteLayer(id),
     moveSelection: (layerId: string) => moveSelectionToLayer(layerId),
+  };
+  const layerGroupsActions = {
+    select: (id: string) => selectLayerGroup(id),
+    create: () => createLayerGroupAction(),
+    remove: () => deleteLayerGroupAction(),
+    rename: () => renameLayerGroupAction(),
+    setGroup: () => setLayerGroupAction(),
+    toggleVisibility: (layerId: string) => toggleGroupLayerVisibility(layerId),
+    setWorkLayer: (layerId: string) => setGroupWorkLayer(layerId),
+    draftChange: (value: string) => {
+      groupNameDraft = value;
+    },
   };
   const statusActions = {
     fieldInput: (field: string, value: string) => {
@@ -9699,6 +9820,17 @@
     bind:count={divideCount}
     error={divideError}
     onapply={applyDivideCommand}
+  />
+  <LayerGroupsDialog
+    open={layerGroupsOpen}
+    onclose={() => (layerGroupsOpen = false)}
+    language={locale}
+    groups={drawing.layerGroups ?? []}
+    layers={drawing.layers}
+    activeLayerId={drawing.activeLayerId}
+    {selectedGroupId}
+    nameDraft={groupNameDraft}
+    groupActions={layerGroupsActions}
   />
   <SelectionMaskDialog
     open={selectionMaskOpen}

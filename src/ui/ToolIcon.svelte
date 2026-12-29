@@ -68,6 +68,7 @@
     | 'zoomPrevious'
     | 'fit'
     | 'layers'
+    | 'layerGroups'
     | 'settings'
     | 'drawingSettings'
     | 'fileMenu'
@@ -95,6 +96,7 @@
     | 'chevronUp'
     | 'chevronDown'
     | 'triangleDown'
+    | 'check'
     | 'connect';
   let { name }: { name: IconName } = $props();
 </script>
@@ -437,6 +439,10 @@
     <path d="m12 2 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5" /><path
       d="m3 17 9 5 9-5"
     />
+  {:else if name === 'layerGroups'}
+    <rect x="2.5" y="2.5" width="19" height="19" rx="3" /><path
+      d="m12 6 6 3.5-6 3.5-6-3.5 6-3.5Z"
+    /><path d="m6 13.5 6 3.5 6-3.5" />
   {:else if name === 'settings' || name === 'drawingSettings'}
     {#if name === 'drawingSettings'}
       <!-- Cut-out so the paper sheet sits on top of the gear's lower-right quadrant. -->
@@ -536,6 +542,8 @@
     <path d="m6 9 6 6 6-6" />
   {:else if name === 'triangleDown'}
     <path d="M5 8 19 8 12 18Z" fill="currentColor" stroke="none" />
+  {:else if name === 'check'}
+    <path d="m4 12 5 5L20 6" />
   {:else if name === 'connect'}
     <path
       d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"

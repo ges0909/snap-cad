@@ -304,6 +304,18 @@
       "hidden": "Verdeckt"
     }
   },
+  "layerGroups": {
+    "title": "Layer-Gruppen",
+    "defaultName": "Gruppe",
+    "rename": "Umbenennen",
+    "delete": "Löschen",
+    "set": "Gruppe setzen",
+    "name": "Name",
+    "workLayer": "Arbeits-Layer",
+    "matches": "Entspricht den aktuellen Layer-Einstellungen",
+    "empty": "Noch keine Layer-Gruppen",
+    "maxReached": "Maximal 255 Layer-Gruppen erreicht"
+  },
   "menu": {
     "file": "Datei",
     "edit": "Bearbeiten",

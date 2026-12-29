@@ -97,6 +97,57 @@ describe('document serialization', () => {
     expect(parseDocument(serializeDocument(document))).toEqual(document);
   });
 
+  it('round trips layer groups', () => {
+    const document: SnapCadDocument = {
+      ...sample,
+      layerGroups: [
+        {
+          id: 'group-1',
+          name: 'Group 1',
+          visible: { 'layer-0': true, 'deleted-layer': false },
+          workLayerId: 'layer-0',
+        },
+      ],
+    };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+  });
+
+  it('rejects invalid layer groups', () => {
+    const invalid = (layerGroups: unknown) => ({
+      ...sample,
+      layerGroups,
+    });
+    expect(() =>
+      parseDocument(
+        serializeDocument(invalid('no-array') as unknown as SnapCadDocument),
+      ),
+    ).toThrow('layer groups must be an array');
+    expect(() =>
+      parseDocument(
+        serializeDocument(
+          invalid([
+            {
+              id: 'g',
+              name: 'G',
+              visible: { 'layer-0': 'yes' },
+              workLayerId: 'layer-0',
+            },
+          ]) as unknown as SnapCadDocument,
+        ),
+      ),
+    ).toThrow('invalid layer group');
+    expect(() =>
+      parseDocument(
+        serializeDocument(
+          invalid([
+            { id: 'g', name: 'G', visible: {}, workLayerId: 'layer-0' },
+            { id: 'g', name: 'H', visible: {}, workLayerId: 'layer-0' },
+          ]) as unknown as SnapCadDocument,
+        ),
+      ),
+    ).toThrow('Duplicate layer group id');
+  });
+
   it('round trips drawing settings and rejects invalid values', () => {
     const document: SnapCadDocument = {
       ...sample,
@@ -613,6 +664,27 @@ describe('document serialization', () => {
 });
 
 describe('ASCII DXF interchange', () => {
+  it('warns when exporting layer groups', () => {
+    const warnings: string[] = [];
+    exportDxf(
+      {
+        ...sample,
+        layerGroups: [
+          {
+            id: 'group-1',
+            name: 'Group 1',
+            visible: { 'layer-0': true },
+            workLayerId: 'layer-0',
+          },
+        ],
+      },
+      (message) => warnings.push(message),
+    );
+    expect(warnings.some((message) => message.includes('layer groups'))).toBe(
+      true,
+    );
+  });
+
   it('exports and imports supported geometry with layer names', () => {
     const imported = importDxf(exportDxf(sample));
     expect(imported.layers.map((layer) => layer.name)).toEqual(['Layer 0']);

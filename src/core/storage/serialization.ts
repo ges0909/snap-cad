@@ -209,6 +209,30 @@ export function validateDocument(
       throw new Error(`Duplicate layer id: ${layer.id}`);
     layerIds.add(layer.id);
   }
+  if (document.layerGroups !== undefined) {
+    if (!Array.isArray(document.layerGroups))
+      throw new Error('Document layer groups must be an array');
+    const groupIds = new Set<string>();
+    for (const group of document.layerGroups) {
+      if (
+        !isRecord(group) ||
+        typeof group.id !== 'string' ||
+        group.id.length === 0 ||
+        typeof group.name !== 'string' ||
+        !isRecord(group.visible) ||
+        !Object.values(group.visible).every(
+          (visible) => typeof visible === 'boolean',
+        ) ||
+        typeof group.workLayerId !== 'string'
+      )
+        throw new Error('Document contains an invalid layer group');
+      // Layer references stay lenient: layers can be deleted after the group
+      // was defined, and missing keys mean hidden on apply.
+      if (groupIds.has(group.id))
+        throw new Error(`Duplicate layer group id: ${group.id}`);
+      groupIds.add(group.id);
+    }
+  }
   if (document.drawingSettings !== undefined) {
     const settings = document.drawingSettings;
     if (

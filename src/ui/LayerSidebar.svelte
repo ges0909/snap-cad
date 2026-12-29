@@ -13,6 +13,7 @@
 
   type LayerSidebarActions = {
     add: () => void;
+    openGroups: () => void;
     beginRename: (event: MouseEvent, layer: LayerData) => void;
     finishRename: (layer: LayerData, commit: boolean) => void;
     draftChange: (value: string) => void;
@@ -157,13 +158,23 @@
   >
     <div class="layer-panel-heading">
       <span>{tr('layers.title')}</span>
-      <button
-        aria-label={tr('layers.add')}
-        title={tr('layers.add')}
-        onclick={actions.add}
-      >
-        +
-      </button>
+      <div class="layer-heading-actions">
+        <button
+          class="layer-groups-button"
+          aria-label={tr('layerGroups.title')}
+          title={tr('layerGroups.title')}
+          onclick={actions.openGroups}
+        >
+          <ToolIcon name="layerGroups" />
+        </button>
+        <button
+          aria-label={tr('layers.add')}
+          title={tr('layers.add')}
+          onclick={actions.add}
+        >
+          +
+        </button>
+      </div>
     </div>
     <div
       class="layer-list"
