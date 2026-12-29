@@ -90,7 +90,7 @@
     "trimHatchBoundary": "An object bounding a hatch cannot be trimmed, split or extended.",
     "selectionPolygonDegenerate": "Selection polygon has no usable area; nothing was selected.",
     "eyeDropperUnsupported": "Eye Dropper supports visible, unlocked geometry, dimensions and hatches (no smart walls); nothing was changed.",
-    "pointsUnsupported": "Unsupported point selection — drag one rectangle corner or all four.",
+    "pointsUnsupported": "Unsupported point selection — only one rectangle corner or all four can move.",
     "wallEditAmbiguous": "Smart Wall shares its source with other fragments — edit rejected.",
     "wallEditNonCanonical": "Smart Wall edit would leave the canonical wall shape — edit rejected.",
     "arrowheadsUnsupported": "Arrowheads support only lines and arcs; nothing was changed.",

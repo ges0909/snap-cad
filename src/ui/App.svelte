@@ -1459,8 +1459,15 @@
   }
   function chooseTool(tool: ActiveTool) {
     if (isLocked(agentSession) && tool !== 'select') return;
+    // Graphite "Sizing an Object with the Move Tool": a points-only selection
+    // (no entity selected) keeps its points when Move is activated.
+    const pointSizing =
+      tool === 'move' &&
+      selectedEntityIds.length === 0 &&
+      selectedPointsEditable();
     if (
       isTransformTool(tool) &&
+      !pointSizing &&
       !(tool === 'copy' ? canCopySelection() : canTransformSelection())
     )
       return;
@@ -1469,7 +1476,7 @@
     tangentSourceB = null;
     gripDrag = null;
     pointsDrag = null;
-    selectedPoints = [];
+    if (tool !== 'move') selectedPoints = [];
     chainEntityIds = [];
     polygonPoints = [];
     polygonDoubleClickBlockedUntil = 0;
@@ -1822,11 +1829,117 @@
     );
   }
 
+  /** True when every selected point sits on an editable entity (visible, unlocked layer, no entity lock). */
+  function selectedPointsEditable(): boolean {
+    if (selectedPoints.length === 0) return false;
+    return selectedPoints.every((selected) => {
+      const entity = entityMap.get(selected.entityId);
+      const layer = entity ? layerMap.get(entity.layerId) : undefined;
+      return !!entity && !!layer?.visible && !layer.locked && !entity.locked;
+    });
+  }
+
+  /**
+   * Moves the selected points by `delta` as one undo step (Graphite "Sizing an
+   * Object with the Move Tool"). Atomic: an unsupported point set moves
+   * nothing. Smart walls re-resolve through the shared replace path.
+   */
+  function moveSelectedPointsBy(delta: { x: number; y: number }): void {
+    if (isLocked(agentSession)) return;
+    const byEntity = new Map<
+      string,
+      { entity: GeometryEntityData; indices: number[] }
+    >();
+    for (const selected of selectedPoints) {
+      const entity = entityMap.get(selected.entityId);
+      if (!entity) continue;
+      const group = byEntity.get(selected.entityId) ?? {
+        entity,
+        indices: [],
+      };
+      group.indices.push(selected.index);
+      byEntity.set(selected.entityId, group);
+    }
+    const updates: {
+      entityId: string;
+      entity: GeometryEntityData;
+      wall: boolean;
+    }[] = [];
+    for (const group of byEntity.values()) {
+      const updated = moveEntityPoints(group.entity, group.indices, delta);
+      if (!updated) {
+        setStatusMessage(tr('statusMessage.pointsUnsupported'));
+        return;
+      }
+      updates.push({
+        entityId: group.entity.id,
+        entity: updated,
+        wall: isSmartWall(group.entity),
+      });
+    }
+    if (updates.length === 0) return;
+    if (updates.some((update) => update.wall)) {
+      const outcome = commands.applySmartWallEdit(
+        drawing,
+        {
+          kind: 'replace',
+          replacements: updates.map((update) => ({
+            entityId: update.entityId,
+            entity: update.entity,
+          })),
+        },
+        createId,
+        WALL_MERGE_TOLERANCE_PX / scene.camera.scale,
+      );
+      if (!outcome.ok) {
+        setStatusMessage(
+          tr(
+            outcome.error.code === 'WALL_AMBIGUOUS_SOURCE'
+              ? 'statusMessage.wallEditAmbiguous'
+              : 'statusMessage.wallEditNonCanonical',
+          ),
+        );
+        return;
+      }
+      recordChange();
+      drawing = outcome.document;
+      scene.setDocument(drawing);
+      // Resolution may retire merged or absorbed entity ids.
+      const existingIds = new Set(drawing.entities.map((entity) => entity.id));
+      selectedPoints = selectedPoints.filter((selected) =>
+        existingIds.has(selected.entityId),
+      );
+    } else {
+      const byId = new Map(
+        updates.map((update) => [update.entityId, update.entity]),
+      );
+      recordChange();
+      drawing.entities = drawing.entities.map(
+        (entity) => byId.get(entity.id) ?? entity,
+      );
+      scene.setDocument(drawing);
+    }
+  }
+
   function transformSelectedTo(
     target: Point2D,
     copyMode = activeTool === 'copy',
   ) {
     if (isLocked(agentSession)) return;
+    // Points-only selection: Move sizes the selected points, not entities.
+    if (!copyMode && pointSizingActive()) {
+      if (!transformBasePoint) {
+        clearTransformState();
+        return;
+      }
+      const delta = {
+        x: target.x - transformBasePoint.x,
+        y: target.y - transformBasePoint.y,
+      };
+      if (Math.hypot(delta.x, delta.y) >= 1e-10) moveSelectedPointsBy(delta);
+      clearTransformState();
+      return;
+    }
     if (
       !transformBasePoint ||
       !(copyMode ? canCopySelection() : canTransformSelection())
@@ -2077,6 +2190,19 @@
     return activeTool === 'select' && statusFields.length > 0;
   }
 
+  /**
+   * Move tool with a points-only selection sizes the selected points
+   * (Graphite "Sizing an Object with the Move Tool"); the HUD offers X/Y
+   * without a reference-point pick.
+   */
+  function pointSizingActive(): boolean {
+    return (
+      activeTool === 'move' &&
+      selectedEntityIds.length === 0 &&
+      selectedPoints.length > 0
+    );
+  }
+
   function activeInputFields(): readonly string[] {
     if (activeTool === 'select') {
       const entity = parameterEntity();
@@ -2087,7 +2213,7 @@
     if (activeTool === 'chamfer') return ['distance'];
     if (activeTool === 'chamferAngular') return ['distance', 'angle'];
     if (activeTool === 'move' || activeTool === 'copy')
-      return transformBasePoint ? ['x', 'y'] : [];
+      return transformBasePoint || pointSizingActive() ? ['x', 'y'] : [];
     if (activeTool === 'rotate') return transformBasePoint ? ['angle'] : [];
     if (activeTool === 'scale') return transformBasePoint ? ['factor'] : [];
     if (activeTool === 'stretch')
@@ -2138,6 +2264,9 @@
         activeTool === 'move' || activeTool === 'copy'
           ? transformBasePoint
           : null;
+      // Points-only Move without a reference point: no live value, the typed
+      // draft is the delta (Graphite Status Line sizing).
+      if (!base && pointSizingActive()) return undefined;
       return base ? cursorPosition[field] - base[field] : cursorPosition[field];
     }
     const anchor = toolMachine.activeAnchor;
@@ -4445,6 +4574,15 @@
       )
         input[field] = value;
     }
+    if (!transformBasePoint && pointSizingActive()) {
+      // Graphite "Sizing an Object with the Move Tool": typed X/Y values move
+      // the selected points directly, without a reference-point pick.
+      const dx = input.x ?? 0;
+      const dy = input.y ?? 0;
+      if (Math.hypot(dx, dy) >= 1e-10) moveSelectedPointsBy({ x: dx, y: dy });
+      hudValues = {};
+      return;
+    }
     if ((activeTool === 'move' || activeTool === 'copy') && !transformBasePoint)
       return;
     if (
@@ -5811,7 +5949,11 @@
         }
         const copyRequested =
           activeTool === 'copy' || event.ctrlKey || event.altKey;
-        if (!(copyRequested ? canCopySelection() : canTransformSelection())) {
+        const pointSizing = !copyRequested && pointSizingActive();
+        if (
+          !pointSizing &&
+          !(copyRequested ? canCopySelection() : canTransformSelection())
+        ) {
           activePointer = null;
           chooseTool('select');
           return;
@@ -8433,6 +8575,7 @@
         (operationActive ||
           isDrawingTool(activeTool) ||
           selectionEditable() ||
+          pointSizingActive() ||
           activeTool === 'fillet' ||
           activeTool === 'chamfer' ||
           activeTool === 'chamferAngular') &&
@@ -8454,6 +8597,7 @@
         (operationActive ||
           isDrawingTool(activeTool) ||
           selectionEditable() ||
+          pointSizingActive() ||
           activeTool === 'fillet' ||
           activeTool === 'chamfer' ||
           activeTool === 'chamferAngular' ||
@@ -8472,6 +8616,7 @@
         (operationActive ||
           isDrawingTool(activeTool) ||
           selectionEditable() ||
+          pointSizingActive() ||
           activeTool === 'fillet' ||
           activeTool === 'chamfer' ||
           activeTool === 'chamferAngular' ||

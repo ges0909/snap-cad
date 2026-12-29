@@ -90,7 +90,7 @@
     "trimHatchBoundary": "Ein Objekt mit Schraffur kann nicht getrimmt, geteilt oder verlängert werden.",
     "selectionPolygonDegenerate": "Das Auswahl-Polygon hat keine nutzbare Fläche; nichts wurde ausgewählt.",
     "eyeDropperUnsupported": "Eigenschaften übernehmen unterstützt sichtbare, entsperrte Geometrie, Bemaßungen und Schraffuren (keine Smart Walls); nichts wurde geändert.",
-    "pointsUnsupported": "Nicht unterstützte Punktauswahl — eine Rechteckecke oder alle vier Ecken ziehen.",
+    "pointsUnsupported": "Nicht unterstützte Punktauswahl — nur eine Rechteckecke oder alle vier Ecken lassen sich verschieben.",
     "wallEditAmbiguous": "Smart Wall teilt seine Quelle mit anderen Fragmenten — Bearbeitung abgelehnt.",
     "wallEditNonCanonical": "Smart-Wall-Bearbeitung würde die kanonische Wandform verlassen — Bearbeitung abgelehnt.",
     "arrowheadsUnsupported": "Pfeilspitzen unterstützen nur Linien und Kreisbögen; nichts wurde geändert.",
