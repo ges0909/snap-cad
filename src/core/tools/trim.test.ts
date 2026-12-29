@@ -6,6 +6,7 @@ import type {
 } from '../storage/DocumentSchema';
 import { arcContainsAngle } from '../entities/geometry';
 import {
+  cornerLinePairAtPoint,
   cornerTrimAtPoint,
   cornerTrimLinePair,
   trimArcAtPoint,
@@ -729,5 +730,52 @@ describe('trimCircleAtPoint', () => {
     );
     expect(result).toHaveLength(1);
     expect(result![0]!.type).toBe('arc');
+  });
+});
+
+describe('cornerLinePairAtPoint', () => {
+  const horizontal = {
+    id: 'h',
+    layerId: 'layer-0',
+    type: 'line' as const,
+    start: { x: 0, y: 0 },
+    end: { x: 10, y: 0 },
+  };
+  const vertical = {
+    id: 'v',
+    layerId: 'layer-0',
+    type: 'line' as const,
+    start: { x: 10, y: 0 },
+    end: { x: 10, y: 10 },
+  };
+
+  it('finds the two lines meeting at the picked corner with endpoint picks', () => {
+    const pair = cornerLinePairAtPoint(
+      [horizontal, vertical],
+      { x: 10, y: 0 },
+      2,
+    );
+    expect(pair).not.toBeNull();
+    expect(pair!.first.id).toBe('h');
+    expect(pair!.second.id).toBe('v');
+    expect(pair!.firstPick).toEqual({ x: 10, y: 0 });
+    expect(pair!.secondPick).toEqual({ x: 10, y: 0 });
+    expect(pair!.intersection).toEqual({ x: 10, y: 0 });
+  });
+
+  it('returns null without two candidates, with parallel lines or a distant intersection', () => {
+    expect(cornerLinePairAtPoint([horizontal], { x: 10, y: 0 }, 2)).toBeNull();
+    const collinear = {
+      ...vertical,
+      start: { x: 10, y: 0 },
+      end: { x: 20, y: 0 },
+    };
+    expect(
+      cornerLinePairAtPoint([horizontal, collinear], { x: 10, y: 0 }, 2),
+    ).toBeNull();
+    const far = { ...vertical, start: { x: 50, y: 0 }, end: { x: 50, y: 10 } };
+    expect(
+      cornerLinePairAtPoint([horizontal, far], { x: 10, y: 0 }, 2),
+    ).toBeNull();
   });
 });

@@ -161,6 +161,7 @@
   } from '../core/tools/strokeZoom';
   import { parseZoomPercentage } from '../core/tools/zoomScale';
   import {
+    cornerLinePairAtPoint,
     cornerTrimAtPoint,
     cornerTrimLinePair,
     extendEntityAtPoint,
@@ -7053,51 +7054,79 @@
     ) => {
       if (isLocked(agentSession)) return;
       const noTrim = event.ctrlKey || event.altKey;
-      const hover = chamferTargetAtCursor(screen);
-      if (!hover) {
-        setStatusMessage(tr('statusMessage.chamferNeedsLines'));
-        return;
-      }
-      const { target, key } = hover;
-      const pickedEntity =
-        target.kind === 'line'
-          ? target.line
-          : target.kind === 'rectangleEdge'
-            ? target.rectangle
-            : target.polyline;
-      if (rejectLockedEntity(pickedEntity)) return;
-      const first = chamferFirst;
-      if (!first || first.key === key) {
-        // First pick, or a re-pick of the same side.
-        chamferFirst = {
-          key,
-          entityId:
-            target.kind === 'line'
-              ? target.line.id
-              : target.kind === 'rectangleEdge'
-                ? target.rectangle.id
-                : target.polyline.id,
-          kind: target.kind,
-          index:
-            target.kind === 'line'
-              ? null
-              : target.kind === 'rectangleEdge'
-                ? target.edgeIndex
-                : target.segmentIndex,
-          pick: { ...world },
-          noTrim,
-        };
-        return;
-      }
-      const firstTarget = resolveChamferTarget(
-        first.entityId,
-        first.kind,
-        first.index,
-      );
-      if (!firstTarget) {
+      let firstTarget: ChamferTarget;
+      let firstPick: Vector2;
+      let target: ChamferTarget;
+      let secondPick: Vector2;
+      let combinedNoTrim = noTrim;
+      if (event.shiftKey) {
+        // Graphite Shift = Corner: one click inside the corner chamfers the
+        // two lines meeting there (plain lines only, like corner trim).
+        const pair = cornerLinePairAtPoint(
+          trimCandidates(),
+          world,
+          scene.hitRadiusWorld,
+        );
+        if (!pair) {
+          setStatusMessage(tr('statusMessage.chamferNeedsLines'));
+          return;
+        }
+        firstTarget = { kind: 'line', line: pair.first };
+        firstPick = pair.firstPick;
+        target = { kind: 'line', line: pair.second };
+        secondPick = pair.secondPick;
         chamferFirst = null;
-        setStatusMessage(tr('statusMessage.chamferNeedsLines'));
-        return;
+      } else {
+        const hover = chamferTargetAtCursor(screen);
+        if (!hover) {
+          setStatusMessage(tr('statusMessage.chamferNeedsLines'));
+          return;
+        }
+        target = hover.target;
+        secondPick = world;
+        const pickedEntity =
+          target.kind === 'line'
+            ? target.line
+            : target.kind === 'rectangleEdge'
+              ? target.rectangle
+              : target.polyline;
+        if (rejectLockedEntity(pickedEntity)) return;
+        const first = chamferFirst;
+        if (!first || first.key === hover.key) {
+          // First pick, or a re-pick of the same side.
+          chamferFirst = {
+            key: hover.key,
+            entityId:
+              target.kind === 'line'
+                ? target.line.id
+                : target.kind === 'rectangleEdge'
+                  ? target.rectangle.id
+                  : target.polyline.id,
+            kind: target.kind,
+            index:
+              target.kind === 'line'
+                ? null
+                : target.kind === 'rectangleEdge'
+                  ? target.edgeIndex
+                  : target.segmentIndex,
+            pick: { ...world },
+            noTrim,
+          };
+          return;
+        }
+        const resolved = resolveChamferTarget(
+          first.entityId,
+          first.kind,
+          first.index,
+        );
+        if (!resolved) {
+          chamferFirst = null;
+          setStatusMessage(tr('statusMessage.chamferNeedsLines'));
+          return;
+        }
+        firstTarget = resolved;
+        firstPick = first.pick;
+        combinedNoTrim = first.noTrim || noTrim;
       }
       // Guards before any change: smart walls and hatch boundaries cannot be
       // chamfered (hatch boundaries must be single closed entities).
@@ -7140,13 +7169,13 @@
       if (distance === null) return;
       const outcome = planChamfer(
         firstTarget,
-        first.pick,
+        firstPick,
         target,
-        world,
+        secondPick,
         distance,
         drawing.activeLayerId,
         createId,
-        first.noTrim || noTrim,
+        combinedNoTrim,
       );
       if (!outcome.ok) {
         const reasonKeys = {
@@ -7324,51 +7353,79 @@
     ) => {
       if (isLocked(agentSession)) return;
       const noTrim = event.ctrlKey || event.altKey;
-      const hover = filletTargetAtCursor(screen);
-      if (!hover) {
-        setStatusMessage(tr('statusMessage.filletNeedsLines'));
-        return;
-      }
-      const { target, key } = hover;
-      const pickedEntity =
-        target.kind === 'line'
-          ? target.line
-          : target.kind === 'rectangleEdge'
-            ? target.rectangle
-            : target.polyline;
-      if (rejectLockedEntity(pickedEntity)) return;
-      const first = filletFirst;
-      if (!first || first.key === key) {
-        // First pick, or a re-pick of the same side.
-        filletFirst = {
-          key,
-          entityId:
-            target.kind === 'line'
-              ? target.line.id
-              : target.kind === 'rectangleEdge'
-                ? target.rectangle.id
-                : target.polyline.id,
-          kind: target.kind,
-          index:
-            target.kind === 'line'
-              ? null
-              : target.kind === 'rectangleEdge'
-                ? target.edgeIndex
-                : target.segmentIndex,
-          pick: { ...world },
-          noTrim,
-        };
-        return;
-      }
-      const firstTarget = resolveFilletTarget(
-        first.entityId,
-        first.kind,
-        first.index,
-      );
-      if (!firstTarget) {
+      let firstTarget: FilletTarget;
+      let firstPick: Vector2;
+      let target: FilletTarget;
+      let secondPick: Vector2;
+      let combinedNoTrim = noTrim;
+      if (event.shiftKey) {
+        // Graphite Shift = Corner: one click inside the corner fillets the
+        // two lines meeting there (plain lines only, like corner trim).
+        const pair = cornerLinePairAtPoint(
+          trimCandidates(),
+          world,
+          scene.hitRadiusWorld,
+        );
+        if (!pair) {
+          setStatusMessage(tr('statusMessage.filletNeedsLines'));
+          return;
+        }
+        firstTarget = { kind: 'line', line: pair.first };
+        firstPick = pair.firstPick;
+        target = { kind: 'line', line: pair.second };
+        secondPick = pair.secondPick;
         filletFirst = null;
-        setStatusMessage(tr('statusMessage.filletNeedsLines'));
-        return;
+      } else {
+        const hover = filletTargetAtCursor(screen);
+        if (!hover) {
+          setStatusMessage(tr('statusMessage.filletNeedsLines'));
+          return;
+        }
+        target = hover.target;
+        secondPick = world;
+        const pickedEntity =
+          target.kind === 'line'
+            ? target.line
+            : target.kind === 'rectangleEdge'
+              ? target.rectangle
+              : target.polyline;
+        if (rejectLockedEntity(pickedEntity)) return;
+        const first = filletFirst;
+        if (!first || first.key === hover.key) {
+          // First pick, or a re-pick of the same side.
+          filletFirst = {
+            key: hover.key,
+            entityId:
+              target.kind === 'line'
+                ? target.line.id
+                : target.kind === 'rectangleEdge'
+                  ? target.rectangle.id
+                  : target.polyline.id,
+            kind: target.kind,
+            index:
+              target.kind === 'line'
+                ? null
+                : target.kind === 'rectangleEdge'
+                  ? target.edgeIndex
+                  : target.segmentIndex,
+            pick: { ...world },
+            noTrim,
+          };
+          return;
+        }
+        const resolved = resolveFilletTarget(
+          first.entityId,
+          first.kind,
+          first.index,
+        );
+        if (!resolved) {
+          filletFirst = null;
+          setStatusMessage(tr('statusMessage.filletNeedsLines'));
+          return;
+        }
+        firstTarget = resolved;
+        firstPick = first.pick;
+        combinedNoTrim = first.noTrim || noTrim;
       }
       // Guards before any change: smart walls and hatch boundaries cannot be
       // filleted (hatch boundaries must be single closed entities).
@@ -7402,13 +7459,13 @@
       if (radius === null) return;
       const outcome = planFillet(
         firstTarget,
-        first.pick,
+        firstPick,
         target,
-        world,
+        secondPick,
         radius,
         drawing.activeLayerId,
         createId,
-        first.noTrim || noTrim,
+        combinedNoTrim,
       );
       if (!outcome.ok) {
         const reasonKeys = {

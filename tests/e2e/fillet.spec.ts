@@ -602,3 +602,59 @@ test.describe('fillet noTrim (Graphite Ctrl/Option = No trim)', () => {
     }
   });
 });
+
+test.describe('fillet Shift=Corner (Graphite one-click workflow)', () => {
+  test('one Shift+click inside the corner fillets both lines', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      const box = await page.locator('canvas.scene').boundingBox();
+      if (!box) throw new Error('canvas not visible');
+      const origin = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await drawCorner(page, origin);
+
+      await selectRailTool(page, 'filletChamfer', 'fillet');
+      await field(page, 'Radius').fill('10');
+      await page.keyboard.press('Enter');
+      // Shift+click just inside the corner where the endpoints meet.
+      await page.keyboard.down('Shift');
+      await page.mouse.click(origin.x - 5, origin.y - 5);
+      await page.keyboard.up('Shift');
+      expect((await documentInfo(bridge)).entityCount).toBe(3);
+
+      const result = (await bridge.send('query.listEntities', {})) as {
+        entities: Array<{
+          type: string;
+          radius?: number;
+          start?: { x: number; y: number };
+          end?: { x: number; y: number };
+        }>;
+      };
+      const lines = result.entities.filter((entity) => entity.type === 'line');
+      expect(lines).toHaveLength(2);
+      for (const line of lines) {
+        expect(
+          Math.hypot(line.end!.x - line.start!.x, line.end!.y - line.start!.y),
+        ).toBeCloseTo(90);
+      }
+      const arc = result.entities.find((entity) => entity.type === 'arc');
+      expect(arc?.radius).toBeCloseTo(10);
+
+      // Shift+click away from any corner changes nothing and reports it.
+      await page.keyboard.down('Shift');
+      await page.mouse.click(origin.x - 80, origin.y - 80);
+      await page.keyboard.up('Shift');
+      expect((await documentInfo(bridge)).entityCount).toBe(3);
+      await expect(page.locator('.status-message')).toContainText('Fillet');
+
+      // One undo restores both lines and removes the arc.
+      await page.keyboard.press('Control+z');
+      expect((await documentInfo(bridge)).entityCount).toBe(2);
+    } finally {
+      await bridge.stop();
+    }
+  });
+});

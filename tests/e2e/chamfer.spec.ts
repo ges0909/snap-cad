@@ -399,3 +399,60 @@ test.describe('chamfer noTrim (Graphite Ctrl/Option = No trim)', () => {
     }
   });
 });
+
+test.describe('chamfer Shift=Corner (Graphite one-click workflow)', () => {
+  test('one Shift+click inside the corner chamfers both lines', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      const box = await page.locator('canvas.scene').boundingBox();
+      if (!box) throw new Error('canvas not visible');
+      const origin = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await drawCorner(page, origin);
+
+      await selectRailTool(page, 'filletChamfer', 'chamfer');
+      await field(page, 'Distance').fill('10');
+      await page.keyboard.press('Enter');
+      // Shift+click just inside the corner where the endpoints meet.
+      await page.keyboard.down('Shift');
+      await page.mouse.click(origin.x - 5, origin.y - 5);
+      await page.keyboard.up('Shift');
+      expect((await documentInfo(bridge)).entityCount).toBe(3);
+
+      const result = (await bridge.send('query.listEntities', {})) as {
+        entities: Array<{
+          type: string;
+          start?: { x: number; y: number };
+          end?: { x: number; y: number };
+        }>;
+      };
+      const lengths = result.entities
+        .filter((entity) => entity.type === 'line')
+        .map((line) =>
+          Math.hypot(line.end!.x - line.start!.x, line.end!.y - line.start!.y),
+        )
+        .sort((a, b) => a - b);
+      // Two lines trimmed to 90 plus the chamfer line of length sqrt(200).
+      expect(lengths).toHaveLength(3);
+      expect(lengths[2]).toBeCloseTo(90);
+      expect(lengths[1]).toBeCloseTo(90);
+      expect(lengths[0]).toBeCloseTo(Math.hypot(10, 10));
+
+      // Shift+click away from any corner changes nothing and reports it.
+      await page.keyboard.down('Shift');
+      await page.mouse.click(origin.x - 80, origin.y - 80);
+      await page.keyboard.up('Shift');
+      expect((await documentInfo(bridge)).entityCount).toBe(3);
+      await expect(page.locator('.status-message')).toContainText('Chamfer');
+
+      // One undo restores both lines and removes the chamfer line.
+      await page.keyboard.press('Control+z');
+      expect((await documentInfo(bridge)).entityCount).toBe(2);
+    } finally {
+      await bridge.stop();
+    }
+  });
+});

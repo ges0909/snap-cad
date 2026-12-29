@@ -566,17 +566,27 @@ export function cornerTrimLinePair(
   return [firstUpdated, secondUpdated];
 }
 
+/** Two lines meeting at a corner near a pick, with the corner-side picks. */
+export interface CornerLinePair {
+  first: LineEntityData;
+  firstPick: Vector2;
+  second: LineEntityData;
+  secondPick: Vector2;
+  intersection: Vector2;
+}
+
 /**
- * Corner trimming: takes the two line entities with an endpoint nearest to `pick` (within `tolerance`)
- * and moves those endpoints to the intersection of their supporting lines. Returns null when fewer
- * than two candidate lines exist or their lines are parallel. The input entities are not modified.
+ * Finds the two lines whose nearest endpoints form a corner at `pick`
+ * (Graphite Shift = Corner one-click workflow): candidates are lines with an
+ * endpoint within `tolerance`, the two nearest are paired when their
+ * supporting lines intersect within `tolerance * 2` of the pick. The picks
+ * are the corner-side endpoints. Returns null when no such pair exists.
  */
-export function cornerTrimAtPoint(
+export function cornerLinePairAtPoint(
   entities: readonly GeometryEntityData[],
   pick: Vector2,
   tolerance: number,
-  noTrim = false,
-): LineEntityData[] | null {
+): CornerLinePair | null {
   const candidates: CornerCandidate[] = [];
   for (const entity of entities) {
     if (entity.type !== 'line') continue;
@@ -601,25 +611,43 @@ export function cornerTrimAtPoint(
   );
   if (!intersection || distance(intersection, pick) > tolerance * 2)
     return null;
-  const firstPick = asVector(
-    first.atStart ? first.entity.start : first.entity.end,
-  );
-  const secondPick = asVector(
-    second.atStart ? second.entity.start : second.entity.end,
-  );
+  return {
+    first: first.entity,
+    firstPick: asVector(first.atStart ? first.entity.start : first.entity.end),
+    second: second.entity,
+    secondPick: asVector(
+      second.atStart ? second.entity.start : second.entity.end,
+    ),
+    intersection,
+  };
+}
+
+/**
+ * Corner trimming: takes the two line entities with an endpoint nearest to `pick` (within `tolerance`)
+ * and moves those endpoints to the intersection of their supporting lines. Returns null when fewer
+ * than two candidate lines exist or their lines are parallel. The input entities are not modified.
+ */
+export function cornerTrimAtPoint(
+  entities: readonly GeometryEntityData[],
+  pick: Vector2,
+  tolerance: number,
+  noTrim = false,
+): LineEntityData[] | null {
+  const pair = cornerLinePairAtPoint(entities, pick, tolerance);
+  if (!pair) return null;
   const result = cornerTrimLinePair(
-    first.entity,
-    second.entity,
-    firstPick,
-    secondPick,
+    pair.first,
+    pair.second,
+    pair.firstPick,
+    pair.secondPick,
     noTrim,
   );
   if (result) return result;
   // Preserve the unchanged pair at an existing corner so the UI can still
   // apply lock/hatch guards. The commit path suppresses its history entry.
-  return distance(intersection, firstPick) <= CORNER_EPSILON &&
-    distance(intersection, secondPick) <= CORNER_EPSILON
-    ? [first.entity, second.entity]
+  return distance(pair.intersection, pair.firstPick) <= CORNER_EPSILON &&
+    distance(pair.intersection, pair.secondPick) <= CORNER_EPSILON
+    ? [pair.first, pair.second]
     : null;
 }
 

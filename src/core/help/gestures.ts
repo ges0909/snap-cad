@@ -468,6 +468,12 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   filletFirst: [
     click('help.action.pickFirstLine'),
     type('help.action.enterRadius'),
+    {
+      modifiers: ['shift'],
+      gesture: 'click',
+      action: 'help.action.cornerInside',
+      contextual: true,
+    },
   ],
   filletSecond: [
     click('help.action.pickSecondLine'),
@@ -481,6 +487,12 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   chamferFirst: [
     click('help.action.pickFirstLine'),
     type('help.action.enterDistance'),
+    {
+      modifiers: ['shift'],
+      gesture: 'click',
+      action: 'help.action.cornerInside',
+      contextual: true,
+    },
   ],
   chamferSecond: [
     click('help.action.pickSecondLine'),
