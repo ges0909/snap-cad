@@ -140,3 +140,75 @@ describe('horizontal ordinate dimensions', () => {
     expect(stacked.offsetDistance).toBe(30);
   });
 });
+
+describe('vertical ordinate dimensions', () => {
+  const anchorAtY = (y: number): DimensionAnchorRef => ({
+    entityId: 'line-1',
+    anchorType: 'endpoint_start',
+    fallbackPoint: { x: 0, y },
+  });
+
+  const build = (
+    baseY: number,
+    targetY: number,
+    fixedOffset: number | null,
+    id: string,
+    stackIndex = 0,
+  ) => {
+    const dimension = buildActiveDimension({
+      activeTool: 'dimensionVerticalOrdinate',
+      dimensionPoints: [
+        { x: 0, y: baseY },
+        { x: 0, y: targetY },
+      ],
+      dimensionAnchors: [anchorAtY(baseY), anchorAtY(targetY)],
+      dimensionBaselineSpacing: 10,
+      dimensionBaselineIndex: stackIndex,
+      dimensionOrdinateOffset: fixedOffset,
+      layers,
+      activeLayerId: 'layer-0',
+      entities,
+      place: { x: 0, y: targetY },
+      id,
+    });
+    if (!dimension || dimension.type !== 'dimension_linear')
+      throw new Error('expected a linear dimension');
+    return dimension;
+  };
+
+  it('measures from the unchanged base anchor with one fixed offset', () => {
+    const first = build(0, 10, null, 'dim-1');
+    expect(first).toMatchObject({
+      type: 'dimension_linear',
+      layerId: 'layer-dimensions',
+      orientation: 'vertical',
+      offsetDistance: 10,
+    });
+    expect(first.anchor1).toEqual(anchorAtY(0));
+    // Bottom-to-top pick is positive; no stacking regardless of index.
+    expect(build(0, 25, first.offsetDistance, 'dim-2', 3).offsetDistance).toBe(
+      10,
+    );
+    expect(build(0, 25, first.offsetDistance, 'dim-2b', 3).anchor1).toEqual(
+      anchorAtY(0),
+    );
+  });
+
+  it('fixes the side from the first pick and keeps it on opposite-side targets', () => {
+    // Top-to-bottom first pick fixes the negative (left) side.
+    const first = build(0, -10, null, 'dim-1');
+    expect(first.offsetDistance).toBe(-10);
+    // A later target above the base keeps the fixed side.
+    expect(build(0, 20, first.offsetDistance, 'dim-2').offsetDistance).toBe(
+      -10,
+    );
+  });
+
+  it('builds no dimension for a zero-length pick, fixed offset or not', () => {
+    for (const fixedOffset of [null, 10]) {
+      expect(() => build(5, 5, fixedOffset, 'dim-zero')).toThrow(
+        'expected a linear dimension',
+      );
+    }
+  });
+});

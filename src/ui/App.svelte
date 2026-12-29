@@ -4150,6 +4150,11 @@
       nextStep: 'dimHorizontalOrdinateNext',
       zeroLengthKey: 'statusMessage.horizontalOrdinateZeroLength',
     },
+    dimensionVerticalOrdinate: {
+      baseStep: 'dimVerticalOrdinateBase',
+      nextStep: 'dimVerticalOrdinateNext',
+      zeroLengthKey: 'statusMessage.verticalOrdinateZeroLength',
+    },
   } as const satisfies Record<
     BaselineDimensionTool,
     {

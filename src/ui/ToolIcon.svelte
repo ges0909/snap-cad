@@ -36,6 +36,7 @@
     | 'dimensionPerpendicularBaseline'
     | 'dimensionPerpendicularChain'
     | 'dimensionHorizontalOrdinate'
+    | 'dimensionVerticalOrdinate'
     | 'trim'
     | 'cornerTrim'
     | 'split'
@@ -271,6 +272,10 @@
   {:else if name === 'dimensionHorizontalOrdinate'}
     <path d="M4 3v18" /><path d="M4 12h16" /><path
       d="M8 12V7M12 12V5M16 12V8"
+    />
+  {:else if name === 'dimensionVerticalOrdinate'}
+    <path d="M3 20h18" /><path d="M12 20V4" /><path
+      d="M12 16h5M12 10h7M12 6h4"
     />
   {:else if name === 'trim'}
     <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path

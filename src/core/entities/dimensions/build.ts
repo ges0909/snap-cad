@@ -304,9 +304,8 @@ export function buildActiveDimension(input: {
     // never flip it.
     const first = dimensionPoints[0]!,
       second = dimensionPoints[1]!;
-    // Horizontal only for now; the vertical variant extends this ternary like
-    // the baseline branch below when dimensionVerticalOrdinate is added.
-    const orientation = 'horizontal';
+    const orientation =
+      activeTool === 'dimensionVerticalOrdinate' ? 'vertical' : 'horizontal';
     const offset = chainOffset(
       first,
       second,
