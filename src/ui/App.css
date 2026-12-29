@@ -168,6 +168,7 @@ body {
   margin-left: var(--sl-space-15);
 }
 .edit-menu-wrap,
+.arrange-menu-wrap,
 .help-menu-wrap,
 .layer-menu-wrap {
   position: relative;
@@ -204,7 +205,8 @@ body {
   height: var(--sl-triangle-size);
 }
 .file-menu,
-.edit-menu {
+.edit-menu,
+.arrange-menu {
   position: absolute;
   z-index: 4;
   top: 43px;
@@ -216,7 +218,8 @@ body {
   padding: var(--sl-space-6);
 }
 .file-menu button,
-.edit-menu button {
+.edit-menu button,
+.arrange-menu button {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -230,13 +233,15 @@ body {
   white-space: nowrap;
 }
 .file-menu button svg,
-.edit-menu button svg {
+.edit-menu button svg,
+.arrange-menu button svg {
   width: 16px;
   height: 16px;
   flex: none;
 }
 .file-menu kbd,
-.edit-menu kbd {
+.edit-menu kbd,
+.arrange-menu kbd {
   margin-left: auto;
 }
 .file-menu-divider {
@@ -465,8 +470,8 @@ body {
 }
 @media (max-height: 800px) {
   .workspace .keyboard-dialog.shortcuts-dialog {
-    padding-top: var(--sl-space-8);
-    padding-bottom: var(--sl-space-8);
+    padding-top: var(--sl-space-4);
+    padding-bottom: var(--sl-space-4);
   }
   .shortcuts-dialog .dialog-heading {
     margin-bottom: var(--sl-space-4);
@@ -510,7 +515,8 @@ body {
   padding: var(--sl-space-6) var(--sl-space-12);
 }
 .file-menu-wrap .file-menu button,
-.edit-menu-wrap .edit-menu button {
+.edit-menu-wrap .edit-menu button,
+.arrange-menu-wrap .arrange-menu button {
   min-width: 0;
   height: var(--sl-menu-item-height);
   min-height: var(--sl-menu-item-height);
@@ -1151,10 +1157,12 @@ canvas {
 .view-toggles .control-divider {
   margin: 0 var(--sl-space-3);
 }
-.zoom-readout {
-  min-width: 5ch;
+.zoom-scale {
+  flex: none;
+  width: 72px;
   color: var(--sl-text-primary);
   font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 .workspace :where(input:not([type='checkbox']):not([type='color']), select) {
   height: 28px;
@@ -1196,6 +1204,7 @@ canvas {
 .workspace .layer-panel,
 .workspace .file-menu,
 .workspace .edit-menu,
+.workspace .arrange-menu,
 .workspace .help-menu,
 .workspace .layer-menu,
 .workspace .canvas-context-menu {
@@ -1220,6 +1229,7 @@ canvas {
 }
 .workspace .file-menu button,
 .workspace .edit-menu button,
+.workspace .arrange-menu button,
 .workspace .help-menu button,
 .workspace .layer-menu button,
 .workspace .canvas-context-menu button {
@@ -1303,7 +1313,6 @@ html.kb-focus .workspace select:focus {
     display: none;
   }
 }
-/* Zoom steps stay reachable through the wheel, Ctrl+0 and Zoom All. */
 @media (max-width: 760px) {
   .topbar {
     flex-wrap: wrap;
@@ -1318,7 +1327,6 @@ html.kb-focus .workspace select:focus {
   .workspace {
     grid-template-rows: auto minmax(0, 1fr) var(--sl-chrome-height);
   }
-  .workspace .view-toggles button.zoom-step,
   .brand strong,
   .menu-trigger > span:not(.menu-chevron) {
     display: none;
@@ -1328,8 +1336,7 @@ html.kb-focus .workspace select:focus {
   .view-toggles {
     gap: var(--sl-space-3);
   }
-  .view-toggles .control-divider,
-  .workspace .view-toggles button.zoom-fit {
+  .view-toggles .control-divider {
     display: none;
   }
 }

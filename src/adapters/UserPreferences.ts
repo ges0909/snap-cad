@@ -30,6 +30,7 @@ export interface UserPreferences {
   snapEnabled?: boolean;
   showOrigin?: boolean;
   showPoints?: boolean;
+  mouseScrollInvert?: boolean;
   gridSpacing?: number;
   gridColor?: string;
   gridSubdivisions?: number;
@@ -112,6 +113,7 @@ export function loadUserPreferences(): UserPreferences {
       snapEnabled,
       showOrigin,
       showPoints,
+      mouseScrollInvert,
       gridSpacing,
       gridColor,
       gridSubdivisions,
@@ -146,6 +148,7 @@ export function loadUserPreferences(): UserPreferences {
       ...(typeof snapEnabled === 'boolean' ? { snapEnabled } : {}),
       ...(typeof showOrigin === 'boolean' ? { showOrigin } : {}),
       ...(typeof showPoints === 'boolean' ? { showPoints } : {}),
+      ...(typeof mouseScrollInvert === 'boolean' ? { mouseScrollInvert } : {}),
       ...(typeof gridSpacing === 'number' &&
       Number.isFinite(gridSpacing) &&
       gridSpacing > 0

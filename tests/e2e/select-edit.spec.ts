@@ -113,13 +113,15 @@ test.describe('editing a selected rectangle', () => {
       await expect(helpLine(page)).toContainText('add to selection');
     });
   }
-  test('Ctrl+Shift+drag on an empty area still draws a construction line', async ({
+  test('Ctrl+Shift+Alt+drag on an empty area draws a construction line', async ({
     page,
   }) => {
     const origin = await openApp(page);
     await page.keyboard.down('Control');
     await page.keyboard.down('Shift');
+    await page.keyboard.down('Alt');
     await drag(page, origin, { x: origin.x + 120, y: origin.y + 5 });
+    await page.keyboard.up('Alt');
     await page.keyboard.up('Shift');
     await page.keyboard.up('Control');
     await page.getByRole('button', { name: 'Layers', exact: true }).click();

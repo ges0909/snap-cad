@@ -52,7 +52,8 @@ describe('shortcuts', () => {
       H: 'menu.hatch',
       L: 'layers.title',
       F: 'menu.fit',
-      '0': 'canvas.zoomReset',
+      ']': 'canvas.zoomIn',
+      '[': 'canvas.zoomOut',
       K: 'shortcuts.construction',
     };
     for (const [combo, command] of Object.entries(expected)) {
@@ -68,7 +69,13 @@ describe('shortcuts', () => {
 
   it('give tooltips the keys of a command', () => {
     expect(commandKeys('menu.fit')).toBe('Ctrl+F');
+    expect(commandKeys('canvas.zoomIn')).toBe('Ctrl+]');
+    expect(commandKeys('canvas.zoomOut')).toBe('Ctrl+[');
     expect(commandKeys('menu.apply')).toBeUndefined();
+    expect(COMMAND_SHORTCUTS).toContainEqual({
+      label: 'shortcuts.construction',
+      keys: 'Ctrl+Shift+Alt+drag',
+    });
   });
 
   it('do not assign one command key combination twice', () => {

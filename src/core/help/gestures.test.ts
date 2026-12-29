@@ -10,6 +10,7 @@ import {
   hintFor,
   modifierKeys,
   stepHint,
+  strokeZoomHelpItems,
   toolReferenceItems,
   type HelpItem,
 } from './gestures';
@@ -137,6 +138,14 @@ describe('help gestures', () => {
     for (const dictionary of Object.values(LOCALES)) {
       expect(() => formatHint(items, translator(dictionary))).not.toThrow();
     }
+  });
+
+  it('uses the Graphite modifier for stroke zoom', () => {
+    const items = strokeZoomHelpItems();
+    expect(items).toHaveLength(1);
+    expect(items[0]!.modifiers).toEqual(['shift', 'ctrl']);
+    expect(items[0]!.gesture).toBe('drag');
+    expect(modifierKeys(items[0]!)).toEqual(['Shift', 'Ctrl']);
   });
 
   it('treats Ctrl and Alt alike for copy and relimit', () => {

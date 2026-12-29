@@ -18,27 +18,25 @@ async function savedDrawing(page: Page): Promise<SnapCadDocument> {
   return JSON.parse(readFileSync((await download.path())!, 'utf8'));
 }
 
-/** Shift+Ctrl+Alt+drag: stroke zoom (Graphite 13-3, SnapCAD modifier). */
+/** Shift+Ctrl+drag: stroke zoom (Graphite 13-3). */
 async function strokeDrag(page: Page, from: Point, to: Point): Promise<void> {
   await page.keyboard.down('Shift');
   await page.keyboard.down('Control');
-  await page.keyboard.down('Alt');
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 6 });
   await page.mouse.up();
-  await page.keyboard.up('Alt');
   await page.keyboard.up('Control');
   await page.keyboard.up('Shift');
 }
 
-const readout = (page: Page) => page.locator('.zoom-readout');
+const readout = (page: Page) => page.locator('.zoom-scale');
 
 test('stroke zoom in fits the dragged box and the reverse stroke restores the magnification', async ({
   page,
 }) => {
   const origin = await openApp(page);
-  await expect(readout(page)).toHaveText('100%');
+  await expect(readout(page)).toHaveValue('100%');
 
   // Upper left → lower right zooms into the stroked area.
   await strokeDrag(
@@ -46,7 +44,7 @@ test('stroke zoom in fits the dragged box and the reverse stroke restores the ma
     { x: origin.x - 100, y: origin.y - 50 },
     { x: origin.x + 100, y: origin.y + 50 },
   );
-  await expect(readout(page)).not.toHaveText('100%');
+  await expect(readout(page)).not.toHaveValue('100%');
 
   // The document itself is untouched.
   const drawing = await savedDrawing(page);
@@ -58,14 +56,14 @@ test('stroke zoom in fits the dragged box and the reverse stroke restores the ma
     { x: origin.x + 100, y: origin.y + 50 },
     { x: origin.x - 100, y: origin.y - 50 },
   );
-  await expect(readout(page)).toHaveText('100%');
+  await expect(readout(page)).toHaveValue('100%');
 });
 
 test('stroke zoom out shrinks the screen and the reverse stroke restores it', async ({
   page,
 }) => {
   const origin = await openApp(page);
-  await expect(readout(page)).toHaveText('100%');
+  await expect(readout(page)).toHaveValue('100%');
 
   // Upper right → lower left zooms out.
   await strokeDrag(
@@ -73,7 +71,7 @@ test('stroke zoom out shrinks the screen and the reverse stroke restores it', as
     { x: origin.x + 100, y: origin.y - 50 },
     { x: origin.x - 100, y: origin.y + 50 },
   );
-  const zoomedOut = parseInt((await readout(page).textContent()) ?? '0', 10);
+  const zoomedOut = parseInt(await readout(page).inputValue(), 10);
   expect(zoomedOut).toBeGreaterThan(0);
   expect(zoomedOut).toBeLessThan(100);
 
@@ -83,7 +81,7 @@ test('stroke zoom out shrinks the screen and the reverse stroke restores it', as
     { x: origin.x - 100, y: origin.y + 50 },
     { x: origin.x + 100, y: origin.y - 50 },
   );
-  await expect(readout(page)).toHaveText('100%');
+  await expect(readout(page)).toHaveValue('100%');
 });
 
 test('stroke zoom during a line operation places no points and shows a hint', async ({
@@ -95,13 +93,11 @@ test('stroke zoom during a line operation places no points and shows a hint', as
 
   await page.keyboard.down('Shift');
   await page.keyboard.down('Control');
-  await page.keyboard.down('Alt');
   await expect(helpLine(page)).toContainText('stroke zoom');
   await page.mouse.move(origin.x, origin.y);
   await page.mouse.down();
   await page.mouse.move(origin.x + 120, origin.y + 60, { steps: 6 });
   await page.mouse.up();
-  await page.keyboard.up('Alt');
   await page.keyboard.up('Control');
   await page.keyboard.up('Shift');
 

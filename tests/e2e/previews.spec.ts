@@ -49,9 +49,16 @@ test('trim highlights the part a click would remove', async ({ page }) => {
   }
 });
 
-test('toolbar tooltips name their shortcut', async ({ page }) => {
+test('Arrange menu shows the Graphite zoom shortcuts', async ({ page }) => {
   await openApp(page);
-  await expect(
-    page.locator('.topbar').getByTitle('Zoom All (Ctrl+F)'),
-  ).toBeVisible();
+  await page.getByRole('button', { name: 'Arrange', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: /Zoom All/ })).toContainText(
+    'Ctrl+F',
+  );
+  await expect(page.getByRole('menuitem', { name: /Zoom in/ })).toContainText(
+    'Ctrl+]',
+  );
+  await expect(page.getByRole('menuitem', { name: /Zoom out/ })).toContainText(
+    'Ctrl+[',
+  );
 });

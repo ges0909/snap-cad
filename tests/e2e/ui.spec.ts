@@ -1,21 +1,99 @@
 import { expect, test } from '@playwright/test';
-import { drawAndSelectRectangle, openApp, selectRailTool } from './helpers';
+import {
+  canvasCenter,
+  drawAndSelectRectangle,
+  openApp,
+  selectRailTool,
+} from './helpers';
 
 test.describe('toolbar and status bar', () => {
-  test('toggles origin marker and resets the zoom', async ({ page }) => {
+  test('toggles origin marker and edits the zoom scale', async ({ page }) => {
     await openApp(page);
     const origin = page.getByRole('button', { name: 'Origin', exact: true });
     await expect(origin).toHaveAttribute('aria-pressed', 'true');
     await origin.click();
     await expect(origin).toHaveAttribute('aria-pressed', 'false');
 
-    const reset = page.getByRole('button', { name: 'Reset zoom to 100%' });
-    await expect(reset).toHaveText('100%');
+    const zoom = page.getByRole('textbox', {
+      name: 'Zoom scale',
+      exact: true,
+    });
+    await expect(zoom).toHaveValue('100%');
     await page.locator('canvas.scene').hover();
     await page.mouse.wheel(0, -300);
-    await expect(reset).not.toHaveText('100%');
-    await reset.click();
-    await expect(reset).toHaveText('100%');
+    await expect(zoom).not.toHaveValue('100%');
+    await zoom.fill('250%');
+    await zoom.press('Enter');
+    await expect(zoom).toHaveValue('250%');
+    await zoom.fill('0');
+    await zoom.press('Enter');
+    await expect(zoom).toHaveValue('250%');
+    await expect(page.locator('.status-message')).toContainText(
+      'Enter a positive zoom percentage.',
+    );
+  });
+
+  test('wheel zoom preserves an unfinished zoom scale draft', async ({
+    page,
+  }) => {
+    await openApp(page);
+    const zoom = page.locator('.zoom-scale');
+    await zoom.fill('250%');
+    await zoom.press('Enter');
+    await zoom.fill('375');
+    await page.locator('canvas.scene').hover();
+    await page.mouse.wheel(0, -300);
+    await expect(zoom).toHaveValue('375');
+    await zoom.press('Escape');
+    const applied = parseInt(await zoom.inputValue(), 10);
+    expect(applied).toBeGreaterThan(250);
+    expect(applied).not.toBe(375);
+  });
+
+  test('Mouse Scroll Invert reverses wheel zoom', async ({ page }) => {
+    const origin = await openApp(page);
+    const zoom = page.locator('.zoom-scale');
+    await page.mouse.move(origin.x, origin.y);
+    await page.mouse.wheel(0, -300);
+    expect(parseInt(await zoom.inputValue(), 10)).toBeGreaterThan(100);
+    await zoom.fill('100%');
+    await zoom.press('Enter');
+
+    await page.getByRole('button', { name: 'File', exact: true }).click();
+    await page
+      .getByRole('menuitem', { name: 'Options...', exact: true })
+      .click();
+    await page
+      .getByRole('checkbox', { name: 'Mouse Scroll Invert', exact: true })
+      .check();
+    await page.keyboard.press('Escape');
+    await page.mouse.move(origin.x, origin.y);
+    await page.mouse.wheel(0, -300);
+    expect(parseInt(await zoom.inputValue(), 10)).toBeLessThan(100);
+
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            JSON.parse(localStorage.getItem('snapcad.preferences') ?? '{}')
+              .mouseScrollInvert,
+        ),
+      )
+      .toBe(true);
+    await page.reload();
+    await expect(page.locator('canvas.scene')).toBeVisible();
+    const reloadedOrigin = await canvasCenter(page);
+    await page.getByRole('button', { name: 'File', exact: true }).click();
+    await page
+      .getByRole('menuitem', { name: 'Options...', exact: true })
+      .click();
+    await expect(
+      page.getByRole('checkbox', { name: 'Mouse Scroll Invert', exact: true }),
+    ).toBeChecked();
+    await page.keyboard.press('Escape');
+    await page.mouse.move(reloadedOrigin.x, reloadedOrigin.y);
+    await page.mouse.wheel(0, -300);
+    expect(parseInt(await zoom.inputValue(), 10)).toBeLessThan(100);
   });
 
   test('marks the grid button when the grid is too fine to draw', async ({

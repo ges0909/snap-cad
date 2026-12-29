@@ -152,6 +152,7 @@
     strokeZoomKind,
     strokeZoomOutFactor,
   } from '../core/tools/strokeZoom';
+  import { parseZoomPercentage } from '../core/tools/zoomScale';
   import {
     cornerTrimAtPoint,
     cornerTrimLinePair,
@@ -327,6 +328,8 @@
   let overlay: OverlayCanvas;
   let selectedEntityIds = $state<string[]>([]);
   let zoomPercent = $state('100%');
+  let zoomScaleDraft = $state('100%');
+  let zoomScaleEditing = $state(false);
   let canZoomPrevious = $state(false);
   let cursorPosition = $state({ x: 0, y: 0 });
   let snapType = $state<SnapType | null>(null);
@@ -344,6 +347,7 @@
   let hoverContext = $state<HoverContext>('empty');
   let heldShift = $state(false);
   let heldCtrl = $state(false);
+  let heldMeta = $state(false);
   let heldAlt = $state(false);
   let heldCopy = $derived(heldCtrl || heldAlt);
   // Spacebar pan: while Space is held, a left-drag pans instead of using the tool.
@@ -500,6 +504,7 @@
   let showOrigin = $state(initialPreferences.showOrigin ?? true);
   // Show Points (Graphite 9-8): display control points of all selected entities.
   let showPoints = $state(initialPreferences.showPoints ?? false);
+  let mouseScrollInvert = $state(initialPreferences.mouseScrollInvert ?? false);
   let snapFilter = $state<SnapFilter>({
     ...initialDrawingSettings.snapFilter,
   });
@@ -559,6 +564,7 @@
   }
   let fileMenuOpen = $state(false);
   let editMenuOpen = $state(false);
+  let arrangeMenuOpen = $state(false);
   let helpMenuOpen = $state(false);
   let layerMenuOpen = $state(false);
   let keyboardOpen = $state(false);
@@ -2802,6 +2808,7 @@
       const changed = heldCtrl !== event.ctrlKey || heldAlt !== event.altKey;
       heldShift = event.shiftKey;
       heldCtrl = event.ctrlKey;
+      heldMeta = event.metaKey;
       heldAlt = event.altKey;
       // Ctrl/Alt swaps trim and relimit, so the removal preview changes.
       if (changed && activeTool === 'trim') refreshAssistant();
@@ -2809,6 +2816,7 @@
     const reset = () => {
       heldShift = false;
       heldCtrl = false;
+      heldMeta = false;
       heldAlt = false;
     };
     globalThis.addEventListener('keydown', sync);
@@ -4999,6 +5007,21 @@
     refreshZoomOverlay();
   }
 
+  function commitZoomScale() {
+    if (!scene) return;
+    const percent = parseZoomPercentage(zoomScaleDraft, locale);
+    if (percent === null) {
+      setStatusMessage(tr('statusMessage.invalidZoomScale'));
+      zoomScaleDraft = zoomPercent;
+      return;
+    }
+    zoomBy(percent / 100 / scene.camera.scale);
+  }
+
+  function cancelZoomScaleInput() {
+    zoomScaleDraft = zoomPercent;
+  }
+
   function fitDrawing() {
     if (!scene) return;
     scene.fitToContent();
@@ -5082,6 +5105,7 @@
       snapEnabled,
       showOrigin,
       showPoints,
+      mouseScrollInvert,
       gridSpacing,
       gridColor,
       gridSubdivisions,
@@ -5138,6 +5162,7 @@
     syncGridPattern();
     if (scene) {
       zoomPercent = `${Math.round(scene.camera.scale * 100)}%`;
+      if (!zoomScaleEditing) zoomScaleDraft = zoomPercent;
       canZoomPrevious = scene.camera.canZoomPrevious;
     }
   }
@@ -5192,7 +5217,8 @@
     'menu.hatch': openHatchDialog,
     'layers.title': () => (layersOpen = !layersOpen),
     'menu.fit': fitDrawing,
-    'canvas.zoomReset': () => zoomBy(1 / scene.camera.scale),
+    'canvas.zoomIn': () => zoomBy(2),
+    'canvas.zoomOut': () => zoomBy(0.5),
     'shortcuts.construction': createConstructionAtCursor,
   };
 
@@ -5235,7 +5261,7 @@
     let lastY = 0;
     let moved = false;
     let panGesture = false;
-    // Stroke zoom (Graphite 13-3): Shift+Ctrl+Alt+drag, see pointerDown.
+    // Stroke zoom (Graphite 13-3): Shift+Ctrl/Cmd+drag, see pointerDown.
     let strokeZoomStart: ScreenPoint | null = null;
     // Zoom tool (Graphite 13-2): click or drag a box, Ctrl/Alt zooms out.
     let zoomGestureStart: ScreenPoint | null = null;
@@ -5360,6 +5386,7 @@
       if (!keepHeldKeys) {
         heldShift = event.shiftKey;
         heldCtrl = event.ctrlKey;
+        heldMeta = event.metaKey;
         heldAlt = event.altKey;
       }
       if (activeTool === 'select' && activePointer === null)
@@ -5805,20 +5832,24 @@
         sceneElement.setPointerCapture(event.pointerId);
         return;
       }
+      const modifierBounds = sceneElement.getBoundingClientRect();
+      const modifierCursor = {
+        x: event.clientX - modifierBounds.left,
+        y: event.clientY - modifierBounds.top,
+      };
+      // Grip gestures keep priority over stroke zoom and construction drag.
+      const onSelectionGrip =
+        activeTool === 'select' && gripIndexAt(modifierCursor) >= 0;
       if (
         event.button === 0 &&
-        event.ctrlKey &&
+        (event.ctrlKey || event.metaKey) &&
         event.shiftKey &&
-        event.altKey
+        !event.altKey &&
+        !onSelectionGrip
       ) {
-        // Stroke zoom (Graphite 13-3): drag diagonally to zoom without leaving
-        // the current tool. Shift+Ctrl alone is the construction-line gesture,
-        // so stroke zoom uses Shift+Ctrl+Alt (documented deviation).
-        const bounds = sceneElement.getBoundingClientRect();
-        strokeZoomStart = {
-          x: event.clientX - bounds.left,
-          y: event.clientY - bounds.top,
-        };
+        // Stroke zoom (Graphite 13-3): drag diagonally without leaving the
+        // current tool. Shift+Ctrl+Alt is the construction-line gesture.
+        strokeZoomStart = { ...modifierCursor };
         activePointer = event.pointerId;
         snapOverride = null;
         snapOverrideKey = null;
@@ -5933,13 +5964,11 @@
           currentSnap?.point ?? scene.camera.screenToWorld(cursor);
         return;
       }
-      // On a grip of the selection, Ctrl+Shift+drag copies the object (Ctrl = copy everywhere).
-      const onSelectionGrip =
-        activeTool === 'select' && gripIndexAt(cursor) >= 0;
       if (
         event.button === 0 &&
-        event.ctrlKey &&
+        (event.ctrlKey || event.metaKey) &&
         event.shiftKey &&
+        event.altKey &&
         activeTool !== 'selectPolygon' &&
         !onSelectionGrip
       ) {
@@ -8182,7 +8211,12 @@
       const bounds = sceneElement.getBoundingClientRect();
       const deltaModeScale =
         event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 100 : 1;
-      const factor = Math.exp(-event.deltaY * deltaModeScale * 0.001);
+      const factor = Math.exp(
+        (mouseScrollInvert && !event.ctrlKey ? 1 : -1) *
+          event.deltaY *
+          deltaModeScale *
+          0.001,
+      );
       scene.zoomAt(
         { x: event.clientX - bounds.left, y: event.clientY - bounds.top },
         factor,
@@ -8254,11 +8288,12 @@
         return;
       }
       // While agent session is locked, block editing shortcuts.
-      // Allow: Escape, zoom (Ctrl+0, +/-), pan.
+      // Allow: Escape, Graphite zoom commands, pan.
       if (isLocked(agentSession)) {
         const key = event.key.toLowerCase();
         const isZoom =
-          (event.ctrlKey && (key === '0' || key === '+' || key === '-')) ||
+          ((event.ctrlKey || event.metaKey) &&
+            (key === 'f' || key === ']' || key === '[')) ||
           key === 'escape';
         const isToolHotkey =
           !event.ctrlKey &&
@@ -8436,14 +8471,17 @@
           ? '.file-menu-wrap > .menu-trigger'
           : editMenuOpen
             ? '.edit-menu-wrap > .menu-trigger'
-            : helpMenuOpen
-              ? '.help-menu-wrap > .menu-trigger'
-              : layerMenuOpen
-                ? '.layer-menu-wrap > .menu-trigger'
-                : null;
+            : arrangeMenuOpen
+              ? '.arrange-menu-wrap > .menu-trigger'
+              : helpMenuOpen
+                ? '.help-menu-wrap > .menu-trigger'
+                : layerMenuOpen
+                  ? '.layer-menu-wrap > .menu-trigger'
+                  : null;
         if (
           fileMenuOpen ||
           editMenuOpen ||
+          arrangeMenuOpen ||
           helpMenuOpen ||
           layerMenuOpen ||
           layersOpen ||
@@ -8451,6 +8489,7 @@
         ) {
           fileMenuOpen = false;
           editMenuOpen = false;
+          arrangeMenuOpen = false;
           helpMenuOpen = false;
           layerMenuOpen = false;
           layersOpen = false;
@@ -8697,6 +8736,7 @@
       const target = event.target instanceof Element ? event.target : null;
       if (!target?.closest('.file-menu-wrap')) fileMenuOpen = false;
       if (!target?.closest('.edit-menu-wrap')) editMenuOpen = false;
+      if (!target?.closest('.arrange-menu-wrap')) arrangeMenuOpen = false;
       if (!target?.closest('.help-menu-wrap')) helpMenuOpen = false;
       if (!target?.closest('.layer-menu-wrap')) layerMenuOpen = false;
       // The panel's own toggles handle themselves; closing here would reopen it.
@@ -8739,17 +8779,22 @@
     };
   });
 
-  function toggleHeaderMenu(menu: 'file' | 'edit' | 'help' | 'layer'): void {
+  function toggleHeaderMenu(
+    menu: 'file' | 'edit' | 'arrange' | 'help' | 'layer',
+  ): void {
     const isOpen =
       menu === 'file'
         ? fileMenuOpen
         : menu === 'edit'
           ? editMenuOpen
-          : menu === 'help'
-            ? helpMenuOpen
-            : layerMenuOpen;
+          : menu === 'arrange'
+            ? arrangeMenuOpen
+            : menu === 'help'
+              ? helpMenuOpen
+              : layerMenuOpen;
     fileMenuOpen = menu === 'file' && !isOpen;
     editMenuOpen = menu === 'edit' && !isOpen;
+    arrangeMenuOpen = menu === 'arrange' && !isOpen;
     helpMenuOpen = menu === 'help' && !isOpen;
     layerMenuOpen = menu === 'layer' && !isOpen;
   }
@@ -8757,6 +8802,14 @@
   const headerActions = {
     toggleFileMenu: () => toggleHeaderMenu('file'),
     toggleEditMenu: () => toggleHeaderMenu('edit'),
+    toggleArrangeMenu: () => toggleHeaderMenu('arrange'),
+    zoom: (command: 'all' | 'in' | 'out' | 'previous') => {
+      arrangeMenuOpen = false;
+      if (command === 'all') fitDrawing();
+      else if (command === 'in') zoomBy(2);
+      else if (command === 'out') zoomBy(0.5);
+      else zoomPrevious();
+    },
     cut: () => {
       editMenuOpen = false;
       cutSelectionToClipboard();
@@ -8795,7 +8848,6 @@
       setActiveLayer(id);
       layerMenuOpen = false;
     },
-    zoomReset: () => zoomBy(1 / scene.camera.scale),
     toggleOrigin: () => {
       showOrigin = !showOrigin;
     },
@@ -8812,10 +8864,6 @@
         refreshAssistant();
       }
     },
-    zoomIn: () => zoomBy(1.2),
-    zoomOut: () => zoomBy(1 / 1.2),
-    fit: fitDrawing,
-    zoomPrevious,
     newDrawing: () => newDrawing(),
     openDrawing: () => {
       void openDrawing();
@@ -8871,6 +8919,14 @@
     fieldFocus: (index: number) => {
       hudFieldIndex = index;
     },
+    zoomScaleInput: (value: string) => {
+      zoomScaleDraft = value;
+    },
+    zoomScaleFocus: (focused: boolean) => {
+      zoomScaleEditing = focused;
+    },
+    zoomScaleCommit: commitZoomScale,
+    zoomScaleCancel: cancelZoomScaleInput,
   };
   let statusInputItems = $derived(
     statusFields.map((field) => ({
@@ -9044,6 +9100,7 @@
     language={locale}
     {fileMenuOpen}
     {editMenuOpen}
+    {arrangeMenuOpen}
     {helpMenuOpen}
     {gridEnabled}
     gridTooFine={gridStepPx < 5}
@@ -9053,7 +9110,6 @@
     {snapEnabled}
     {showPoints}
     {layerMenuOpen}
-    {zoomPercent}
     {canZoomPrevious}
     layers={drawing.layers}
     activeLayerId={drawing.activeLayerId}
@@ -9168,7 +9224,10 @@
     {statusMessage}
     helpItems={spacePanActive
       ? globalHelpItems()
-      : heldShift && heldCtrl && heldAlt
+      : heldShift &&
+          (heldCtrl || heldMeta) &&
+          !heldAlt &&
+          hoverContext !== 'grip'
         ? strokeZoomHelpItems()
         : activeTool === 'select'
           ? hintItems
@@ -9177,13 +9236,14 @@
                 hasLastEntity: lastCreatedEntity !== null,
               })
             : []}
-    held={{ shift: heldShift, ctrl: heldCtrl, alt: heldAlt }}
+    held={{ shift: heldShift, ctrl: heldCtrl || heldMeta, alt: heldAlt }}
     items={statusInputItems}
     {activeTool}
     {snapEnabled}
     {agentConnected}
     agentActive={isLocked(agentSession)}
     language={locale}
+    {zoomScaleDraft}
     actions={statusActions}
   />
   <HatchDialog
@@ -9272,6 +9332,7 @@
     language={locale}
     {fontSize}
     {defaultLayerStyle}
+    {mouseScrollInvert}
     {autoSaveEnabled}
     {autoSaveIntervalMinutes}
     onDefaultLayerStyleChange={(value) => (defaultLayerStyle = value)}
@@ -9279,6 +9340,7 @@
     onThemeChange={setTheme}
     onLanguageChange={setLanguage}
     onFontSizeChange={(value) => (fontSize = value)}
+    onMouseScrollInvertChange={(value) => (mouseScrollInvert = value)}
     onAutoSaveEnabledChange={(value) => (autoSaveEnabled = value)}
     onAutoSaveIntervalChange={(value) =>
       (autoSaveIntervalMinutes = clampAutoSaveInterval(value))}

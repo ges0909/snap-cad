@@ -9,6 +9,10 @@
   type StatusBarActions = {
     fieldInput: (field: string, value: string) => void;
     fieldFocus: (index: number) => void;
+    zoomScaleInput: (value: string) => void;
+    zoomScaleFocus: (focused: boolean) => void;
+    zoomScaleCommit: () => void;
+    zoomScaleCancel: () => void;
   };
 
   let {
@@ -26,6 +30,7 @@
     agentConnected,
     agentActive,
     language,
+    zoomScaleDraft,
     actions,
   }: {
     cursorPosition: Point2D;
@@ -42,6 +47,7 @@
     agentConnected: boolean;
     agentActive: boolean;
     language: Locale;
+    zoomScaleDraft: string;
     actions: StatusBarActions;
   } = $props();
 
@@ -133,6 +139,31 @@
         ).y.toFixed(precision)}
       </span>{/if}<span class="units">
       {tr(`units.${units}`)}
-    </span>
+    </span><input
+      class="zoom-scale"
+      type="text"
+      inputmode="decimal"
+      autocomplete="off"
+      aria-label={tr('status.zoomScale')}
+      title={tr('status.zoomScale')}
+      value={zoomScaleDraft}
+      oninput={(event) => actions.zoomScaleInput(event.currentTarget.value)}
+      onfocus={(event) => {
+        actions.zoomScaleFocus(true);
+        event.currentTarget.select();
+      }}
+      onblur={() => {
+        actions.zoomScaleFocus(false);
+        actions.zoomScaleCancel();
+      }}
+      onkeydown={(event) => {
+        if (event.key !== 'Enter' && event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.key === 'Enter') actions.zoomScaleCommit();
+        else actions.zoomScaleCancel();
+        event.currentTarget.blur();
+      }}
+    />
   </div>
 </footer>

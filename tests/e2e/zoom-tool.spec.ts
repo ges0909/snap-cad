@@ -18,7 +18,7 @@ async function savedDrawing(page: Page): Promise<SnapCadDocument> {
   return JSON.parse(readFileSync((await download.path())!, 'utf8'));
 }
 
-const readout = (page: Page) => page.locator('.zoom-readout');
+const readout = (page: Page) => page.locator('.zoom-scale');
 
 async function activateZoom(page: Page): Promise<void> {
   await page.locator('[data-group="zoom"] .group-tool').click();
@@ -42,13 +42,13 @@ test('click zooms by factor 2 centered on the click point, Ctrl/Alt reverses', a
 }) => {
   const origin = await openApp(page);
   await activateZoom(page);
-  await expect(readout(page)).toHaveText('100%');
+  await expect(readout(page)).toHaveValue('100%');
 
   // The clicked world point (200, 0) moves to the viewport center at 200%.
   const click = { x: origin.x + 200, y: origin.y };
   expect(await coordinateAt(page, click)).toEqual({ x: 200, y: 0 });
   await page.mouse.click(click.x, click.y);
-  await expect(readout(page)).toHaveText('200%');
+  await expect(readout(page)).toHaveValue('200%');
   const center = await coordinateAt(page, origin);
   expect(center.x).toBeCloseTo(200, 5);
   expect(center.y).toBeCloseTo(0, 5);
@@ -57,7 +57,7 @@ test('click zooms by factor 2 centered on the click point, Ctrl/Alt reverses', a
   await page.keyboard.down('Control');
   await page.mouse.click(origin.x, origin.y);
   await page.keyboard.up('Control');
-  await expect(readout(page)).toHaveText('100%');
+  await expect(readout(page)).toHaveValue('100%');
 
   // Zooming never touches the document.
   const drawing = await savedDrawing(page);
@@ -76,7 +76,7 @@ test('dragging a box fits the area, Ctrl/Alt+drag shrinks the screen to it', asy
   await page.mouse.down();
   await page.mouse.move(to.x, to.y, { steps: 6 });
   await page.mouse.up();
-  const zoomedIn = parseInt((await readout(page).textContent()) ?? '0', 10);
+  const zoomedIn = parseInt(await readout(page).inputValue(), 10);
   expect(zoomedIn).toBeGreaterThan(100);
 
   await page.keyboard.down('Control');
@@ -85,7 +85,7 @@ test('dragging a box fits the area, Ctrl/Alt+drag shrinks the screen to it', asy
   await page.mouse.move(to.x, to.y, { steps: 6 });
   await page.mouse.up();
   await page.keyboard.up('Control');
-  const zoomedOut = parseInt((await readout(page).textContent()) ?? '0', 10);
+  const zoomedOut = parseInt(await readout(page).inputValue(), 10);
   expect(zoomedOut).toBeLessThan(zoomedIn);
 });
 

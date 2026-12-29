@@ -17,6 +17,7 @@
     language,
     fontSize,
     defaultLayerStyle,
+    mouseScrollInvert,
     autoSaveEnabled,
     autoSaveIntervalMinutes,
     onClose,
@@ -24,6 +25,7 @@
     onLanguageChange,
     onFontSizeChange,
     onDefaultLayerStyleChange,
+    onMouseScrollInvertChange,
     onAutoSaveEnabledChange,
     onAutoSaveIntervalChange,
   }: {
@@ -33,6 +35,7 @@
     language: Locale;
     fontSize: FontSizeSetting;
     defaultLayerStyle: LayerStyleData;
+    mouseScrollInvert: boolean;
     autoSaveEnabled: boolean;
     autoSaveIntervalMinutes: number;
     onClose: () => void;
@@ -40,6 +43,7 @@
     onLanguageChange: (language: Locale) => void;
     onFontSizeChange: (value: FontSizeSetting) => void;
     onDefaultLayerStyleChange: (value: LayerStyleData) => void;
+    onMouseScrollInvertChange: (value: boolean) => void;
     onAutoSaveEnabledChange: (value: boolean) => void;
     onAutoSaveIntervalChange: (value: number) => void;
   } = $props();
@@ -121,6 +125,16 @@
         <option value="standard">{tr('settings.fontSizeStandard')}</option>
         <option value="large">{tr('settings.fontSizeLarge')}</option>
       </select>
+    </label>
+    <label class="settings-row">
+      {tr('settings.mouseScrollInvert')}
+      <input
+        type="checkbox"
+        checked={mouseScrollInvert}
+        aria-label={tr('settings.mouseScrollInvert')}
+        onchange={(event) =>
+          onMouseScrollInvertChange(event.currentTarget.checked)}
+      />
     </label>
   </section>
 

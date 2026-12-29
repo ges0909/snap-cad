@@ -840,14 +840,11 @@ export function globalHelpItems(): readonly HelpItem[] {
   return [{ modifiers: ['space'], gesture: 'drag', action: 'help.action.pan' }];
 }
 
-/**
- * Stroke zoom (Graphite 13-3). Shift+Ctrl is SnapCAD's construction-line
- * gesture, so stroke zoom uses Shift+Ctrl+Alt as a documented deviation.
- */
+/** Stroke zoom (Graphite 13-3): Shift+Ctrl on Windows, Shift+Cmd on macOS. */
 export function strokeZoomHelpItems(): readonly HelpItem[] {
   return [
     {
-      modifiers: ['shift', 'ctrl', 'alt'],
+      modifiers: ['shift', 'ctrl'],
       gesture: 'drag',
       action: 'help.action.strokeZoom',
     },

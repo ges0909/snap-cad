@@ -16,7 +16,6 @@
     "drawingCanvas": "CAD-Zeichenfläche",
     "zoomOut": "Verkleinern",
     "zoomIn": "Vergrößern",
-    "zoomReset": "Zoom auf 100 % zurücksetzen",
     "zoomPrevious": "Vorheriger Zoom"
   },
   "statusMessage": {
@@ -34,6 +33,7 @@
     "activeLayerUnavailable": "Der aktive Layer ist gesperrt oder unsichtbar. Wähle einen sichtbaren, entsperrten Layer.",
     "measuredDistance": "Distanz:",
     "invalidInput": "Ungültige Eingabe — Ausdruck und Einheiten prüfen.",
+    "invalidZoomScale": "Positive Zoom-Prozentzahl eingeben.",
     "entityLocked": "Gesperrte Objekte können nicht geändert werden; hebe zuerst die Sperrung auf.",
     "dimensionTextUnsupported": "Dieser Dimensionstyp hat keinen Messtext",
     "tracerNoLoop": "Keine geschlossene Boundary-Schleife auf der angeklickten Seite gefunden",
@@ -297,6 +297,7 @@
   "menu": {
     "file": "Datei",
     "edit": "Bearbeiten",
+    "arrange": "Anordnen",
     "applicationSettings": "Optionen...",
     "drawingSettings": "Zeichnung...",
     "help": "Hilfe",
@@ -344,7 +345,8 @@
     "gridTooFine": "bei diesem Zoom zu fein, vergrößern oder Rasterabstand ändern",
     "snap": "Fang",
     "origin": "Ursprung",
-    "showPoints": "Punkte anzeigen"
+    "showPoints": "Punkte anzeigen",
+    "zoomScale": "Zoommaßstab"
   },
   "theme": {
     "selector": "Design",
@@ -375,6 +377,7 @@
     "fontSizeLarge": "Groß",
     "theme": "Design",
     "autoSave": "AutoSave",
+    "mouseScrollInvert": "Mausrad-Zoom umkehren",
     "autoSaveEnabled": "AutoSave aktivieren",
     "autoSaveInterval": "Intervall (Minuten)"
   },

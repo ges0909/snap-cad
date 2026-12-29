@@ -99,8 +99,8 @@ test('shows minor dots only at a screen spacing of at least 5px', async ({
     .poll(() => cssValue(page, '--grid-subdivision-step'))
     .toBe('2.5px');
 
-  const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
-  for (let index = 0; index < 4; index += 1) await zoomIn.click();
+  for (let index = 0; index < 4; index += 1)
+    await page.keyboard.press('Control+]');
   await expect(area(page)).toHaveClass(/grid-subdivided/);
   expect(
     Number.parseFloat(await cssValue(page, '--grid-subdivision-step')),

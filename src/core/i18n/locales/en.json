@@ -16,7 +16,6 @@
     "drawingCanvas": "CAD drawing canvas",
     "zoomOut": "Zoom out",
     "zoomIn": "Zoom in",
-    "zoomReset": "Reset zoom to 100%",
     "zoomPrevious": "Zoom Previous"
   },
   "statusMessage": {
@@ -34,6 +33,7 @@
     "activeLayerUnavailable": "The active layer is locked or hidden. Choose a visible, unlocked layer.",
     "measuredDistance": "Distance:",
     "invalidInput": "Invalid input — check the expression and units.",
+    "invalidZoomScale": "Enter a positive zoom percentage.",
     "entityLocked": "Locked objects cannot be changed; unlock them first.",
     "dimensionTextUnsupported": "This dimension type has no measurement text",
     "tracerNoLoop": "No closed boundary loop found on the clicked side",
@@ -297,6 +297,7 @@
   "menu": {
     "file": "File",
     "edit": "Edit",
+    "arrange": "Arrange",
     "applicationSettings": "Options...",
     "drawingSettings": "Drawing...",
     "help": "Help",
@@ -344,7 +345,8 @@
     "gridTooFine": "too fine at this zoom, zoom in or change the grid spacing",
     "snap": "Snap",
     "origin": "Origin",
-    "showPoints": "Show points"
+    "showPoints": "Show points",
+    "zoomScale": "Zoom scale"
   },
   "theme": {
     "selector": "Theme",
@@ -375,6 +377,7 @@
     "fontSizeLarge": "Large",
     "theme": "Theme",
     "autoSave": "AutoSave",
+    "mouseScrollInvert": "Mouse Scroll Invert",
     "autoSaveEnabled": "Enable AutoSave",
     "autoSaveInterval": "Interval (minutes)"
   },

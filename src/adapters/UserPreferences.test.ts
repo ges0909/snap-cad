@@ -40,11 +40,17 @@ describe('UserPreferences', () => {
     });
   });
 
-  it('keeps a boolean showOrigin and drops other types', () => {
+  it('keeps boolean view preferences and drops other types', () => {
     stubLocalStorage();
-    saveUserPreferences({ showOrigin: false });
-    expect(loadUserPreferences()).toEqual({ showOrigin: false });
-    store.set('snapcad.preferences', JSON.stringify({ showOrigin: 'no' }));
+    saveUserPreferences({ showOrigin: false, mouseScrollInvert: true });
+    expect(loadUserPreferences()).toEqual({
+      showOrigin: false,
+      mouseScrollInvert: true,
+    });
+    store.set(
+      'snapcad.preferences',
+      JSON.stringify({ showOrigin: 'no', mouseScrollInvert: 'yes' }),
+    );
     expect(loadUserPreferences()).toEqual({});
   });
 

@@ -1371,10 +1371,10 @@ test('Ctrl shortcuts run their commands', async ({ page }) => {
   expect((await savedDrawing(page)).entities.length).toBeGreaterThan(before);
 
   // Ctrl+F zooms to the drawing, Ctrl+L toggles the layer sidebar.
-  const zoom = page.locator('.topbar').getByText(/^\d+%$/);
-  await expect(zoom).toHaveText('100%');
+  const zoom = page.locator('.zoom-scale');
+  await expect(zoom).toHaveValue('100%');
   await page.keyboard.press('Control+f');
-  await expect(zoom).not.toHaveText('100%');
+  await expect(zoom).not.toHaveValue('100%');
   const sidebar = page.getByRole('complementary', { name: 'Layers' });
   const wasOpen = await sidebar.isVisible();
   await page.keyboard.press('Control+l');

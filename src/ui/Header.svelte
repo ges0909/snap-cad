@@ -7,6 +7,8 @@
   type HeaderActions = {
     toggleFileMenu: () => void;
     toggleEditMenu: () => void;
+    toggleArrangeMenu: () => void;
+    zoom: (command: 'all' | 'in' | 'out' | 'previous') => void;
     cut: () => void;
     copy: () => void;
     paste: () => void;
@@ -28,11 +30,6 @@
     toggleSnap: () => void;
     toggleLayerMenu: () => void;
     selectLayer: (id: string) => void;
-    zoomReset: () => void;
-    zoomIn: () => void;
-    zoomOut: () => void;
-    zoomPrevious: () => void;
-    fit: () => void;
     toggleGrid: () => void;
     toggleOrigin: () => void;
     toggleShowPoints: () => void;
@@ -42,6 +39,7 @@
     language,
     fileMenuOpen,
     editMenuOpen,
+    arrangeMenuOpen,
     helpMenuOpen,
     gridEnabled,
     gridTooFine,
@@ -51,7 +49,6 @@
     snapEnabled,
     showPoints,
     layerMenuOpen,
-    zoomPercent,
     canZoomPrevious,
     layers,
     activeLayerId,
@@ -70,6 +67,7 @@
     language: Locale;
     fileMenuOpen: boolean;
     editMenuOpen: boolean;
+    arrangeMenuOpen: boolean;
     helpMenuOpen: boolean;
     gridEnabled: boolean;
     gridTooFine: boolean;
@@ -79,7 +77,6 @@
     snapEnabled: boolean;
     showPoints: boolean;
     layerMenuOpen: boolean;
-    zoomPercent: string;
     canZoomPrevious: boolean;
     layers: readonly LayerData[];
     activeLayerId: string;
@@ -103,6 +100,7 @@
 
   let fileMenuEl = $state<HTMLDivElement>();
   let editMenuEl = $state<HTMLDivElement>();
+  let arrangeMenuEl = $state<HTMLDivElement>();
   let helpMenuEl = $state<HTMLDivElement>();
   let layerMenuEl = $state<HTMLDivElement>();
   // "Grid: 10 mm"; the spacing is one dot to the next.
@@ -123,6 +121,14 @@
   $effect(() => {
     if (editMenuOpen)
       editMenuEl
+        ?.querySelector<HTMLButtonElement>(
+          'button[role="menuitem"]:not(:disabled)',
+        )
+        ?.focus();
+  });
+  $effect(() => {
+    if (arrangeMenuOpen)
+      arrangeMenuEl
         ?.querySelector<HTMLButtonElement>(
           'button[role="menuitem"]:not(:disabled)',
         )
@@ -328,6 +334,55 @@
         </button>
       </div>{/if}
   </div>
+  <div class="arrange-menu-wrap">
+    <button
+      class={{ 'menu-trigger': true, open: arrangeMenuOpen }}
+      aria-label={tr('menu.arrange')}
+      title={tr('menu.arrange')}
+      aria-expanded={arrangeMenuOpen}
+      aria-haspopup="menu"
+      onclick={actions.toggleArrangeMenu}
+    >
+      <ToolIcon name="fit" /><span>{tr('menu.arrange')}</span><span
+        class="menu-chevron"
+        aria-hidden="true"
+      >
+        <ToolIcon name="triangleDown" />
+      </span>
+    </button>
+    {#if arrangeMenuOpen}<div
+        bind:this={arrangeMenuEl}
+        class="arrange-menu"
+        role="menu"
+        tabindex="-1"
+        onkeydown={onMenuKeydown}
+      >
+        <button role="menuitem" onclick={() => actions.zoom('all')}>
+          <ToolIcon name="fit" /><span>{tr('menu.fit')}</span><kbd>
+            {commandKeys('menu.fit')}
+          </kbd>
+        </button>
+        <button role="menuitem" onclick={() => actions.zoom('in')}>
+          <ToolIcon name="zoomIn" /><span>{tr('canvas.zoomIn')}</span><kbd>
+            {commandKeys('canvas.zoomIn')}
+          </kbd>
+        </button>
+        <button role="menuitem" onclick={() => actions.zoom('out')}>
+          <ToolIcon name="zoomOut" /><span>{tr('canvas.zoomOut')}</span><kbd>
+            {commandKeys('canvas.zoomOut')}
+          </kbd>
+        </button>
+        <button
+          role="menuitem"
+          disabled={!canZoomPrevious}
+          onclick={() => actions.zoom('previous')}
+        >
+          <ToolIcon name="zoomPrevious" /><span>
+            {tr('canvas.zoomPrevious')}
+          </span>
+        </button>
+      </div>{/if}
+  </div>
   <div class="help-menu-wrap">
     <button
       class={{ 'menu-trigger': true, open: helpMenuOpen }}
@@ -414,48 +469,6 @@
       onclick={actions.toggleShowPoints}
     >
       <ToolIcon name="grip" />
-    </button>
-    <span class="control-divider"></span>
-    <button
-      class="menu-trigger zoom-step"
-      aria-label={tr('canvas.zoomOut')}
-      title={tr('canvas.zoomOut')}
-      onclick={actions.zoomOut}
-    >
-      <ToolIcon name="zoomOut" />
-    </button>
-    <button
-      class="menu-trigger zoom-readout"
-      aria-label={tr('canvas.zoomReset')}
-      title={`${tr('canvas.zoomReset')} (${commandKeys('canvas.zoomReset')})`}
-      onclick={actions.zoomReset}
-    >
-      {zoomPercent}
-    </button>
-    <button
-      class="menu-trigger zoom-step"
-      aria-label={tr('canvas.zoomIn')}
-      title={tr('canvas.zoomIn')}
-      onclick={actions.zoomIn}
-    >
-      <ToolIcon name="zoomIn" />
-    </button>
-    <button
-      class="menu-trigger zoom-fit"
-      aria-label={tr('menu.fit')}
-      title={`${tr('menu.fit')} (${commandKeys('menu.fit')})`}
-      onclick={actions.fit}
-    >
-      <ToolIcon name="fit" />
-    </button>
-    <button
-      class="menu-trigger zoom-step"
-      aria-label={tr('canvas.zoomPrevious')}
-      title={tr('canvas.zoomPrevious')}
-      disabled={!canZoomPrevious}
-      onclick={actions.zoomPrevious}
-    >
-      <ToolIcon name="zoomPrevious" />
     </button>
     <span class="control-divider"></span>
     <div class="layer-menu-wrap">

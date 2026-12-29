@@ -47,6 +47,21 @@ test.describe('message line and pointer shape in the select tool', () => {
     await expect(scene).toHaveClass(/cursor-move/);
   });
 
+  test('offers stroke zoom away from grips but not over a selection grip', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    const corners = await drawAndSelectRectangle(page, origin);
+    await page.mouse.move(corners.br.x, corners.br.y);
+    await page.keyboard.down('Shift');
+    await page.keyboard.down('Control');
+    await expect(helpLine(page)).not.toContainText('stroke zoom');
+    await page.mouse.move(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText('stroke zoom');
+    await page.keyboard.up('Control');
+    await page.keyboard.up('Shift');
+  });
+
   test('shows the next step of a drawing tool', async ({ page }) => {
     const origin = await openApp(page);
     await page.keyboard.press('r');

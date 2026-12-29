@@ -1,7 +1,7 @@
 import type { TranslationKey } from '../i18n';
 
 // Keyboard shortcuts shown in the shortcuts dialog, the tool rail tooltips and the
-// context menu. App.svelte resolves tool keys and Ctrl+letter commands through
+// context menu. App.svelte resolves tool keys and Ctrl/Cmd commands through
 // toolForKey and commandForKey; other keys (arrows, Delete, HUD) it handles itself.
 
 /** Tool hotkeys by tool id (the ids of ActiveTool in core/tools/ToolTypes.ts). */
@@ -62,9 +62,10 @@ export const COMMAND_SHORTCUTS: readonly Shortcut[] = [
   { label: 'layers.title', keys: 'Ctrl+L' },
   { label: 'layers.reorder', keys: 'Alt+↑/↓' },
   { label: 'menu.fit', keys: 'Ctrl+F' },
-  { label: 'canvas.zoomReset', keys: 'Ctrl+0' },
+  { label: 'canvas.zoomIn', keys: 'Ctrl+]' },
+  { label: 'canvas.zoomOut', keys: 'Ctrl+[' },
   { label: 'shortcuts.construction', keys: 'Ctrl+K' },
-  { label: 'shortcuts.construction', keys: 'Ctrl+Shift+drag' },
+  { label: 'shortcuts.construction', keys: 'Ctrl+Shift+Alt+drag' },
 ];
 
 export const INPUT_SHORTCUTS: readonly Shortcut[] = [
@@ -76,8 +77,8 @@ export const INPUT_SHORTCUTS: readonly Shortcut[] = [
 ];
 
 /**
- * Command of a Ctrl/Cmd+letter or +digit shortcut. An exact Shift match wins (Ctrl+Shift+Z
- * = redo); otherwise Shift is ignored (Ctrl+Shift+S still saves).
+ * Command of a Ctrl/Cmd+letter, digit or bracket shortcut. An exact Shift match
+ * wins (Ctrl+Shift+Z = redo); otherwise Shift is ignored (Ctrl+Shift+S still saves).
  */
 export function commandForKey(
   key: string,
@@ -87,7 +88,7 @@ export function commandForKey(
   let fallback: TranslationKey | null = null;
   for (const { label, keys } of COMMAND_SHORTCUTS)
     for (const combo of keys.split(' / ')) {
-      const match = /^Ctrl\+(Shift\+)?([A-Z0-9])$/.exec(combo);
+      const match = /^Ctrl\+(Shift\+)?([A-Z0-9\[\]])$/.exec(combo);
       if (!match || match[2] !== letter) continue;
       if (!!match[1] === shift) return label;
       fallback ??= label;
