@@ -172,7 +172,10 @@ export function trimToPoint(
  * corner side on each line; both lines are trimmed or extended to the tangent
  * points and the smallest arc of the chosen corner is created on `layerId`.
  * Ids, layers and styles of the existing lines are preserved. Intersections
- * outside the finite segments work by extending. The inputs are not modified.
+ * outside the finite segments work by extending. With `noTrim` (Graphite
+ * Ctrl/Option = No trim) the lines keep their full length and only the arc is
+ * created; `cornerEnds` then holds the arc's tangent points so a previous
+ * connector bridging them is still replaced. The inputs are not modified.
  */
 export function filletLinePair(
   first: LineEntityData,
@@ -182,6 +185,7 @@ export function filletLinePair(
   radius: number,
   layerId: string,
   createId: () => string,
+  noTrim = false,
 ): FilletOutcome {
   if (!Number.isFinite(radius) || radius <= 0)
     return { ok: false, reason: 'invalidRadius' };
@@ -210,6 +214,15 @@ export function filletLinePair(
     createId,
   );
   if (!arc) return { ok: false, reason: 'degenerate' };
+  if (noTrim) {
+    return {
+      ok: true,
+      first,
+      second,
+      fillet: arc.fillet,
+      cornerEnds: [arc.firstTangent, arc.secondTangent],
+    };
+  }
   const firstTrim = trimToPoint(
     first,
     corner,
@@ -381,10 +394,14 @@ export function planFillet(
   radius: number,
   layerId: string,
   createId: () => string,
+  noTrim = false,
 ): FilletPlanOutcome {
   if (!Number.isFinite(radius) || radius <= 0)
     return { ok: false, reason: 'invalidRadius' };
   if (first.kind === 'polylineSegment' || second.kind === 'polylineSegment') {
+    // No-trim keeps the chain untouched; the vertex workflow has no
+    // untrimmed variant, so the combination is rejected as unsupported.
+    if (noTrim) return { ok: false, reason: 'unsupported' };
     if (
       first.kind !== 'polylineSegment' ||
       second.kind !== 'polylineSegment' ||
@@ -416,6 +433,7 @@ export function planFillet(
     radius,
     layerId,
     createId,
+    noTrim,
   );
   if (!outcome.ok) return outcome;
   const updated: LineEntityData[] = [];

@@ -842,3 +842,103 @@ describe('planFillet rectangles', () => {
     expect(result.dissolved).toHaveLength(1);
   });
 });
+
+describe('fillet noTrim (Graphite Ctrl/Option = No trim)', () => {
+  it('keeps both lines at full length and only creates the arc', () => {
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 10, y: 0 }, { x: 10, y: 10 });
+    const result = filletLinePair(
+      first,
+      { x: 5, y: 0 },
+      second,
+      { x: 10, y: 5 },
+      2,
+      'layer-0',
+      ids(),
+      true,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.first).toEqual(first);
+    expect(result.second).toEqual(second);
+    expect(result.fillet.cornerConnector).toBe(true);
+    expect(result.fillet.radius).toBe(2);
+    // cornerEnds are the tangent points so a previous connector bridging
+    // them is still replaced on a re-treatment.
+    expectPoint(result.cornerEnds[0], 8, 0);
+    expectPoint(result.cornerEnds[1], 10, 2);
+  });
+
+  it('passes noTrim through planFillet for two lines', () => {
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 10, y: 0 }, { x: 10, y: 10 });
+    const result = planFillet(
+      { kind: 'line', line: first },
+      { x: 5, y: 0 },
+      { kind: 'line', line: second },
+      { x: 10, y: 5 },
+      2,
+      'layer-0',
+      ids(),
+      true,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.kind !== 'lines') return;
+    expect(result.updated).toEqual([first, second]);
+    expect(result.dissolved).toHaveLength(0);
+  });
+
+  it('keeps dissolved rectangle edges at full length', () => {
+    const rect: RectangleEntityData = {
+      id: 'r',
+      layerId: 'layer-0',
+      type: 'rectangle',
+      origin: { x: -100, y: -50 },
+      width: 200,
+      height: 100,
+    };
+    const result = planFillet(
+      { kind: 'rectangleEdge', rectangle: rect, edgeIndex: 0 },
+      { x: 0, y: -50 },
+      { kind: 'rectangleEdge', rectangle: rect, edgeIndex: 1 },
+      { x: 100, y: 0 },
+      10,
+      'layer-0',
+      ids(),
+      true,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.kind !== 'lines') return;
+    expect(result.dissolved).toHaveLength(1);
+    const edges = result.dissolved[0]!.edges;
+    // Full rectangle edges: bottom edge keeps its corner endpoint.
+    expectPoint(edges[0]!.end, 100, -50);
+    expectPoint(edges[1]!.start, 100, -50);
+    expect(result.fillet.radius).toBe(10);
+  });
+
+  it('rejects the polyline vertex workflow as unsupported', () => {
+    const polyline: PolylineEntityData = {
+      id: 'p',
+      layerId: 'layer-0',
+      type: 'polyline',
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ],
+      closed: false,
+    };
+    const result = planFillet(
+      { kind: 'polylineSegment', polyline, segmentIndex: 0 },
+      { x: 5, y: 0 },
+      { kind: 'polylineSegment', polyline, segmentIndex: 1 },
+      { x: 10, y: 5 },
+      2,
+      'layer-0',
+      ids(),
+      true,
+    );
+    expect(result).toEqual({ ok: false, reason: 'unsupported' });
+  });
+});

@@ -94,7 +94,11 @@ function chamferedSide(
  * `chamferDistance` from their intersection. The picked positions choose the
  * corner side on each line; both lines are trimmed or extended to the chamfer
  * points and a straight connecting line is created on `layerId`. Ids, layers
- * and styles of the existing lines are preserved. The inputs are not modified.
+ * and styles of the existing lines are preserved. With `noTrim` (Graphite
+ * Ctrl/Option = No trim) the lines keep their full length and only the
+ * chamfer line is created; `cornerEnds` then holds the chamfer points so a
+ * previous connector bridging them is still replaced. The inputs are not
+ * modified.
  */
 export function chamferLinePair(
   first: LineEntityData,
@@ -104,6 +108,7 @@ export function chamferLinePair(
   chamferDistance: number,
   layerId: string,
   createId: () => string,
+  noTrim = false,
 ): ChamferOutcome {
   if (!Number.isFinite(chamferDistance) || chamferDistance <= 0)
     return { ok: false, reason: 'invalidDistance' };
@@ -119,8 +124,8 @@ export function chamferLinePair(
   if (!firstSide || !secondSide) return { ok: false, reason: 'parallel' };
   return {
     ok: true,
-    first: firstSide.line,
-    second: secondSide.line,
+    first: noTrim ? first : firstSide.line,
+    second: noTrim ? second : secondSide.line,
     chamfer: {
       id: createId(),
       layerId,
@@ -129,7 +134,9 @@ export function chamferLinePair(
       end: { x: secondSide.point.x, y: secondSide.point.y },
       cornerConnector: true,
     },
-    cornerEnds: [firstSide.previous, secondSide.previous],
+    cornerEnds: noTrim
+      ? [firstSide.point, secondSide.point]
+      : [firstSide.previous, secondSide.previous],
   };
 }
 
@@ -362,10 +369,14 @@ export function planChamfer(
   chamferDistance: number,
   layerId: string,
   createId: () => string,
+  noTrim = false,
 ): ChamferPlanOutcome {
   if (!Number.isFinite(chamferDistance) || chamferDistance <= 0)
     return { ok: false, reason: 'invalidDistance' };
   if (first.kind === 'polylineSegment' || second.kind === 'polylineSegment') {
+    // No-trim keeps the chain untouched; the vertex workflow has no
+    // untrimmed variant, so the combination is rejected as unsupported.
+    if (noTrim) return { ok: false, reason: 'unsupported' };
     if (
       first.kind !== 'polylineSegment' ||
       second.kind !== 'polylineSegment' ||
@@ -394,6 +405,7 @@ export function planChamfer(
     chamferDistance,
     layerId,
     createId,
+    noTrim,
   );
   if (!outcome.ok) return outcome;
   const updated: LineEntityData[] = [];

@@ -552,3 +552,53 @@ test.describe('2-entity fillet', () => {
     ).toBe(0);
   });
 });
+
+test.describe('fillet noTrim (Graphite Ctrl/Option = No trim)', () => {
+  test('keeps both lines at full length and adds only the arc', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      const box = await page.locator('canvas.scene').boundingBox();
+      if (!box) throw new Error('canvas not visible');
+      const origin = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await drawCorner(page, origin);
+
+      await selectRailTool(page, 'filletChamfer', 'fillet');
+      await field(page, 'Radius').fill('10');
+      await page.keyboard.press('Enter');
+      await page.mouse.click(origin.x - 50, origin.y);
+      // Ctrl held at the second pick: the lines are not trimmed.
+      await page.keyboard.down('Control');
+      await page.mouse.click(origin.x, origin.y - 50);
+      await page.keyboard.up('Control');
+      expect((await documentInfo(bridge)).entityCount).toBe(3);
+
+      const result = (await bridge.send('query.listEntities', {})) as {
+        entities: Array<{
+          type: string;
+          start?: { x: number; y: number };
+          end?: { x: number; y: number };
+        }>;
+      };
+      const lines = result.entities.filter((entity) => entity.type === 'line');
+      expect(lines).toHaveLength(2);
+      for (const line of lines) {
+        expect(
+          Math.hypot(line.end!.x - line.start!.x, line.end!.y - line.start!.y),
+        ).toBeCloseTo(100);
+      }
+      expect(result.entities.some((entity) => entity.type === 'arc')).toBe(
+        true,
+      );
+
+      // One undo removes the arc; the lines were never modified.
+      await page.keyboard.press('Control+z');
+      expect((await documentInfo(bridge)).entityCount).toBe(2);
+    } finally {
+      await bridge.stop();
+    }
+  });
+});

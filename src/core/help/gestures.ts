@@ -469,17 +469,41 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     click('help.action.pickFirstLine'),
     type('help.action.enterRadius'),
   ],
-  filletSecond: [click('help.action.pickSecondLine')],
+  filletSecond: [
+    click('help.action.pickSecondLine'),
+    {
+      modifiers: ['copy'],
+      gesture: 'click',
+      action: 'help.action.noTrim',
+      contextual: true,
+    },
+  ],
   chamferFirst: [
     click('help.action.pickFirstLine'),
     type('help.action.enterDistance'),
   ],
-  chamferSecond: [click('help.action.pickSecondLine')],
+  chamferSecond: [
+    click('help.action.pickSecondLine'),
+    {
+      modifiers: ['copy'],
+      gesture: 'click',
+      action: 'help.action.noTrim',
+      contextual: true,
+    },
+  ],
   angularChamferFirst: [
     click('help.action.pickFirstLine'),
     type('help.action.enterDistanceAngle'),
   ],
-  angularChamferSecond: [click('help.action.pickSecondLine')],
+  angularChamferSecond: [
+    click('help.action.pickSecondLine'),
+    {
+      modifiers: ['copy'],
+      gesture: 'click',
+      action: 'help.action.noTrim',
+      contextual: true,
+    },
+  ],
   moveBase: [
     click('help.action.setBase'),
     {

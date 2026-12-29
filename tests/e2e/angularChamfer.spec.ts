@@ -106,3 +106,44 @@ test('angular chamfer uses the second line and undoes as one step', async ({
     await bridge.stop();
   }
 });
+
+test('angular chamfer noTrim keeps both lines at full length', async ({
+  page,
+}) => {
+  const bridge = new TestBridge();
+  await bridge.start();
+  try {
+    await openAppWithAgent(page, bridge);
+    const origin = await canvasCenter(page);
+    await drawCorner(page, origin);
+    const listEntities = async () =>
+      (await bridge.send('query.listEntities', {})) as {
+        entities: LineEntity[];
+      };
+
+    await selectRailTool(page, 'filletChamfer', 'chamferAngular');
+    await field(page, 'Distance').fill('10');
+    await page.keyboard.press('Enter');
+    await page.mouse.click(origin.x - 50, origin.y);
+    // Ctrl held at the second pick: the lines are not trimmed.
+    await page.keyboard.down('Control');
+    await page.mouse.click(origin.x, origin.y - 50);
+    await page.keyboard.up('Control');
+
+    const after = await listEntities();
+    expect(after.entities).toHaveLength(3);
+    const lengths = after.entities
+      .map((line) =>
+        Math.hypot(line.end.x - line.start.x, line.end.y - line.start.y),
+      )
+      .sort((a, b) => a - b);
+    expect(lengths[2]).toBeCloseTo(100);
+    expect(lengths[1]).toBeCloseTo(100);
+    expect(lengths[0]).toBeCloseTo(Math.hypot(10, 10));
+
+    await page.keyboard.press('Control+z');
+    expect((await listEntities()).entities).toHaveLength(2);
+  } finally {
+    await bridge.stop();
+  }
+});

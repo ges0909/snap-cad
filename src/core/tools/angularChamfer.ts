@@ -33,7 +33,10 @@ type AngularChamferOutcome =
  * SECOND line. `angleDegrees` is the triangle angle between the chamfer and
  * that second line, so pick order is significant. Both lines are trimmed or
  * extended to the computed points and a straight chamfer is created on
- * `layerId`. Ids, layers and styles of the inputs are preserved.
+ * `layerId`. Ids, layers and styles of the inputs are preserved. With
+ * `noTrim` (Graphite Ctrl/Option = No trim) the lines keep their full length
+ * and only the chamfer line is created; `cornerEnds` then holds the chamfer
+ * points so a previous connector bridging them is still replaced.
  */
 export function angularChamferLinePair(
   first: LineEntityData,
@@ -44,6 +47,7 @@ export function angularChamferLinePair(
   angleDegrees: number,
   layerId: string,
   createId: () => string,
+  noTrim = false,
 ): AngularChamferOutcome {
   if (!Number.isFinite(chamferDistance) || chamferDistance <= 0)
     return { ok: false, reason: 'invalidDistance' };
@@ -102,6 +106,22 @@ export function angularChamferLinePair(
   )
     return { ok: false, reason: 'degenerate' };
 
+  if (noTrim) {
+    return {
+      ok: true,
+      first,
+      second,
+      chamfer: {
+        id: createId(),
+        layerId,
+        type: 'line',
+        start: { x: firstPoint.x, y: firstPoint.y },
+        end: { x: secondPoint.x, y: secondPoint.y },
+        cornerConnector: true,
+      },
+      cornerEnds: [firstPoint, secondPoint],
+    };
+  }
   const firstTrim = trimToPoint(first, corner, firstDirection, firstPoint);
   const secondTrim = trimToPoint(second, corner, secondDirection, secondPoint);
   return {

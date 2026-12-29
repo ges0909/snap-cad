@@ -583,3 +583,79 @@ describe('chamferLinePair cornerEnds', () => {
     expect(result.second.start).toEqual({ x: 0, y: 4 });
   });
 });
+
+describe('chamfer noTrim (Graphite Ctrl/Option = No trim)', () => {
+  it('keeps both lines at full length and only creates the chamfer line', () => {
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 10, y: 0 }, { x: 10, y: 10 });
+    const result = chamferLinePair(
+      first,
+      { x: 5, y: 0 },
+      second,
+      { x: 10, y: 5 },
+      2,
+      'layer-0',
+      ids(),
+      true,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.first).toEqual(first);
+    expect(result.second).toEqual(second);
+    expect(result.chamfer).toEqual({
+      id: 'chamfer-1',
+      layerId: 'layer-0',
+      type: 'line',
+      start: { x: 8, y: 0 },
+      end: { x: 10, y: 2 },
+      cornerConnector: true,
+    });
+    // cornerEnds are the chamfer points so a previous connector bridging
+    // them is still replaced on a re-treatment.
+    expect(result.cornerEnds).toEqual([
+      { x: 8, y: 0 },
+      { x: 10, y: 2 },
+    ]);
+  });
+
+  it('passes noTrim through planChamfer and rejects polyline vertices', () => {
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 10, y: 0 }, { x: 10, y: 10 });
+    const lines = planChamfer(
+      { kind: 'line', line: first },
+      { x: 5, y: 0 },
+      { kind: 'line', line: second },
+      { x: 10, y: 5 },
+      2,
+      'layer-0',
+      ids(),
+      true,
+    );
+    expect(lines.ok).toBe(true);
+    if (!lines.ok || lines.kind !== 'lines') return;
+    expect(lines.updated).toEqual([first, second]);
+
+    const polyline: PolylineEntityData = {
+      id: 'p',
+      layerId: 'layer-0',
+      type: 'polyline',
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 10, y: 0 },
+        { x: 10, y: 10 },
+      ],
+      closed: false,
+    };
+    const vertex = planChamfer(
+      { kind: 'polylineSegment', polyline, segmentIndex: 0 },
+      { x: 5, y: 0 },
+      { kind: 'polylineSegment', polyline, segmentIndex: 1 },
+      { x: 10, y: 5 },
+      2,
+      'layer-0',
+      ids(),
+      true,
+    );
+    expect(vertex).toEqual({ ok: false, reason: 'unsupported' });
+  });
+});

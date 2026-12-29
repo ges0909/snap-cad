@@ -479,6 +479,7 @@
       "extendBoundary": "Theoretischer Schnittpunkt",
       "cornerInside": "in Ecke",
       "noShorten": "nicht kürzen",
+      "noTrim": "nicht trimmen",
       "setBase": "Basispunkt setzen",
       "setDestination": "Ziel setzen",
       "placeCopy": "Kopie platzieren",

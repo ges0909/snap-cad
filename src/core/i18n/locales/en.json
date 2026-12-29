@@ -479,6 +479,7 @@
       "extendBoundary": "Theoretical intersection",
       "cornerInside": "inside corner",
       "noShorten": "no shortening",
+      "noTrim": "no trim",
       "setBase": "set base point",
       "setDestination": "set destination",
       "placeCopy": "place copy",

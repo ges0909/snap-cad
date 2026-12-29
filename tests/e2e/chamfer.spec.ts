@@ -348,3 +348,54 @@ test.describe('2-entity chamfer', () => {
     }
   });
 });
+
+test.describe('chamfer noTrim (Graphite Ctrl/Option = No trim)', () => {
+  test('keeps both lines at full length and adds only the chamfer line', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      const box = await page.locator('canvas.scene').boundingBox();
+      if (!box) throw new Error('canvas not visible');
+      const origin = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      await drawCorner(page, origin);
+
+      await selectRailTool(page, 'filletChamfer', 'chamfer');
+      await field(page, 'Distance').fill('10');
+      await page.keyboard.press('Enter');
+      await page.mouse.click(origin.x - 50, origin.y);
+      // Ctrl held at the second pick: the lines are not trimmed.
+      await page.keyboard.down('Control');
+      await page.mouse.click(origin.x, origin.y - 50);
+      await page.keyboard.up('Control');
+      expect((await documentInfo(bridge)).entityCount).toBe(3);
+
+      const result = (await bridge.send('query.listEntities', {})) as {
+        entities: Array<{
+          type: string;
+          start?: { x: number; y: number };
+          end?: { x: number; y: number };
+        }>;
+      };
+      const lengths = result.entities
+        .filter((entity) => entity.type === 'line')
+        .map((line) =>
+          Math.hypot(line.end!.x - line.start!.x, line.end!.y - line.start!.y),
+        )
+        .sort((a, b) => a - b);
+      // Two full-length lines plus the short chamfer line.
+      expect(lengths).toHaveLength(3);
+      expect(lengths[2]).toBeCloseTo(100);
+      expect(lengths[1]).toBeCloseTo(100);
+      expect(lengths[0]).toBeCloseTo(Math.hypot(10, 10));
+
+      // One undo removes the chamfer line; the lines were never modified.
+      await page.keyboard.press('Control+z');
+      expect((await documentInfo(bridge)).entityCount).toBe(2);
+    } finally {
+      await bridge.stop();
+    }
+  });
+});

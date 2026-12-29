@@ -406,12 +406,14 @@
     kind: 'line' | 'rectangleEdge' | 'polylineSegment';
     index: number | null;
     pick: Vector2;
+    noTrim: boolean;
   } | null>(null);
   let chamferDistance = $state<number | null>(null);
   let angularChamferFirst = $state<{
     key: string;
     entityId: string;
     pick: Vector2;
+    noTrim: boolean;
   } | null>(null);
   let angularChamferDistance = $state<number | null>(null);
   let angularChamferAngle = $state<number | null>(null);
@@ -421,6 +423,7 @@
     kind: 'line' | 'rectangleEdge' | 'polylineSegment';
     index: number | null;
     pick: Vector2;
+    noTrim: boolean;
   } | null>(null);
   let filletRadius = $state<number | null>(null);
   let wallFlip = $state(false);
@@ -7043,8 +7046,13 @@
         clearStatusMessage();
       } else setStatusMessage(tr('statusMessage.extendFailed'));
     };
-    const chamferAt = (screen: ScreenPoint, world: Vector2) => {
+    const chamferAt = (
+      event: PointerEvent,
+      screen: ScreenPoint,
+      world: Vector2,
+    ) => {
       if (isLocked(agentSession)) return;
+      const noTrim = event.ctrlKey || event.altKey;
       const hover = chamferTargetAtCursor(screen);
       if (!hover) {
         setStatusMessage(tr('statusMessage.chamferNeedsLines'));
@@ -7077,6 +7085,7 @@
                 ? target.edgeIndex
                 : target.segmentIndex,
           pick: { ...world },
+          noTrim,
         };
         return;
       }
@@ -7137,6 +7146,7 @@
         distance,
         drawing.activeLayerId,
         createId,
+        first.noTrim || noTrim,
       );
       if (!outcome.ok) {
         const reasonKeys = {
@@ -7212,8 +7222,13 @@
       hudValues = {};
       clearStatusMessage();
     };
-    const angularChamferAt = (screen: ScreenPoint, world: Vector2) => {
+    const angularChamferAt = (
+      event: PointerEvent,
+      screen: ScreenPoint,
+      world: Vector2,
+    ) => {
       if (isLocked(agentSession)) return;
+      const noTrim = event.ctrlKey || event.altKey;
       const hover = angularChamferTargetAtCursor(screen);
       if (!hover) {
         setStatusMessage(tr('statusMessage.angularChamferNeedsLines'));
@@ -7227,6 +7242,7 @@
           key,
           entityId: target.id,
           pick: { ...world },
+          noTrim,
         };
         return;
       }
@@ -7254,6 +7270,7 @@
         values.angle,
         drawing.activeLayerId,
         createId,
+        first.noTrim || noTrim,
       );
       if (!outcome.ok) {
         const reasonKeys = {
@@ -7300,8 +7317,13 @@
       hudValues = {};
       clearStatusMessage();
     };
-    const filletAt = (screen: ScreenPoint, world: Vector2) => {
+    const filletAt = (
+      event: PointerEvent,
+      screen: ScreenPoint,
+      world: Vector2,
+    ) => {
       if (isLocked(agentSession)) return;
+      const noTrim = event.ctrlKey || event.altKey;
       const hover = filletTargetAtCursor(screen);
       if (!hover) {
         setStatusMessage(tr('statusMessage.filletNeedsLines'));
@@ -7334,6 +7356,7 @@
                 ? target.edgeIndex
                 : target.segmentIndex,
           pick: { ...world },
+          noTrim,
         };
         return;
       }
@@ -7385,6 +7408,7 @@
         radius,
         drawing.activeLayerId,
         createId,
+        first.noTrim || noTrim,
       );
       if (!outcome.ok) {
         const reasonKeys = {
@@ -8284,11 +8308,11 @@
         } else if (!moved && activeTool === 'extend') {
           extendAt(screen, world, event.ctrlKey || event.altKey);
         } else if (!moved && activeTool === 'fillet') {
-          filletAt(screen, world);
+          filletAt(event, screen, world);
         } else if (!moved && activeTool === 'chamfer') {
-          chamferAt(screen, world);
+          chamferAt(event, screen, world);
         } else if (!moved && activeTool === 'chamferAngular') {
-          angularChamferAt(screen, world);
+          angularChamferAt(event, screen, world);
         } else if (
           !moved &&
           (activeTool === 'dimensionPerpendicularBaseline' ||

@@ -381,3 +381,33 @@ describe('angularChamferLinePair', () => {
     expect(history.canUndo).toBe(false);
   });
 });
+
+describe('angularChamferLinePair noTrim (Graphite Ctrl/Option = No trim)', () => {
+  it('keeps both lines at full length and only creates the chamfer line', () => {
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 10, y: 0 }, { x: 10, y: 10 });
+    const result = angularChamferLinePair(
+      first,
+      { x: 5, y: 0 },
+      second,
+      { x: 10, y: 5 },
+      2,
+      45,
+      'layer-0',
+      ids(),
+      true,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.first).toEqual(first);
+    expect(result.second).toEqual(second);
+    expect(result.chamfer.cornerConnector).toBe(true);
+    // 45° at a right-angle corner: both chamfer points are 2 from (10,0).
+    expectPoint(result.chamfer.start, 8, 0);
+    expectPoint(result.chamfer.end, 10, 2);
+    expect(result.cornerEnds).toEqual([
+      { x: 8, y: 0 },
+      { x: 10, y: 2 },
+    ]);
+  });
+});
