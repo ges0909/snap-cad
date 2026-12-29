@@ -6,14 +6,18 @@
     dimensionTextDraft = $bindable(),
     dimTolUpperDraft = $bindable(),
     dimTolLowerDraft = $bindable(),
+    dimWidthDraft = $bindable(),
     showTolerances = true,
+    showWidth = false,
     onapply,
   }: {
     language: Locale;
     dimensionTextDraft: string;
     dimTolUpperDraft: string;
     dimTolLowerDraft: string;
+    dimWidthDraft: string;
     showTolerances?: boolean;
+    showWidth?: boolean;
     onapply: () => void;
   } = $props();
 
@@ -59,6 +63,18 @@
         autocomplete="off"
         bind:value={dimTolLowerDraft}
         aria-label={tr('hud.toleranceLower')}
+        onkeydown={onEnterKeydown}
+      />
+    </label>
+  {/if}
+  {#if showWidth}
+    <label class="hud-field">
+      <span>{tr('hud.width')}</span><input
+        type="text"
+        inputmode="decimal"
+        autocomplete="off"
+        bind:value={dimWidthDraft}
+        aria-label={tr('hud.width')}
         onkeydown={onEnterKeydown}
       />
     </label>

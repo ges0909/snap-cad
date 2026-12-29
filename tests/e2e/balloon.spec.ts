@@ -146,3 +146,112 @@ test('Escape clears the anchor, undo removes the balloon, a deleted line freezes
   const geometry = resolveDimension(onlyBalloon(drawing), drawing);
   expect(geometry.segments).toHaveLength(1);
 });
+
+test('balloon width edits through the text HUD as one undo step', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawLine(page, origin);
+
+  await selectRailTool(page, 'dimension', 'dimensionBalloon');
+  await page.mouse.click(origin.x, origin.y);
+  const place = { x: origin.x + 150, y: origin.y - 150 };
+  await page.mouse.click(place.x, place.y);
+  expect(onlyBalloon(await savedDrawing(page)).width).toBeCloseTo(10, 6);
+
+  // Selecting the balloon shows the width field next to the text field.
+  await page.keyboard.press('v');
+  await page.mouse.click(place.x, place.y);
+  const width = page.getByLabel('Width', { exact: true });
+  await expect(width).toBeVisible();
+  await expect(width).toHaveValue('10');
+  await width.fill('25');
+  await width.press('Enter');
+  await width.blur();
+  const edited = onlyBalloon(await savedDrawing(page));
+  expect(edited.width).toBeCloseTo(25, 6);
+  expect(edited.text).toBe('1');
+
+  // A non-positive width is rejected without a document change.
+  await width.fill('0');
+  await width.press('Enter');
+  await width.blur();
+  expect(onlyBalloon(await savedDrawing(page)).width).toBeCloseTo(25, 6);
+
+  // One undo restores the original width.
+  await page.keyboard.press('Control+z');
+  expect(onlyBalloon(await savedDrawing(page)).width).toBeCloseTo(10, 6);
+});
+
+test('dragging a selected balloon frame moves it; undo and Escape restore it', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawLine(page, origin);
+
+  await selectRailTool(page, 'dimension', 'dimensionBalloon');
+  await page.mouse.click(origin.x, origin.y);
+  const place = { x: origin.x + 150, y: origin.y - 150 };
+  await page.mouse.click(place.x, place.y);
+
+  const before = await savedDrawing(page);
+  const original = onlyBalloon(before).balloonPoint;
+  // Screen px per world unit, derived from the 200 px line.
+  const line = before.entities.find((entity) => entity.type === 'line')!;
+  if (line.type !== 'line') throw new Error('expected line');
+  const scale =
+    200 / Math.hypot(line.end.x - line.start.x, line.end.y - line.start.y);
+
+  await page.keyboard.press('v');
+  await page.mouse.click(place.x, place.y);
+  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+
+  await page.mouse.move(place.x, place.y);
+  await page.mouse.down();
+  await page.mouse.move(place.x + 60, place.y + 40, { steps: 5 });
+  await page.mouse.up();
+
+  const moved = onlyBalloon(await savedDrawing(page)).balloonPoint;
+  // Screen +x is world +x; screen +y (down) is world -y. Snap may shift the
+  // cursor by up to half a grid step, hence the tolerance.
+  expect(moved.x - original.x).toBeGreaterThan(20);
+  expect(Math.abs(moved.x - original.x - 60 / scale)).toBeLessThan(6);
+  expect(Math.abs(moved.y - original.y + 40 / scale)).toBeLessThan(6);
+
+  // The whole drag is one undo step.
+  await page.keyboard.press('Control+z');
+  const undone = onlyBalloon(await savedDrawing(page)).balloonPoint;
+  expect(undone.x).toBeCloseTo(original.x, 6);
+  expect(undone.y).toBeCloseTo(original.y, 6);
+
+  // Escape in the middle of a drag restores the original position.
+  await page.mouse.click(place.x, place.y);
+  await page.mouse.move(place.x, place.y);
+  await page.mouse.down();
+  await page.mouse.move(place.x + 60, place.y + 40, { steps: 5 });
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  const escaped = onlyBalloon(await savedDrawing(page)).balloonPoint;
+  expect(escaped.x).toBeCloseTo(original.x, 6);
+  expect(escaped.y).toBeCloseTo(original.y, 6);
+});
+
+test('balloon text does not auto-increment between placements', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawLine(page, origin);
+
+  await selectRailTool(page, 'dimension', 'dimensionBalloon');
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.click(origin.x + 150, origin.y - 150);
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.click(origin.x - 150, origin.y - 150);
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.dimensions).toHaveLength(2);
+  const texts = drawing.dimensions.map((dimension) =>
+    dimension.type === 'dimension_balloon' ? dimension.text : null,
+  );
+  expect(texts).toEqual(['1', '1']);
+});

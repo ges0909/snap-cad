@@ -360,6 +360,14 @@
     entity: GeometryEntityData;
     originalContent: string;
   } | null>(null);
+  let balloonDrag = $state<{
+    id: string;
+    start: Vector2;
+    originalPoint: Vector2;
+    originalContent: string;
+  } | null>(null);
+  /** Persistent balloon label (Graphite 12-20: text does not increment). */
+  let lastBalloonText = $state('1');
   let arcMode = $state<ArcMode>('center');
   let circleMode = $state<CircleMode>('center');
   let ellipseMode = $state<EllipseMode>('center2Point');
@@ -376,6 +384,7 @@
   let dimensionTextDraft = $state('#');
   let dimTolUpperDraft = $state('');
   let dimTolLowerDraft = $state('');
+  let dimWidthDraft = $state('');
   let trimRelimit = $state(false);
   let constructionInfinite = $state(false);
   let extendFirst = $state<{ entityId: string; pick: Vector2 } | null>(null);
@@ -1098,6 +1107,7 @@
   function resetTransientInteractionState() {
     transformBasePoint = null;
     gripDrag = null;
+    balloonDrag = null;
     lastCreatedEntity = null;
     chainEntityIds = [];
     selectedEntityIds = [];
@@ -1486,6 +1496,7 @@
     tangentSourceA = null;
     tangentSourceB = null;
     gripDrag = null;
+    balloonDrag = null;
     pointsDrag = null;
     if (tool !== 'move') selectedPoints = [];
     chainEntityIds = [];
@@ -2977,12 +2988,9 @@
     hudValues = {};
   }
 
-  /** Default balloon label: sequential number of existing balloons + 1. */
+  /** Default balloon label: the persistent field value (no auto-increment). */
   function defaultBalloonText(): string {
-    return String(
-      drawing.dimensions.filter((d) => d.type === 'dimension_balloon').length +
-        1,
-    );
+    return lastBalloonText;
   }
 
   function defaultBalloonWidth(): number {
@@ -3344,6 +3352,7 @@
       dimensionTextDraft = single.text;
       dimTolUpperDraft = '';
       dimTolLowerDraft = '';
+      dimWidthDraft = String(parseFloat(single.width.toFixed(6)));
       return;
     }
     dimensionTextDraft = single.textOverride ?? '#';
@@ -3367,13 +3376,19 @@
       return;
     }
     if (dimension.type === 'dimension_balloon') {
+      const width = evaluateExpression(dimWidthDraft.trim(), drawing.units);
+      if (width === null || width <= 0) {
+        setStatusMessage(tr('statusMessage.invalidInput'));
+        return;
+      }
       recordChange();
       drawing.dimensions = drawing.dimensions.map((candidate) =>
         candidate.id === id && candidate.type === 'dimension_balloon'
-          ? { ...candidate, text: dimensionTextDraft }
+          ? { ...candidate, text: dimensionTextDraft, width }
           : candidate,
       );
       scene.setDocument(drawing);
+      lastBalloonText = dimensionTextDraft;
       return;
     }
     const parseTolerance = (raw: string): number | undefined | null => {
@@ -6048,6 +6063,14 @@
       ) {
         if (startGripDrag(cursor)) return;
       }
+      if (
+        event.button === 0 &&
+        activeTool === 'select' &&
+        selectedDimensionIds.length > 0 &&
+        !event.shiftKey
+      ) {
+        if (startBalloonDrag(cursor)) return;
+      }
       selectDragMoving = false;
       const selectionDragAllowed =
         canTransformSelection() ||
@@ -6154,6 +6177,60 @@
           [],
         );
       }
+    };
+    /**
+     * Starts dragging a selected balloon frame (Graphite 12-20: move the
+     * dimension by dragging the text). Locked balloons never start a drag.
+     */
+    const startBalloonDrag = (cursor: { x: number; y: number }): boolean => {
+      if (hitRadiusPx === 0 || isLocked(agentSession)) return false;
+      const world = scene.camera.screenToWorld(cursor);
+      for (const id of selectedDimensionIds) {
+        const dimension = drawing.dimensions.find(
+          (candidate) => candidate.id === id,
+        );
+        if (
+          !dimension ||
+          dimension.type !== 'dimension_balloon' ||
+          dimension.locked
+        )
+          continue;
+        const radius = dimension.width / 2 + 2 / scene.camera.scale;
+        if (
+          Math.hypot(
+            world.x - dimension.balloonPoint.x,
+            world.y - dimension.balloonPoint.y,
+          ) > radius
+        )
+          continue;
+        balloonDrag = {
+          id,
+          start: { ...world },
+          originalPoint: { ...dimension.balloonPoint },
+          originalContent: serializeDocument(drawing),
+        };
+        return true;
+      }
+      return false;
+    };
+    /** Moves the dragged balloon frame with the snapped cursor. */
+    const dragBalloon = (drag: NonNullable<typeof balloonDrag>) => {
+      const delta = {
+        x: cursorPosition.x - drag.start.x,
+        y: cursorPosition.y - drag.start.y,
+      };
+      drawing.dimensions = drawing.dimensions.map((candidate) =>
+        candidate.id === drag.id && candidate.type === 'dimension_balloon'
+          ? {
+              ...candidate,
+              balloonPoint: {
+                x: drag.originalPoint.x + delta.x,
+                y: drag.originalPoint.y + delta.y,
+              },
+            }
+          : candidate,
+      );
+      scene.setDocument(drawing);
     };
     /** Applies a grip drag to the cursor position. */
     const dragGrip = (drag: NonNullable<typeof gripDrag>) => {
@@ -6351,6 +6428,7 @@
         if (constructionGestureStart)
           previewConstructionGesture(event, constructionGestureStart.point);
         if (gripDrag) dragGrip(gripDrag);
+        if (balloonDrag) dragBalloon(balloonDrag);
         if (pointsDrag) dragSelectedPoints(pointsDrag);
       }
       if (
@@ -7704,7 +7782,13 @@
     };
     const balloonDimensionClick = (world: Vector2) => {
       if (dimensionBalloonAnchor) {
-        if (addActiveDimension(world)) dimensionBalloonAnchor = null;
+        const created = addActiveDimension(world);
+        if (created) {
+          dimensionBalloonAnchor = null;
+          if (created.type === 'dimension_balloon') {
+            lastBalloonText = created.text;
+          }
+        }
       } else {
         dimensionBalloonAnchor = makeDimensionAnchor(
           world,
@@ -8090,6 +8174,12 @@
           } else if (serializeDocument(drawing) !== drag.originalContent) {
             recordChangeWithContent(drag.originalContent);
           }
+        } else if (balloonDrag) {
+          const drag = balloonDrag;
+          balloonDrag = null;
+          if (serializeDocument(drawing) !== drag.originalContent) {
+            recordChangeWithContent(drag.originalContent);
+          }
         } else if (selectDragMoving && transformBasePoint) {
           transformSelectedTo(world, event.ctrlKey || event.altKey);
           selectDragMoving = false;
@@ -8225,8 +8315,15 @@
           recordChangeWithContent(drag.originalContent);
         }
       }
+      if (!isLocked(agentSession) && balloonDrag) {
+        const drag = balloonDrag;
+        if (serializeDocument(drawing) !== drag.originalContent) {
+          recordChangeWithContent(drag.originalContent);
+        }
+      }
       gripDrag = null;
       pointsDrag = null;
+      balloonDrag = null;
       if (transformBasePoint) clearTransformState();
       resetPointerInteraction?.();
     };
@@ -8543,6 +8640,13 @@
           }
           pointsDrag = null;
           selectedPoints = [];
+        }
+        if (balloonDrag) {
+          if (!isLocked(agentSession)) {
+            drawing = parseDocument(balloonDrag.originalContent);
+            scene.setDocument(drawing);
+          }
+          balloonDrag = null;
         }
         resetPointerInteraction?.();
         contextMenu = null;
@@ -9207,7 +9311,9 @@
         bind:dimensionTextDraft
         bind:dimTolUpperDraft
         bind:dimTolLowerDraft
+        bind:dimWidthDraft
         showTolerances={singleSelectedDimension()?.type !== 'dimension_balloon'}
+        showWidth={singleSelectedDimension()?.type === 'dimension_balloon'}
         onapply={applyDimensionText}
       />
     {/if}
