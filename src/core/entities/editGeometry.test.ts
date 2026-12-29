@@ -81,10 +81,32 @@ describe('geometryDraftsFor', () => {
       centerX: '0',
       centerY: '0',
       radius: '10',
+      startAngle: '0',
+      endAngle: '90',
     });
   });
 
-  it('returns null for rectangles, ellipses and smart walls', () => {
+  it('prefills ellipse center, radii and rotation in degrees', () => {
+    expect(
+      geometryDraftsFor({
+        id: 'e1',
+        type: 'ellipse',
+        layerId: 'layer-0',
+        center: { x: 5, y: 6 },
+        radiusX: 20,
+        radiusY: 10,
+        rotation: Math.PI / 4,
+      }),
+    ).toMatchObject({
+      centerX: '5',
+      centerY: '6',
+      radiusX: '20',
+      radiusY: '10',
+      rotation: '45',
+    });
+  });
+
+  it('returns null for rectangles and smart walls', () => {
     const rectangle: RectangleEntityData = {
       id: 'r1',
       type: 'rectangle',
@@ -94,16 +116,6 @@ describe('geometryDraftsFor', () => {
       height: 50,
     };
     expect(geometryDraftsFor(rectangle)).toBeNull();
-    expect(
-      geometryDraftsFor({
-        id: 'e1',
-        type: 'ellipse',
-        layerId: 'layer-0',
-        center: { x: 0, y: 0 },
-        radiusX: 20,
-        radiusY: 10,
-      }),
-    ).toBeNull();
     expect(geometryDraftsFor({ ...polyline, wallThickness: 5 })).toBeNull();
     expect(
       geometryDraftsFor({ ...polyline, vertices: [{ x: 0, y: 0 }] }),
@@ -236,7 +248,7 @@ describe('applyGeometryDrafts', () => {
     }
   });
 
-  it('edits arc center and radius but keeps the sweep', () => {
+  it('edits arc center, radius and angles in degrees', () => {
     const result = applyGeometryDrafts(
       arc,
       {
@@ -244,6 +256,8 @@ describe('applyGeometryDrafts', () => {
         centerX: '5',
         centerY: '5',
         radius: '20',
+        startAngle: '0',
+        endAngle: '90',
       },
       'mm',
     );
@@ -256,6 +270,92 @@ describe('applyGeometryDrafts', () => {
       endAngle: Math.PI / 2,
       counterClockwise: true,
     });
+  });
+
+  it('edits arc angles with formulas and rejects degenerate input', () => {
+    const edited = applyGeometryDrafts(
+      arc,
+      {
+        ...EMPTY_GEOMETRY_DRAFTS,
+        centerX: '0',
+        centerY: '0',
+        radius: '10',
+        startAngle: '45',
+        endAngle: '2*90',
+      },
+      'mm',
+    );
+    expect(edited.ok).toBe(true);
+    if (!edited.ok) return;
+    expect(edited.entity).toMatchObject({
+      startAngle: Math.PI / 4,
+      endAngle: Math.PI,
+    });
+    const base = {
+      ...EMPTY_GEOMETRY_DRAFTS,
+      centerX: '0',
+      centerY: '0',
+      radius: '10',
+      startAngle: '0',
+      endAngle: '90',
+    };
+    // Coincident angles (zero sweep), empty angles and length suffixes reject.
+    expect(
+      applyGeometryDrafts(arc, { ...base, endAngle: '360' }, 'mm').ok,
+    ).toBe(false);
+    expect(applyGeometryDrafts(arc, { ...base, endAngle: '' }, 'mm').ok).toBe(
+      false,
+    );
+    expect(
+      applyGeometryDrafts(arc, { ...base, endAngle: '10mm' }, 'mm').ok,
+    ).toBe(false);
+  });
+
+  it('edits ellipse center, radii and rotation', () => {
+    const ellipse = {
+      id: 'e1',
+      type: 'ellipse',
+      layerId: 'layer-0',
+      center: { x: 0, y: 0 },
+      radiusX: 20,
+      radiusY: 10,
+    } as const;
+    const result = applyGeometryDrafts(
+      ellipse,
+      {
+        ...EMPTY_GEOMETRY_DRAFTS,
+        centerX: '5',
+        centerY: '6',
+        radiusX: '30',
+        radiusY: '15',
+        rotation: '45',
+      },
+      'mm',
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.entity).toMatchObject({
+      center: { x: 5, y: 6 },
+      radiusX: 30,
+      radiusY: 15,
+      rotation: Math.PI / 4,
+    });
+    const base = {
+      ...EMPTY_GEOMETRY_DRAFTS,
+      centerX: '0',
+      centerY: '0',
+      radiusX: '20',
+      radiusY: '10',
+      rotation: '0',
+    };
+    for (const radiusX of ['0', '-5', '']) {
+      expect(applyGeometryDrafts(ellipse, { ...base, radiusX }, 'mm').ok).toBe(
+        false,
+      );
+    }
+    expect(
+      applyGeometryDrafts(ellipse, { ...base, rotation: 'abc' }, 'mm').ok,
+    ).toBe(false);
   });
 
   it('rejects unsupported types', () => {

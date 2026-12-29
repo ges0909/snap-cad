@@ -750,6 +750,96 @@ test.describe('operations on a selected rectangle', () => {
     expect(unchanged.radius).toBeCloseTo(circle.radius * 2, 6);
   });
 
+  test('Edit Objects edits arc angles in degrees and rejects coincident angles', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    // Upper semicircle, radius 100 around the world origin (3-point mode).
+    await selectRailTool(page, 'arc', 'arc-threePoint');
+    await page.mouse.click(origin.x + 100, origin.y);
+    await page.mouse.click(origin.x, origin.y - 100);
+    await page.mouse.click(origin.x - 100, origin.y);
+    await page.keyboard.press('v');
+    await page.mouse.click(origin.x, origin.y - 100); // select the arc at its top
+
+    const before = await savedDrawing(page);
+    const arcBefore = before.entities.find((entity) => entity.type === 'arc');
+    if (!arcBefore || arcBefore.type !== 'arc') throw new Error('expected arc');
+    const fmt = (value: number) => String(parseFloat(value.toFixed(6)));
+    const deg = (radians: number) => fmt((radians * 180) / Math.PI);
+
+    await page.keyboard.press('Control+i');
+    const dialog = page.getByRole('dialog');
+    // Prefilled in degrees (Graphite 10-24 absolute specifications).
+    await expect(dialog.getByLabel('Start angle', { exact: true })).toHaveValue(
+      deg(arcBefore.startAngle),
+    );
+    await expect(dialog.getByLabel('End angle', { exact: true })).toHaveValue(
+      deg(arcBefore.endAngle),
+    );
+    await dialog.getByLabel('Start angle', { exact: true }).fill('90');
+    await dialog.getByLabel('End angle', { exact: true }).fill('270');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    await page.keyboard.press('Escape');
+
+    const after = await savedDrawing(page);
+    const moved = after.entities.find((entity) => entity.type === 'arc');
+    if (!moved || moved.type !== 'arc') throw new Error('expected arc');
+    expect(moved.startAngle).toBeCloseTo(Math.PI / 2, 6);
+    expect(moved.endAngle).toBeCloseTo((3 * Math.PI) / 2, 6);
+
+    // Coincident angles (zero sweep) reject the apply without changes.
+    await page.keyboard.press('Control+i');
+    await dialog.getByLabel('End angle', { exact: true }).fill('90');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    await expect(dialog.locator('.dialog-error')).toHaveText(
+      'Invalid input — check the expression and units.',
+    );
+    await page.keyboard.press('Escape');
+    const rejected = await savedDrawing(page);
+    const unchanged = rejected.entities.find((entity) => entity.type === 'arc');
+    if (!unchanged || unchanged.type !== 'arc') throw new Error('expected arc');
+    expect(unchanged.endAngle).toBeCloseTo((3 * Math.PI) / 2, 6);
+  });
+
+  test('Edit Objects edits ellipse radii and rotation', async ({ page }) => {
+    const origin = await openApp(page);
+    await selectRailTool(page, 'ellipse', 'ellipse-center2Point');
+    await page.mouse.click(origin.x, origin.y);
+    await page.mouse.click(origin.x + 80, origin.y - 40); // bounding corner
+    await page.keyboard.press('v');
+    await page.mouse.click(origin.x + 80, origin.y); // select at the outline
+
+    const before = await savedDrawing(page);
+    const ellipseBefore = before.entities.find(
+      (entity) => entity.type === 'ellipse',
+    );
+    if (!ellipseBefore || ellipseBefore.type !== 'ellipse')
+      throw new Error('expected ellipse');
+    const fmt = (value: number) => String(parseFloat(value.toFixed(6)));
+
+    await page.keyboard.press('Control+i');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByLabel('Radius X', { exact: true })).toHaveValue(
+      fmt(ellipseBefore.radiusX),
+    );
+    await expect(dialog.getByLabel('Radius Y', { exact: true })).toHaveValue(
+      fmt(ellipseBefore.radiusY),
+    );
+    await dialog.getByLabel('Radius X', { exact: true }).fill('120');
+    await dialog.getByLabel('Radius Y', { exact: true }).fill('40');
+    await dialog.getByLabel('Rotation', { exact: true }).fill('30');
+    await dialog.getByRole('button', { name: 'Apply' }).click();
+    await page.keyboard.press('Escape');
+
+    const after = await savedDrawing(page);
+    const moved = after.entities.find((entity) => entity.type === 'ellipse');
+    if (!moved || moved.type !== 'ellipse') throw new Error('expected ellipse');
+    expect(moved.radiusX).toBeCloseTo(120, 6);
+    expect(moved.radiusY).toBeCloseTo(40, 6);
+    expect(moved.rotation).toBeCloseTo(Math.PI / 6, 6);
+  });
+
   test('Edit Objects shows no geometry fields for a rectangle', async ({
     page,
   }) => {

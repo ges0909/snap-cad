@@ -1,7 +1,12 @@
-import { evaluateExpression } from '../math/expression';
+import {
+  evaluateAngleExpression,
+  evaluateExpression,
+} from '../math/expression';
+import { anglesCoincide } from '../storage/serialization';
 import type {
   ArcEntityData,
   CircleEntityData,
+  EllipseEntityData,
   GeometryEntityData,
   LineEntityData,
   Point2D,
@@ -18,6 +23,11 @@ export interface GeometryEditDrafts {
   centerX: string;
   centerY: string;
   radius: string;
+  startAngle: string;
+  endAngle: string;
+  radiusX: string;
+  radiusY: string;
+  rotation: string;
 }
 
 export const EMPTY_GEOMETRY_DRAFTS: GeometryEditDrafts = {
@@ -28,10 +38,19 @@ export const EMPTY_GEOMETRY_DRAFTS: GeometryEditDrafts = {
   centerX: '',
   centerY: '',
   radius: '',
+  startAngle: '',
+  endAngle: '',
+  radiusX: '',
+  radiusY: '',
+  rotation: '',
 };
 
 /** Entity types that get geometry fields in Edit Objects. */
-export type GeometryEditKind = 'line' | 'polyline' | 'circle' | 'arc';
+export type GeometryEditKind =
+  'line' | 'polyline' | 'circle' | 'arc' | 'ellipse';
+
+/** Converts radians to a display degree value. */
+const toDegrees = (radians: number): number => (radians * 180) / Math.PI;
 
 const format = (value: number): string => String(parseFloat(value.toFixed(6)));
 
@@ -43,8 +62,11 @@ const drafts = (partial: Partial<GeometryEditDrafts>): GeometryEditDrafts => ({
 /**
  * Prefilled geometry drafts for the Edit Objects dialog, or null when the
  * entity gets no geometry fields: rectangles (the guide states width/height
- * are not editable in Edit Objects), ellipses (unspecified) and smart walls
- * (edits need wall re-resolution) are excluded.
+ * are not editable in Edit Objects) and smart walls (edits need wall
+ * re-resolution) are excluded. Arc angles and the ellipse rotation are
+ * displayed in degrees; the guide lists absolute start/end point coordinates
+ * per object type, and SnapCAD edits the angles that define them, consistent
+ * with the arc HUD (product-fixed interpretation).
  */
 export function geometryDraftsFor(
   entity: GeometryEntityData,
@@ -70,11 +92,26 @@ export function geometryDraftsFor(
       });
     }
     case 'circle':
+      return drafts({
+        centerX: format(entity.center.x),
+        centerY: format(entity.center.y),
+        radius: format(entity.radius),
+      });
     case 'arc':
       return drafts({
         centerX: format(entity.center.x),
         centerY: format(entity.center.y),
         radius: format(entity.radius),
+        startAngle: format(toDegrees(entity.startAngle)),
+        endAngle: format(toDegrees(entity.endAngle)),
+      });
+    case 'ellipse':
+      return drafts({
+        centerX: format(entity.center.x),
+        centerY: format(entity.center.y),
+        radiusX: format(entity.radiusX),
+        radiusY: format(entity.radiusY),
+        rotation: format(toDegrees(entity.rotation ?? 0)),
       });
     default:
       return null;
@@ -86,9 +123,11 @@ export type GeometryEditResult =
 
 /**
  * Applies edited geometry drafts to an entity. Drafts accept the same
- * formulas and unit suffixes as the HUD (Graphite 10-24 Tech Note). Empty,
- * unparseable or non-finite values and non-positive radii reject the whole
- * edit; a zero-length line stays valid (it is a point object).
+ * formulas and unit suffixes as the HUD (Graphite 10-24 Tech Note); angle
+ * drafts take degree values and formulas without length suffixes. Empty,
+ * unparseable or non-finite values, non-positive radii and coincident arc
+ * angles reject the whole edit; a zero-length line stays valid (it is a
+ * point object).
  */
 export function applyGeometryDrafts(
   entity: GeometryEntityData,
@@ -99,6 +138,13 @@ export function applyGeometryDrafts(
     const trimmed = raw.trim();
     if (!trimmed) return null;
     const value = evaluateExpression(trimmed, units);
+    return value === null || !Number.isFinite(value) ? null : value;
+  };
+  /** Degree values and formulas; length unit suffixes are not allowed. */
+  const parseAngle = (raw: string): number | null => {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+    const value = evaluateAngleExpression(trimmed);
     return value === null || !Number.isFinite(value) ? null : value;
   };
   const point = (x: number | null, y: number | null): Point2D | null =>
@@ -123,15 +169,58 @@ export function applyGeometryDrafts(
       const updated: PolylineEntityData = { ...entity, vertices };
       return { ok: true, entity: updated };
     }
-    case 'circle':
-    case 'arc': {
+    case 'circle': {
       const center = point(parse(values.centerX), parse(values.centerY));
       const radius = parse(values.radius);
       if (!center || radius === null || radius <= 0) return { ok: false };
-      const updated: CircleEntityData | ArcEntityData = {
+      const updated: CircleEntityData = { ...entity, center, radius };
+      return { ok: true, entity: updated };
+    }
+    case 'arc': {
+      const center = point(parse(values.centerX), parse(values.centerY));
+      const radius = parse(values.radius);
+      const startDegrees = parseAngle(values.startAngle);
+      const endDegrees = parseAngle(values.endAngle);
+      if (
+        !center ||
+        radius === null ||
+        radius <= 0 ||
+        startDegrees === null ||
+        endDegrees === null
+      )
+        return { ok: false };
+      const startAngle = (startDegrees * Math.PI) / 180;
+      const endAngle = (endDegrees * Math.PI) / 180;
+      if (anglesCoincide(startAngle, endAngle)) return { ok: false };
+      const updated: ArcEntityData = {
         ...entity,
         center,
         radius,
+        startAngle,
+        endAngle,
+      };
+      return { ok: true, entity: updated };
+    }
+    case 'ellipse': {
+      const center = point(parse(values.centerX), parse(values.centerY));
+      const radiusX = parse(values.radiusX);
+      const radiusY = parse(values.radiusY);
+      const rotationDegrees = parseAngle(values.rotation);
+      if (
+        !center ||
+        radiusX === null ||
+        radiusX <= 0 ||
+        radiusY === null ||
+        radiusY <= 0 ||
+        rotationDegrees === null
+      )
+        return { ok: false };
+      const updated: EllipseEntityData = {
+        ...entity,
+        center,
+        radiusX,
+        radiusY,
+        rotation: (rotationDegrees * Math.PI) / 180,
       };
       return { ok: true, entity: updated };
     }

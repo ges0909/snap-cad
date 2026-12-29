@@ -38,7 +38,7 @@
     layers: LayerData[];
     lockable: boolean;
     arrowheads: boolean;
-    geometry?: 'line' | 'polyline' | 'circle' | 'arc' | null;
+    geometry?: 'line' | 'polyline' | 'circle' | 'arc' | 'ellipse' | null;
     error?: string;
     onapply: () => void;
     values: EditValues;
@@ -121,7 +121,7 @@
           aria-label={tr('hud.endY')}
         />
       {/if}
-      {#if geometry === 'circle' || geometry === 'arc'}
+      {#if geometry === 'circle' || geometry === 'arc' || geometry === 'ellipse'}
         <span>{tr('hud.centerX')}</span>
         <input
           type="text"
@@ -138,6 +138,8 @@
           bind:value={values.centerY}
           aria-label={tr('hud.centerY')}
         />
+      {/if}
+      {#if geometry === 'circle' || geometry === 'arc'}
         <span>{tr('hud.radius')}</span>
         <input
           type="text"
@@ -145,6 +147,50 @@
           autocomplete="off"
           bind:value={values.radius}
           aria-label={tr('hud.radius')}
+        />
+      {/if}
+      {#if geometry === 'arc'}
+        <span>{tr('hud.startAngle')}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          bind:value={values.startAngle}
+          aria-label={tr('hud.startAngle')}
+        />
+        <span>{tr('hud.endAngle')}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          bind:value={values.endAngle}
+          aria-label={tr('hud.endAngle')}
+        />
+      {/if}
+      {#if geometry === 'ellipse'}
+        <span>{tr('hud.radiusX')}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          bind:value={values.radiusX}
+          aria-label={tr('hud.radiusX')}
+        />
+        <span>{tr('hud.radiusY')}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          bind:value={values.radiusY}
+          aria-label={tr('hud.radiusY')}
+        />
+        <span>{tr('hud.rotation')}</span>
+        <input
+          type="text"
+          inputmode="decimal"
+          autocomplete="off"
+          bind:value={values.rotation}
+          aria-label={tr('hud.rotation')}
         />
       {/if}
       {#if arrowheads}

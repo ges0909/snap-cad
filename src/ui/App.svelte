@@ -3839,7 +3839,7 @@
     editValues.arrowEnd = !!arrowSource?.arrowEnd;
     editValues.arrowWidth = arrowSource?.arrowWidth ?? DEFAULT_ARROWHEAD_WIDTH;
     // Geometry fields (Graphite 10-24) only for a single plain entity;
-    // geometryDraftsFor returns null for rectangles, ellipses and smart walls.
+    // geometryDraftsFor returns null for rectangles and smart walls.
     const single =
       selectedEntityIds.length === 1 &&
       selectedDimensionIds.length === 0 &&
