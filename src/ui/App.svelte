@@ -6278,7 +6278,17 @@
         return;
       }
       if (event.button === 0 && isTransformTool(activeTool)) {
-        if (activeTool === 'move' && event.shiftKey && !transformBasePoint) {
+        // Graphite 10-6/10-7: Shift+click selects more objects instead of
+        // starting the operation (Move, Rotate, Expand/Shrink, Mirror message
+        // lines). Copy and Stretch carry no such modifier in the guide.
+        if (
+          (activeTool === 'move' ||
+            activeTool === 'rotate' ||
+            activeTool === 'mirror' ||
+            activeTool === 'scale') &&
+          event.shiftKey &&
+          !transformBasePoint
+        ) {
           scene.selectAt(cursor, true);
           selectedEntityIds = scene.getSelectedIds();
           activePointer = null;

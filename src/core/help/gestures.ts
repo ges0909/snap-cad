@@ -533,15 +533,39 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   ],
   copyBase: [click('help.action.setBase')],
   copyTarget: [click('help.action.placeCopy'), type('help.action.enterXY')],
-  rotateBase: [click('help.action.setBase')],
+  rotateBase: [
+    click('help.action.setBase'),
+    {
+      modifiers: ['shift'],
+      gesture: 'click',
+      action: 'help.action.selectObjects',
+      contextual: true,
+    },
+  ],
   rotateAngle: [
     click('help.action.setDirection'),
     type('help.action.enterAngle'),
     copyClick(),
   ],
-  mirrorFirst: [click('help.action.setAxisStart')],
+  mirrorFirst: [
+    click('help.action.setAxisStart'),
+    {
+      modifiers: ['shift'],
+      gesture: 'click',
+      action: 'help.action.selectObjects',
+      contextual: true,
+    },
+  ],
   mirrorSecond: [click('help.action.setAxisEnd'), copyClick()],
-  scaleBase: [click('help.action.setAnchor')],
+  scaleBase: [
+    click('help.action.setAnchor'),
+    {
+      modifiers: ['shift'],
+      gesture: 'click',
+      action: 'help.action.selectObjects',
+      contextual: true,
+    },
+  ],
   scaleFactor: [
     type('help.action.enterFactor'),
     { modifiers: ['copy'], gesture: 'enter', action: 'help.action.copy' },
