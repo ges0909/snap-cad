@@ -7,11 +7,17 @@ const entity = (data: Partial<GeometryEntityData>): GeometryEntityData =>
   ({ ...base, ...data }) as GeometryEntityData;
 const line = (id: string, start: Point2D, end: Point2D) =>
   entity({ id, type: 'line', start, end });
-const rectangleLines = (prefix: string, x = 0, y = 0) => [
-  line(`${prefix}-bottom`, { x, y }, { x: x + 4, y }),
-  line(`${prefix}-right`, { x: x + 4, y }, { x: x + 4, y: y + 3 }),
-  line(`${prefix}-top`, { x: x + 4, y: y + 3 }, { x, y: y + 3 }),
-  line(`${prefix}-left`, { x, y: y + 3 }, { x, y }),
+const rectangleLines = (
+  prefix: string,
+  x = 0,
+  y = 0,
+  width = 4,
+  height = 3,
+) => [
+  line(`${prefix}-bottom`, { x, y }, { x: x + width, y }),
+  line(`${prefix}-right`, { x: x + width, y }, { x: x + width, y: y + height }),
+  line(`${prefix}-top`, { x: x + width, y: y + height }, { x, y: y + height }),
+  line(`${prefix}-left`, { x, y: y + height }, { x, y }),
 ];
 
 describe('closed entity area and perimeter', () => {
@@ -186,7 +192,33 @@ describe('selected area and perimeter', () => {
     );
   });
 
-  it('rejects open, multiple, curved and self-crossing selections', () => {
+  it('sums disjoint loops', () => {
+    const result = selectedAreaPerimeter([
+      ...rectangleLines('first'),
+      ...rectangleLines('second', 10, 0),
+    ]);
+    expect(result?.area).toBeCloseTo(24, 10);
+    expect(result?.perimeter).toBeCloseTo(28, 10);
+  });
+
+  it('subtracts nested holes with even-odd depth and sums their perimeters', () => {
+    const result = selectedAreaPerimeter([
+      ...rectangleLines('outer'),
+      ...rectangleLines('hole', 1, 1, 1, 1),
+    ]);
+    expect(result?.area).toBeCloseTo(11, 10);
+    expect(result?.perimeter).toBeCloseTo(18, 10);
+
+    const island = selectedAreaPerimeter([
+      ...rectangleLines('outer'),
+      ...rectangleLines('middle', 1, 1, 2, 1),
+      ...rectangleLines('island', 1.5, 1.25, 0.5, 0.5),
+    ]);
+    expect(island?.area).toBeCloseTo(10.25, 10);
+    expect(island?.perimeter).toBeCloseTo(22, 10);
+  });
+
+  it('rejects open, curved, self-crossing and contacting loops', () => {
     const arcs = [0, 1, 2, 3].map((index) =>
       entity({
         id: `arc-${index}`,
@@ -207,14 +239,20 @@ describe('selected area and perimeter', () => {
     expect(
       selectedAreaPerimeter(rectangleLines('open').slice(0, 2)),
     ).toBeNull();
-    expect(
-      selectedAreaPerimeter([
-        ...rectangleLines('first'),
-        ...rectangleLines('second', 10, 0),
-      ]),
-    ).toBeNull();
     expect(selectedAreaPerimeter(arcs)).toBeNull();
     expect(selectedAreaPerimeter(crossed)).toBeNull();
+    expect(
+      selectedAreaPerimeter([
+        ...rectangleLines('left'),
+        ...rectangleLines('touching', 4, 0),
+      ]),
+    ).toBeNull();
+    expect(
+      selectedAreaPerimeter([
+        ...rectangleLines('outer'),
+        ...rectangleLines('crossing', 2, 1),
+      ]),
+    ).toBeNull();
   });
 
   it('rejects smart-wall provenance in a multi-entity selection', () => {

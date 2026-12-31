@@ -293,7 +293,7 @@ export function hatchLoops(
 }
 
 /** Ray-casting point-in-polygon test for a single loop. */
-function pointInLoop(loop: Point2D[], point: Point2D): boolean {
+export function pointInLoop(loop: readonly Point2D[], point: Point2D): boolean {
   let inside = false;
   for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
     const a = loop[i]!;

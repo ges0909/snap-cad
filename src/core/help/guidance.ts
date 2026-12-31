@@ -169,7 +169,7 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
   },
   {
     tools: ['select'],
-    state: 'multi-entity straight loop context menu',
+    state: 'multi-entity straight loops context menu',
     message: 'menu.measureArea',
   },
   {

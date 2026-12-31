@@ -23,6 +23,19 @@ async function measureAreaAt(page: Page, point: Point): Promise<void> {
   await page.getByRole('menuitem', { name: /Area and perimeter/ }).click();
 }
 
+async function drawLineLoop(
+  page: Page,
+  points: readonly Point[],
+): Promise<void> {
+  await page.keyboard.press('l');
+  for (let index = 0; index < points.length; index++) {
+    const start = points[index]!;
+    const end = points[(index + 1) % points.length]!;
+    await page.mouse.click(start.x, start.y);
+    await page.mouse.click(end.x, end.y);
+  }
+}
+
 test('selection context menu measures rectangle area and perimeter without edits', async ({
   page,
 }) => {
@@ -49,16 +62,7 @@ test('selection context menu measures one loop assembled from four lines', async
   const bottomRight = { x: origin.x + 100, y: origin.y + 50 };
   const topRight = { x: origin.x + 100, y: origin.y - 50 };
   const topLeft = { x: origin.x - 100, y: origin.y - 50 };
-  await page.keyboard.press('l');
-  for (const [start, end] of [
-    [bottomLeft, bottomRight],
-    [bottomRight, topRight],
-    [topRight, topLeft],
-    [topLeft, bottomLeft],
-  ] as const) {
-    await page.mouse.click(start.x, start.y);
-    await page.mouse.click(end.x, end.y);
-  }
+  await drawLineLoop(page, [bottomLeft, bottomRight, topRight, topLeft]);
   await page.keyboard.press('v');
   await page.keyboard.press('Control+a');
   const before = await savedDrawing(page);
@@ -69,6 +73,38 @@ test('selection context menu measures one loop assembled from four lines', async
   await expect(status).toContainText('20000.00');
   await expect(status).toContainText('Perimeter:');
   await expect(status).toContainText('600.00');
+  expect(await savedDrawing(page)).toEqual(before);
+});
+
+test('selection context menu subtracts a nested straight loop as a hole', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  const outer = [
+    { x: origin.x - 100, y: origin.y + 50 },
+    { x: origin.x + 100, y: origin.y + 50 },
+    { x: origin.x + 100, y: origin.y - 50 },
+    { x: origin.x - 100, y: origin.y - 50 },
+  ];
+  const inner = [
+    { x: origin.x - 20, y: origin.y + 10 },
+    { x: origin.x + 20, y: origin.y + 10 },
+    { x: origin.x + 20, y: origin.y - 10 },
+    { x: origin.x - 20, y: origin.y - 10 },
+  ];
+  await drawLineLoop(page, outer);
+  await drawLineLoop(page, inner);
+  await page.keyboard.press('v');
+  await page.keyboard.press('Control+a');
+  const before = await savedDrawing(page);
+  expect(before.entities).toHaveLength(8);
+
+  await measureAreaAt(page, { x: origin.x, y: outer[0]!.y });
+  const status = page.locator('.status-message');
+  await expect(status).toContainText('Area:');
+  await expect(status).toContainText('19200.00');
+  await expect(status).toContainText('Perimeter:');
+  await expect(status).toContainText('720.00');
   expect(await savedDrawing(page)).toEqual(before);
 });
 
@@ -85,7 +121,7 @@ test('area measurement explains unsupported open geometry', async ({
 
   await measureAreaAt(page, origin);
   await expect(page.locator('.status-message')).toHaveText(
-    'Area and perimeter need one closed, non-degenerate entity or several straight entities forming one closed loop.',
+    'Area and perimeter need one closed, non-degenerate entity or straight entities forming separate or nested closed loops that do not touch or cross.',
   );
   expect(await savedDrawing(page)).toEqual(before);
 });

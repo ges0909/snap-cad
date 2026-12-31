@@ -9,7 +9,7 @@ import {
 import type { GeometryEntityData, Point2D } from '../storage/DocumentSchema';
 import { SpatialIndex } from '../spatial/SpatialIndex';
 import { rectangleCorners } from './geometry';
-import { assembleBoundaryLoops } from './hatch';
+import { assembleBoundaryLoops, pointInLoop } from './hatch';
 import { usablePolygon } from './selection';
 
 export interface AreaPerimeter {
@@ -198,10 +198,47 @@ export function closedEntityAreaPerimeter(
   return null;
 }
 
+interface LoopEdge {
+  loop: number;
+  edge: number;
+}
+
+/** True when edges of different loops touch or cross. */
+function loopsTouchOrCross(loops: readonly (readonly Point2D[])[]): boolean {
+  const index = new SpatialIndex<LoopEdge>();
+  const edges = loops.flatMap((loop, loopIndex) =>
+    loop.map((start, edge) => ({
+      ...edgeBounds(start, loop[(edge + 1) % loop.length]!),
+      value: { loop: loopIndex, edge },
+    })),
+  );
+  index.load(edges);
+  for (const item of edges) {
+    const loop = loops[item.value.loop]!;
+    const start = loop[item.value.edge]!;
+    const end = loop[(item.value.edge + 1) % loop.length]!;
+    for (const other of index.search(edgeBounds(start, end))) {
+      if (other.loop <= item.value.loop) continue;
+      const otherLoop = loops[other.loop]!;
+      if (
+        segmentsIntersect(
+          start,
+          end,
+          otherLoop[other.edge]!,
+          otherLoop[(other.edge + 1) % otherLoop.length]!,
+        )
+      )
+        return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Area and perimeter of the selected geometry. Multiple entities must be
- * straight, open chains that assemble into exactly one closed loop. Curved
- * loops stay excluded because hatch loop assembly samples their curves.
+ * straight, open chains that assemble into closed loops. Disjoint and strictly
+ * nested loops use the hatch even-odd rule; perimeters always sum. Loops that
+ * touch or cross are rejected, as are curved loops sampled by hatch assembly.
  */
 export function selectedAreaPerimeter(
   entities: readonly GeometryEntityData[],
@@ -220,5 +257,25 @@ export function selectedAreaPerimeter(
   )
     return null;
   const loops = assembleBoundaryLoops(entities);
-  return loops?.length === 1 ? polygonMeasurement(loops[0]!) : null;
+  if (!loops || loops.length === 0) return null;
+  const measurements = loops.map((loop) => polygonMeasurement(loop));
+  if (
+    measurements.some((result) => result === null) ||
+    (loops.length > 1 && loopsTouchOrCross(loops))
+  )
+    return null;
+  let area = 0;
+  let perimeter = 0;
+  for (let index = 0; index < loops.length; index++) {
+    const result = measurements[index]!;
+    const point = loops[index]![0]!;
+    const depth = loops.reduce(
+      (count, loop, other) =>
+        other !== index && pointInLoop(loop, point) ? count + 1 : count,
+      0,
+    );
+    area += (depth % 2 === 0 ? 1 : -1) * result!.area;
+    perimeter += result!.perimeter;
+  }
+  return measurement(area, perimeter);
 }
