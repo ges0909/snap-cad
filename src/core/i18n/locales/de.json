@@ -34,7 +34,7 @@
     "measuredDistance": "Distanz:",
     "measuredArea": "Fläche:",
     "measuredPerimeter": "Umfang:",
-    "areaUnsupported": "Fläche und Umfang brauchen ein geschlossenes, nicht degeneriertes Objekt oder gerade Objekte, die getrennte oder geschachtelte Schleifen ohne Berührung oder Schnitt bilden.",
+    "areaUnsupported": "Fläche und Umfang brauchen geschlossene, nicht degenerierte Objekte, die getrennte oder geschachtelte Schleifen ohne Berührung oder Schnitt bilden.",
     "invalidInput": "Ungültige Eingabe — Ausdruck und Einheiten prüfen.",
     "invalidZoomScale": "Positive Zoom-Prozentzahl eingeben.",
     "entityLocked": "Gesperrte Objekte können nicht geändert werden; hebe zuerst die Sperrung auf.",

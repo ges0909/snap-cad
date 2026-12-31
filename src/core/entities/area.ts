@@ -12,6 +12,9 @@ import { rectangleCorners } from './geometry';
 import { assembleBoundaryLoops, pointInLoop } from './hatch';
 import { usablePolygon } from './selection';
 
+// Finer than hatch rendering keeps sampled circle area error near 0.01%.
+const MEASUREMENT_CURVE_SEGMENTS = 256;
+
 export interface AreaPerimeter {
   area: number;
   perimeter: number;
@@ -235,10 +238,10 @@ function loopsTouchOrCross(loops: readonly (readonly Point2D[])[]): boolean {
 }
 
 /**
- * Area and perimeter of the selected geometry. Multiple entities must be
- * straight, open chains that assemble into closed loops. Disjoint and strictly
- * nested loops use the hatch even-odd rule; perimeters always sum. Loops that
- * touch or cross are rejected, as are curved loops sampled by hatch assembly.
+ * Area and perimeter of the selected geometry. Multiple entities must assemble
+ * into closed loops; curves use finer sampling than hatch rendering. Disjoint
+ * and strictly nested loops use the hatch even-odd rule; perimeters always sum.
+ * Loops that touch or cross and smart-wall geometry are rejected.
  */
 export function selectedAreaPerimeter(
   entities: readonly GeometryEntityData[],
@@ -248,15 +251,17 @@ export function selectedAreaPerimeter(
     entities.length < 2 ||
     entities.some(
       (entity) =>
-        entity.type !== 'line' &&
-        (entity.type !== 'polyline' ||
-          entity.closed ||
-          entity.wallThickness !== undefined ||
+        entity.type === 'polyline' &&
+        (entity.wallThickness !== undefined ||
           entity.wallSources !== undefined),
     )
   )
     return null;
-  const loops = assembleBoundaryLoops(entities);
+  const loops = assembleBoundaryLoops(
+    entities,
+    EPSILON,
+    MEASUREMENT_CURVE_SEGMENTS,
+  );
   if (!loops || loops.length === 0) return null;
   const measurements = loops.map((loop) => polygonMeasurement(loop));
   if (

@@ -86,10 +86,11 @@ function sampleCurve(
   startAngle: number,
   sweep: number,
   clockwise: boolean,
+  segmentsPerCircle: number = CURVE_LOOP_SEGMENTS,
 ): Point2D[] {
   const segments = Math.max(
     8,
-    Math.ceil((CURVE_LOOP_SEGMENTS * Math.abs(sweep)) / TAU),
+    Math.ceil((segmentsPerCircle * Math.abs(sweep)) / TAU),
   );
   const points: Point2D[] = [];
   for (let index = 0; index <= segments; index++) {
@@ -110,7 +111,10 @@ interface BoundaryChain {
  * rectangle, closed polyline) become their own loop; lines, arcs and open
  * polylines become open chains. Degenerate geometry returns null.
  */
-function boundaryChain(entity: GeometryEntityData): BoundaryChain | null {
+function boundaryChain(
+  entity: GeometryEntityData,
+  curveSegments: number = CURVE_LOOP_SEGMENTS,
+): BoundaryChain | null {
   if (entity.type === 'line') {
     if (equals(entity.start, entity.end)) return null;
     return {
@@ -149,6 +153,7 @@ function boundaryChain(entity: GeometryEntityData): BoundaryChain | null {
         0,
         TAU,
         false,
+        curveSegments,
       ).slice(0, -1),
       closed: true,
     };
@@ -171,6 +176,7 @@ function boundaryChain(entity: GeometryEntityData): BoundaryChain | null {
         0,
         TAU,
         false,
+        curveSegments,
       ).slice(0, -1),
       closed: true,
     };
@@ -192,6 +198,7 @@ function boundaryChain(entity: GeometryEntityData): BoundaryChain | null {
         entity.startAngle,
         sweep,
         clockwise,
+        curveSegments,
       ),
       closed: false,
     };
@@ -205,16 +212,18 @@ function boundaryChain(entity: GeometryEntityData): BoundaryChain | null {
  * chains (lines, arcs, open polylines) are joined end to end in either
  * orientation until every chain closes into a loop. Returns null when any
  * chain is degenerate or cannot be closed. Loops carry no duplicated closing
- * point, like the flattened curve loops.
+ * point, like the flattened curve loops. `curveSegments` controls curve
+ * flattening and defaults to the hatch rendering resolution.
  */
 export function assembleBoundaryLoops(
   entities: readonly GeometryEntityData[],
   tolerance: number = EPSILON,
+  curveSegments: number = CURVE_LOOP_SEGMENTS,
 ): Point2D[][] | null {
   const loops: Point2D[][] = [];
   const open: Point2D[][] = [];
   for (const entity of entities) {
-    const chain = boundaryChain(entity);
+    const chain = boundaryChain(entity, curveSegments);
     if (!chain) return null;
     if (chain.closed) {
       if (chain.points.length < 3) return null;

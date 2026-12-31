@@ -108,6 +108,28 @@ test('selection context menu subtracts a nested straight loop as a hole', async 
   expect(await savedDrawing(page)).toEqual(before);
 });
 
+test('selection context menu measures disjoint closed entities with curves', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  const rectangle = await drawAndSelectRectangle(page, origin);
+  await page.keyboard.press('c');
+  await page.mouse.click(origin.x + 250, origin.y);
+  await page.mouse.click(origin.x + 300, origin.y);
+  await page.keyboard.press('v');
+  await page.keyboard.press('Control+a');
+  const before = await savedDrawing(page);
+  expect(before.entities).toHaveLength(2);
+
+  await measureAreaAt(page, { x: origin.x, y: rectangle.bl.y });
+  const status = page.locator('.status-message');
+  await expect(status).toContainText('Area:');
+  await expect(status).toContainText('mm²');
+  await expect(status).toContainText('Perimeter:');
+  await expect(status).not.toContainText('need closed');
+  expect(await savedDrawing(page)).toEqual(before);
+});
+
 test('area measurement explains unsupported open geometry', async ({
   page,
 }) => {
@@ -121,7 +143,7 @@ test('area measurement explains unsupported open geometry', async ({
 
   await measureAreaAt(page, origin);
   await expect(page.locator('.status-message')).toHaveText(
-    'Area and perimeter need one closed, non-degenerate entity or straight entities forming separate or nested closed loops that do not touch or cross.',
+    'Area and perimeter need closed, non-degenerate entities forming separate or nested closed loops that do not touch or cross.',
   );
   expect(await savedDrawing(page)).toEqual(before);
 });

@@ -7,6 +7,22 @@ const entity = (data: Partial<GeometryEntityData>): GeometryEntityData =>
   ({ ...base, ...data }) as GeometryEntityData;
 const line = (id: string, start: Point2D, end: Point2D) =>
   entity({ id, type: 'line', start, end });
+const arc = (
+  id: string,
+  center: Point2D,
+  radius: number,
+  startAngle: number,
+  endAngle: number,
+) =>
+  entity({
+    id,
+    type: 'arc',
+    center,
+    radius,
+    startAngle,
+    endAngle,
+    counterClockwise: true,
+  });
 const rectangleLines = (
   prefix: string,
   x = 0,
@@ -218,18 +234,66 @@ describe('selected area and perimeter', () => {
     expect(island?.perimeter).toBeCloseTo(22, 10);
   });
 
-  it('rejects open, curved, self-crossing and contacting loops', () => {
+  it('measures a circle assembled from four quarter arcs', () => {
     const arcs = [0, 1, 2, 3].map((index) =>
-      entity({
-        id: `arc-${index}`,
-        type: 'arc',
-        center: { x: 0, y: 0 },
-        radius: 2,
-        startAngle: (index * Math.PI) / 2,
-        endAngle: ((index + 1) * Math.PI) / 2,
-        counterClockwise: true,
-      }),
+      arc(
+        `arc-${index}`,
+        { x: 0, y: 0 },
+        2,
+        (index * Math.PI) / 2,
+        ((index + 1) * Math.PI) / 2,
+      ),
     );
+    const result = selectedAreaPerimeter(arcs);
+    expect(result?.area).toBeCloseTo(4 * Math.PI, 2);
+    expect(result?.perimeter).toBeCloseTo(4 * Math.PI, 3);
+    expect(result!.area).toBeLessThan(4 * Math.PI);
+  });
+
+  it('measures a semicircle closed by its diameter', () => {
+    const result = selectedAreaPerimeter([
+      arc('semicircle', { x: 0, y: 0 }, 2, 0, Math.PI),
+      line('diameter', { x: -2, y: 0 }, { x: 2, y: 0 }),
+    ]);
+    expect(result?.area).toBeCloseTo(2 * Math.PI, 2);
+    expect(result?.perimeter).toBeCloseTo(2 * Math.PI + 4, 3);
+  });
+
+  it('subtracts a sampled circular hole from a straight outer loop', () => {
+    const result = selectedAreaPerimeter([
+      ...rectangleLines('outer'),
+      entity({
+        id: 'circular-hole',
+        type: 'circle',
+        center: { x: 2, y: 1.5 },
+        radius: 0.5,
+      }),
+    ]);
+    expect(result?.area).toBeCloseTo(12 - Math.PI / 4, 3);
+    expect(result?.perimeter).toBeCloseTo(14 + Math.PI, 3);
+  });
+
+  it('sums disjoint native closed entities with sampled curves', () => {
+    const result = selectedAreaPerimeter([
+      entity({
+        id: 'rectangle',
+        type: 'rectangle',
+        origin: { x: 0, y: 0 },
+        width: 4,
+        height: 3,
+      }),
+      entity({
+        id: 'circle',
+        type: 'circle',
+        center: { x: 10, y: 0 },
+        radius: 2,
+      }),
+    ]);
+    expect(result?.area).toBeCloseTo(12 + 4 * Math.PI, 2);
+    expect(result?.perimeter).toBeCloseTo(14 + 4 * Math.PI, 3);
+  });
+
+  it('rejects open, self-crossing and contacting loops', () => {
     const crossed = [
       line('cross-1', { x: 0, y: 0 }, { x: 2, y: 2 }),
       line('cross-2', { x: 2, y: 2 }, { x: 0, y: 2 }),
@@ -239,7 +303,6 @@ describe('selected area and perimeter', () => {
     expect(
       selectedAreaPerimeter(rectangleLines('open').slice(0, 2)),
     ).toBeNull();
-    expect(selectedAreaPerimeter(arcs)).toBeNull();
     expect(selectedAreaPerimeter(crossed)).toBeNull();
     expect(
       selectedAreaPerimeter([
