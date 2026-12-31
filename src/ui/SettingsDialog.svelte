@@ -58,13 +58,7 @@
     code,
     name: LANGUAGE_NAMES[code],
   }));
-  const LIGHT_THEME_IDS = new Set([
-    'atomicLight',
-    'light',
-    'githubLight',
-    'solarizedLight',
-    'oneLight',
-  ]);
+  const LIGHT_THEME_IDS = new Set(['atomicLight', 'light']);
 
   // Reading the language prop keeps translations reactive to locale changes,
   // same pattern as App.svelte's tr().

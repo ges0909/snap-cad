@@ -612,19 +612,14 @@ test.describe('theme settings', () => {
     await expect(groups.nth(0)).toHaveAttribute('label', 'Light');
     await expect(groups.nth(0).locator('option')).toHaveText([
       'Atomic Light',
-      'GitHub Light',
-      'One Light',
-      'SnapCAD Light',
-      'Solarized Light',
+      'Light',
     ]);
     await expect(groups.nth(1)).toHaveAttribute('label', 'Dark');
     await expect(groups.nth(1).locator('option')).toHaveText([
       'Atomic Dark',
-      'Dracula',
+      'Dark',
       'Monokai',
       'Nord',
-      'One Dark',
-      'SnapCAD Dark',
     ]);
 
     await page.getByRole('combobox', { name: 'Language' }).selectOption('de');
@@ -634,19 +629,14 @@ test.describe('theme settings', () => {
     await expect(germanGroups.nth(0)).toHaveAttribute('label', 'Hell');
     await expect(germanGroups.nth(0).locator('option')).toHaveText([
       'Atomic Light',
-      'GitHub Light',
-      'One Light',
-      'SnapCAD Light',
-      'Solarized Light',
+      'Light',
     ]);
     await expect(germanGroups.nth(1)).toHaveAttribute('label', 'Dunkel');
     await expect(germanGroups.nth(1).locator('option')).toHaveText([
       'Atomic Dark',
-      'Dracula',
+      'Dark',
       'Monokai',
       'Nord',
-      'One Dark',
-      'SnapCAD Dark',
     ]);
   });
 });

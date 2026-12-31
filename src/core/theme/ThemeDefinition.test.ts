@@ -12,15 +12,12 @@ describe('built-in themes', () => {
       'light',
       'dark',
       'monokai',
-      'dracula',
       'nord',
-      'oneDark',
-      'githubLight',
-      'solarizedLight',
-      'oneLight',
       'atomicLight',
       'atomicDark',
     ]);
+    expect(getBuiltInTheme('light')?.name).toBe('Light');
+    expect(getBuiltInTheme('dark')?.name).toBe('Dark');
     for (const theme of BUILT_IN_THEMES) {
       expect(Object.keys(theme.tokens).length).toBeGreaterThan(20);
     }
