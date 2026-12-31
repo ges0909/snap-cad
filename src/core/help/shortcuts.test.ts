@@ -84,6 +84,13 @@ describe('shortcuts', () => {
     expect(new Set(keys).size).toBe(keys.length);
   });
 
+  it('keep input shortcut labels unique for the dialog each key', () => {
+    // The shortcuts dialog keys its input-shortcut each block by label;
+    // a duplicate label crashes the whole app at runtime (each_key_duplicate).
+    const labels = INPUT_SHORTCUTS.map((shortcut) => shortcut.label);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
   it('only use labels that exist', () => {
     for (const shortcut of [...COMMAND_SHORTCUTS, ...INPUT_SHORTCUTS])
       expect(has(shortcut.label), shortcut.label).toBe(true);

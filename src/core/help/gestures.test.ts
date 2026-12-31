@@ -121,6 +121,13 @@ describe('help gestures', () => {
     expect(entry?.item.gesture).toBe('dblClick');
   });
 
+  it('keeps tool reference ids unique for the dialog each key', () => {
+    // The shortcuts dialog keys its tool-reference each block by entry.id;
+    // a duplicate id crashes the whole app at runtime (each_key_duplicate).
+    const ids = toolReferenceItems().map((entry) => entry.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('offers duplicating only once the tool has drawn something', () => {
     const actions = (hasLastEntity: boolean) =>
       stepHint('rectStart', { hasLastEntity }).map((item) => item.action);

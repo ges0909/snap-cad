@@ -944,9 +944,11 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
 export function toolReferenceItems(): {
   tool: TranslationKey;
   item: HelpItem;
+  /** Unique per entry (the dedup key); use as the {#each} key. */
+  id: string;
 }[] {
   const seen = new Set<string>();
-  const result: { tool: TranslationKey; item: HelpItem }[] = [];
+  const result: { tool: TranslationKey; item: HelpItem; id: string }[] = [];
   for (const step of HELP_STEPS) {
     for (const item of STEP_ITEMS[step]) {
       // Tab (radius/diameter) is already listed under input fields.
@@ -958,7 +960,7 @@ export function toolReferenceItems(): {
       const key = `${STEP_TOOL[step]}|${item.modifiers.join('+')}|${item.gesture}|${item.action}`;
       if (!special || seen.has(key)) continue;
       seen.add(key);
-      result.push({ tool: STEP_TOOL[step], item });
+      result.push({ tool: STEP_TOOL[step], item, id: key });
     }
   }
   return result;

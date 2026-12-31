@@ -63,7 +63,7 @@
     <section class="shortcut-section">
       <h3>{tr('shortcuts.sectionInput')}</h3>
       <div class="shortcut-grid">
-        {#each INPUT_SHORTCUTS as shortcut (shortcut.keys)}
+        {#each INPUT_SHORTCUTS as shortcut (shortcut.label)}
           <span>{tr(shortcut.label)}</span><kbd>{shortcut.keys}</kbd>
         {/each}
       </div>
@@ -93,7 +93,7 @@
     <section class="shortcut-section">
       <h3>{tr('shortcuts.sectionToolGestures')}</h3>
       <div class="shortcut-grid">
-        {#each toolReferenceItems() as entry (entry.tool)}
+        {#each toolReferenceItems() as entry (entry.id)}
           <span>{tr(entry.tool)}: {tr(entry.item.action)}</span><kbd>
             {combo(entry.item)}
           </kbd>
