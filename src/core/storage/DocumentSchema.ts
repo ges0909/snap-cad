@@ -57,7 +57,7 @@ export interface DrawingSettings {
   defaultLayerStyle: LayerStyleData;
 }
 
-export interface BaseEntityData {
+interface BaseEntityData {
   id: string;
   layerId: string;
   groupId?: string;
@@ -83,7 +83,7 @@ export type GeometryEntityBaseData = LockableEntityBaseData;
  * start and/or end of a line or circular arc. Dimensions keep their own
  * terminators and never carry these fields.
  */
-export interface ArrowheadData {
+interface ArrowheadData {
   /** Filled triangle at the start point (line) or start-angle end (arc). */
   arrowStart?: boolean;
   /** Filled triangle at the end point (line) or end-angle end (arc). */
@@ -306,7 +306,7 @@ interface ArcLengthDimensionData extends LockableEntityBaseData {
 /** Center lines through a circle or arc center (Graphite 12-19). Each arm
  *  extends `overlap` beyond the target outline; the geometry is recomputed
  *  from the current target on every resolution, so center/radius edits follow. */
-export interface CenterLineDimensionData extends LockableEntityBaseData {
+interface CenterLineDimensionData extends LockableEntityBaseData {
   type: 'dimension_centerLine';
   targetEntityId: string;
   /** How far each arm reaches past the circle/arc outline, document units. */
@@ -321,7 +321,7 @@ export interface CenterLineDimensionData extends LockableEntityBaseData {
  *  associative arrow-tip point on the geometry; balloonPoint is the free
  *  frame center; text is the label inside the frame; width is the frame
  *  diameter in document units. */
-export interface BalloonDimensionData extends LockableEntityBaseData {
+interface BalloonDimensionData extends LockableEntityBaseData {
   type: 'dimension_balloon';
   anchor: DimensionAnchorRef;
   balloonPoint: Point2D;
