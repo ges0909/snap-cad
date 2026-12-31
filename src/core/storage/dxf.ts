@@ -594,6 +594,53 @@ export function exportDxf(
   return `${lines.join('\n')}\n`;
 }
 
+const DXF_BULGE_SEGMENTS = 64;
+
+/** Samples one DXF bulge segment, including its exact end point. */
+function expandBulgeSegment(
+  start: Point2D,
+  end: Point2D,
+  bulge: number,
+): Point2D[] {
+  if (bulge === 0) return [{ ...end }];
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const chord = Math.hypot(dx, dy);
+  if (chord === 0) throw new Error('Degenerate DXF bulge segment');
+  const sweep = 4 * Math.atan(bulge);
+  const bulgeSquared = bulge * bulge;
+  // Center offset from the chord midpoint along its left normal. This direct
+  // bulge form avoids the unstable tan(sweep / 2) near a full circle.
+  const centerOffset = (chord * (1 - bulgeSquared)) / (4 * bulge);
+  const center = {
+    x: (start.x + end.x) / 2 - (dy / chord) * centerOffset,
+    y: (start.y + end.y) / 2 + (dx / chord) * centerOffset,
+  };
+  const radius = Math.hypot(start.x - center.x, start.y - center.y);
+  if (
+    !Number.isFinite(center.x) ||
+    !Number.isFinite(center.y) ||
+    !Number.isFinite(radius) ||
+    radius <= 0
+  )
+    throw new Error('Invalid DXF bulge geometry');
+  const startAngle = Math.atan2(start.y - center.y, start.x - center.x);
+  const segments = Math.max(
+    8,
+    Math.ceil((DXF_BULGE_SEGMENTS * Math.abs(sweep)) / (2 * Math.PI)),
+  );
+  const points: Point2D[] = [];
+  for (let index = 1; index < segments; index++) {
+    const angle = startAngle + (sweep * index) / segments;
+    points.push({
+      x: center.x + radius * Math.cos(angle),
+      y: center.y + radius * Math.sin(angle),
+    });
+  }
+  points.push({ ...end });
+  return points;
+}
+
 export function importDxf(
   contents: string,
   onWarning?: () => void,
@@ -927,7 +974,7 @@ export function importDxf(
           rotation: Math.atan2(majorY, majorX),
         });
       } else {
-        const vertices: Point2D[] = [];
+        const sources: Array<{ point: Point2D; bulge: number }> = [];
         let x: number | null = null;
         for (const item of group) {
           if (item.code === 10) {
@@ -938,24 +985,42 @@ export function importDxf(
             const y = Number(item.value);
             if (!Number.isFinite(y) || item.value === '')
               throw new Error('Invalid DXF polyline Y coordinate');
-            vertices.push({ x, y });
+            sources.push({ point: { x, y }, bulge: 0 });
             x = null;
+          } else if (item.code === 42) {
+            const bulge = Number(item.value);
+            if (sources.length === 0 || !Number.isFinite(bulge))
+              throw new Error('Invalid DXF polyline bulge');
+            sources[sources.length - 1]!.bulge = bulge;
           }
         }
-        // Short polylines vanish and bulge arcs become straight segments:
-        // both lose geometry, so report a warning instead of staying silent.
-        const hasBulges = group.some(
-          (pair) => pair.code === 42 && Number(pair.value) !== 0,
-        );
-        if (vertices.length < 2 || hasBulges) onWarning?.();
-        if (vertices.length >= 2)
-          entities.push({
-            id: entityId,
-            type: 'polyline',
-            layerId: layer.id,
-            vertices,
-            closed: (number(70) & 1) !== 0,
-          });
+        if (sources.length < 2) {
+          onWarning?.();
+          continue;
+        }
+        const closed = (number(70) & 1) !== 0;
+        const vertices: Point2D[] = [{ ...sources[0]!.point }];
+        const segmentCount = closed ? sources.length : sources.length - 1;
+        for (let index = 0; index < segmentCount; index++) {
+          const segment = expandBulgeSegment(
+            sources[index]!.point,
+            sources[(index + 1) % sources.length]!.point,
+            sources[index]!.bulge,
+          );
+          // A closed native polyline stores no repeated closing vertex.
+          if (closed && index === segmentCount - 1) segment.pop();
+          vertices.push(...segment);
+        }
+        // Bulges become sampled polylines because the native model has no
+        // exact bulge representation; keep the loss visible to the user.
+        if (sources.some((source) => source.bulge !== 0)) onWarning?.();
+        entities.push({
+          id: entityId,
+          type: 'polyline',
+          layerId: layer.id,
+          vertices,
+          closed,
+        });
       }
     } catch {
       // A single malformed entity must not abort the whole import: skip it

@@ -55,6 +55,32 @@ function entitiesDxf(entityLines: string[]): string {
   ].join('\n');
 }
 
+// Two-vertex polyline with a bulge on each stored segment. Closed input also
+// assigns the bulge to the closing last-to-first segment.
+function bulgePolyline(bulge: number, closed = false): string[] {
+  return [
+    '0',
+    'LWPOLYLINE',
+    '8',
+    '0',
+    '90',
+    '2',
+    '70',
+    closed ? '1' : '0',
+    '10',
+    '0',
+    '20',
+    '0',
+    '42',
+    String(bulge),
+    '10',
+    '10',
+    '20',
+    '0',
+    ...(closed ? ['42', String(bulge)] : []),
+  ];
+}
+
 // Wraps LAYER table entries in a minimal DXF file with explicit mm units.
 function layerDxf(layerLines: string[]): string {
   return [
@@ -692,11 +718,11 @@ describe('DXF import warnings', () => {
     expect(warnings).toBe(1);
   });
 
-  it('warns for short polylines and bulge arcs that lose geometry', () => {
+  it('samples signed bulge arcs and warns about the approximation', () => {
     let warnings = 0;
     const imported = importDxf(
       entitiesDxf([
-        // LWPOLYLINE with a single vertex: skipped
+        // LWPOLYLINE with a single vertex: skipped.
         '0',
         'LWPOLYLINE',
         '8',
@@ -709,34 +735,59 @@ describe('DXF import warnings', () => {
         '0',
         '20',
         '0',
-        // LWPOLYLINE with a bulge: imported as straight segments
-        '0',
-        'LWPOLYLINE',
-        '8',
-        '0',
-        '90',
-        '2',
-        '70',
-        '0',
-        '10',
-        '0',
-        '20',
-        '0',
-        '10',
-        '10',
-        '20',
-        '0',
-        '42',
-        '0.5',
+        ...bulgePolyline(1),
+        ...bulgePolyline(-1),
       ]),
       () => {
         warnings += 1;
       },
     );
-    expect(imported.entities.map((entity) => entity.type)).toEqual([
-      'polyline',
-    ]);
-    expect(warnings).toBe(2);
+    expect(imported.entities).toHaveLength(2);
+    expect(warnings).toBe(3);
+    const positive = imported.entities[0];
+    const negative = imported.entities[1];
+    if (positive?.type !== 'polyline' || negative?.type !== 'polyline')
+      throw new Error('expected bulge polylines');
+    expect(positive.vertices).toHaveLength(33);
+    expect(negative.vertices).toHaveLength(33);
+    expect(positive.vertices[0]).toEqual({ x: 0, y: 0 });
+    expect(positive.vertices[16]!.x).toBeCloseTo(5);
+    expect(positive.vertices[16]!.y).toBeCloseTo(-5);
+    expect(positive.vertices[32]).toEqual({ x: 10, y: 0 });
+    expect(negative.vertices[16]!.x).toBeCloseTo(5);
+    expect(negative.vertices[16]!.y).toBeCloseTo(5);
+  });
+
+  it('samples bulges greater than one as long arcs', () => {
+    const imported = importDxf(
+      entitiesDxf(bulgePolyline(Math.tan((3 * Math.PI) / 8))),
+    );
+    const polyline = imported.entities[0];
+    if (polyline?.type !== 'polyline') throw new Error('expected polyline');
+    expect(polyline.vertices).toHaveLength(49);
+    expect(polyline.vertices[24]!.x).toBeCloseTo(5);
+    expect(polyline.vertices[24]!.y).toBeCloseTo(-5 - 5 * Math.SQRT2);
+    expect(polyline.vertices.at(-1)).toEqual({ x: 10, y: 0 });
+  });
+
+  it('samples the closing bulge without duplicating the first vertex', () => {
+    let warnings = 0;
+    const imported = importDxf(entitiesDxf(bulgePolyline(1, true)), () => {
+      warnings += 1;
+    });
+    const polyline = imported.entities[0];
+    if (polyline?.type !== 'polyline') throw new Error('expected polyline');
+    expect(polyline.closed).toBe(true);
+    expect(polyline.vertices).toHaveLength(64);
+    expect(polyline.vertices[0]).toEqual({ x: 0, y: 0 });
+    expect(polyline.vertices[16]!.x).toBeCloseTo(5);
+    expect(polyline.vertices[16]!.y).toBeCloseTo(-5);
+    expect(polyline.vertices[32]!.x).toBeCloseTo(10);
+    expect(polyline.vertices[32]!.y).toBeCloseTo(0);
+    expect(polyline.vertices[48]!.x).toBeCloseTo(5);
+    expect(polyline.vertices[48]!.y).toBeCloseTo(5);
+    expect(polyline.vertices.at(-1)).not.toEqual(polyline.vertices[0]);
+    expect(warnings).toBe(1);
   });
 
   it('does not warn for structural DXF markers in a clean file', () => {
