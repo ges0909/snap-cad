@@ -310,7 +310,11 @@
     type AgentSession,
   } from '../core/commands/session';
   import * as commands from '../core/commands';
-  import { MAX_DUPLICATE_COPIES } from '../core/commands/edit';
+  import {
+    MAX_DUPLICATE_COPIES,
+    MAX_DUPLICATE_WORK_POINTS,
+    duplicateWorkPoints,
+  } from '../core/commands/edit';
   import {
     normalize,
     projectPointToSegment,
@@ -4400,7 +4404,11 @@
         operationError = true;
         return;
       }
-      if ((countX * countY - 1) * selected.length > MAX_DUPLICATE_COPIES) {
+      const linearCopies = countX * countY - 1;
+      if (
+        linearCopies * selected.length > MAX_DUPLICATE_COPIES ||
+        linearCopies * duplicateWorkPoints(selected) > MAX_DUPLICATE_WORK_POINTS
+      ) {
         operationLimitExceeded = true;
         return;
       }
@@ -4424,7 +4432,11 @@
         operationError = true;
         return;
       }
-      if ((count - 1) * selected.length > MAX_DUPLICATE_COPIES) {
+      const polarCopies = count - 1;
+      if (
+        polarCopies * selected.length > MAX_DUPLICATE_COPIES ||
+        polarCopies * duplicateWorkPoints(selected) > MAX_DUPLICATE_WORK_POINTS
+      ) {
         operationLimitExceeded = true;
         return;
       }

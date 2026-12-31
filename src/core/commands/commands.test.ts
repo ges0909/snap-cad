@@ -12,6 +12,7 @@ import {
 } from './create';
 import {
   copy,
+  duplicateWorkPoints,
   linearDuplicate,
   mirror,
   move,
@@ -339,6 +340,49 @@ describe('create commands', () => {
     if (!result.ok) {
       expect(result.error.code).toBe('INVALID_INPUT');
     }
+  });
+
+  it('addLine rejects missing or malformed points with INVALID_INPUT', () => {
+    const doc = makeDocument();
+    const missing = addLine(doc, { end: { x: 10, y: 10 } } as never, testId);
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.error.code).toBe('INVALID_INPUT');
+    const malformed = addLine(
+      doc,
+      { start: 5, end: { x: 10, y: 10 } } as never,
+      testId,
+    );
+    expect(malformed.ok).toBe(false);
+    if (!malformed.ok) expect(malformed.error.code).toBe('INVALID_INPUT');
+  });
+
+  it('addPolyline rejects a non-array vertices param', () => {
+    const doc = makeDocument();
+    const result = addPolyline(
+      doc,
+      { vertices: 5, closed: false } as never,
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('INVALID_INPUT');
+  });
+
+  it('addPolyline rejects non-point vertices', () => {
+    const doc = makeDocument();
+    const result = addPolyline(
+      doc,
+      { vertices: [null, { x: 1, y: 1 }], closed: false } as never,
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('INVALID_INPUT');
+  });
+
+  it('addCircle rejects a missing center with INVALID_INPUT', () => {
+    const doc = makeDocument();
+    const result = addCircle(doc, { radius: 3 } as never, testId);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('INVALID_INPUT');
   });
 
   it('addArc rejects coincident start and end angles', () => {
@@ -673,6 +717,14 @@ describe('edit commands', () => {
     expect(missing.ok).toBe(false);
     if (!missing.ok) expect(missing.error.code).toBe('ENTITY_NOT_FOUND');
     expect(missing.document).toBe(doc);
+
+    const nonBoolean = setEntityLock(doc, {
+      entityIds: [lineId],
+      locked: 'false',
+    } as never);
+    expect(nonBoolean.ok).toBe(false);
+    if (!nonBoolean.ok) expect(nonBoolean.error.code).toBe('INVALID_INPUT');
+    expect(nonBoolean.document).toBe(doc);
   });
 
   it('rejects individual locks on smart walls', () => {
@@ -1319,6 +1371,232 @@ describe('edit commands', () => {
     expect(empty.ok).toBe(false);
     if (!empty.ok) expect(empty.error.code).toBe('LIMIT_EXCEEDED');
   });
+
+  function docWithPolyline(vertexCount: number): SnapCadDocument {
+    const doc = makeDocument();
+    const vertices = Array.from({ length: vertexCount }, (_, i) => ({
+      x: i,
+      y: 0,
+    }));
+    const result = addPolyline(doc, { vertices, closed: false }, testId);
+    if (!result.ok) throw new Error('Failed to create test polyline');
+    return result.document;
+  }
+
+  it('duplicateWorkPoints counts cloned points per entity type', () => {
+    let doc = makeDocument();
+    const line = addLine(
+      doc,
+      { start: { x: 0, y: 0 }, end: { x: 1, y: 1 } },
+      testId,
+    );
+    if (!line.ok) throw new Error('Failed to create line');
+    doc = line.document;
+    const poly = addPolyline(
+      doc,
+      {
+        vertices: [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+          { x: 2, y: 0 },
+        ],
+        closed: false,
+      },
+      testId,
+    );
+    if (!poly.ok) throw new Error('Failed to create polyline');
+    doc = poly.document;
+    const rect = addRectangle(
+      doc,
+      { origin: { x: 0, y: 0 }, width: 1, height: 1 },
+      testId,
+    );
+    if (!rect.ok) throw new Error('Failed to create rectangle');
+    doc = rect.document;
+    const circle = addCircle(
+      doc,
+      { center: { x: 0, y: 0 }, radius: 1 },
+      testId,
+    );
+    if (!circle.ok) throw new Error('Failed to create circle');
+    doc = circle.document;
+    // line 2 + polyline 3 + rectangle 4 + circle 1
+    expect(duplicateWorkPoints(doc.entities)).toBe(10);
+  });
+
+  it('linearDuplicate rejects work over the point cap', () => {
+    const doc = docWithPolyline(10000);
+    const polylineId = doc.entities[0]!.id;
+    // 9999 copies x 10000 vertices ~ 1e8 point objects: over the work cap,
+    // although the copy count (9999) is under MAX_DUPLICATE_COPIES.
+    const result = linearDuplicate(
+      doc,
+      {
+        entityIds: [polylineId],
+        countX: 100,
+        countY: 100,
+        stepX: 10,
+        stepY: 10,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('LIMIT_EXCEEDED');
+  });
+
+  it('polarDuplicate rejects work over the point cap', () => {
+    const doc = docWithPolyline(10000);
+    const polylineId = doc.entities[0]!.id;
+    // 999 copies x 10000 vertices: over the work cap, count cap passes.
+    const result = polarDuplicate(
+      doc,
+      {
+        entityIds: [polylineId],
+        center: { x: 0, y: 0 },
+        count: 1000,
+        totalAngleRadians: Math.PI * 2,
+        rotateObjects: true,
+      },
+      testId,
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('LIMIT_EXCEEDED');
+  });
+
+  it('duplicate work cap rejects just over the boundary and allows small grids', () => {
+    // 10000 copies x 101 vertices = 1010000 points: just over the 1e6 cap.
+    const doc = docWithPolyline(101);
+    const polylineId = doc.entities[0]!.id;
+    const over = linearDuplicate(
+      doc,
+      {
+        entityIds: [polylineId],
+        countX: 10001,
+        countY: 1,
+        stepX: 10,
+        stepY: 10,
+      },
+      testId,
+    );
+    expect(over.ok).toBe(false);
+    if (!over.ok) expect(over.error.code).toBe('LIMIT_EXCEEDED');
+    // Same polyline with a small grid: 3 copies x 101 vertices, allowed.
+    const small = linearDuplicate(
+      doc,
+      {
+        entityIds: [polylineId],
+        countX: 2,
+        countY: 2,
+        stepX: 10,
+        stepY: 10,
+      },
+      testId,
+    );
+    expect(small.ok).toBe(true);
+    if (small.ok) expect(small.data?.entities).toHaveLength(3);
+  });
+
+  it('polarDuplicate rejects a non-boolean rotateObjects flag', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    for (const rotateObjects of ['false', 0, 1]) {
+      const result = polarDuplicate(
+        doc,
+        {
+          entityIds: [lineId],
+          center: { x: 0, y: 0 },
+          count: 4,
+          totalAngleRadians: Math.PI * 2,
+          rotateObjects,
+        } as never,
+        testId,
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('INVALID_INPUT');
+    }
+    // Real booleans still work.
+    for (const rotateObjects of [true, false]) {
+      const result = polarDuplicate(
+        doc,
+        {
+          entityIds: [lineId],
+          center: { x: 0, y: 0 },
+          count: 4,
+          totalAngleRadians: Math.PI * 2,
+          rotateObjects,
+        },
+        testId,
+      );
+      expect(result.ok).toBe(true);
+    }
+  });
+
+  it('setLayer rejects smart walls atomically', () => {
+    let doc = docWithLine();
+    const layerResult = addLayer(doc, { name: 'Layer 2' }, testId);
+    if (!layerResult.ok) throw new Error('Failed to add layer');
+    doc = layerResult.document;
+    const targetLayerId = doc.layers[doc.layers.length - 1]!.id;
+    const lineId = doc.entities[0]!.id;
+    const wallDoc: SnapCadDocument = {
+      ...doc,
+      entities: [
+        ...doc.entities,
+        {
+          id: 'wall',
+          type: 'polyline',
+          layerId: doc.layers[0]!.id,
+          vertices: [
+            { x: 0, y: 0 },
+            { x: 10, y: 0 },
+            { x: 10, y: 2 },
+            { x: 0, y: 2 },
+          ],
+          closed: true,
+          wallThickness: 2,
+        },
+      ],
+    };
+    // Wall alone: rejected, document untouched.
+    const wallOnly = setLayer(wallDoc, {
+      entityIds: ['wall'],
+      layerId: targetLayerId,
+    });
+    expect(wallOnly.ok).toBe(false);
+    if (!wallOnly.ok) expect(wallOnly.error.code).toBe('INVALID_INPUT');
+    expect(wallOnly.document).toBe(wallDoc);
+    // Mixed selection: the whole call is rejected, the plain line stays put.
+    const mixed = setLayer(wallDoc, {
+      entityIds: [lineId, 'wall'],
+      layerId: targetLayerId,
+    });
+    expect(mixed.ok).toBe(false);
+    if (!mixed.ok) expect(mixed.error.code).toBe('INVALID_INPUT');
+    expect(mixed.document).toBe(wallDoc);
+    // Plain entities still move.
+    const plain = setLayer(wallDoc, {
+      entityIds: [lineId],
+      layerId: targetLayerId,
+    });
+    expect(plain.ok).toBe(true);
+  });
+
+  it('move rejects malformed params with INVALID_INPUT instead of throwing', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const missingDelta = move(doc, { entityIds: [lineId] } as never, testId);
+    expect(missingDelta.ok).toBe(false);
+    if (!missingDelta.ok) {
+      expect(missingDelta.error.code).toBe('INVALID_INPUT');
+    }
+    const badIds = move(
+      doc,
+      { entityIds: 5, delta: { x: 1, y: 1 } } as never,
+      testId,
+    );
+    expect(badIds.ok).toBe(false);
+    if (!badIds.ok) expect(badIds.error.code).toBe('INVALID_INPUT');
+  });
 });
 
 describe('dimension commands', () => {
@@ -1385,6 +1663,39 @@ describe('dimension commands', () => {
     if (!result.ok) {
       expect(result.error.code).toBe('ENTITY_NOT_FOUND');
     }
+  });
+
+  it('addDimensionLinear rejects missing or malformed anchors with INVALID_INPUT', () => {
+    const doc = docWithLine();
+    const lineId = doc.entities[0]!.id;
+    const anchor2 = {
+      entityId: lineId,
+      anchorType: 'endpoint_end',
+      fallbackPoint: { x: 10, y: 0 },
+    };
+    const missing = addDimensionLinear(
+      doc,
+      {
+        anchor2,
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      } as never,
+      testId,
+    );
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.error.code).toBe('INVALID_INPUT');
+    const malformed = addDimensionLinear(
+      doc,
+      {
+        anchor1: 5,
+        anchor2,
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      } as never,
+      testId,
+    );
+    expect(malformed.ok).toBe(false);
+    if (!malformed.ok) expect(malformed.error.code).toBe('INVALID_INPUT');
   });
 
   it('addDimensionRadial creates a radial dimension', () => {

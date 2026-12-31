@@ -45,6 +45,12 @@ function resolveAnchorRef(
   { ok: true; ref: DimensionAnchorRef } | { ok: false; error: CommandFailure } {
   // Anchor fields are stored verbatim in the document; invalid values would
   // make every later serializeDocument() throw, so validate them here.
+  if (!isRecord(anchor)) {
+    return {
+      ok: false,
+      error: fail(document, 'INVALID_INPUT', 'Anchor must be an object'),
+    };
+  }
   if (!ANCHOR_TYPES.includes(anchor.anchorType)) {
     return {
       ok: false,
@@ -169,6 +175,10 @@ function resolveDimensionLayer(
 
 function checkFinite(...values: number[]): boolean {
   return values.every((v) => Number.isFinite(v));
+}
+
+function isRecord(value: unknown): boolean {
+  return typeof value === 'object' && value !== null;
 }
 
 /** undefined passes; otherwise an integer in [0, max] (max = Infinity = unbounded). */

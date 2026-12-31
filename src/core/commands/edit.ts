@@ -54,6 +54,12 @@ function getEntities(
 ):
   | { ok: true; entities: GeometryEntityData[] }
   | { ok: false; error: CommandFailure } {
+  if (!Array.isArray(entityIds)) {
+    return {
+      ok: false,
+      error: fail(document, 'INVALID_INPUT', 'Entity ids must be an array'),
+    };
+  }
   const entities: GeometryEntityData[] = [];
   for (const id of entityIds) {
     const entity = document.entities.find((e) => e.id === id);
@@ -102,6 +108,10 @@ function getEntities(
   return { ok: true, entities };
 }
 
+function isRecord(value: unknown): boolean {
+  return typeof value === 'object' && value !== null;
+}
+
 function checkFinitePoint(p: { x: number; y: number }): boolean {
   return Number.isFinite(p.x) && Number.isFinite(p.y);
 }
@@ -109,11 +119,45 @@ function checkFinitePoint(p: { x: number; y: number }): boolean {
 /** Caps keep a single duplicate operation (agent command or UI dialog) from freezing the tab. */
 export const MAX_DUPLICATE_COPIES = 10000;
 
+/**
+ * Work-based cap: every copy clones ALL vertices of the selection, so the copy
+ * count alone does not bound the synchronous work (a 10k-vertex polyline x a
+ * 100x100 grid would build ~1e8 point objects).
+ */
+export const MAX_DUPLICATE_WORK_POINTS = 1000000;
+
+/** Point objects one duplicate round clones for the whole selection. */
+export function duplicateWorkPoints(
+  entities: readonly GeometryEntityData[],
+): number {
+  let points = 0;
+  for (const entity of entities) {
+    switch (entity.type) {
+      case 'polyline':
+        points += entity.vertices.length;
+        break;
+      case 'line':
+        points += 2;
+        break;
+      case 'rectangle':
+        points += 4;
+        break;
+      default:
+        // circle, arc, ellipse
+        points += 1;
+    }
+  }
+  return points;
+}
+
 export function move(
   document: SnapCadDocument,
   params: MoveParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
+  if (!isRecord(params.delta)) {
+    return fail(document, 'INVALID_INPUT', 'Delta must be a point');
+  }
   if (!checkFinitePoint(params.delta)) {
     return fail(document, 'NON_FINITE_NUMBER', 'Delta must be finite');
   }
@@ -151,6 +195,9 @@ export function copy(
   params: CopyParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entities: GeometryEntityData[] }> {
+  if (!isRecord(params.delta)) {
+    return fail(document, 'INVALID_INPUT', 'Delta must be a point');
+  }
   if (!checkFinitePoint(params.delta)) {
     return fail(document, 'NON_FINITE_NUMBER', 'Delta must be finite');
   }
@@ -180,6 +227,9 @@ export function rotate(
   params: RotateParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
+  if (!isRecord(params.basePoint)) {
+    return fail(document, 'INVALID_INPUT', 'Base point must be a point');
+  }
   if (
     !checkFinitePoint(params.basePoint) ||
     !Number.isFinite(params.angleRadians)
@@ -226,6 +276,9 @@ export function mirror(
   params: MirrorParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
+  if (!isRecord(params.axisPoint1) || !isRecord(params.axisPoint2)) {
+    return fail(document, 'INVALID_INPUT', 'Axis points must be points');
+  }
   if (
     !checkFinitePoint(params.axisPoint1) ||
     !checkFinitePoint(params.axisPoint2)
@@ -264,6 +317,9 @@ export function scale(
   document: SnapCadDocument,
   params: ScaleParams,
 ): CommandOutcome {
+  if (!isRecord(params.anchorPoint)) {
+    return fail(document, 'INVALID_INPUT', 'Anchor point must be a point');
+  }
   if (
     !checkFinitePoint(params.anchorPoint) ||
     !Number.isFinite(params.factor)
@@ -345,6 +401,14 @@ export function remove(
   params: DeleteParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
+  if (
+    (params.entityIds !== undefined && !Array.isArray(params.entityIds)) ||
+    (params.dimensionIds !== undefined &&
+      !Array.isArray(params.dimensionIds)) ||
+    (params.hatchIds !== undefined && !Array.isArray(params.hatchIds))
+  ) {
+    return fail(document, 'INVALID_INPUT', 'Ids must be arrays');
+  }
   const entityIds = new Set(params.entityIds ?? []);
   const dimensionIds = new Set(params.dimensionIds ?? []);
   const hatchIds = new Set(params.hatchIds ?? []);
@@ -435,6 +499,16 @@ export function setEntityLock(
   document: SnapCadDocument,
   params: SetEntityLockParams,
 ): CommandOutcome {
+  if (
+    typeof params.locked !== 'boolean' ||
+    (params.entityIds !== undefined && !Array.isArray(params.entityIds)) ||
+    (params.dimensionIds !== undefined &&
+      !Array.isArray(params.dimensionIds)) ||
+    (params.hatchIds !== undefined && !Array.isArray(params.hatchIds)) ||
+    (params.textIds !== undefined && !Array.isArray(params.textIds))
+  ) {
+    return fail(document, 'INVALID_INPUT', 'Invalid lock parameters');
+  }
   const entityIds = new Set(params.entityIds ?? []);
   const dimensionIds = new Set(params.dimensionIds ?? []);
   const hatchIds = new Set(params.hatchIds ?? []);
@@ -538,6 +612,14 @@ export function setLayer(
   document: SnapCadDocument,
   params: SetLayerParams,
 ): CommandOutcome {
+  if (
+    !Array.isArray(params.entityIds) ||
+    (params.dimensionIds !== undefined &&
+      !Array.isArray(params.dimensionIds)) ||
+    (params.hatchIds !== undefined && !Array.isArray(params.hatchIds))
+  ) {
+    return fail(document, 'INVALID_INPUT', 'Ids must be arrays');
+  }
   const targetLayer = document.layers.find((l) => l.id === params.layerId);
   if (!targetLayer) {
     return fail(
@@ -584,6 +666,16 @@ export function setLayer(
     }
     if (entity.locked)
       return fail(document, 'ENTITY_LOCKED', `Entity is locked: ${id}`, id);
+    // A layer change would require wall re-resolution (like Eye Dropper and
+    // lock already reject smart walls); without it wall provenance corrupts.
+    if (isSmartWall(entity)) {
+      return fail(
+        document,
+        'INVALID_INPUT',
+        `Smart Walls cannot be reassigned to another layer: ${id}`,
+        id,
+      );
+    }
   }
   for (const id of dimensionIds) {
     const dim = document.dimensions.find((d) => d.id === id);
@@ -692,6 +784,17 @@ export function linearDuplicate(
       `Duplicate grid is limited to ${MAX_DUPLICATE_COPIES} copies`,
     );
   }
+  // Work-based cap: each copy round clones every vertex of the selection.
+  if (
+    (params.countX * params.countY - 1) * duplicateWorkPoints(result.entities) >
+    MAX_DUPLICATE_WORK_POINTS
+  ) {
+    return fail(
+      document,
+      'LIMIT_EXCEEDED',
+      `Duplicate work is limited to ${MAX_DUPLICATE_WORK_POINTS} points`,
+    );
+  }
 
   const copies = linearDuplicateEntities(
     result.entities,
@@ -715,10 +818,12 @@ export function polarDuplicate(
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entities: GeometryEntityData[] }> {
   if (
+    !isRecord(params.center) ||
     !Number.isInteger(params.count) ||
     params.count < 2 ||
     !checkFinitePoint(params.center) ||
-    !Number.isFinite(params.totalAngleRadians)
+    !Number.isFinite(params.totalAngleRadians) ||
+    typeof params.rotateObjects !== 'boolean'
   ) {
     return fail(
       document,
@@ -745,6 +850,17 @@ export function polarDuplicate(
       document,
       'LIMIT_EXCEEDED',
       `Polar duplicate is limited to ${MAX_DUPLICATE_COPIES} copies`,
+    );
+  }
+  // Work-based cap: each copy round clones every vertex of the selection.
+  if (
+    (params.count - 1) * duplicateWorkPoints(result.entities) >
+    MAX_DUPLICATE_WORK_POINTS
+  ) {
+    return fail(
+      document,
+      'LIMIT_EXCEEDED',
+      `Duplicate work is limited to ${MAX_DUPLICATE_WORK_POINTS} points`,
     );
   }
 

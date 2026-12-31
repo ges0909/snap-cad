@@ -76,6 +76,10 @@ function checkFinite(...values: number[]): boolean {
   return values.every((v) => Number.isFinite(v));
 }
 
+function isRecord(value: unknown): boolean {
+  return typeof value === 'object' && value !== null;
+}
+
 /** Caps keep a single agent command from freezing the tab (LIMIT_EXCEEDED). */
 const MAX_POLYLINE_VERTICES = 10000;
 
@@ -84,6 +88,9 @@ export function addLine(
   params: AddLineParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
+  if (!isRecord(params.start) || !isRecord(params.end)) {
+    return fail(document, 'INVALID_INPUT', 'Line start and end must be points');
+  }
   if (
     !checkFinite(params.start.x, params.start.y, params.end.x, params.end.y)
   ) {
@@ -119,6 +126,9 @@ export function addPolyline(
   if (typeof params.closed !== 'boolean') {
     return fail(document, 'INVALID_INPUT', 'Closed must be a boolean');
   }
+  if (!Array.isArray(params.vertices)) {
+    return fail(document, 'INVALID_INPUT', 'Vertices must be an array');
+  }
   if (params.vertices.length < 2) {
     return fail(
       document,
@@ -134,6 +144,9 @@ export function addPolyline(
     );
   }
   for (const v of params.vertices) {
+    if (!isRecord(v)) {
+      return fail(document, 'INVALID_INPUT', 'Each vertex must be a point');
+    }
     if (!checkFinite(v.x, v.y)) {
       return fail(
         document,
@@ -165,6 +178,9 @@ export function addRectangle(
   params: AddRectangleParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
+  if (!isRecord(params.origin)) {
+    return fail(document, 'INVALID_INPUT', 'Rectangle origin must be a point');
+  }
   if (
     !checkFinite(params.origin.x, params.origin.y, params.width, params.height)
   ) {
@@ -209,6 +225,9 @@ export function addCircle(
   params: AddCircleParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
+  if (!isRecord(params.center)) {
+    return fail(document, 'INVALID_INPUT', 'Circle center must be a point');
+  }
   if (!checkFinite(params.center.x, params.center.y, params.radius)) {
     return fail(document, 'NON_FINITE_NUMBER', 'Circle values must be finite');
   }
@@ -238,6 +257,9 @@ export function addEllipse(
   params: AddEllipseParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
+  if (!isRecord(params.center)) {
+    return fail(document, 'INVALID_INPUT', 'Ellipse center must be a point');
+  }
   if (
     !checkFinite(
       params.center.x,
@@ -279,6 +301,9 @@ export function addArc(
   params: AddArcParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
+  if (!isRecord(params.center)) {
+    return fail(document, 'INVALID_INPUT', 'Arc center must be a point');
+  }
   if (
     !checkFinite(
       params.center.x,
@@ -339,7 +364,7 @@ export function addLayer(
   params: AddLayerParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ layer: LayerData }> {
-  if (!params.name.trim()) {
+  if (typeof params.name !== 'string' || !params.name.trim()) {
     return fail(document, 'INVALID_INPUT', 'Layer name must not be empty');
   }
   // Secondary fields reach the document verbatim on the agent path; invalid
