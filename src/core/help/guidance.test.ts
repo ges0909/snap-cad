@@ -193,6 +193,31 @@ describe('home-core situational guidance', () => {
       expectMatrixStep(tool, state, expected);
   });
 
+  it('covers trim and relimit modes, modifiers and recovery messages', () => {
+    const cases: readonly [string, HelpStep][] = [
+      ['trim mode', 'trim'],
+      ['trim mode relimit modifier', 'trim'],
+      ['trim mode boundary selection', 'trim'],
+      ['relimit mode', 'relimit'],
+      ['relimit mode trim modifier', 'relimit'],
+      ['relimit mode boundary selection', 'relimit'],
+    ];
+    for (const [state, expected] of cases)
+      expectMatrixStep('trim', state, expected);
+    for (const message of [
+      'statusMessage.trimUnsupported',
+      'statusMessage.trimNoIntersection',
+      'statusMessage.trimSmartWall',
+      'statusMessage.trimHatchBoundary',
+    ] as const)
+      expect(
+        HOME_CORE_GUIDANCE_MATRIX.some(
+          (row) => row.tools.includes('trim') && row.message === message,
+        ),
+        message,
+      ).toBe(true);
+  });
+
   it('keeps point-sizing guidance separate from whole-entity copy guidance', () => {
     const delta = HOME_CORE_GUIDANCE_MATRIX.find(
       (row) =>
@@ -240,6 +265,7 @@ describe('home-core situational guidance', () => {
       'mirror',
       'scale',
       'stretch',
+      'trim',
     ] as const)
       expect(
         HOME_CORE_GUIDANCE_MATRIX.some((row) => row.tools.includes(tool)),

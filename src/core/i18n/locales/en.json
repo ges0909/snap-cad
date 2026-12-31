@@ -76,6 +76,8 @@
     "noTangentCircle": "No tangent circle possible for these objects and diameter",
     "wallAbsorbed": "Wall lies entirely within an existing wall - nothing added",
     "trimSmartWall": "Smart Walls cannot be trimmed.",
+    "trimUnsupported": "Trim works on lines, polylines, rectangles, arcs and circles; nothing was changed.",
+    "trimNoIntersection": "Nothing to trim here — click a part that crosses another object or a selected boundary.",
     "divideSmartWall": "Smart Walls cannot be divided.",
     "divideUnsupported": "Divide supports lines, polylines, arcs, rectangles and circles. Ellipses cannot be divided.",
     "divideHatchBoundary": "Objects bounding a hatch cannot be divided.",

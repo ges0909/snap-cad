@@ -89,7 +89,8 @@ export type GuidanceTool =
   | 'rotate'
   | 'mirror'
   | 'scale'
-  | 'stretch';
+  | 'stretch'
+  | 'trim';
 
 /** One tool/state/pointer/modifier row in the situational-guidance matrix. */
 export interface GuidanceRow {
@@ -390,6 +391,52 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     modifier: 'Ctrl/Alt',
     hint: step('stretchRefEnd'),
   },
+  { tools: ['trim'], state: 'trim mode', hint: step('trim') },
+  {
+    tools: ['trim'],
+    state: 'trim mode relimit modifier',
+    modifier: 'Ctrl/Alt',
+    hint: step('trim'),
+  },
+  {
+    tools: ['trim'],
+    state: 'trim mode boundary selection',
+    modifier: 'Shift',
+    hint: step('trim'),
+  },
+  { tools: ['trim'], state: 'relimit mode', hint: step('relimit') },
+  {
+    tools: ['trim'],
+    state: 'relimit mode trim modifier',
+    modifier: 'Ctrl/Alt',
+    hint: step('relimit'),
+  },
+  {
+    tools: ['trim'],
+    state: 'relimit mode boundary selection',
+    modifier: 'Shift',
+    hint: step('relimit'),
+  },
+  {
+    tools: ['trim'],
+    state: 'unsupported target',
+    message: 'statusMessage.trimUnsupported',
+  },
+  {
+    tools: ['trim'],
+    state: 'no cutting intersection',
+    message: 'statusMessage.trimNoIntersection',
+  },
+  {
+    tools: ['trim'],
+    state: 'smart wall target',
+    message: 'statusMessage.trimSmartWall',
+  },
+  {
+    tools: ['trim'],
+    state: 'hatch boundary target',
+    message: 'statusMessage.trimHatchBoundary',
+  },
   {
     tools: ['circle'],
     state: 'tangent object pick missed',
@@ -433,7 +480,7 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     message: 'statusMessage.invalidInput',
   },
   {
-    tools: ['select', 'move', 'rotate', 'mirror', 'scale', 'stretch'],
+    tools: ['select', 'move', 'rotate', 'mirror', 'scale', 'stretch', 'trim'],
     state: 'locked edit attempt',
     message: 'statusMessage.entityLocked',
   },
@@ -451,6 +498,7 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
       'mirror',
       'scale',
       'stretch',
+      'trim',
     ],
     state: 'recovery offer',
     exception:

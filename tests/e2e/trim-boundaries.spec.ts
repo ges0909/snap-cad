@@ -4,7 +4,7 @@ import type {
   LineEntityData,
   SnapCadDocument,
 } from '../../src/core/storage/DocumentSchema';
-import { openApp, selectRailTool, type Point } from './helpers';
+import { helpLine, openApp, selectRailTool, type Point } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   // Without the File System Access API, saving falls back to a download.
@@ -171,4 +171,63 @@ test('Ctrl+click (relimit) in boundary mode keeps only the picked interval', asy
   expect(spans).toHaveLength(1);
   expect(spans[0]![0]).toBeCloseTo(-150);
   expect(spans[0]![1]).toBeCloseTo(50);
+});
+
+test('trim and relimit modes show their current action and modifier', async ({
+  page,
+}) => {
+  await openApp(page);
+  await selectRailTool(page, 'trim', 'trim');
+  const firstHint = helpLine(page).locator('.help-item').first();
+  await expect(firstHint).toContainText('remove interval');
+  await expect(helpLine(page)).toContainText('select boundary');
+  await expect(helpLine(page)).toContainText('keep interval');
+
+  await page.getByRole('button', { name: 'Relimit', exact: true }).click();
+  await expect(firstHint).toContainText('keep interval');
+  await page.keyboard.down('Control');
+  await expect(helpLine(page).locator('.help-item.active')).toContainText(
+    'remove interval',
+  );
+  await page.keyboard.up('Control');
+});
+
+test('trim explains when a supported target has no cutting intersection', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawLine(
+    page,
+    { x: origin.x - 100, y: origin.y },
+    { x: origin.x + 100, y: origin.y },
+  );
+  await selectRailTool(page, 'trim', 'trim');
+  await page.mouse.click(origin.x, origin.y);
+
+  await expect(page.locator('.status-message')).toHaveText(
+    'Nothing to trim here — click a part that crosses another object or a selected boundary.',
+  );
+  const lines = linesOf(await savedDrawing(page));
+  expect(lines).toHaveLength(1);
+  expect(lines[0]!.start.x).toBeCloseTo(-100);
+  expect(lines[0]!.end.x).toBeCloseTo(100);
+});
+
+test('trim names the supported types for an unsupported target', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await selectRailTool(page, 'ellipse', 'ellipse-center2Point');
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.click(origin.x + 80, origin.y + 40);
+  await page.keyboard.press('v');
+  await selectRailTool(page, 'trim', 'trim');
+  await page.mouse.click(origin.x + 80, origin.y);
+
+  await expect(page.locator('.status-message')).toHaveText(
+    'Trim works on lines, polylines, rectangles, arcs and circles; nothing was changed.',
+  );
+  const drawing = await savedDrawing(page);
+  expect(drawing.entities).toHaveLength(1);
+  expect(drawing.entities[0]!.type).toBe('ellipse');
 });

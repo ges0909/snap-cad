@@ -76,6 +76,8 @@
     "noTangentCircle": "Kein Tangentialkreis mit diesen Objekten und Durchmesser möglich",
     "wallAbsorbed": "Wand liegt vollständig innerhalb einer bestehenden Wand - nichts hinzugefügt",
     "trimSmartWall": "Smart Walls können nicht getrimmt werden.",
+    "trimUnsupported": "Trimmen unterstützt Linien, Polylinien, Rechtecke, Bögen und Kreise; nichts wurde geändert.",
+    "trimNoIntersection": "Hier gibt es nichts zu trimmen — klicke ein Stück, das ein anderes Objekt oder eine gewählte Begrenzung kreuzt.",
     "divideSmartWall": "Smart Walls können nicht geteilt werden.",
     "divideUnsupported": "Gleichmäßig teilen unterstützt Linien, Polylinien, Bögen, Rechtecke und Kreise. Ellipsen können nicht geteilt werden.",
     "divideHatchBoundary": "Objekte, die eine Schraffur begrenzen, können nicht geteilt werden.",

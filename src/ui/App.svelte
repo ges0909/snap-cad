@@ -7944,7 +7944,12 @@
             scene.hitRadiusWorld,
           );
           if (corners) commitCornerTrim(corners);
+          else setStatusMessage(tr('statusMessage.trimNoIntersection'));
+        } else {
+          setStatusMessage(tr('statusMessage.trimNoIntersection'));
         }
+      } else if (hit) {
+        setStatusMessage(tr('statusMessage.trimUnsupported'));
       }
     };
     const linearDimensionClick = (event: PointerEvent, world: Vector2) => {
