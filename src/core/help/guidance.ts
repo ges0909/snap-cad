@@ -169,6 +169,11 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
   },
   {
     tools: ['select'],
+    state: 'multi-entity straight loop context menu',
+    message: 'menu.measureArea',
+  },
+  {
+    tools: ['select'],
     state: 'unsupported area measurement',
     message: 'statusMessage.areaUnsupported',
   },

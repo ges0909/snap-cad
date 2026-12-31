@@ -9,6 +9,7 @@ import {
 import type { GeometryEntityData, Point2D } from '../storage/DocumentSchema';
 import { SpatialIndex } from '../spatial/SpatialIndex';
 import { rectangleCorners } from './geometry';
+import { assembleBoundaryLoops } from './hatch';
 import { usablePolygon } from './selection';
 
 export interface AreaPerimeter {
@@ -195,4 +196,29 @@ export function closedEntityAreaPerimeter(
   )
     return polygonMeasurement(entity.vertices);
   return null;
+}
+
+/**
+ * Area and perimeter of the selected geometry. Multiple entities must be
+ * straight, open chains that assemble into exactly one closed loop. Curved
+ * loops stay excluded because hatch loop assembly samples their curves.
+ */
+export function selectedAreaPerimeter(
+  entities: readonly GeometryEntityData[],
+): AreaPerimeter | null {
+  if (entities.length === 1) return closedEntityAreaPerimeter(entities[0]!);
+  if (
+    entities.length < 2 ||
+    entities.some(
+      (entity) =>
+        entity.type !== 'line' &&
+        (entity.type !== 'polyline' ||
+          entity.closed ||
+          entity.wallThickness !== undefined ||
+          entity.wallSources !== undefined),
+    )
+  )
+    return null;
+  const loops = assembleBoundaryLoops(entities);
+  return loops?.length === 1 ? polygonMeasurement(loops[0]!) : null;
 }

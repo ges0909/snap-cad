@@ -21,7 +21,7 @@
     sendBackward,
     sendToBack,
   } from '../core/entities/zorder';
-  import { closedEntityAreaPerimeter } from '../core/entities/area';
+  import { selectedAreaPerimeter } from '../core/entities/area';
   import {
     assembleBoundaryLoops,
     closedBoundaryIds,
@@ -9450,10 +9450,11 @@
   );
 
   function measureSelectedArea() {
-    const entity = drawing.entities.find(
-      (candidate) => candidate.id === selectedEntityIds[0],
+    const selected = new Set(selectedEntityIds);
+    const entities = drawing.entities.filter((entity) =>
+      selected.has(entity.id),
     );
-    const result = entity ? closedEntityAreaPerimeter(entity) : null;
+    const result = selectedAreaPerimeter(entities);
     if (!result) {
       setStatusMessage(tr('statusMessage.areaUnsupported'));
       return;

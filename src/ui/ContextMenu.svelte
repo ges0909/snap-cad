@@ -232,7 +232,7 @@
       </button>
       <button
         role="menuitem"
-        disabled={selectedEntityCount !== 1 ||
+        disabled={selectedEntityCount === 0 ||
           selectedDimensionCount > 0 ||
           selectedHatchCount > 0}
         onclick={actions.measureArea}

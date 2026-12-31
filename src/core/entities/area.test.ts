@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { GeometryEntityData } from '../storage/DocumentSchema';
-import { closedEntityAreaPerimeter } from './area';
+import type { GeometryEntityData, Point2D } from '../storage/DocumentSchema';
+import { closedEntityAreaPerimeter, selectedAreaPerimeter } from './area';
 
 const base = { id: 'entity', layerId: 'layer-0' };
 const entity = (data: Partial<GeometryEntityData>): GeometryEntityData =>
   ({ ...base, ...data }) as GeometryEntityData;
+const line = (id: string, start: Point2D, end: Point2D) =>
+  entity({ id, type: 'line', start, end });
+const rectangleLines = (prefix: string, x = 0, y = 0) => [
+  line(`${prefix}-bottom`, { x, y }, { x: x + 4, y }),
+  line(`${prefix}-right`, { x: x + 4, y }, { x: x + 4, y: y + 3 }),
+  line(`${prefix}-top`, { x: x + 4, y: y + 3 }, { x, y: y + 3 }),
+  line(`${prefix}-left`, { x, y: y + 3 }, { x, y }),
+];
 
 describe('closed entity area and perimeter', () => {
   it('measures rotated rectangles without changing their size', () => {
@@ -133,5 +141,100 @@ describe('closed entity area and perimeter', () => {
     ];
     for (const candidate of rejected)
       expect(closedEntityAreaPerimeter(candidate)).toBeNull();
+  });
+});
+
+describe('selected area and perimeter', () => {
+  it('measures one loop assembled from lines in any direction', () => {
+    const lines = rectangleLines('room');
+    const result = selectedAreaPerimeter([
+      lines[2]!,
+      lines[0]!,
+      lines[3]!,
+      lines[1]!,
+    ]);
+    expect(result?.area).toBeCloseTo(12, 10);
+    expect(result?.perimeter).toBeCloseTo(14, 10);
+  });
+
+  it('joins an open polyline with lines and preserves exact single-entity results', () => {
+    const chain = entity({
+      id: 'chain',
+      type: 'polyline',
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+        { x: 4, y: 3 },
+      ],
+      closed: false,
+    });
+    const result = selectedAreaPerimeter([
+      chain,
+      line('top', { x: 4, y: 3 }, { x: 0, y: 3 }),
+      line('left', { x: 0, y: 3 }, { x: 0, y: 0 }),
+    ]);
+    expect(result?.area).toBeCloseTo(12, 10);
+    expect(result?.perimeter).toBeCloseTo(14, 10);
+
+    const circle = entity({
+      type: 'circle',
+      center: { x: 0, y: 0 },
+      radius: 3,
+    });
+    expect(selectedAreaPerimeter([circle])).toEqual(
+      closedEntityAreaPerimeter(circle),
+    );
+  });
+
+  it('rejects open, multiple, curved and self-crossing selections', () => {
+    const arcs = [0, 1, 2, 3].map((index) =>
+      entity({
+        id: `arc-${index}`,
+        type: 'arc',
+        center: { x: 0, y: 0 },
+        radius: 2,
+        startAngle: (index * Math.PI) / 2,
+        endAngle: ((index + 1) * Math.PI) / 2,
+        counterClockwise: true,
+      }),
+    );
+    const crossed = [
+      line('cross-1', { x: 0, y: 0 }, { x: 2, y: 2 }),
+      line('cross-2', { x: 2, y: 2 }, { x: 0, y: 2 }),
+      line('cross-3', { x: 0, y: 2 }, { x: 2, y: 0 }),
+      line('cross-4', { x: 2, y: 0 }, { x: 0, y: 0 }),
+    ];
+    expect(
+      selectedAreaPerimeter(rectangleLines('open').slice(0, 2)),
+    ).toBeNull();
+    expect(
+      selectedAreaPerimeter([
+        ...rectangleLines('first'),
+        ...rectangleLines('second', 10, 0),
+      ]),
+    ).toBeNull();
+    expect(selectedAreaPerimeter(arcs)).toBeNull();
+    expect(selectedAreaPerimeter(crossed)).toBeNull();
+  });
+
+  it('rejects smart-wall provenance in a multi-entity selection', () => {
+    const wall = entity({
+      id: 'wall',
+      type: 'polyline',
+      vertices: [
+        { x: 0, y: 0 },
+        { x: 4, y: 0 },
+        { x: 4, y: 3 },
+      ],
+      closed: false,
+      wallThickness: 1,
+    });
+    expect(
+      selectedAreaPerimeter([
+        wall,
+        line('top', { x: 4, y: 3 }, { x: 0, y: 3 }),
+        line('left', { x: 0, y: 3 }, { x: 0, y: 0 }),
+      ]),
+    ).toBeNull();
   });
 });

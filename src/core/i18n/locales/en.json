@@ -34,7 +34,7 @@
     "measuredDistance": "Distance:",
     "measuredArea": "Area:",
     "measuredPerimeter": "Perimeter:",
-    "areaUnsupported": "Area and perimeter need one closed, non-degenerate rectangle, circle, ellipse or plain polyline.",
+    "areaUnsupported": "Area and perimeter need one closed, non-degenerate entity or several straight entities forming one closed loop.",
     "invalidInput": "Invalid input — check the expression and units.",
     "invalidZoomScale": "Enter a positive zoom percentage.",
     "entityLocked": "Locked objects cannot be changed; unlock them first.",
