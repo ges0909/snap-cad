@@ -1,5 +1,6 @@
 import type {
   GeometryEntityData,
+  HatchEntityData,
   LayerData,
   LineStyle,
   Point2D,
@@ -51,6 +52,12 @@ function lineDash(style: LineStyle, scale: number): number[] {
       : [];
 }
 
+interface HatchGeometryCacheEntry {
+  entities: readonly GeometryEntityData[];
+  loops: Point2D[][];
+  segments: HatchSegment[];
+}
+
 export class SceneCanvas {
   readonly camera = new ViewportCamera();
   private theme: ResolvedTheme = getBuiltInTheme('dark')!;
@@ -72,6 +79,12 @@ export class SceneCanvas {
   private viewportHeight = 0;
   private selectionFilter: ((entity: GeometryEntityData) => boolean) | null =
     null;
+  // Memoized hatch loops and scanline segments per hatch object, keyed on the
+  // document.entities array identity like the dimension resolve memo.
+  private hatchGeometryCache = new WeakMap<
+    HatchEntityData,
+    HatchGeometryCacheEntry
+  >();
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.context = canvas.getContext('2d');
@@ -80,6 +93,9 @@ export class SceneCanvas {
 
   setDocument(document: SnapCadDocument): void {
     this.document = document;
+    // In-place edits since the last setDocument are invisible to the
+    // identity-based hatch memo.
+    this.hatchGeometryCache = new WeakMap();
     this.index.load(
       document.entities.map((value) => ({ ...entityBounds(value), value })),
     );
@@ -125,6 +141,8 @@ export class SceneCanvas {
     // Dimensions may anchor to these entities; in-place edits are invisible to
     // the identity-based resolve memo.
     invalidateDimensionResolveCache();
+    // Hatch loops read the same entities, so drop that memo too.
+    this.hatchGeometryCache = new WeakMap();
     this.render();
   }
 
@@ -519,7 +537,7 @@ export class SceneCanvas {
       const layer = layers.get(hatch.layerId);
       if (!layer?.visible || (hatch.lineStyle ?? layer.lineStyle) === 'hidden')
         continue;
-      const loops = hatchLoops(document, hatch);
+      const { loops, segments } = this.hatchGeometry(document, hatch);
       if (loops.length === 0) continue;
       const color = this.selectedHatches.has(hatch.id)
         ? this.theme.tokens.selection
@@ -531,13 +549,6 @@ export class SceneCanvas {
       if (hatch.kind === 'solid') {
         this.drawSolidHatch(context, loops, color);
       } else {
-        const pattern = getHatchPattern(hatch.pattern);
-        const segments = hatchSegments(
-          loops,
-          hatch.spacing,
-          hatch.angle,
-          pattern?.cross ?? false,
-        );
         this.drawHatchSegments(
           context,
           segments,
@@ -673,25 +684,31 @@ export class SceneCanvas {
     if (entity.type === 'line') {
       if (entity.infiniteConstruction && !equals(entity.start, entity.end)) {
         // Infinite construction line: draw the supporting line across the
-        // whole viewport, centered on the stored segment's midpoint.
+        // whole viewport, centered on the projection of the viewport center
+        // onto the supporting line, so the drawn extent covers the viewport
+        // at any pan and always overlaps the hit-tested supporting line.
         const dx = entity.end.x - entity.start.x;
         const dy = entity.end.y - entity.start.y;
         const length = Math.hypot(dx, dy);
         const dir = { x: dx / length, y: dy / length };
-        const mid = {
-          x: (entity.start.x + entity.end.x) / 2,
-          y: (entity.start.y + entity.end.y) / 2,
-        };
         const viewport = this.camera.viewportSize;
+        const center = projectPointToLine(
+          this.camera.screenToWorld({
+            x: viewport.width / 2,
+            y: viewport.height / 2,
+          }),
+          entity.start,
+          entity.end,
+        );
         const extent =
           Math.hypot(viewport.width, viewport.height) / this.camera.scale;
         this.moveTo(context, {
-          x: mid.x - dir.x * extent,
-          y: mid.y - dir.y * extent,
+          x: center.x - dir.x * extent,
+          y: center.y - dir.y * extent,
         });
         this.lineTo(context, {
-          x: mid.x + dir.x * extent,
-          y: mid.y + dir.y * extent,
+          x: center.x + dir.x * extent,
+          y: center.y + dir.y * extent,
         });
       } else {
         this.moveTo(context, entity.start);
@@ -871,6 +888,33 @@ export class SceneCanvas {
       (minimum, [start, end]) => Math.min(minimum, segmentDistance(start, end)),
       Infinity,
     );
+  }
+
+  /** Memoized hatch loops and scanline segments per hatch object, keyed on the
+   *  document.entities array identity like the dimension resolve memo, so
+   *  render() does not rebuild them per frame. setDocument and updateEntities
+   *  drop the cache because in-place entity edits are invisible to identity
+   *  checks. The returned entry is shared between frames: treat it as
+   *  read-only. */
+  private hatchGeometry(
+    document: SnapCadDocument,
+    hatch: HatchEntityData,
+  ): HatchGeometryCacheEntry {
+    const cached = this.hatchGeometryCache.get(hatch);
+    if (cached && cached.entities === document.entities) return cached;
+    const loops = hatchLoops(document, hatch);
+    const segments =
+      hatch.kind === 'solid'
+        ? []
+        : hatchSegments(
+            loops,
+            hatch.spacing,
+            hatch.angle,
+            getHatchPattern(hatch.pattern)?.cross ?? false,
+          );
+    const entry = { entities: document.entities, loops, segments };
+    this.hatchGeometryCache.set(hatch, entry);
+    return entry;
   }
 
   private drawSolidHatch(

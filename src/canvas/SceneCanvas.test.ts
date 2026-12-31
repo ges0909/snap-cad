@@ -10,9 +10,22 @@ import type {
   SnapCadDocument,
   TextEntityData,
 } from '../core/storage/DocumentSchema';
+import { hatchLoops, hatchSegments } from '../core/entities/hatch';
 import { SceneCanvas } from './SceneCanvas';
 
 vi.stubGlobal('window', { devicePixelRatio: 1 });
+
+// Spy wrappers around the real hatch geometry functions so tests can assert
+// when SceneCanvas recomputes hatch loops and segments.
+vi.mock('../core/entities/hatch', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../core/entities/hatch')>();
+  return {
+    ...actual,
+    hatchLoops: vi.fn(actual.hatchLoops),
+    hatchSegments: vi.fn(actual.hatchSegments),
+  };
+});
 
 interface RecordedCall {
   method: string;
@@ -458,6 +471,62 @@ describe('SceneCanvas', () => {
     expect(
       invisibleLayerScene.camera.worldToScreen({ x: 500, y: 500 }).x,
     ).toBeGreaterThan(800);
+  });
+
+  it('draws infinite construction lines across the viewport at any pan', () => {
+    const calls: RecordedCall[] = [];
+    const scene = new SceneCanvas(createMockCanvas(calls));
+    scene.setShowOrigin(false);
+    scene.setDocument(
+      createDocument([createLine('line', { infiniteConstruction: true })]),
+    );
+    // Pan 1.5 viewport diagonals along the line direction: the stored segment
+    // midpoint leaves the viewport, but the supporting line still crosses it.
+    scene.panBy(1500, 0);
+    calls.length = 0;
+    scene.render();
+    const moveTo = calls.find((call) => call.method === 'moveTo');
+    const lineTo = calls.find((call) => call.method === 'lineTo');
+    const [startX, startY] = moveTo!.args as [number, number];
+    const [endX, endY] = lineTo!.args as [number, number];
+    expect(startY).toBe(300); // world y=0 stays on screen y=300
+    expect(endY).toBe(300);
+    // The drawn extent covers the whole viewport width...
+    expect(startX).toBeLessThanOrEqual(0);
+    expect(endX).toBeGreaterThanOrEqual(800);
+    // ...and overlaps the hit-tested supporting line inside the viewport.
+    expect(scene.hitAt({ x: 400, y: 300 })?.id).toBe('line');
+  });
+
+  it('memoizes hatch loops and segments across frames until entities change', () => {
+    const loopsMock = vi.mocked(hatchLoops);
+    const segmentsMock = vi.mocked(hatchSegments);
+    loopsMock.mockClear();
+    segmentsMock.mockClear();
+    const { document } = hatchFixture({
+      kind: 'pattern',
+      pattern: 'lines-45',
+      spacing: 5,
+    });
+    const scene = new SceneCanvas(createMockCanvas([]));
+    scene.setDocument(document);
+    expect(loopsMock).toHaveBeenCalledTimes(1);
+    expect(segmentsMock).toHaveBeenCalledTimes(1);
+
+    // Pan, zoom and plain re-renders reuse the memoized geometry.
+    scene.render();
+    scene.panBy(10, 10);
+    scene.zoomAt({ x: 400, y: 300 }, 1.2);
+    expect(loopsMock).toHaveBeenCalledTimes(1);
+    expect(segmentsMock).toHaveBeenCalledTimes(1);
+
+    // An in-place boundary edit via updateEntity drops the memo.
+    const rect = document.entities.find((entity) => entity.id === 'rect')!;
+    const moved = { ...rect, origin: { x: 700, y: 700 } };
+    document.entities = [document.entities[0]!, moved];
+    scene.updateEntity(moved);
+    expect(loopsMock).toHaveBeenCalledTimes(2);
+    expect(segmentsMock).toHaveBeenCalledTimes(2);
   });
 
   it('reads the viewport rect only in resize, not per rendered frame', () => {
