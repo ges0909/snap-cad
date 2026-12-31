@@ -12,7 +12,7 @@ import {
   type HoverContext,
 } from './gestures';
 
-export type BasicDrawingTool = 'line' | 'polyline' | 'rectangle';
+type BasicDrawingTool = 'line' | 'polyline' | 'rectangle';
 
 export interface BasicDrawingGuidanceState {
   tool: BasicDrawingTool;

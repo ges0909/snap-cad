@@ -9,7 +9,7 @@ import { isSmartWall } from './smartWall';
 
 /** Which document array an Eye Dropper participant lives in. The kind travels
  *  with the id so equal ids in different arrays never confuse source/target. */
-export type EyeDropperKind = 'entity' | 'dimension' | 'hatch';
+type EyeDropperKind = 'entity' | 'dimension' | 'hatch';
 
 export interface EyeDropperRef {
   kind: EyeDropperKind;

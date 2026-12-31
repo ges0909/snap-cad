@@ -5,7 +5,7 @@ export interface Vector2 {
 
 export const EPSILON = 1e-9;
 
-export const vector = (x = 0, y = 0): Vector2 => ({ x, y });
+const vector = (x = 0, y = 0): Vector2 => ({ x, y });
 export const add = (a: Vector2, b: Vector2): Vector2 => ({
   x: a.x + b.x,
   y: a.y + b.y,

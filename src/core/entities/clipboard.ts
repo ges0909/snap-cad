@@ -46,7 +46,7 @@ export interface ClipboardPaste {
 
 /** System-clipboard exchange envelope. Bounds are never serialized; the
  *  parser recomputes them from the geometry. */
-export interface ClipboardEnvelope {
+interface ClipboardEnvelope {
   format: 'snapcad-clipboard';
   version: 1;
   units: UnitSystem;

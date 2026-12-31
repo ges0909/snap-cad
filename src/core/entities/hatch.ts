@@ -46,7 +46,7 @@ export function getHatchPattern(id: string): HatchPattern | undefined {
 }
 
 /** True when an entity can bound a hatch. */
-export function isClosedBoundary(entity: GeometryEntityData): boolean {
+function isClosedBoundary(entity: GeometryEntityData): boolean {
   return (
     (entity.type === 'polyline' &&
       entity.closed &&

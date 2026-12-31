@@ -225,7 +225,7 @@ export function isSelectionPolygonUsable(polygon: readonly Point2D[]): boolean {
 }
 
 /** Ray-casting point-in-polygon test; points on an edge or vertex count as inside. */
-export function pointInUsablePolygon(
+function pointInUsablePolygon(
   p: Vector2,
   vertices: readonly Vector2[],
 ): boolean {
