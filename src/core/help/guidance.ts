@@ -80,7 +80,7 @@ export function arcHelpStep({ mode, pointCount }: ArcGuidanceState): HelpStep {
 }
 
 export type GuidanceTool =
-  'select' | BasicDrawingTool | 'circle' | 'arc' | 'stretch';
+  'select' | BasicDrawingTool | 'circle' | 'arc' | 'move' | 'copy' | 'stretch';
 
 /** One tool/state/pointer/modifier row in the situational-guidance matrix. */
 export interface GuidanceRow {
@@ -265,6 +265,32 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     modifier: 'Ctrl/Alt',
     hint: step('arcCenter', true),
   },
+  { tools: ['move'], state: 'base point', hint: step('moveBase') },
+  {
+    tools: ['move'],
+    state: 'base point selection',
+    modifier: 'Shift',
+    hint: step('moveBase'),
+  },
+  { tools: ['move'], state: 'target point', hint: step('moveTarget') },
+  {
+    tools: ['move'],
+    state: 'target point copy',
+    modifier: 'Ctrl/Alt',
+    hint: step('moveTarget'),
+  },
+  {
+    tools: ['move'],
+    state: 'points-only typed delta',
+    hint: step('movePointDelta'),
+  },
+  {
+    tools: ['move'],
+    state: 'points-only target point',
+    hint: step('movePointTarget'),
+  },
+  { tools: ['copy'], state: 'base point', hint: step('copyBase') },
+  { tools: ['copy'], state: 'target point', hint: step('copyTarget') },
   { tools: ['stretch'], state: 'fixed point', hint: step('stretchBase') },
   {
     tools: ['stretch'],
@@ -298,6 +324,11 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     message: 'statusMessage.degenerateTangentArc',
   },
   {
+    tools: ['move'],
+    state: 'unsupported point selection',
+    message: 'statusMessage.pointsUnsupported',
+  },
+  {
     tools: [
       'select',
       'line',
@@ -305,13 +336,15 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
       'rectangle',
       'circle',
       'arc',
+      'move',
+      'copy',
       'stretch',
     ],
     state: 'invalid numeric input',
     message: 'statusMessage.invalidInput',
   },
   {
-    tools: ['select', 'stretch'],
+    tools: ['select', 'move', 'stretch'],
     state: 'locked edit attempt',
     message: 'statusMessage.entityLocked',
   },
@@ -323,6 +356,8 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
       'rectangle',
       'circle',
       'arc',
+      'move',
+      'copy',
       'stretch',
     ],
     state: 'recovery offer',

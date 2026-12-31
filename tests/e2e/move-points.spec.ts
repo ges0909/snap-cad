@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
-import { openApp, type Point } from './helpers';
+import { helpLine, openApp, type Point } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -62,6 +62,8 @@ test('move tool sizes a fence-selected rectangle corner by typed X/Y values', as
     { x: origin.x + 110, y: origin.y + 60 },
   );
   await page.keyboard.press('m');
+  await expect(helpLine(page)).toContainText('type X and Y');
+  await expect(helpLine(page)).toContainText('set base point');
   // The X/Y fields offer themselves without a reference-point pick.
   await expect(
     page.locator('.statusbar').getByLabel('X', { exact: true }).first(),
@@ -176,9 +178,13 @@ test('move tool moves fence-selected points by click base and target', async ({
     { x: origin.x + 130, y: origin.y + 10 },
   );
   await page.keyboard.press('m');
+  await expect(helpLine(page)).toContainText('type X and Y');
   // First click sets the reference point, second click commits the delta.
   // The target stays clear of the alignment guides through the base point.
   await page.mouse.click(origin.x + 120, origin.y);
+  await expect(helpLine(page)).toContainText('set destination');
+  await expect(helpLine(page)).toContainText('type X and Y');
+  await expect(helpLine(page)).not.toContainText('copy');
   await page.mouse.click(origin.x + 150, origin.y + 30);
 
   const line = onlyLine(await savedDrawing(page));

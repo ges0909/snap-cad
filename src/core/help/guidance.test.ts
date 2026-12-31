@@ -162,6 +162,24 @@ describe('home-core situational guidance', () => {
       expectMappedStep('arc', state, arcHelpStep(input), expected);
   });
 
+  it('keeps point-sizing guidance separate from whole-entity copy guidance', () => {
+    const delta = HOME_CORE_GUIDANCE_MATRIX.find(
+      (row) =>
+        row.tools.includes('move') && row.state === 'points-only typed delta',
+    );
+    const target = HOME_CORE_GUIDANCE_MATRIX.find(
+      (row) =>
+        row.tools.includes('move') && row.state === 'points-only target point',
+    );
+    expect(delta?.hint).toEqual(stepHint('movePointDelta'));
+    expect(target?.hint).toEqual(stepHint('movePointTarget'));
+    expect(
+      stepHint('movePointTarget').some(
+        (item) => item.action === 'help.action.copy',
+      ),
+    ).toBe(false);
+  });
+
   it('gives every matrix row one hint, message or documented exception', () => {
     for (const row of HOME_CORE_GUIDANCE_MATRIX) {
       const coverage = [row.hint, row.message, row.exception].filter(
@@ -185,6 +203,8 @@ describe('home-core situational guidance', () => {
       'rectangle',
       'circle',
       'arc',
+      'move',
+      'copy',
       'stretch',
     ] as const)
       expect(

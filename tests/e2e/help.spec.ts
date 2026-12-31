@@ -87,6 +87,24 @@ test.describe('message line and pointer shape in the select tool', () => {
     await page.keyboard.up('Alt');
   });
 
+  test('shows move and copy base and target steps', async ({ page }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin);
+    await page.keyboard.press('m');
+    await expect(helpLine(page)).toContainText('set base point');
+    await expect(helpLine(page)).toContainText('select objects');
+    await page.mouse.click(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText('set destination');
+    await expect(helpLine(page)).toContainText('type X and Y');
+    await expect(helpLine(page)).toContainText('copy');
+
+    await page.keyboard.press('o');
+    await expect(helpLine(page)).toContainText('set base point');
+    await page.mouse.click(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText('place copy');
+    await expect(helpLine(page)).toContainText('type X and Y');
+  });
+
   test('shows the next step for circle and arc modes', async ({ page }) => {
     const origin = await openApp(page);
     await page.keyboard.press('c');

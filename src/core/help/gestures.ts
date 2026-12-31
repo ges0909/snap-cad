@@ -107,6 +107,8 @@ export type HelpStep =
   | 'angularChamferSecond'
   | 'moveBase'
   | 'moveTarget'
+  | 'movePointDelta'
+  | 'movePointTarget'
   | 'copyBase'
   | 'copyTarget'
   | 'rotateBase'
@@ -533,6 +535,11 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     type('help.action.enterXY'),
     copyClick(),
   ],
+  movePointDelta: [type('help.action.enterXY'), click('help.action.setBase')],
+  movePointTarget: [
+    click('help.action.setDestination'),
+    type('help.action.enterXY'),
+  ],
   copyBase: [click('help.action.setBase')],
   copyTarget: [click('help.action.placeCopy'), type('help.action.enterXY')],
   rotateBase: [
@@ -829,6 +836,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   angularChamferSecond: 'tools.chamferAngular',
   moveBase: 'tools.move',
   moveTarget: 'tools.move',
+  movePointDelta: 'tools.move',
+  movePointTarget: 'tools.move',
   copyBase: 'tools.copy',
   copyTarget: 'tools.copy',
   rotateBase: 'tools.rotate',

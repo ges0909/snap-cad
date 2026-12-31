@@ -2613,6 +2613,8 @@
     if (activeTool === 'parallelLine')
       return parallelSourceLine === null ? 'parallelFirst' : 'parallelSecond';
     if (isDrawingTool(activeTool)) return drawingHelpStep();
+    if (activeTool === 'move' && pointSizingActive())
+      return transformBasePoint ? 'movePointTarget' : 'movePointDelta';
     const steps: Partial<Record<ActiveTool, readonly [HelpStep, HelpStep]>> = {
       move: ['moveBase', 'moveTarget'],
       copy: ['copyBase', 'copyTarget'],
