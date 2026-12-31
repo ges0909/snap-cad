@@ -65,19 +65,19 @@ test.describe('message line and pointer shape in the select tool', () => {
   test('shows the next step of a drawing tool', async ({ page }) => {
     const origin = await openApp(page);
     await page.keyboard.press('r');
-    await expect(helpLine(page)).toContainText('set first corner');
+    await expect(helpLine(page)).toContainText('choose the first corner');
     await page.mouse.click(origin.x - 100, origin.y + 50);
-    await expect(helpLine(page)).toContainText('set opposite corner');
-    await expect(helpLine(page)).toContainText('enter width / height');
-    await expect(helpLine(page)).not.toContainText('duplicate');
+    await expect(helpLine(page)).toContainText('choose the opposite corner');
+    await expect(helpLine(page)).toContainText('type width and height');
+    await expect(helpLine(page)).not.toContainText('copy last object');
 
     // After the first rectangle, the first step offers to duplicate it.
     await page.mouse.click(origin.x + 100, origin.y - 50);
-    await expect(helpLine(page)).toContainText('set first corner');
-    await expect(helpLine(page)).toContainText('duplicate last object');
+    await expect(helpLine(page)).toContainText('choose the first corner');
+    await expect(helpLine(page)).toContainText('copy last object');
     await page.keyboard.down('Alt');
     await expect(helpLine(page).locator('.help-item.active')).toContainText(
-      'duplicate last object',
+      'copy last object',
     );
     await page.keyboard.up('Alt');
   });

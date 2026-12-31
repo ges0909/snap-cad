@@ -60,7 +60,7 @@ test('Esc and Delete clear the start point and keep the tool active', async ({
   await page.mouse.click(origin.x - 100, origin.y);
   await page.keyboard.press('Escape');
   // The tool stays active and waits for a fresh start point.
-  await expect(helpLine(page)).toContainText('set start point');
+  await expect(helpLine(page)).toContainText('choose the first point');
 
   const start = { x: origin.x - 50, y: origin.y + 50 };
   const end = { x: origin.x + 50, y: origin.y + 50 };
@@ -71,5 +71,5 @@ test('Esc and Delete clear the start point and keep the tool active', async ({
   // Delete also clears a picked start point.
   await page.mouse.click(origin.x, origin.y);
   await page.keyboard.press('Delete');
-  await expect(helpLine(page)).toContainText('set start point');
+  await expect(helpLine(page)).toContainText('choose the first point');
 });

@@ -163,6 +163,7 @@
     type HelpStep,
     type HoverContext,
   } from '../core/help/gestures';
+  import { basicDrawingHelpStep } from '../core/help/guidance';
   import { commandForKey, toolForKey } from '../core/help/shortcuts';
   import {
     strokeZoomKind,
@@ -3123,20 +3124,22 @@
 
   function drawingHelpStep(): HelpStep {
     const first = toolPointCount === 0;
-    if (activeTool === 'line') return first ? 'lineStart' : 'lineNext';
-    if (activeTool === 'polyline') {
-      if (first) return 'lineStart';
-      if ((heldCtrl || heldAlt) && toolMachine.pointCount >= 2)
-        return 'polylineTangent';
-      return 'polylineNext';
-    }
+    if (
+      activeTool === 'line' ||
+      activeTool === 'polyline' ||
+      activeTool === 'rectangle'
+    )
+      return basicDrawingHelpStep({
+        tool: activeTool,
+        pointCount: toolPointCount,
+        copyModifier: heldCtrl || heldAlt,
+      });
     if (activeTool === 'midPointLine')
       return first ? 'midPointCenter' : 'midPointEnd';
     if (activeTool === 'constructionLine')
       return first ? 'lineStart' : 'lineNext';
     if (activeTool === 'smartWall')
       return first ? 'smartWallStart' : 'smartWallNext';
-    if (activeTool === 'rectangle') return first ? 'rectStart' : 'rectEnd';
     if (activeTool === 'circle') {
       if (circleMode === 'center')
         return first ? 'circleCenter' : 'circleRadius';
