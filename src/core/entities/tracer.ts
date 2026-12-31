@@ -109,47 +109,22 @@ function splitSegments(segments: SubEdge[]): SubEdge[] {
   return result;
 }
 
-/**
- * Ids of the entities forming the closed boundary loop that the tracer walks
- * from the clicked entity, or null when the network on the clicked side does
- * not close. The click side (raw cursor position relative to the clicked
- * edge) chooses the traced face, like Graphite's inside/outside picks.
- *
- * The walk is a half-edge face traversal: at every node it takes the edge
- * with the smallest clockwise angle from the direction back, which keeps the
- * clicked face on the left of the travel direction. The start half-edge
- * closes the walk when reached again; dead ends fail the trace.
- */
-export function traceBoundaryLoop(
-  entities: readonly GeometryEntityData[],
-  layers: readonly LayerData[],
-  hitEntityId: string,
-  clickPoint: Point2D,
-  predicate: ((entity: GeometryEntityData) => boolean) | null = null,
-): string[] | null {
-  const network = entities.filter((entity) =>
-    isSelectableEntity(entity, layers, predicate),
-  );
-  const hitEntity = network.find((entity) => entity.id === hitEntityId);
-  // Closed curves have no graph endpoints. They are useful whole-object
-  // boundaries for round rooms and garden beds; partial curved faces remain
-  // outside this straight-network tracer.
-  if (hitEntity?.type === 'circle' && hitEntity.radius > EPSILON)
-    return [hitEntity.id];
-  if (
-    hitEntity?.type === 'ellipse' &&
-    hitEntity.radiusX > EPSILON &&
-    hitEntity.radiusY > EPSILON
-  )
-    return [hitEntity.id];
-  const subEdges = splitSegments(flattenSegments(network));
-  if (subEdges.length === 0) return null;
+interface HalfEdgeGraph {
+  nodes: Vector2[];
+  /** Half-edges: even index a→b, odd index b→a of sub-edge i. */
+  halfFrom: number[];
+  halfTo: number[];
+  halfEntity: string[];
+  outgoing: Map<number, number[]>;
+  /** First half-edge index per sub-edge (-1 when degenerate after merging). */
+  halfIndices: number[];
+}
 
-  // Merge sub-edge endpoints into graph nodes (grid hash with neighbor search).
+/** Merges sub-edge endpoints into graph nodes (grid hash with neighbor
+ *  search) and builds both half-edges per sub-edge. */
+function buildHalfEdgeGraph(subEdges: SubEdge[]): HalfEdgeGraph {
   const nodes: Vector2[] = [];
   const cells = new Map<string, number[]>();
-  const cellKey = (x: number, y: number) =>
-    `${Math.round(x / NODE_TOLERANCE)}:${Math.round(y / NODE_TOLERANCE)}`;
   const intern = (point: Vector2): number => {
     const cx = Math.round(point.x / NODE_TOLERANCE);
     const cy = Math.round(point.y / NODE_TOLERANCE);
@@ -164,19 +139,17 @@ export function traceBoundaryLoop(
     }
     const index = nodes.length;
     nodes.push(point);
-    const key = cellKey(point.x, point.y);
+    const key = `${Math.round(point.x / NODE_TOLERANCE)}:${Math.round(point.y / NODE_TOLERANCE)}`;
     const cell = cells.get(key);
     if (cell) cell.push(index);
     else cells.set(key, [index]);
     return index;
   };
 
-  // Half-edges: even index a→b, odd index b→a of sub-edge i.
   const halfFrom: number[] = [];
   const halfTo: number[] = [];
   const halfEntity: string[] = [];
   const outgoing = new Map<number, number[]>();
-  // First half-edge index per sub-edge (-1 when degenerate after merging).
   const halfIndices: number[] = [];
   subEdges.forEach((edge) => {
     const a = intern(edge.a);
@@ -199,8 +172,17 @@ export function traceBoundaryLoop(
       else outgoing.set(from, [half]);
     }
   });
+  return { nodes, halfFrom, halfTo, halfEntity, outgoing, halfIndices };
+}
 
-  // Start half-edge: the sub-edge of the hit entity nearest to the click.
+/** Start half-edge: the sub-edge of the hit entity nearest to the click.
+ *  Click on the left of a→b traces the left face traveling a→b. */
+function findStartHalf(
+  graph: HalfEdgeGraph,
+  subEdges: SubEdge[],
+  hitEntityId: string,
+  clickPoint: Point2D,
+): number {
   let startHalf = -1;
   let startDistance = Infinity;
   subEdges.forEach((edge, index) => {
@@ -222,15 +204,19 @@ export function traceBoundaryLoop(
     );
     if (distance < startDistance) {
       startDistance = distance;
-      // Click on the left of a→b traces the left face traveling a→b.
       const side =
         dx * (clickPoint.y - edge.a.y) - dy * (clickPoint.x - edge.a.x);
-      const first = halfIndices[index]!;
+      const first = graph.halfIndices[index]!;
       if (first >= 0) startHalf = side >= 0 ? first : first + 1;
     }
   });
-  if (startHalf < 0) return null;
+  return startHalf;
+}
 
+/** Half-edge face traversal from the start half-edge. Returns the entity ids
+ *  of the walked face, or null when the walk dead-ends or revisits an edge. */
+function walkFace(graph: HalfEdgeGraph, startHalf: number): string[] | null {
+  const { nodes, halfFrom, halfTo, halfEntity, outgoing } = graph;
   const angleOf = (half: number): number => {
     const from = nodes[halfFrom[half]!]!;
     const to = nodes[halfTo[half]!]!;
@@ -276,4 +262,47 @@ export function traceBoundaryLoop(
     current = next;
   }
   return null;
+}
+
+/**
+ * Ids of the entities forming the closed boundary loop that the tracer walks
+ * from the clicked entity, or null when the network on the clicked side does
+ * not close. The click side (raw cursor position relative to the clicked
+ * edge) chooses the traced face, like Graphite's inside/outside picks.
+ *
+ * The walk is a half-edge face traversal: at every node it takes the edge
+ * with the smallest clockwise angle from the direction back, which keeps the
+ * clicked face on the left of the travel direction. The start half-edge
+ * closes the walk when reached again; dead ends fail the trace.
+ */
+
+export function traceBoundaryLoop(
+  entities: readonly GeometryEntityData[],
+  layers: readonly LayerData[],
+  hitEntityId: string,
+  clickPoint: Point2D,
+  predicate: ((entity: GeometryEntityData) => boolean) | null = null,
+): string[] | null {
+  const network = entities.filter((entity) =>
+    isSelectableEntity(entity, layers, predicate),
+  );
+  const hitEntity = network.find((entity) => entity.id === hitEntityId);
+  // Closed curves have no graph endpoints. They are useful whole-object
+  // boundaries for round rooms and garden beds; partial curved faces remain
+  // outside this straight-network tracer.
+  if (hitEntity?.type === 'circle' && hitEntity.radius > EPSILON)
+    return [hitEntity.id];
+  if (
+    hitEntity?.type === 'ellipse' &&
+    hitEntity.radiusX > EPSILON &&
+    hitEntity.radiusY > EPSILON
+  )
+    return [hitEntity.id];
+  const subEdges = splitSegments(flattenSegments(network));
+  if (subEdges.length === 0) return null;
+
+  const graph = buildHalfEdgeGraph(subEdges);
+  const startHalf = findStartHalf(graph, subEdges, hitEntityId, clickPoint);
+  if (startHalf < 0) return null;
+  return walkFace(graph, startHalf);
 }
