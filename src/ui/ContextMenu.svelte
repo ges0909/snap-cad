@@ -22,6 +22,7 @@
     fill: () => void;
     hatch: () => void;
     divide: () => void;
+    measureArea: () => void;
     dimensionOption: (option: DimensionOption) => void;
   };
 
@@ -228,6 +229,15 @@
       </button>
       <button role="menuitem" disabled={!canTransform} onclick={actions.divide}>
         <ToolIcon name="divide" /><span>{tr('menu.divide')}</span>
+      </button>
+      <button
+        role="menuitem"
+        disabled={selectedEntityCount !== 1 ||
+          selectedDimensionCount > 0 ||
+          selectedHatchCount > 0}
+        onclick={actions.measureArea}
+      >
+        <ToolIcon name="measure" /><span>{tr('menu.measureArea')}</span>
       </button>
       <button role="menuitem" onclick={actions.delete}>
         <ToolIcon name="delete" /><span>{tr('menu.deleteSelection')}</span>

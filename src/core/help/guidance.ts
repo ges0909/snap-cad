@@ -88,6 +88,16 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     pointer: 'dimension',
     hint: context('dimension'),
   },
+  {
+    tools: ['select'],
+    state: 'closed entity context menu',
+    message: 'menu.measureArea',
+  },
+  {
+    tools: ['select'],
+    state: 'unsupported area measurement',
+    message: 'statusMessage.areaUnsupported',
+  },
   { tools: ['line'], state: 'first point', hint: step('lineStart') },
   { tools: ['line'], state: 'next point', hint: step('lineNext') },
   {

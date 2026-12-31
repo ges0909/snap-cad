@@ -21,6 +21,7 @@
     sendBackward,
     sendToBack,
   } from '../core/entities/zorder';
+  import { closedEntityAreaPerimeter } from '../core/entities/area';
   import {
     assembleBoundaryLoops,
     closedBoundaryIds,
@@ -9455,6 +9456,21 @@
     })),
   );
 
+  function measureSelectedArea() {
+    const entity = drawing.entities.find(
+      (candidate) => candidate.id === selectedEntityIds[0],
+    );
+    const result = entity ? closedEntityAreaPerimeter(entity) : null;
+    if (!result) {
+      setStatusMessage(tr('statusMessage.areaUnsupported'));
+      return;
+    }
+    const unit = tr(`units.${drawing.units}`);
+    setStatusMessage(
+      `${tr('statusMessage.measuredArea')} ${result.area.toFixed(drawing.precision)} ${unit}² · ${tr('statusMessage.measuredPerimeter')} ${result.perimeter.toFixed(drawing.precision)} ${unit}`,
+    );
+  }
+
   const contextMenuActions = {
     chooseTool: (tool: ActiveTool) => {
       chooseTool(tool);
@@ -9543,6 +9559,10 @@
       }
       dimensionAutoTool = plan.tool;
       dimensionAutoStage = 'place';
+    },
+    measureArea: () => {
+      measureSelectedArea();
+      contextMenu = null;
     },
     divide: () => openDivideDialog(),
   };

@@ -32,6 +32,9 @@
     "recoveryInvalid": "The recovery data could not be read.",
     "activeLayerUnavailable": "The active layer is locked or hidden. Choose a visible, unlocked layer.",
     "measuredDistance": "Distance:",
+    "measuredArea": "Area:",
+    "measuredPerimeter": "Perimeter:",
+    "areaUnsupported": "Area and perimeter need one closed, non-degenerate rectangle, circle, ellipse or plain polyline.",
     "invalidInput": "Invalid input — check the expression and units.",
     "invalidZoomScale": "Enter a positive zoom percentage.",
     "entityLocked": "Locked objects cannot be changed; unlock them first.",
@@ -352,6 +355,7 @@
     "fill": "Fill",
     "hatch": "Hatch…",
     "divide": "Divide into equal parts…",
+    "measureArea": "Area and perimeter",
     "fit": "Zoom All"
   },
   "agent": {
