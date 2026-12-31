@@ -240,6 +240,19 @@ test('DXF import adds geometry, associative dimensions and text', async ({
   expect(undone.texts ?? []).toEqual([]);
 });
 
+test('DXF export shows a localized reason for the first warning', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await drawAndSelectRectangle(page, origin);
+  const downloaded = page.waitForEvent('download');
+  await fileMenu(page, 'Export DXF...');
+  await downloaded;
+  await expect(page.locator('.status-message')).toHaveText(
+    'DXF export: rectangles were flattened into closed polylines.',
+  );
+});
+
 test.describe('draw ordering', () => {
   async function drawThreeRectangles(page: Page, origin: Point) {
     const centers = [-250, 0, 250].map((offset) => ({

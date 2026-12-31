@@ -100,9 +100,21 @@ function hasDroppedOverrides(entity: {
   );
 }
 
+export type DxfExportWarningCode =
+  | 'layerGroups'
+  | 'lineWeight'
+  | 'hatches'
+  | 'text'
+  | 'entity'
+  | 'rectangle'
+  | 'polyline'
+  | 'dimensionTolerances'
+  | 'dimensionLock'
+  | 'dimension';
+
 export function exportDxf(
   document: SnapCadDocument,
-  onWarning?: (message: string) => void,
+  onWarning?: (message: string, code: DxfExportWarningCode) => void,
 ): string {
   const lines: string[] = [
     '0',
@@ -215,6 +227,7 @@ export function exportDxf(
   if (document.layerGroups?.length)
     onWarning?.(
       'DXF export drops layer groups: the format has no layer group concept.',
+      'layerGroups',
     );
   for (const layer of document.layers) {
     const trueColor = colorToTrueColor(layer.color);
@@ -224,6 +237,7 @@ export function exportDxf(
     if (Math.abs(exactLineWeight - lineWeight) > 1e-7)
       onWarning?.(
         `DXF export quantizes layer ${layer.name} line width from ${exactLineWeight / 100} mm to ${lineWeight / 100} mm: group 370 allows only enumerated values from 0.05 to 2.11 mm.`,
+        'lineWeight',
       );
     lines.push(
       '0',
@@ -251,6 +265,7 @@ export function exportDxf(
         (lockedHatches > 0
           ? ` ${lockedHatches} of them carry an entity lock that is dropped with them.`
           : ''),
+      'hatches',
     );
   }
   for (const text of document.texts ?? []) {
@@ -260,6 +275,7 @@ export function exportDxf(
     if (hasDroppedOverrides(text))
       onWarning?.(
         `DXF export drops per-entity overrides on text ${text.id}: color, lineWidth, lineStyle, groupId and locked are not supported by the DXF exporter.`,
+        'text',
       );
     lines.push(
       '0',
@@ -295,6 +311,7 @@ export function exportDxf(
       if (hasDroppedOverrides(entity))
         onWarning?.(
           `DXF export drops per-entity overrides on ${entity.type} ${entity.id}: color, lineWidth, lineStyle, groupId and locked are not supported by the DXF exporter.`,
+          'entity',
         );
       if (
         (entity.type === 'line' || entity.type === 'arc') &&
@@ -302,6 +319,7 @@ export function exportDxf(
       )
         onWarning?.(
           `DXF export drops the cornerConnector marker on ${entity.type} ${entity.id}: re-treating the corner after re-import will not replace the old connector.`,
+          'entity',
         );
       if (
         (entity.type === 'line' || entity.type === 'arc') &&
@@ -309,10 +327,12 @@ export function exportDxf(
       )
         onWarning?.(
           `DXF export drops the arrowheads on ${entity.type} ${entity.id}: arrowheads are not supported by the DXF exporter.`,
+          'entity',
         );
       if (entity.type === 'line' && entity.infiniteConstruction)
         onWarning?.(
           `DXF export drops the infinite construction marker on line ${entity.id}: the exported line keeps only its stored segment.`,
+          'entity',
         );
     }
     if (entity.type === 'line') {
@@ -381,6 +401,7 @@ export function exportDxf(
             ? ' and per-entity overrides (color, lineWidth, lineStyle, groupId, locked)'
             : ''
         } are not supported by the DXF exporter.`,
+        'rectangle',
       );
       const points = [
         rotatePoint(entity.origin, 0, 0, entity.rotation),
@@ -431,6 +452,7 @@ export function exportDxf(
       )
         onWarning?.(
           `DXF export flattens polyline ${entity.id}: smart-wall data and per-entity overrides are not supported by the DXF exporter.`,
+          'polyline',
         );
       writePolyline(lines, layer, entity.vertices, entity.closed);
     }
@@ -445,6 +467,7 @@ export function exportDxf(
   if (toleranced.length > 0)
     onWarning?.(
       `DXF export drops tolerances on ${toleranced.length} dimension(s): DXF text cannot round-trip them.`,
+      'dimensionTolerances',
     );
   const lockedDimensions = document.dimensions.filter(
     (dimension) => dimension.locked === true,
@@ -452,6 +475,7 @@ export function exportDxf(
   if (lockedDimensions.length > 0)
     onWarning?.(
       `DXF export drops the entity lock on ${lockedDimensions.length} dimension(s): locks are not supported by the DXF exporter.`,
+      'dimensionLock',
     );
   for (const dimension of document.dimensions) {
     const layer =
@@ -466,6 +490,7 @@ export function exportDxf(
       if (!target || (target.type !== 'circle' && target.type !== 'arc')) {
         onWarning?.(
           `DXF export skips dimension ${dimension.id} (${dimension.type}): its circle or arc is missing.`,
+          'dimension',
         );
         continue;
       }
@@ -505,6 +530,7 @@ export function exportDxf(
       if (line1?.type !== 'line' || line2?.type !== 'line') {
         onWarning?.(
           `DXF export skips dimension ${dimension.id} (${dimension.type}): one of its lines is missing.`,
+          'dimension',
         );
         continue;
       }
@@ -530,30 +556,35 @@ export function exportDxf(
     if (dimension.type === 'dimension_perpendicularBaseline') {
       onWarning?.(
         `DXF export skips dimension ${dimension.id} (${dimension.type}): perpendicular baseline dimensions are not supported by the export.`,
+        'dimension',
       );
       continue;
     }
     if (dimension.type === 'dimension_perpendicularChain') {
       onWarning?.(
         `DXF export skips dimension ${dimension.id} (${dimension.type}): perpendicular chain dimensions are not supported by the export.`,
+        'dimension',
       );
       continue;
     }
     if (dimension.type === 'dimension_arcLength') {
       onWarning?.(
         `DXF export skips dimension ${dimension.id} (${dimension.type}): arc length dimensions are not supported by the export.`,
+        'dimension',
       );
       continue;
     }
     if (dimension.type === 'dimension_centerLine') {
       onWarning?.(
         `DXF export skips dimension ${dimension.id} (${dimension.type}): center line dimensions are not supported by the export.`,
+        'dimension',
       );
       continue;
     }
     if (dimension.type === 'dimension_balloon') {
       onWarning?.(
         `DXF export skips dimension ${dimension.id} (${dimension.type}): balloon dimensions are not supported by the export.`,
+        'dimension',
       );
       continue;
     }

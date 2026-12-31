@@ -249,7 +249,11 @@
     parseDocument,
     serializeDocument,
   } from '../core/storage/serialization';
-  import { exportDxf, importDxf } from '../core/storage/dxf';
+  import {
+    exportDxf,
+    importDxf,
+    type DxfExportWarningCode,
+  } from '../core/storage/dxf';
   import {
     getLocale,
     setLocale,
@@ -5690,17 +5694,30 @@
     });
   }
 
+  const dxfExportWarningKeys: Record<DxfExportWarningCode, TranslationKey> = {
+    layerGroups: 'statusMessage.dxfExportLayerGroups',
+    lineWeight: 'statusMessage.dxfExportLineWeight',
+    hatches: 'statusMessage.dxfExportHatches',
+    text: 'statusMessage.dxfExportText',
+    entity: 'statusMessage.dxfExportEntity',
+    rectangle: 'statusMessage.dxfExportRectangle',
+    polyline: 'statusMessage.dxfExportPolyline',
+    dimensionTolerances: 'statusMessage.dxfExportDimensionTolerances',
+    dimensionLock: 'statusMessage.dxfExportDimensionLock',
+    dimension: 'statusMessage.dxfExportDimension',
+  };
   function exportDrawingDxf() {
     return runFileAction(async () => {
-      let dxfWarning = false;
+      let dxfWarning: DxfExportWarningCode | null = null;
       const result = await storage.saveFile(
-        exportDxf(drawing, () => {
-          dxfWarning = true;
+        exportDxf(drawing, (_message, code) => {
+          if (dxfWarning === null) dxfWarning = code;
         }),
         tr('files.drawingDxf'),
         [{ name: tr('files.dxfDrawing'), extensions: ['dxf'] }],
       );
-      if (dxfWarning) setStatusMessage(tr('statusMessage.dxfExportIncomplete'));
+      if (dxfWarning !== null)
+        setStatusMessage(tr(dxfExportWarningKeys[dxfWarning]));
       else if (result?.confirmed)
         setStatusMessage(tr('statusMessage.exported'));
       else if (result) setStatusMessage(tr('statusMessage.downloadStarted'));

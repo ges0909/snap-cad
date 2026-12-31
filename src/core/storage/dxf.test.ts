@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exportDxf, importDxf } from './dxf';
+import { exportDxf, importDxf, type DxfExportWarningCode } from './dxf';
 import { resolveDimension } from '../entities/dimensions';
 import type { AlignedDimensionData, SnapCadDocument } from './DocumentSchema';
 
@@ -880,6 +880,51 @@ describe('DXF export warnings', () => {
     expect(warnings).toHaveLength(2);
     expect(warnings[0]).toContain('hatch');
     expect(warnings[1]).toContain('dim-r');
+  });
+
+  it('reports structured warning categories alongside detail messages', () => {
+    const codes: DxfExportWarningCode[] = [];
+    const messages: string[] = [];
+    exportDxf(
+      {
+        ...linearDocument([]),
+        entities: [
+          {
+            id: 'rectangle',
+            type: 'rectangle',
+            layerId: layer.id,
+            origin: { x: 0, y: 0 },
+            width: 2,
+            height: 1,
+          },
+        ],
+        layerGroups: [
+          {
+            id: 'group',
+            name: 'Group',
+            visible: { [layer.id]: true },
+            workLayerId: layer.id,
+          },
+        ],
+        texts: [
+          {
+            id: 'label',
+            type: 'text',
+            layerId: layer.id,
+            position: { x: 1, y: 1 },
+            text: 'Room',
+            height: 2,
+            locked: true,
+          },
+        ],
+      },
+      (message, code) => {
+        messages.push(message);
+        codes.push(code);
+      },
+    );
+    expect(codes).toEqual(['layerGroups', 'text', 'rectangle']);
+    expect(messages).toHaveLength(3);
   });
 
   it('exports without warnings when everything is supported', () => {
