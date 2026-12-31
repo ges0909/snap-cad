@@ -179,9 +179,14 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
     try {
       await openAppWithAgent(page, bridge);
 
-      // Missing params make the core command throw; the error must not
-      // leave the auto session (and the edit lock) behind.
-      await expect(bridge.send('entity.addLine', {})).rejects.toThrow();
+      // Missing params are rejected with INVALID_INPUT at the core boundary;
+      // the error must not leave the auto session (and the edit lock) behind.
+      const failed = (await bridge.send('entity.addLine', {})) as {
+        ok: boolean;
+        error: { code: string };
+      };
+      expect(failed.ok).toBe(false);
+      expect(failed.error.code).toBe('INVALID_INPUT');
       await expect(page.locator('.agent-dot-active')).not.toBeVisible();
       await expect(page.locator('.agent-dot-connected')).toBeVisible();
       expect((await documentInfo(bridge)).entityCount).toBe(0);
