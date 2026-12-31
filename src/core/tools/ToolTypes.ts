@@ -1,20 +1,9 @@
 import type { DrawingTool } from './DrawingToolMachine';
 
 export type BaselineDimensionTool =
-  | 'dimensionHorizontalBaseline'
-  | 'dimensionVerticalBaseline'
-  | 'dimensionObliqueBaseline'
-  | 'dimensionPerpendicularBaseline'
-  | OrdinateDimensionTool;
-export type OrdinateDimensionTool =
-  | 'dimensionHorizontalOrdinate'
-  | 'dimensionVerticalOrdinate'
-  | 'dimensionPerpendicularOrdinate';
+  'dimensionHorizontalBaseline' | 'dimensionVerticalBaseline';
 export type ChainDimensionTool =
-  | 'dimensionHorizontalChain'
-  | 'dimensionVerticalChain'
-  | 'dimensionObliqueChain'
-  | 'dimensionPerpendicularChain';
+  'dimensionHorizontalChain' | 'dimensionVerticalChain';
 export type DimensionTool =
   | 'dimensionAuto'
   | 'dimensionLinear'
@@ -23,9 +12,7 @@ export type DimensionTool =
   | 'dimensionAligned'
   | 'dimensionRadial'
   | 'dimensionAngular'
-  | 'dimensionArcLength'
-  | 'dimensionCenterLine'
-  | 'dimensionBalloon';
+  | 'dimensionArcLength';
 export type ActiveTool =
   | 'select'
   | 'selectLine'
@@ -50,7 +37,10 @@ export type ActiveTool =
   | 'mirror'
   | 'scale';
 
-// Append variants so existing D-cycle pick counts keep their meaning.
+// Home-Core creation tools only. Legacy variants (oblique/perpendicular
+// baseline/chain, ordinate, center line, balloon) stay resolvable in existing
+// documents but are no longer offered for creation (backlog decision
+// 2026-12-31); Agent/MCP creation commands are unaffected.
 export const DIMENSION_TOOLS = [
   'dimensionAuto',
   'dimensionLinear',
@@ -62,15 +52,6 @@ export const DIMENSION_TOOLS = [
   'dimensionVerticalBaseline',
   'dimensionHorizontalChain',
   'dimensionVerticalChain',
-  'dimensionObliqueBaseline',
-  'dimensionObliqueChain',
-  'dimensionPerpendicularBaseline',
-  'dimensionPerpendicularChain',
-  'dimensionCenterLine',
-  'dimensionBalloon',
-  'dimensionHorizontalOrdinate',
-  'dimensionVerticalOrdinate',
-  'dimensionPerpendicularOrdinate',
 ] as const satisfies readonly DimensionTool[];
 
 export function isBaselineDimensionTool(
@@ -78,35 +59,13 @@ export function isBaselineDimensionTool(
 ): tool is BaselineDimensionTool {
   return (
     tool === 'dimensionHorizontalBaseline' ||
-    tool === 'dimensionVerticalBaseline' ||
-    tool === 'dimensionObliqueBaseline' ||
-    tool === 'dimensionPerpendicularBaseline' ||
-    tool === 'dimensionHorizontalOrdinate' ||
-    tool === 'dimensionVerticalOrdinate' ||
-    tool === 'dimensionPerpendicularOrdinate'
-  );
-}
-
-/**
- * Ordinate tools share the baseline workflow (unchanged base anchor) but keep
- * one fixed offset for every dimension instead of stacking (Graphite 12-8).
- */
-export function isOrdinateDimensionTool(
-  tool: string,
-): tool is OrdinateDimensionTool {
-  return (
-    tool === 'dimensionHorizontalOrdinate' ||
-    tool === 'dimensionVerticalOrdinate' ||
-    tool === 'dimensionPerpendicularOrdinate'
+    tool === 'dimensionVerticalBaseline'
   );
 }
 
 export function isChainDimensionTool(tool: string): tool is ChainDimensionTool {
   return (
-    tool === 'dimensionHorizontalChain' ||
-    tool === 'dimensionVerticalChain' ||
-    tool === 'dimensionObliqueChain' ||
-    tool === 'dimensionPerpendicularChain'
+    tool === 'dimensionHorizontalChain' || tool === 'dimensionVerticalChain'
   );
 }
 

@@ -11,7 +11,6 @@ import type {
 import { translateEntity } from '../geometry';
 import { dimensionsWithTargets } from '../integrity';
 import {
-  buildActiveDimension,
   makeDimensionAnchor,
   makeLineParameterAnchor,
   measurePerpendicularBaseline,
@@ -92,25 +91,25 @@ function endpointAnchor(
   );
 }
 
+/**
+ * Literal constructor for existing perpendicular baseline dimensions: the
+ * creation tool is gone, so tests assemble the stored entity data directly.
+ * offsetDistance is the signed stack offset fixed at creation.
+ */
 function build(
   target: { x: number; y: number },
-  stackIndex = 0,
+  offsetDistance: number,
   targetAnchor: DimensionAnchorRef = freeAnchor(target),
-  currentEntities: readonly GeometryEntityData[] = entities,
-): DimensionEntityData | null {
-  return buildActiveDimension({
-    activeTool: 'dimensionPerpendicularBaseline',
-    dimensionPerpendicularBaselineId: baseline.id,
-    dimensionPoints: [{ x: 10, y: 0 }, target],
-    dimensionAnchors: [baseAnchor, targetAnchor],
-    dimensionBaselineIndex: stackIndex,
-    dimensionBaselineSpacing: 10,
-    layers,
-    activeLayerId: 'layer-0',
-    entities: currentEntities,
-    place: target,
-    id: `dim-${stackIndex}`,
-  });
+): PerpendicularBaselineDimensionData {
+  return {
+    id: `dim-${offsetDistance}`,
+    type: 'dimension_perpendicularBaseline',
+    layerId: 'layer-dimensions',
+    baselineEntityId: baseline.id,
+    anchor1: baseAnchor,
+    anchor2: targetAnchor,
+    offsetDistance,
+  };
 }
 
 function perpendicular(
@@ -128,7 +127,7 @@ describe('perpendicular baseline calculation examples', () => {
     expect(measurement.projection).toEqual({ x: 30, y: 0 });
     expect(measurement.distance).toBe(40);
 
-    const dimension = perpendicular(build(target));
+    const dimension = build(target, 10);
     expect(dimension).toMatchObject({
       type: 'dimension_perpendicularBaseline',
       baselineEntityId: 'baseline',
@@ -155,7 +154,7 @@ describe('perpendicular baseline calculation examples', () => {
     expect(measurement.projection).toEqual({ x: 60, y: 0 });
     expect(measurement.distance).toBe(20);
 
-    const dimension = perpendicular(build(target, 1));
+    const dimension = build(target, 20);
     expect(dimension.offsetDistance).toBe(20);
     const geometry = resolveDimension(dimension, document());
     expect(geometry.text).toBe('20.00');
@@ -169,13 +168,10 @@ describe('perpendicular baseline calculation examples', () => {
     const initialTarget = { x: -20, y: 30 };
     const initialLine = { ...targetLine, start: initialTarget };
     const initialEntities = [baseline, initialLine];
-    const dimension = perpendicular(
-      build(
-        initialTarget,
-        0,
-        endpointAnchor(initialLine, initialTarget),
-        initialEntities,
-      ),
+    const dimension = build(
+      initialTarget,
+      -10,
+      endpointAnchor(initialLine, initialTarget),
     );
     expect(dimension.offsetDistance).toBe(-10);
     expect(
@@ -203,9 +199,7 @@ describe('perpendicular baseline calculation examples', () => {
 describe('perpendicular baseline associativity and guards', () => {
   it('keeps the base parameter and follows baseline and target movement', () => {
     const target = { x: 30, y: 40 };
-    const dimension = perpendicular(
-      build(target, 0, endpointAnchor(targetLine, target)),
-    );
+    const dimension = build(target, 10, endpointAnchor(targetLine, target));
     const delta = { x: 5, y: 7 };
     const movedEntities = entities.map((entity) =>
       translateEntity(entity, delta),
@@ -225,14 +219,8 @@ describe('perpendicular baseline associativity and guards', () => {
     expect(movedBaseline.start).toEqual({ x: 5, y: 7 });
   });
 
-  it('rejects targets on or within epsilon of the baseline', () => {
-    expect(build({ x: 30, y: 0 })).toBeNull();
-    expect(build({ x: 30, y: 1e-10 })).toBeNull();
-    expect(build({ x: 30, y: -1e-10 })).toBeNull();
-  });
-
   it('prunes a deleted baseline without phantom geometry or dangling references', () => {
-    const dimension = perpendicular(build({ x: 30, y: 40 }));
+    const dimension = build({ x: 30, y: 40 }, 10);
     expect(dimensionsWithTargets([dimension], [targetLine], entities)).toEqual(
       [],
     );
@@ -244,9 +232,7 @@ describe('perpendicular baseline associativity and guards', () => {
 
   it('freezes a deleted target but retains a valid baseline reference', () => {
     const target = { x: 30, y: 40 };
-    const dimension = perpendicular(
-      build(target, 0, endpointAnchor(targetLine, target)),
-    );
+    const dimension = build(target, 10, endpointAnchor(targetLine, target));
     const result = dimensionsWithTargets([dimension], [baseline], entities);
     expect(result).toHaveLength(1);
     const kept = perpendicular(result[0]!);

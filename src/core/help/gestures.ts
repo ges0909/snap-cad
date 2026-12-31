@@ -138,30 +138,10 @@ export type HelpStep =
   | 'dimHorizontalChainNext'
   | 'dimVerticalChainBase'
   | 'dimVerticalChainNext'
-  | 'dimObliqueBaselineBase'
-  | 'dimObliqueBaselineNext'
-  | 'dimPerpendicularBaselineBase'
-  | 'dimPerpendicularBaselineNext'
-  | 'dimObliqueChainBase'
-  | 'dimObliqueChainNext'
-  | 'dimPerpendicularChainBase'
-  | 'dimPerpendicularChainNext'
-  | 'dimHorizontalOrdinateBase'
-  | 'dimHorizontalOrdinateNext'
-  | 'dimVerticalOrdinateBase'
-  | 'dimVerticalOrdinateNext'
-  | 'dimPerpendicularOrdinateBase'
-  | 'dimPerpendicularOrdinateNext'
   | 'dimRadial'
   | 'dimRadialPlace'
   | 'dimArcLength'
-  | 'dimArcLengthMid'
-  | 'dimArcLengthEnd'
   | 'dimArcLengthPlace'
-  | 'dimCenterLinePick'
-  | 'dimCenterLinePlace'
-  | 'dimBalloonAnchor'
-  | 'dimBalloonPlace'
   | 'dimAngularFirst'
   | 'dimAngularSecond'
   | 'dimAngularPlace'
@@ -693,74 +673,6 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
       action: 'help.action.finishDimensionChain',
     },
   ],
-  dimObliqueBaselineBase: [click('help.action.setBase')],
-  dimObliqueBaselineNext: [
-    click('help.action.setNext'),
-    {
-      modifiers: [],
-      gesture: 'dblClick',
-      action: 'help.action.finishDimensionChain',
-    },
-  ],
-  dimPerpendicularBaselineBase: [click('help.action.pickBaselineLine')],
-  dimPerpendicularBaselineNext: [
-    click('help.action.setNext'),
-    {
-      modifiers: [],
-      gesture: 'dblClick',
-      action: 'help.action.finishDimensionChain',
-    },
-  ],
-  dimObliqueChainBase: [click('help.action.firstPoint')],
-  dimObliqueChainNext: [
-    click('help.action.setNext'),
-    {
-      modifiers: [],
-      gesture: 'dblClick',
-      action: 'help.action.finishDimensionChain',
-    },
-  ],
-  dimPerpendicularChainBase: [click('help.action.pickBaselineLine')],
-  dimPerpendicularChainNext: [
-    click('help.action.setNext'),
-    {
-      modifiers: [],
-      gesture: 'dblClick',
-      action: 'help.action.finishDimensionChain',
-    },
-  ],
-  dimHorizontalOrdinateBase: [click('help.action.setBase')],
-  dimHorizontalOrdinateNext: [
-    click('help.action.setNext'),
-    {
-      modifiers: [],
-      gesture: 'dblClick',
-      action: 'help.action.finishDimensionChain',
-      // Situational like the other dimension chains; the static shortcuts
-      // dialog has no room for another row at 1280x720 de.
-      contextual: true,
-    },
-  ],
-  dimVerticalOrdinateBase: [click('help.action.setBase')],
-  dimVerticalOrdinateNext: [
-    click('help.action.setNext'),
-    {
-      modifiers: [],
-      gesture: 'dblClick',
-      action: 'help.action.finishDimensionChain',
-      contextual: true,
-    },
-  ],
-  dimPerpendicularOrdinateBase: [click('help.action.pickBaselineLine')],
-  dimPerpendicularOrdinateNext: [
-    click('help.action.setNext'),
-    {
-      modifiers: [],
-      gesture: 'dblClick',
-      action: 'help.action.finishDimensionChain',
-      contextual: true,
-    },
-  ],
   dimRadial: [
     click('help.action.pickCircle'),
     { modifiers: [], gesture: 'tab', action: 'shortcuts.radialMode' },
@@ -769,13 +681,7 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     click('help.action.placeLeader'),
     { modifiers: [], gesture: 'tab', action: 'shortcuts.radialMode' },
   ],
-  dimBalloonAnchor: [click('help.action.pickObject')],
-  dimBalloonPlace: [click('help.action.placeDimension')],
-  dimCenterLinePick: [click('help.action.pickCircle')],
-  dimCenterLinePlace: [click('help.action.placeDimension')],
   dimArcLength: [click('help.action.pickArc')],
-  dimArcLengthMid: [click('help.action.pickArcMid')],
-  dimArcLengthEnd: [click('help.action.pickArcEnd')],
   dimArcLengthPlace: [
     click('help.action.placeDimensionArc'),
     type('help.action.enterDistance'),
@@ -902,29 +808,9 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   dimHorizontalChainNext: 'tools.dimensionHorizontalChain',
   dimVerticalChainBase: 'tools.dimensionVerticalChain',
   dimVerticalChainNext: 'tools.dimensionVerticalChain',
-  dimObliqueBaselineBase: 'tools.dimensionObliqueBaseline',
-  dimObliqueBaselineNext: 'tools.dimensionObliqueBaseline',
-  dimPerpendicularBaselineBase: 'tools.dimensionPerpendicularBaseline',
-  dimPerpendicularBaselineNext: 'tools.dimensionPerpendicularBaseline',
-  dimObliqueChainBase: 'tools.dimensionObliqueChain',
-  dimObliqueChainNext: 'tools.dimensionObliqueChain',
-  dimPerpendicularChainBase: 'tools.dimensionPerpendicularChain',
-  dimPerpendicularChainNext: 'tools.dimensionPerpendicularChain',
-  dimHorizontalOrdinateBase: 'tools.dimensionHorizontalOrdinate',
-  dimHorizontalOrdinateNext: 'tools.dimensionHorizontalOrdinate',
-  dimVerticalOrdinateBase: 'tools.dimensionVerticalOrdinate',
-  dimVerticalOrdinateNext: 'tools.dimensionVerticalOrdinate',
-  dimPerpendicularOrdinateBase: 'tools.dimensionPerpendicularOrdinate',
-  dimPerpendicularOrdinateNext: 'tools.dimensionPerpendicularOrdinate',
   dimRadial: 'tools.dimensionRadial',
   dimRadialPlace: 'tools.dimensionRadial',
-  dimBalloonAnchor: 'tools.dimensionBalloon',
-  dimBalloonPlace: 'tools.dimensionBalloon',
-  dimCenterLinePick: 'tools.dimensionCenterLine',
-  dimCenterLinePlace: 'tools.dimensionCenterLine',
   dimArcLength: 'tools.dimensionArcLength',
-  dimArcLengthMid: 'tools.dimensionArcLength',
-  dimArcLengthEnd: 'tools.dimensionArcLength',
   dimArcLengthPlace: 'tools.dimensionArcLength',
   dimAngularFirst: 'tools.dimensionAngular',
   dimAngularSecond: 'tools.dimensionAngular',

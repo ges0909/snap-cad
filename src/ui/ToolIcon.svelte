@@ -28,17 +28,16 @@
     | 'arc3Point'
     | 'arcTangent'
     | 'dimension'
+    | 'dimensionAuto'
+    | 'dimensionLinear'
+    | 'dimensionAligned'
+    | 'dimensionRadial'
+    | 'dimensionAngular'
+    | 'dimensionArcLength'
     | 'dimensionHorizontalBaseline'
     | 'dimensionVerticalBaseline'
     | 'dimensionHorizontalChain'
     | 'dimensionVerticalChain'
-    | 'dimensionObliqueBaseline'
-    | 'dimensionObliqueChain'
-    | 'dimensionPerpendicularBaseline'
-    | 'dimensionPerpendicularChain'
-    | 'dimensionHorizontalOrdinate'
-    | 'dimensionVerticalOrdinate'
-    | 'dimensionPerpendicularOrdinate'
     | 'trim'
     | 'cornerTrim'
     | 'split'
@@ -244,6 +243,32 @@
     <path d="M4 6v12M20 6v12" /><path d="M4 12h5M15 12h5" /><path
       d="m7 10-3 2 3 2M17 10l3 2-3 2"
     />
+  {:else if name === 'dimensionAuto'}
+    <path d="M4 20 14 10" /><path
+      d="M18 3v4M16 5h4M20 9v2M19 10h2M8 3v2M7 4h2"
+    />
+  {:else if name === 'dimensionLinear'}
+    <path d="M4 6v12M20 6v12" /><path d="M4 12h16" /><path
+      d="m2 14 4-4M18 14l4-4"
+    />
+  {:else if name === 'dimensionAligned'}
+    <path d="M4 12 12 4" /><path d="M10 20 20 10" /><path
+      d="M4 12l6 8M12 4l8 6"
+    />
+  {:else if name === 'dimensionRadial'}
+    <circle cx="12" cy="12" r="8" /><path d="M12 12l5.5-5.5" /><circle
+      cx="12"
+      cy="12"
+      r="1.5"
+      fill="currentColor"
+      stroke="none"
+    />
+  {:else if name === 'dimensionAngular'}
+    <path d="M12 4 4 20M12 4l8 16" /><path d="M8.9 10.2Q12 6.5 15.1 10.2" />
+  {:else if name === 'dimensionArcLength'}
+    <path d="M6 18a6 6 0 0 1 12 0" /><path
+      d="M2.5 18a9.5 9.5 0 0 1 19 0"
+    /><path d="M6 18H2.5M18 18h4.5" />
   {:else if name === 'dimensionHorizontalBaseline'}
     <path d="M4 3v18M4 7h8M4 12h12M4 17h16M12 5v4M16 9v6M20 14v6" />
   {:else if name === 'dimensionVerticalBaseline'}
@@ -255,34 +280,6 @@
   {:else if name === 'dimensionVerticalChain'}
     <path d="M3 4h18M3 12h18M3 20h18" /><path d="M12 4v16" /><path
       d="m10 7 2-3 2 3M10 17l2 3 2-3"
-    />
-  {:else if name === 'dimensionObliqueBaseline'}
-    <path d="M3 15 9 21" /><path d="M5 17 11 11M7 19 16 10M9 21 21 9" /><path
-      d="m10 10 2 2M15 9l2 2M20 8l2 2"
-    />
-  {:else if name === 'dimensionObliqueChain'}
-    <path d="M4 18 10 12 16 6" /><path d="M6 20 12 14 18 8" /><path
-      d="M10 12 12 14M16 6 18 8"
-    />
-  {:else if name === 'dimensionPerpendicularBaseline'}
-    <path d="M3 21h18M6 21V9M11 21V4M16 21v-7" /><path
-      d="M6 9h5M11 4h5M16 14h5"
-    />
-  {:else if name === 'dimensionPerpendicularChain'}
-    <path d="M3 21h18" /><path d="M10 21V8" /><path d="M16 8v4" /><path
-      d="M8 14h2M8 8h8M14 12h2"
-    />
-  {:else if name === 'dimensionHorizontalOrdinate'}
-    <path d="M4 3v18" /><path d="M4 12h16" /><path
-      d="M8 12V7M12 12V5M16 12V8"
-    />
-  {:else if name === 'dimensionVerticalOrdinate'}
-    <path d="M3 20h18" /><path d="M12 20V4" /><path
-      d="M12 16h5M12 10h7M12 6h4"
-    />
-  {:else if name === 'dimensionPerpendicularOrdinate'}
-    <path d="M3 21h18" /><path d="M6 21V9M11 21V4M16 21v-7" /><path
-      d="M6 9h5M11 4h5M16 14h5M3 12h18"
     />
   {:else if name === 'trim'}
     <circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path

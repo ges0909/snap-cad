@@ -1013,33 +1013,13 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
   },
   {
     tools: ['dimensionArcLength'],
-    state: 'first arc point',
+    state: 'no arc picked',
     hint: step('dimArcLength'),
   },
   {
     tools: ['dimensionArcLength'],
-    state: 'start point picked',
-    hint: step('dimArcLengthMid'),
-  },
-  {
-    tools: ['dimensionArcLength'],
-    state: 'mid point picked',
-    hint: step('dimArcLengthEnd'),
-  },
-  {
-    tools: ['dimensionArcLength'],
-    state: 'end point picked',
+    state: 'arc picked',
     hint: step('dimArcLengthPlace'),
-  },
-  {
-    tools: ['dimensionArcLength'],
-    state: 'off-arc end pick',
-    message: 'statusMessage.arcLengthPickOnArc',
-  },
-  {
-    tools: ['dimensionArcLength'],
-    state: 'degenerate arc picks',
-    message: 'statusMessage.arcLengthInvalidPick',
   },
   {
     tools: ['circle'],

@@ -134,9 +134,7 @@
     lineIntersection,
     resolveDimension,
     buildActiveDimension,
-    selectArcLengthSubArc,
     makeDimensionAnchor,
-    makeLineParameterAnchor,
   } from '../core/entities/dimensions';
   import {
     planForDimensionOption,
@@ -276,7 +274,6 @@
     DIMENSION_TOOLS,
     isBaselineDimensionTool,
     isChainDimensionTool,
-    isOrdinateDimensionTool,
     isDimensionTool,
     isDrawingTool,
     isTransformTool,
@@ -303,12 +300,7 @@
     MAX_DUPLICATE_WORK_POINTS,
     duplicateWorkPoints,
   } from '../core/commands/edit';
-  import {
-    normalize,
-    projectPointToSegment,
-    subtract,
-    type Vector2,
-  } from '../core/math/Vector2';
+  import { normalize, subtract, type Vector2 } from '../core/math/Vector2';
   import {
     tangentGestureConstraint,
     type GestureConstraint,
@@ -414,8 +406,6 @@
     originalPoint: Vector2;
     originalContent: string;
   } | null>(null);
-  /** Persistent balloon label (Graphite 12-20: text does not increment). */
-  let lastBalloonText = $state('1');
   let arcMode = $state<ArcMode>('center');
   let circleMode = $state<CircleMode>('center');
   let ellipseMode = $state<EllipseMode>('center2Point');
@@ -488,29 +478,15 @@
   let dimensionPoints = $state<Vector2[]>([]);
   let dimensionAnchors = $state<DimensionAnchorRef[]>([]);
   let dimensionBaselineCount = $state(0);
-  let dimensionPerpendicularBaselineId = $state<string | null>(null);
-  // Ordinate dimensions share the baseline base anchor but keep one fixed
-  // signed offset (no stacking); the first target fixes it.
-  let dimensionOrdinateOffset = $state<number | null>(null);
   // Chain dimensions: the previous target point becomes anchor1 of the next
   // segment, and the first segment fixes the shared signed offset.
   let dimensionChainPoint = $state<Vector2 | null>(null);
   let dimensionChainAnchor = $state<DimensionAnchorRef | null>(null);
   let dimensionChainOffset = $state<number | null>(null);
-  let dimensionChainCount = $state(0);
-  // Oblique chain: direction of the first segment. Later segments keep the
-  // resolved side by flipping the offset sign against this reference.
-  let dimensionChainDirection = $state<Vector2 | null>(null);
   let dimensionRadialTargetId = $state<string | null>(null);
   let dimensionRadialMode = $state<'radius' | 'diameter'>('radius');
   let dimensionRadialInside = $state(false);
   let dimensionArcLengthTargetId = $state<string | null>(null);
-  let dimensionCenterLineTargetId = $state<string | null>(null);
-  let dimensionCenterLineThread = $state(false);
-  let dimensionBalloonAnchor = $state<DimensionAnchorRef | null>(null);
-  let dimensionArcLengthStartAngle = $state<number | null>(null);
-  let dimensionArcLengthMidAngle = $state<number | null>(null);
-  let dimensionArcLengthEndAngle = $state<number | null>(null);
   let dimensionAngularLines = $state<string[]>([]);
   let dimensionAutoStage = $state<'select' | 'secondLine' | 'place'>('select');
   let dimensionAutoFirstLineId = $state<string | null>(null);
@@ -1224,15 +1200,11 @@
     dimensionPoints = [];
     dimensionAnchors = [];
     dimensionBaselineCount = 0;
-    dimensionPerpendicularBaselineId = null;
-    dimensionOrdinateOffset = null;
   }
   function resetDimensionChain() {
     dimensionChainPoint = null;
     dimensionChainAnchor = null;
     dimensionChainOffset = null;
-    dimensionChainCount = 0;
-    dimensionChainDirection = null;
   }
   function resetTransientInteractionState() {
     transformBasePoint = null;
@@ -1256,12 +1228,6 @@
     resetDimensionChain();
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
-    dimensionCenterLineTargetId = null;
-    dimensionCenterLineThread = false;
-    dimensionBalloonAnchor = null;
-    dimensionArcLengthStartAngle = null;
-    dimensionArcLengthMidAngle = null;
-    dimensionArcLengthEndAngle = null;
     dimensionAngularLines = [];
     dimensionAutoTool = null;
     dimensionAutoStage = 'select';
@@ -1775,12 +1741,6 @@
     resetDimensionChain();
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
-    dimensionCenterLineTargetId = null;
-    dimensionCenterLineThread = false;
-    dimensionBalloonAnchor = null;
-    dimensionArcLengthStartAngle = null;
-    dimensionArcLengthMidAngle = null;
-    dimensionArcLengthEndAngle = null;
     dimensionAngularLines = [];
     dimensionAutoTool = null;
     dimensionAutoStage = 'select';
@@ -2517,10 +2477,6 @@
   let statusFields = $derived.by(() => {
     // toolMachine is not reactive; operationActive drives drawing-field changes.
     void operationActive;
-    if (activeTool === 'dimensionBalloon')
-      return dimensionBalloonAnchor ? ['text', 'width'] : [];
-    if (activeTool === 'dimensionCenterLine')
-      return dimensionCenterLineTargetId !== null ? ['overlap'] : [];
     if (isDimensionTool(activeTool))
       return dimensionDistanceReady() ? ['distance'] : [];
     return activeInputFields();
@@ -2610,8 +2566,6 @@
   }
 
   function statusFieldValue(field: string): string {
-    if (activeTool === 'dimensionBalloon' && field === 'text')
-      return hudValues.text ?? defaultBalloonText();
     const draft = hudValues[field];
     if (draft !== undefined) return draft;
     const value = liveStatusValue(field);
@@ -3227,23 +3181,6 @@
     hudValues = {};
   }
 
-  /** Default balloon label: the persistent field value (no auto-increment). */
-  function defaultBalloonText(): string {
-    return lastBalloonText;
-  }
-
-  function defaultBalloonWidth(): number {
-    return 10 / MM_PER_UNIT[drawing.units];
-  }
-
-  /** HUD width draft evaluated; invalid or empty drafts fall back to default. */
-  function balloonWidthDraft(): number {
-    const raw = hudValues.width?.trim();
-    if (!raw) return defaultBalloonWidth();
-    const value = evaluateExpression(raw, drawing.units);
-    return value !== null && value > 0 ? value : defaultBalloonWidth();
-  }
-
   function dimensionDistanceReady(): boolean {
     if (activeTool === 'dimensionLinear' || activeTool === 'dimensionAligned')
       return dimensionPoints.length === 2 && dimensionAnchors.length === 2;
@@ -3251,10 +3188,6 @@
       return dimensionRadialTargetId !== null;
     if (activeTool === 'dimensionArcLength')
       return dimensionArcLengthTargetId !== null;
-    if (activeTool === 'dimensionCenterLine')
-      return dimensionCenterLineTargetId !== null;
-    if (activeTool === 'dimensionBalloon')
-      return dimensionBalloonAnchor !== null;
     if (activeTool === 'dimensionAngular')
       return dimensionAngularLines.length === 2;
     if (activeTool === 'dimensionAuto')
@@ -3262,31 +3195,9 @@
     return false;
   }
 
-  function commitBalloonDimension(): void {
-    if (isLocked(agentSession)) return;
-    if (!dimensionBalloonAnchor) return;
-    const raw = hudValues.width?.trim();
-    if (raw) {
-      const value = evaluateExpression(raw, drawing.units);
-      if (value === null || value <= 0) {
-        setStatusMessage(tr('statusMessage.invalidInput'));
-        return;
-      }
-    }
-    const dimension = buildActiveDimension(
-      dimensionBuildInput(cursorPosition, createId()),
-    );
-    if (!dimension) return;
-    recordChange();
-    drawing.dimensions = [...drawing.dimensions, dimension];
-    scene.setDocument(drawing);
-    dimensionBalloonAnchor = null;
-    hudValues = {};
-  }
-
   function commitDimensionDistance(): void {
     if (isLocked(agentSession)) return;
-    const raw = (hudValues.distance ?? hudValues.overlap)?.trim();
+    const raw = hudValues.distance?.trim();
     if (!raw) return;
     const value = evaluateExpression(raw, drawing.units);
     if (value === null) {
@@ -3304,12 +3215,6 @@
     dimensionAnchors = [];
     dimensionRadialTargetId = null;
     dimensionArcLengthTargetId = null;
-    dimensionCenterLineTargetId = null;
-    dimensionCenterLineThread = false;
-    dimensionBalloonAnchor = null;
-    dimensionArcLengthStartAngle = null;
-    dimensionArcLengthMidAngle = null;
-    dimensionArcLengthEndAngle = null;
     dimensionAngularLines = [];
     dimensionAutoTool = null;
     dimensionAutoStage = 'select';
@@ -3653,7 +3558,6 @@
           : candidate,
       );
       scene.setDocument(drawing);
-      lastBalloonText = dimensionTextDraft;
       return;
     }
     const parseTolerance = (raw: string): number | undefined | null => {
@@ -4530,31 +4434,6 @@
       nextStep: 'dimVerticalBaselineNext',
       zeroLengthKey: 'statusMessage.verticalBaselineZeroLength',
     },
-    dimensionObliqueBaseline: {
-      baseStep: 'dimObliqueBaselineBase',
-      nextStep: 'dimObliqueBaselineNext',
-      zeroLengthKey: 'statusMessage.obliqueBaselineZeroLength',
-    },
-    dimensionPerpendicularBaseline: {
-      baseStep: 'dimPerpendicularBaselineBase',
-      nextStep: 'dimPerpendicularBaselineNext',
-      zeroLengthKey: 'statusMessage.perpendicularBaselineZeroLength',
-    },
-    dimensionHorizontalOrdinate: {
-      baseStep: 'dimHorizontalOrdinateBase',
-      nextStep: 'dimHorizontalOrdinateNext',
-      zeroLengthKey: 'statusMessage.horizontalOrdinateZeroLength',
-    },
-    dimensionVerticalOrdinate: {
-      baseStep: 'dimVerticalOrdinateBase',
-      nextStep: 'dimVerticalOrdinateNext',
-      zeroLengthKey: 'statusMessage.verticalOrdinateZeroLength',
-    },
-    dimensionPerpendicularOrdinate: {
-      baseStep: 'dimPerpendicularOrdinateBase',
-      nextStep: 'dimPerpendicularOrdinateNext',
-      zeroLengthKey: 'statusMessage.perpendicularOrdinateZeroLength',
-    },
   } as const satisfies Record<
     BaselineDimensionTool,
     {
@@ -4574,16 +4453,6 @@
       baseStep: 'dimVerticalChainBase',
       nextStep: 'dimVerticalChainNext',
       zeroLengthKey: 'statusMessage.verticalChainZeroLength',
-    },
-    dimensionObliqueChain: {
-      baseStep: 'dimObliqueChainBase',
-      nextStep: 'dimObliqueChainNext',
-      zeroLengthKey: 'statusMessage.obliqueChainZeroLength',
-    },
-    dimensionPerpendicularChain: {
-      baseStep: 'dimPerpendicularChainBase',
-      nextStep: 'dimPerpendicularChainNext',
-      zeroLengthKey: 'statusMessage.perpendicularChainZeroLength',
     },
   } as const satisfies Record<
     ChainDimensionTool,
@@ -4629,25 +4498,12 @@
           : dimensionAnchors,
       dimensionBaselineIndex: dimensionBaselineCount,
       dimensionBaselineSpacing: 10 / MM_PER_UNIT[drawing.units],
-      dimensionOrdinateOffset,
       dimensionChainOffset,
-      dimensionChainIndex: dimensionChainCount,
-      dimensionChainDirection,
       dimensionRadialTargetId,
       dimensionRadialMode,
       dimensionRadialInside,
       dimensionArcLengthTargetId,
-      dimensionArcLengthStartAngle,
-      dimensionArcLengthMidAngle,
-      dimensionArcLengthEndAngle,
-      dimensionCenterLineTargetId,
-      dimensionCenterLineOverlap: 3 / MM_PER_UNIT[drawing.units],
-      dimensionCenterLineThread,
-      dimensionBalloonAnchor,
-      dimensionBalloonText: hudValues.text ?? defaultBalloonText(),
-      dimensionBalloonWidth: balloonWidthDraft(),
       dimensionAngularLines,
-      dimensionPerpendicularBaselineId,
       layers: drawing.layers,
       activeLayerId: drawing.activeLayerId,
       entities: drawing.entities,
@@ -4674,18 +4530,8 @@
     }
     if (activeTool === 'dimensionRadial')
       return dimensionRadialTargetId ? 'dimRadialPlace' : 'dimRadial';
-    if (activeTool === 'dimensionCenterLine')
-      return dimensionCenterLineTargetId
-        ? 'dimCenterLinePlace'
-        : 'dimCenterLinePick';
-    if (activeTool === 'dimensionBalloon')
-      return dimensionBalloonAnchor ? 'dimBalloonPlace' : 'dimBalloonAnchor';
-    if (activeTool === 'dimensionArcLength') {
-      if (dimensionArcLengthEndAngle !== null) return 'dimArcLengthPlace';
-      if (dimensionArcLengthMidAngle !== null) return 'dimArcLengthEnd';
-      if (dimensionArcLengthStartAngle !== null) return 'dimArcLengthMid';
-      return 'dimArcLength';
-    }
+    if (activeTool === 'dimensionArcLength')
+      return dimensionArcLengthTargetId ? 'dimArcLengthPlace' : 'dimArcLength';
     if (activeTool === 'dimensionAngular') {
       if (dimensionAngularLines.length === 0) return 'dimAngularFirst';
       if (dimensionAngularLines.length === 1) return 'dimAngularSecond';
@@ -4920,10 +4766,6 @@
 
   function commitHud(copyModifier = false) {
     if (isLocked(agentSession)) return;
-    if (activeTool === 'dimensionBalloon') {
-      commitBalloonDimension();
-      return;
-    }
     if (isDimensionTool(activeTool)) {
       commitDimensionDistance();
       return;
@@ -8100,75 +7942,6 @@
       constructionGuidesSuppressed = true;
       guideSuppressionPosition = { x: event.clientX, y: event.clientY };
     };
-    // Shared first pick of the perpendicular tools: the body of an
-    // independent line, never an endpoint, projected onto the line.
-    const pickPerpendicularBaselineAnchor = (
-      screen: ScreenPoint,
-    ): { baseline: LineEntityData; anchor: DimensionAnchorRef } | null => {
-      const raw = scene.camera.screenToWorld(screen);
-      const baseline = scene
-        .hitAll(screen)
-        .find((entity): entity is LineEntityData => entity.type === 'line');
-      const snappedToBaseline =
-        !!baseline && currentSnap?.entityIds?.includes(baseline.id) === true;
-      if (
-        !baseline ||
-        (snappedToBaseline && currentSnap?.type === 'endpoint')
-      ) {
-        setStatusMessage(tr('statusMessage.perpendicularBaselinePickLine'));
-        return null;
-      }
-      const picked = snappedToBaseline ? currentSnap!.point : raw;
-      const point = projectPointToSegment(picked, baseline.start, baseline.end);
-      const anchor = makeLineParameterAnchor(point, baseline);
-      if (
-        !anchor ||
-        anchor.lineParameter === undefined ||
-        anchor.lineParameter <= 1e-9 ||
-        anchor.lineParameter >= 1 - 1e-9
-      ) {
-        setStatusMessage(tr('statusMessage.perpendicularBaselinePickLine'));
-        return null;
-      }
-      return { baseline, anchor };
-    };
-    const perpendicularBaselineDimensionClick = (
-      event: PointerEvent,
-      screen: ScreenPoint,
-      world: Vector2,
-      tool: BaselineDimensionTool,
-    ) => {
-      if (dimensionPoints.length === 0) {
-        const picked = pickPerpendicularBaselineAnchor(screen);
-        if (!picked) return;
-        dimensionPerpendicularBaselineId = picked.baseline.id;
-        dimensionPoints = [{ ...picked.anchor.fallbackPoint }];
-        dimensionAnchors = [picked.anchor];
-        dimensionBaselineCount = 0;
-      } else {
-        const anchor = makeDimensionAnchor(
-          world,
-          currentSnap,
-          drawing.entities,
-        );
-        const dimension = addActiveDimension(world, anchor);
-        if (!dimension) {
-          setStatusMessage(tr(BASELINE_TOOL_DETAILS[tool].zeroLengthKey));
-          return;
-        }
-        // Ordinate keeps one fixed offset: the first created dimension fixes
-        // it, later picks never flip the side.
-        if (
-          isOrdinateDimensionTool(tool) &&
-          dimensionOrdinateOffset === null &&
-          dimension.type === 'dimension_perpendicularBaseline'
-        )
-          dimensionOrdinateOffset = dimension.offsetDistance;
-        dimensionBaselineCount += 1;
-      }
-      constructionGuidesSuppressed = true;
-      guideSuppressionPosition = { x: event.clientX, y: event.clientY };
-    };
     const baselineDimensionClick = (
       event: PointerEvent,
       world: Vector2,
@@ -8185,14 +7958,6 @@
           setStatusMessage(tr(BASELINE_TOOL_DETAILS[tool].zeroLengthKey));
           return;
         }
-        // Ordinate dimensions share one fixed offset: the first created
-        // dimension fixes it, later picks never flip the side.
-        if (
-          isOrdinateDimensionTool(tool) &&
-          dimensionOrdinateOffset === null &&
-          dimension.type === 'dimension_linear'
-        )
-          dimensionOrdinateOffset = dimension.offsetDistance;
         dimensionBaselineCount += 1;
       }
       constructionGuidesSuppressed = true;
@@ -8200,56 +7965,27 @@
     };
     const chainDimensionClick = (
       event: PointerEvent,
-      screen: ScreenPoint,
       world: Vector2,
       tool: ChainDimensionTool,
     ) => {
-      if (
-        tool === 'dimensionPerpendicularChain' &&
-        (dimensionChainPoint === null || dimensionChainAnchor === null)
-      ) {
-        // First click picks the baseline body and sets the first chain
-        // point on it, like the perpendicular baseline tool.
-        const picked = pickPerpendicularBaselineAnchor(screen);
-        if (!picked) return;
-        dimensionPerpendicularBaselineId = picked.baseline.id;
-        dimensionChainPoint = { ...picked.anchor.fallbackPoint };
-        dimensionChainAnchor = picked.anchor;
-        dimensionChainOffset = null;
-        dimensionChainCount = 0;
-        dimensionChainDirection = null;
-        constructionGuidesSuppressed = true;
-        guideSuppressionPosition = { x: event.clientX, y: event.clientY };
-        return;
-      }
       const anchor = makeDimensionAnchor(world, currentSnap, drawing.entities);
       if (dimensionChainPoint === null || dimensionChainAnchor === null) {
         dimensionChainPoint = world;
         dimensionChainAnchor = anchor;
         dimensionChainOffset = null;
-        dimensionChainCount = 0;
-        dimensionChainDirection = null;
       } else {
-        const previous = dimensionChainPoint;
         const dimension = addActiveDimension(world, anchor);
         if (!dimension) {
           setStatusMessage(tr(CHAIN_TOOL_DETAILS[tool].zeroLengthKey));
           return;
         }
-        dimensionChainCount += 1;
         // The created segment fixes the shared offset and becomes the next
         // segment's anchor1.
         if (
           dimensionChainOffset === null &&
-          (dimension.type === 'dimension_linear' ||
-            dimension.type === 'dimension_perpendicularChain')
+          dimension.type === 'dimension_linear'
         )
           dimensionChainOffset = dimension.offsetDistance;
-        if (
-          dimensionChainDirection === null &&
-          dimension.type === 'dimension_aligned'
-        )
-          dimensionChainDirection = normalize(subtract(world, previous));
         dimensionChainPoint = world;
         dimensionChainAnchor = anchor;
       }
@@ -8266,119 +8002,14 @@
           dimensionRadialTargetId = hit.id;
       }
     };
-    const balloonDimensionClick = (world: Vector2) => {
-      if (dimensionBalloonAnchor) {
-        const created = addActiveDimension(world);
-        if (created) {
-          dimensionBalloonAnchor = null;
-          if (created.type === 'dimension_balloon') {
-            lastBalloonText = created.text;
-          }
-        }
-      } else {
-        dimensionBalloonAnchor = makeDimensionAnchor(
-          world,
-          currentSnap,
-          drawing.entities,
-        );
-      }
-    };
-    const centerLineDimensionClick = (
-      event: PointerEvent,
-      screen: ScreenPoint,
-      world: Vector2,
-    ) => {
-      if (dimensionCenterLineTargetId) {
+    const arcLengthDimensionClick = (screen: ScreenPoint, world: Vector2) => {
+      if (dimensionArcLengthTargetId) {
         addActiveDimension(world);
-        dimensionCenterLineTargetId = null;
-        dimensionCenterLineThread = false;
-        dimensionBalloonAnchor = null;
+        dimensionArcLengthTargetId = null;
       } else {
         const hit = scene.hitAt(screen);
-        if (hit && (hit.type === 'circle' || hit.type === 'arc')) {
-          dimensionCenterLineTargetId = hit.id;
-          // Ctrl/Option+click on a circle adds the thread symbol (Graphite
-          // 12-19); arcs never carry one.
-          dimensionCenterLineThread =
-            (event.ctrlKey || event.altKey) && hit.type === 'circle';
-        }
+        if (hit?.type === 'arc') dimensionArcLengthTargetId = hit.id;
       }
-    };
-    const arcLengthDimensionClick = (screen: ScreenPoint, world: Vector2) => {
-      const resetPicks = () => {
-        dimensionArcLengthTargetId = null;
-        dimensionArcLengthStartAngle = null;
-        dimensionArcLengthMidAngle = null;
-        dimensionArcLengthEndAngle = null;
-      };
-      const hit = scene.hitAt(screen);
-      if (!dimensionArcLengthTargetId) {
-        // First click: pick the arc and the start point on it.
-        if (hit?.type === 'arc') {
-          const raw = scene.camera.screenToWorld(screen);
-          dimensionArcLengthTargetId = hit.id;
-          dimensionArcLengthStartAngle = Math.atan2(
-            raw.y - hit.center.y,
-            raw.x - hit.center.x,
-          );
-        }
-        return;
-      }
-      const target = drawing.entities.find(
-        (entity): entity is Extract<GeometryEntityData, { type: 'arc' }> =>
-          entity.id === dimensionArcLengthTargetId && entity.type === 'arc',
-      );
-      if (!target) {
-        resetPicks();
-        return;
-      }
-      if (dimensionArcLengthEndAngle !== null) {
-        // All three points picked: this click places the dimension.
-        addActiveDimension(world);
-        resetPicks();
-        return;
-      }
-      const onTarget = hit?.type === 'arc' && hit.id === target.id;
-      const pickAngle = () => {
-        const raw = scene.camera.screenToWorld(screen);
-        return Math.atan2(raw.y - target.center.y, raw.x - target.center.x);
-      };
-      if (dimensionArcLengthMidAngle !== null) {
-        // Waiting for the opposite end point on the same arc.
-        if (!onTarget) {
-          setStatusMessage(tr('statusMessage.arcLengthPickOnArc'));
-          return;
-        }
-        const angle = pickAngle();
-        if (
-          selectArcLengthSubArc(
-            dimensionArcLengthStartAngle!,
-            dimensionArcLengthMidAngle,
-            angle,
-          )
-        ) {
-          dimensionArcLengthEndAngle = angle;
-        } else {
-          setStatusMessage(tr('statusMessage.arcLengthInvalidPick'));
-        }
-        return;
-      }
-      if (onTarget) {
-        // Second click on the arc: mid point that picks the arc direction.
-        const angle = pickAngle();
-        const tau = Math.PI * 2;
-        const delta =
-          (((angle - dimensionArcLengthStartAngle!) % tau) + tau) % tau;
-        if (delta < 1e-9 || tau - delta < 1e-9) {
-          setStatusMessage(tr('statusMessage.arcLengthInvalidPick'));
-          return;
-        }
-        dimensionArcLengthMidAngle = angle;
-        return;
-      }
-      // Click outside the arc: legacy workflow, place the full-arc dimension.
-      addActiveDimension(world);
-      resetPicks();
     };
     const angularDimensionClick = (screen: ScreenPoint, world: Vector2) => {
       if (dimensionAngularLines.length === 2) {
@@ -8417,12 +8048,6 @@
         dimensionAnchors = [];
         dimensionRadialTargetId = null;
         dimensionArcLengthTargetId = null;
-        dimensionCenterLineTargetId = null;
-        dimensionCenterLineThread = false;
-        dimensionBalloonAnchor = null;
-        dimensionArcLengthStartAngle = null;
-        dimensionArcLengthMidAngle = null;
-        dimensionArcLengthEndAngle = null;
         dimensionAngularLines = [];
         dimensionAutoTool = null;
         dimensionAutoStage = 'select';
@@ -8714,16 +8339,10 @@
           chamferAt(event, screen, world);
         } else if (!moved && activeTool === 'chamferAngular') {
           angularChamferAt(event, screen, world);
-        } else if (
-          !moved &&
-          (activeTool === 'dimensionPerpendicularBaseline' ||
-            activeTool === 'dimensionPerpendicularOrdinate')
-        ) {
-          perpendicularBaselineDimensionClick(event, screen, world, activeTool);
         } else if (!moved && isBaselineDimensionTool(activeTool)) {
           baselineDimensionClick(event, world, activeTool);
         } else if (!moved && isChainDimensionTool(activeTool)) {
-          chainDimensionClick(event, screen, world, activeTool);
+          chainDimensionClick(event, world, activeTool);
         } else if (
           !moved &&
           (activeTool === 'dimensionLinear' ||
@@ -8732,10 +8351,6 @@
           linearDimensionClick(event, world);
         } else if (!moved && activeTool === 'dimensionRadial') {
           radialDimensionClick(screen, world);
-        } else if (!moved && activeTool === 'dimensionBalloon') {
-          balloonDimensionClick(world);
-        } else if (!moved && activeTool === 'dimensionCenterLine') {
-          centerLineDimensionClick(event, screen, world);
         } else if (!moved && activeTool === 'dimensionArcLength') {
           arcLengthDimensionClick(screen, world);
         } else if (!moved && activeTool === 'dimensionAngular') {
@@ -9112,8 +8727,6 @@
           dimensionChainPoint !== null ||
           dimensionRadialTargetId !== null ||
           dimensionArcLengthTargetId !== null ||
-          dimensionCenterLineTargetId !== null ||
-          dimensionBalloonAnchor !== null ||
           dimensionAngularLines.length > 0 ||
           dimensionAutoTool !== null ||
           dimensionAutoFirstLineId !== null ||
@@ -9146,12 +8759,6 @@
           resetDimensionChain();
           dimensionRadialTargetId = null;
           dimensionArcLengthTargetId = null;
-          dimensionCenterLineTargetId = null;
-          dimensionCenterLineThread = false;
-          dimensionBalloonAnchor = null;
-          dimensionArcLengthStartAngle = null;
-          dimensionArcLengthMidAngle = null;
-          dimensionArcLengthEndAngle = null;
           dimensionAngularLines = [];
           dimensionAutoTool = null;
           dimensionAutoStage = 'select';

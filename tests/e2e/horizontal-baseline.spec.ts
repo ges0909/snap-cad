@@ -165,7 +165,7 @@ test('Esc and double-click end chains without history and reset the next base', 
   expect(dimensions[1]!.anchor1.fallbackPoint.x).toBeCloseTo(-150);
 });
 
-test('D cycles through the expanded dimension tool order', async ({ page }) => {
+test('D cycles through the dimension tool order', async ({ page }) => {
   await openApp(page);
   const group = page.locator('[data-group="dimension"] .group-tool');
   const order = [
@@ -179,15 +179,6 @@ test('D cycles through the expanded dimension tool order', async ({ page }) => {
     'dimensionVerticalBaseline',
     'dimensionHorizontalChain',
     'dimensionVerticalChain',
-    'dimensionObliqueBaseline',
-    'dimensionObliqueChain',
-    'dimensionPerpendicularBaseline',
-    'dimensionPerpendicularChain',
-    'dimensionCenterLine',
-    'dimensionBalloon',
-    'dimensionHorizontalOrdinate',
-    'dimensionVerticalOrdinate',
-    'dimensionPerpendicularOrdinate',
   ];
 
   for (const tool of order) {

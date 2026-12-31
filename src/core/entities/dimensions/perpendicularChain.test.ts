@@ -11,7 +11,6 @@ import type {
 import { translateEntity } from '../geometry';
 import { dimensionsWithTargets, remapDimensionsForSplit } from '../integrity';
 import {
-  buildActiveDimension,
   makeDimensionAnchor,
   makeLineParameterAnchor,
   measurePerpendicularChain,
@@ -122,27 +121,30 @@ const anchorC = endpointAnchor(lineC, C);
 const anchorD = endpointAnchor(lineD, D);
 const anchorE = endpointAnchor(lineE, E);
 
+/**
+ * Literal constructor for existing perpendicular chain dimensions: the
+ * creation tool is gone, so tests assemble the stored entity data directly.
+ * offsetDistance is the signed offset fixed once from the first segment and
+ * reused by every later segment; chainSegmentIndex is 0 for the
+ * baseline-anchored first segment.
+ */
 function buildChain(
-  from: { point: { x: number; y: number }; anchor: DimensionAnchorRef },
-  to: { point: { x: number; y: number }; anchor: DimensionAnchorRef },
-  fixedOffset: number | null,
+  anchor1: DimensionAnchorRef,
+  anchor2: DimensionAnchorRef,
+  offsetDistance: number,
   id: string,
-  segmentIndex?: number,
-): DimensionEntityData | null {
-  return buildActiveDimension({
-    activeTool: 'dimensionPerpendicularChain',
-    dimensionPerpendicularBaselineId: baseline.id,
-    dimensionPoints: [from.point, to.point],
-    dimensionAnchors: [from.anchor, to.anchor],
-    dimensionBaselineSpacing: 10,
-    dimensionChainOffset: fixedOffset,
-    dimensionChainIndex: segmentIndex,
-    layers,
-    activeLayerId: 'layer-0',
-    entities,
-    place: to.point,
+  segmentIndex = 0,
+): PerpendicularChainDimensionData {
+  return {
     id,
-  });
+    type: 'dimension_perpendicularChain',
+    layerId: 'layer-dimensions',
+    baselineEntityId: baseline.id,
+    anchor1,
+    anchor2,
+    chainSegmentIndex: segmentIndex,
+    offsetDistance,
+  };
 }
 
 function chain(
@@ -161,15 +163,7 @@ describe('perpendicular chain calculation examples', () => {
     expect(measurement.value).toBe(40);
     expect(measurement.projection).toEqual({ x: 30, y: 0 });
 
-    const dimension = chain(
-      buildChain(
-        { point: A, anchor: baseAnchor },
-        { point: B, anchor: anchorB },
-        null,
-        'dim-1',
-        0,
-      ),
-    );
+    const dimension = buildChain(baseAnchor, anchorB, 10, 'dim-1', 0);
     expect(dimension).toMatchObject({
       type: 'dimension_perpendicularChain',
       baselineEntityId: 'baseline',
@@ -193,25 +187,9 @@ describe('perpendicular chain calculation examples', () => {
   });
 
   it('measures B → C=(30,70) as 30 with the unchanged offset and chained anchor', () => {
-    const first = chain(
-      buildChain(
-        { point: A, anchor: baseAnchor },
-        { point: B, anchor: anchorB },
-        null,
-        'dim-1',
-        0,
-      ),
-    );
+    const first = buildChain(baseAnchor, anchorB, 10, 'dim-1', 0);
     // anchor1 of the next segment is exactly the previous anchor2.
-    const second = chain(
-      buildChain(
-        { point: B, anchor: first.anchor2 },
-        { point: C, anchor: anchorC },
-        first.offsetDistance,
-        'dim-2',
-        1,
-      ),
-    );
+    const second = buildChain(first.anchor2, anchorC, 10, 'dim-2', 1);
     expect(second.offsetDistance).toBe(10);
     expect(second.chainSegmentIndex).toBe(1);
     expect(second.anchor1).toEqual(first.anchor2);
@@ -224,33 +202,9 @@ describe('perpendicular chain calculation examples', () => {
   });
 
   it('measures C → D=(60,50) as 20 with projection (60,0) and line (70,70)-(70,50)', () => {
-    const first = chain(
-      buildChain(
-        { point: A, anchor: baseAnchor },
-        { point: B, anchor: anchorB },
-        null,
-        'dim-1',
-        0,
-      ),
-    );
-    const second = chain(
-      buildChain(
-        { point: B, anchor: first.anchor2 },
-        { point: C, anchor: anchorC },
-        first.offsetDistance,
-        'dim-2',
-        1,
-      ),
-    );
-    const third = chain(
-      buildChain(
-        { point: C, anchor: second.anchor2 },
-        { point: D, anchor: anchorD },
-        second.offsetDistance,
-        'dim-3',
-        2,
-      ),
-    );
+    const first = buildChain(baseAnchor, anchorB, 10, 'dim-1', 0);
+    const second = buildChain(first.anchor2, anchorC, 10, 'dim-2', 1);
+    const third = buildChain(second.anchor2, anchorD, 10, 'dim-3', 2);
     expect(third.offsetDistance).toBe(10);
     expect(third.chainSegmentIndex).toBe(2);
     expect(third.anchor1).toEqual(second.anchor2);
@@ -289,13 +243,11 @@ describe('perpendicular chain offset and guards', () => {
 
   it('reverses the initial sign for a projection before the base', () => {
     const target = { x: -20, y: 30 };
-    const dimension = chain(
-      buildChain(
-        { point: A, anchor: baseAnchor },
-        { point: target, anchor: makeDimensionAnchor(target, null, entities) },
-        null,
-        'dim-neg',
-      ),
+    const dimension = buildChain(
+      baseAnchor,
+      makeDimensionAnchor(target, null, entities),
+      -10,
+      'dim-neg',
     );
     expect(dimension.offsetDistance).toBe(-10);
     const geometry = resolveDimension(dimension, document());
@@ -307,25 +259,9 @@ describe('perpendicular chain offset and guards', () => {
   });
 
   it('keeps the offset when the perpendicular direction reverses', () => {
-    const first = chain(
-      buildChain(
-        { point: A, anchor: baseAnchor },
-        { point: B, anchor: anchorB },
-        null,
-        'dim-1',
-        0,
-      ),
-    );
+    const first = buildChain(baseAnchor, anchorB, 10, 'dim-1', 0);
     // E=(30,-40) lies on the other side of the baseline: h flips sign.
-    const second = chain(
-      buildChain(
-        { point: B, anchor: first.anchor2 },
-        { point: E, anchor: anchorE },
-        first.offsetDistance,
-        'dim-2',
-        1,
-      ),
-    );
+    const second = buildChain(first.anchor2, anchorE, 10, 'dim-2', 1);
     expect(second.offsetDistance).toBe(10);
     const geometry = resolveDimension(second, document());
     expect(geometry.text).toBe('80.00');
@@ -335,71 +271,7 @@ describe('perpendicular chain offset and guards', () => {
     ]);
   });
 
-  it('rejects zero-lot segments, including distinct points with equal lot coordinates', () => {
-    // Target on the baseline: h(B) = h(A) = 0.
-    expect(
-      buildChain(
-        { point: A, anchor: baseAnchor },
-        {
-          point: { x: 30, y: 0 },
-          anchor: makeDimensionAnchor({ x: 30, y: 0 }, null, entities),
-        },
-        null,
-        'dim-zero',
-      ),
-    ).toBeNull();
-    // Two distinct points with the same perpendicular coordinate.
-    const first = chain(
-      buildChain(
-        { point: A, anchor: baseAnchor },
-        { point: B, anchor: anchorB },
-        null,
-        'dim-1',
-        0,
-      ),
-    );
-    const sameLot = { x: 50, y: 40 };
-    expect(
-      buildChain(
-        { point: B, anchor: first.anchor2 },
-        {
-          point: sameLot,
-          anchor: makeDimensionAnchor(sameLot, null, entities),
-        },
-        first.offsetDistance,
-        'dim-same-lot',
-      ),
-    ).toBeNull();
-    // Near-zero difference within epsilon.
-    const nearLot = { x: 50, y: 40 + 1e-10 };
-    expect(
-      buildChain(
-        { point: B, anchor: first.anchor2 },
-        {
-          point: nearLot,
-          anchor: makeDimensionAnchor(nearLot, null, entities),
-        },
-        first.offsetDistance,
-        'dim-near-lot',
-      ),
-    ).toBeNull();
-  });
-
-  it('rejects a missing or degenerate baseline', () => {
-    expect(
-      buildActiveDimension({
-        activeTool: 'dimensionPerpendicularChain',
-        dimensionPerpendicularBaselineId: null,
-        dimensionPoints: [A, B],
-        dimensionAnchors: [baseAnchor, anchorB],
-        dimensionBaselineSpacing: 10,
-        layers,
-        activeLayerId: 'layer-0',
-        entities,
-        place: B,
-        id: 'dim-no-baseline',
-      }),
-    ).toBeNull();
+  it('rejects a degenerate baseline', () => {
     const degenerate: LineEntityData = {
       ...baseline,
       id: 'degenerate',
@@ -411,15 +283,7 @@ describe('perpendicular chain offset and guards', () => {
 
 describe('perpendicular chain associativity and pruning', () => {
   it('follows baseline and target movement with unchanged values', () => {
-    const dimension = chain(
-      buildChain(
-        { point: A, anchor: baseAnchor },
-        { point: B, anchor: anchorB },
-        null,
-        'dim-1',
-        0,
-      ),
-    );
+    const dimension = buildChain(baseAnchor, anchorB, 10, 'dim-1', 0);
     const delta = { x: 5, y: 7 };
     const movedEntities = entities.map((entity) =>
       translateEntity(entity, delta),
@@ -435,15 +299,7 @@ describe('perpendicular chain associativity and pruning', () => {
   });
 
   it('prunes a deleted baseline without phantom geometry', () => {
-    const dimension = chain(
-      buildChain(
-        { point: A, anchor: baseAnchor },
-        { point: B, anchor: anchorB },
-        null,
-        'dim-1',
-        0,
-      ),
-    );
+    const dimension = buildChain(baseAnchor, anchorB, 10, 'dim-1', 0);
     const withoutBaseline = entities.filter(
       (entity) => entity.id !== 'baseline',
     );
@@ -457,15 +313,7 @@ describe('perpendicular chain associativity and pruning', () => {
   });
 
   it('prunes the dimension when the baseline is split', () => {
-    const dimension = chain(
-      buildChain(
-        { point: A, anchor: baseAnchor },
-        { point: B, anchor: anchorB },
-        null,
-        'dim-1',
-        0,
-      ),
-    );
+    const dimension = buildChain(baseAnchor, anchorB, 10, 'dim-1', 0);
     const fragments: LineEntityData[] = [
       { ...baseline, id: 'frag-1', end: { x: 50, y: 0 } },
       { ...baseline, id: 'frag-2', start: { x: 50, y: 0 } },
@@ -476,24 +324,8 @@ describe('perpendicular chain associativity and pruning', () => {
   });
 
   it('freezes a deleted target but retains a valid baseline reference', () => {
-    const first = chain(
-      buildChain(
-        { point: A, anchor: baseAnchor },
-        { point: B, anchor: anchorB },
-        null,
-        'dim-1',
-        0,
-      ),
-    );
-    const second = chain(
-      buildChain(
-        { point: B, anchor: first.anchor2 },
-        { point: C, anchor: anchorC },
-        first.offsetDistance,
-        'dim-2',
-        1,
-      ),
-    );
+    const first = buildChain(baseAnchor, anchorB, 10, 'dim-1', 0);
+    const second = buildChain(first.anchor2, anchorC, 10, 'dim-2', 1);
     // Deleting line-b freezes anchor2 of the first and anchor1 of the second
     // segment at B; the baseline reference stays valid.
     const withoutB = entities.filter((entity) => entity.id !== 'line-b');
@@ -510,24 +342,8 @@ describe('perpendicular chain associativity and pruning', () => {
   });
 
   it('remaps a split target entity for both chain anchors', () => {
-    const first = chain(
-      buildChain(
-        { point: A, anchor: baseAnchor },
-        { point: B, anchor: anchorB },
-        null,
-        'dim-1',
-        0,
-      ),
-    );
-    const second = chain(
-      buildChain(
-        { point: B, anchor: first.anchor2 },
-        { point: C, anchor: anchorC },
-        first.offsetDistance,
-        'dim-2',
-        1,
-      ),
-    );
+    const first = buildChain(baseAnchor, anchorB, 10, 'dim-1', 0);
+    const second = buildChain(first.anchor2, anchorC, 10, 'dim-2', 1);
     const fragments: LineEntityData[] = [
       { ...lineB, id: 'b-frag-1', end: { x: 32, y: 40 } },
       { ...lineB, id: 'b-frag-2', start: { x: 32, y: 40 } },

@@ -28,6 +28,4 @@ export {
   buildActiveDimension,
   chainOffset,
   linearOrientationForPlacement,
-  obliqueBaselineOffset,
-  obliqueChainOffset,
 } from './build';

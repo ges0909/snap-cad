@@ -1,12 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
-  import {
-    DIMENSION_TOOLS,
-    isBaselineDimensionTool,
-    isChainDimensionTool,
-    type ActiveTool,
-  } from '../core/tools/ToolTypes';
+  import { DIMENSION_TOOLS, type ActiveTool } from '../core/tools/ToolTypes';
   import type {
     ArcMode,
     CircleMode,
@@ -43,17 +38,16 @@
     | 'arc3Point'
     | 'arcTangent'
     | 'dimension'
+    | 'dimensionAuto'
+    | 'dimensionLinear'
+    | 'dimensionAligned'
+    | 'dimensionRadial'
+    | 'dimensionAngular'
+    | 'dimensionArcLength'
     | 'dimensionHorizontalBaseline'
     | 'dimensionVerticalBaseline'
     | 'dimensionHorizontalChain'
     | 'dimensionVerticalChain'
-    | 'dimensionObliqueBaseline'
-    | 'dimensionObliqueChain'
-    | 'dimensionPerpendicularBaseline'
-    | 'dimensionPerpendicularChain'
-    | 'dimensionHorizontalOrdinate'
-    | 'dimensionVerticalOrdinate'
-    | 'dimensionPerpendicularOrdinate'
     | 'trim'
     | 'cornerTrim'
     | 'split'
@@ -206,14 +200,7 @@
     {
       id: 'dimension',
       label: 'toolGroups.dimensions',
-      entries: DIMENSION_TOOLS.map((tool) =>
-        toolEntry(
-          tool,
-          isBaselineDimensionTool(tool) || isChainDimensionTool(tool)
-            ? tool
-            : 'dimension',
-        ),
-      ),
+      entries: DIMENSION_TOOLS.map((tool) => toolEntry(tool, tool)),
     },
     // Graphite order: Fillet and Chamfer tools sit before the Trim tools.
     {

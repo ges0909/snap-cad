@@ -630,10 +630,8 @@ describe('home-core situational guidance', () => {
       ['dimensionHorizontalChain', 'next target', 'dimHorizontalChainNext'],
       ['dimensionVerticalChain', 'first point', 'dimVerticalChainBase'],
       ['dimensionVerticalChain', 'next target', 'dimVerticalChainNext'],
-      ['dimensionArcLength', 'first arc point', 'dimArcLength'],
-      ['dimensionArcLength', 'start point picked', 'dimArcLengthMid'],
-      ['dimensionArcLength', 'mid point picked', 'dimArcLengthEnd'],
-      ['dimensionArcLength', 'end point picked', 'dimArcLengthPlace'],
+      ['dimensionArcLength', 'no arc picked', 'dimArcLength'],
+      ['dimensionArcLength', 'arc picked', 'dimArcLengthPlace'],
     ];
     for (const [tool, state, expected] of cases)
       expectMatrixStep(tool, state, expected);
@@ -656,16 +654,6 @@ describe('home-core situational guidance', () => {
       'dimensionVerticalChain',
       'repeated Y position',
       'statusMessage.verticalChainZeroLength',
-    );
-    expectMatrixMessage(
-      'dimensionArcLength',
-      'off-arc end pick',
-      'statusMessage.arcLengthPickOnArc',
-    );
-    expectMatrixMessage(
-      'dimensionArcLength',
-      'degenerate arc picks',
-      'statusMessage.arcLengthInvalidPick',
     );
     for (const tool of [
       'dimensionAuto',
