@@ -749,6 +749,19 @@ export function importDxf(
         });
       } else if (type === 'ELLIPSE') {
         requireGroups(group, [10, 20, 11, 21, 40]);
+        // Groups 41/42 turn a DXF ellipse into an elliptical arc. SnapCAD has
+        // no elliptical-arc entity, so only a complete 2π sweep is safe here.
+        if (group.some((pair) => pair.code === 41 || pair.code === 42)) {
+          const startParameter = number(41, 0);
+          const endParameter = number(42, 2 * Math.PI);
+          if (
+            Math.abs(Math.abs(endParameter - startParameter) - 2 * Math.PI) >
+            1e-9
+          ) {
+            onWarning?.();
+            continue;
+          }
+        }
         const cx = number(10),
           cy = number(20);
         const majorX = number(11),

@@ -594,6 +594,77 @@ describe('DXF import warnings', () => {
     expect(warnings).toBe(1);
   });
 
+  it('skips elliptical arcs but keeps explicit full ellipses', () => {
+    let warnings = 0;
+    const imported = importDxf(
+      entitiesDxf([
+        // Partial elliptical arc: importing it as a full ellipse would silently
+        // add geometry that is not in the source file.
+        '0',
+        'ELLIPSE',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '11',
+        '10',
+        '21',
+        '0',
+        '40',
+        '0.5',
+        '41',
+        '0',
+        '42',
+        String(Math.PI / 2),
+        // An explicit complete sweep remains a valid full ellipse.
+        '0',
+        'ELLIPSE',
+        '8',
+        '0',
+        '10',
+        '20',
+        '20',
+        '0',
+        '11',
+        '10',
+        '21',
+        '0',
+        '40',
+        '0.5',
+        '41',
+        '0',
+        '42',
+        String(2 * Math.PI),
+        '0',
+        'LINE',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '11',
+        '1',
+        '21',
+        '1',
+      ]),
+      () => {
+        warnings += 1;
+      },
+    );
+    expect(imported.entities.map((entity) => entity.type)).toEqual([
+      'ellipse',
+      'line',
+    ]);
+    expect(imported.entities[0]).toMatchObject({
+      type: 'ellipse',
+      center: { x: 20, y: 0 },
+    });
+    expect(warnings).toBe(1);
+  });
+
   it('warns for short polylines and bulge arcs that lose geometry', () => {
     let warnings = 0;
     const imported = importDxf(
