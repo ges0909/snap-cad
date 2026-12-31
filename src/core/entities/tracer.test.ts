@@ -171,4 +171,17 @@ describe('traceBoundaryLoop', () => {
     const entities = squareLines('s', 0, 10);
     expect(trace(entities, 'missing', { x: 5, y: 1 })).toBeNull();
   });
+
+  it('traces the same cell loop on a grid of many crossing lines', () => {
+    // 21 vertical + 21 horizontal lines crossing at 441 interior points.
+    const entities: GeometryEntityData[] = [];
+    for (let k = 0; k <= 20; k++) {
+      entities.push(line(`v${k}`, k, -5, k, 25));
+      entities.push(line(`h${k}`, -5, k, 25, k));
+    }
+    // Click just above h2 inside the cell [2,3]x[2,3]: the traced face is
+    // bounded by h2 (bottom), v3 (right), h3 (top) and v2 (left).
+    const result = trace(entities, 'h2', { x: 2.5, y: 2.3 });
+    expect(result?.sort()).toEqual(['h2', 'h3', 'v2', 'v3'].sort());
+  });
 });

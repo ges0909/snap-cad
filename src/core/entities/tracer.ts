@@ -8,6 +8,7 @@ import type {
   Point2D,
 } from '../storage/DocumentSchema';
 import { EPSILON, segmentIntersection, type Vector2 } from '../math/Vector2';
+import { SpatialIndex } from '../spatial/SpatialIndex';
 import { rectangleCorners } from './geometry';
 import { isSelectableEntity } from './selection';
 
@@ -54,12 +55,30 @@ function flattenSegments(entities: readonly GeometryEntityData[]): SubEdge[] {
   return segments;
 }
 
+function edgeBounds(start: Vector2, end: Vector2) {
+  return {
+    minX: Math.min(start.x, end.x),
+    minY: Math.min(start.y, end.y),
+    maxX: Math.max(start.x, end.x),
+    maxY: Math.max(start.y, end.y),
+  };
+}
+
 /** Splits segments at mutual intersections into sub-edges. */
 function splitSegments(segments: SubEdge[]): SubEdge[] {
   const cuts: Vector2[][] = segments.map((segment) => [segment.a, segment.b]);
+  // Broad-phase through the existing R-Tree avoids comparing every pair.
+  const index = new SpatialIndex<number>();
+  index.load(
+    segments.map((segment, value) => ({
+      ...edgeBounds(segment.a, segment.b),
+      value,
+    })),
+  );
   for (let i = 0; i < segments.length; i++) {
-    for (let j = i + 1; j < segments.length; j++) {
-      const first = segments[i]!;
+    const first = segments[i]!;
+    for (const j of index.search(edgeBounds(first.a, first.b))) {
+      if (j <= i) continue;
       const second = segments[j]!;
       const point = segmentIntersection(first.a, first.b, second.a, second.b);
       if (!point) continue;

@@ -189,6 +189,41 @@ function dividePolyline(
 }
 
 /**
+ * Number of distinct vertices (a vertex counts when no earlier vertex lies
+ * within EPSILON), counted with a spatial hash instead of the quadratic
+ * pairwise scan. Every vertex joins the hash, kept or not, so chained
+ * near-duplicates behave exactly like the pairwise scan. The cell size stays
+ * above the EPSILON search radius (one ring of neighbor cells covers it) and
+ * keeps the cell keys exact at large coordinates.
+ */
+function countDistinctVertices(vertices: readonly Point2D[]): number {
+  const CELL = 1e-6;
+  const cells = new Map<string, Point2D[]>();
+  let distinct = 0;
+  for (const vertex of vertices) {
+    const cx = Math.round(vertex.x / CELL);
+    const cy = Math.round(vertex.y / CELL);
+    let duplicate = false;
+    for (let ox = -1; ox <= 1 && !duplicate; ox++) {
+      for (let oy = -1; oy <= 1 && !duplicate; oy++) {
+        for (const other of cells.get(`${cx + ox}:${cy + oy}`) ?? []) {
+          if (distance(vertex, other) <= EPSILON) {
+            duplicate = true;
+            break;
+          }
+        }
+      }
+    }
+    if (!duplicate) distinct++;
+    const key = `${cx}:${cy}`;
+    const cell = cells.get(key);
+    if (cell) cell.push(vertex);
+    else cells.set(key, [vertex]);
+  }
+  return distinct;
+}
+
+/**
  * N open polyline fragments of equal total arc length around a closed chain,
  * including the edge from the last vertex back to the first. Fragments stay
  * polylines with closed=false, even when they hold only two points.
@@ -207,12 +242,7 @@ function divideClosedPolyline(
   ) {
     vertices = vertices.slice(0, -1);
   }
-  const distinct = vertices.filter(
-    (vertex, index) =>
-      vertices.findIndex((other) => distance(vertex, other) <= EPSILON) ===
-      index,
-  );
-  if (distinct.length < 3) return null;
+  if (countDistinctVertices(vertices) < 3) return null;
   // Append the first vertex so the closing edge takes part in the length.
   const chains = divideChainPoints([...vertices, vertices[0]!], count);
   if (!chains) return null;
