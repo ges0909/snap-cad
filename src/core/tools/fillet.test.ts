@@ -447,6 +447,59 @@ describe('filletLinePair', () => {
     expectPoint(result.cornerEnds[0], -6, 0);
     expectPoint(result.cornerEnds[1], 0, 6);
   });
+
+  it('rejects radii whose tangent points reach past the far endpoint', () => {
+    // Audit repro: with radius 25 the tangent point (-5,0) lies beyond A's
+    // far endpoint (0,0), which used to flip A to (0,0)-(-5,0).
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 20, y: -10 }, { x: 20, y: 10 });
+    expect(
+      filletLinePair(
+        first,
+        { x: 5, y: 0 },
+        second,
+        { x: 20, y: 5 },
+        25,
+        'layer-0',
+        ids(),
+      ),
+    ).toEqual({ ok: false, reason: 'tooLarge' });
+    // 90° corner: tangent distance = radius; exactly reaching the far
+    // endpoint would leave a zero-length line.
+    expect(
+      filletLinePair(
+        first,
+        { x: 5, y: 0 },
+        second,
+        { x: 20, y: 5 },
+        20,
+        'layer-0',
+        ids(),
+      ),
+    ).toEqual({ ok: false, reason: 'tooLarge' });
+  });
+
+  it('accepts a large radius whose tangent points stay before the far endpoints', () => {
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 20, y: -100 }, { x: 20, y: 100 });
+    const result = filletLinePair(
+      first,
+      { x: 5, y: 0 },
+      second,
+      { x: 20, y: 5 },
+      15,
+      'layer-0',
+      ids(),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // Corner (20,0), 90°: tangent distance = radius = 15 on both rays.
+    expectPoint(result.first.start, 0, 0);
+    expectPoint(result.first.end, 5, 0);
+    expectPoint(result.second.start, 20, 15);
+    expectPoint(result.second.end, 20, 100);
+    expect(result.fillet.radius).toBe(15);
+  });
 });
 
 describe('planFillet', () => {

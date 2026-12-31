@@ -214,6 +214,22 @@ export function filletLinePair(
     createId,
   );
   if (!arc) return { ok: false, reason: 'degenerate' };
+  // The tangent points must not reach past the far endpoint on the picked
+  // ray (same guard as the polyline vertex workflow and cornerTrimLinePair),
+  // or the moved endpoint crosses the stationary one and the line flips.
+  const reachesFarEndpoint = (
+    line: LineEntityData,
+    direction: Vector2,
+  ): boolean => {
+    const startSide = dot(subtract(line.start, corner), direction);
+    const endSide = dot(subtract(line.end, corner), direction);
+    return arc.tangentDistance >= Math.max(startSide, endSide);
+  };
+  if (
+    reachesFarEndpoint(first, firstDirection) ||
+    reachesFarEndpoint(second, secondDirection)
+  )
+    return { ok: false, reason: 'tooLarge' };
   if (noTrim) {
     return {
       ok: true,

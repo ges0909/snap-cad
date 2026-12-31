@@ -210,6 +210,57 @@ describe('chamferLinePair', () => {
     expect(first).toEqual(line('a', { x: 0, y: 0 }, { x: 10, y: 0 }));
     expect(second).toEqual(line('b', { x: 10, y: 0 }, { x: 10, y: 10 }));
   });
+
+  it('rejects distances reaching past the far endpoint instead of flipping the line', () => {
+    // Audit repro: with distance 25 the chamfer point (-5,0) lies beyond
+    // A's far endpoint (0,0), which used to flip A to (0,0)-(-5,0).
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 20, y: -10 }, { x: 20, y: 10 });
+    expect(
+      chamferLinePair(
+        first,
+        { x: 5, y: 0 },
+        second,
+        { x: 20, y: 5 },
+        25,
+        'layer-0',
+        ids(),
+      ),
+    ).toEqual({ ok: false, reason: 'tooLarge' });
+    // Exactly reaching the far endpoint would leave a zero-length line.
+    expect(
+      chamferLinePair(
+        first,
+        { x: 5, y: 0 },
+        second,
+        { x: 20, y: 5 },
+        20,
+        'layer-0',
+        ids(),
+      ),
+    ).toEqual({ ok: false, reason: 'tooLarge' });
+  });
+
+  it('accepts a large distance that stays before the far endpoint', () => {
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 20, y: -100 }, { x: 20, y: 100 });
+    const result = chamferLinePair(
+      first,
+      { x: 5, y: 0 },
+      second,
+      { x: 20, y: 5 },
+      15,
+      'layer-0',
+      ids(),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // Corner (20,0): A keeps the ray portion from 15 to its far endpoint.
+    expect(result.first).toEqual({ ...first, end: { x: 5, y: 0 } });
+    expect(result.second).toEqual({ ...second, start: { x: 20, y: 15 } });
+    expect(result.chamfer.start).toEqual({ x: 5, y: 0 });
+    expect(result.chamfer.end).toEqual({ x: 20, y: 15 });
+  });
 });
 
 describe('rectangleEdgeIndexAt', () => {

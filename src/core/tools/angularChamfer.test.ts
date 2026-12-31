@@ -296,6 +296,36 @@ describe('angularChamferLinePair', () => {
     ).toEqual({ ok: false, reason: 'degenerate' });
   });
 
+  it('rejects distances reaching past the far endpoint as tooLarge', () => {
+    // Corner at (20,0); both chamfer points would cross the stationary
+    // endpoints and flip the lines without the guard.
+    const first = line('a', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const second = line('b', { x: 20, y: -10 }, { x: 20, y: 10 });
+    const tooLarge = angularChamferLinePair(
+      first,
+      { x: 5, y: 0 },
+      second,
+      { x: 20, y: 5 },
+      25,
+      45,
+      'layer-active',
+      ids(),
+    );
+    expect(tooLarge).toEqual({ ok: false, reason: 'tooLarge' });
+    // Same corner with a distance that stays inside both segments still works.
+    const ok = angularChamferLinePair(
+      first,
+      { x: 5, y: 0 },
+      second,
+      { x: 20, y: 5 },
+      5,
+      45,
+      'layer-active',
+      ids(),
+    );
+    expect(ok.ok).toBe(true);
+  });
+
   it('keeps dimension anchors attached to the moved line endpoints', () => {
     const { first, second } = cornerLines();
     const result = chamferCorner(first, second);

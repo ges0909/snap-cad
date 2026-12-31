@@ -46,6 +46,12 @@ interface ChamferedSide {
   point: Vector2;
   /** Previous position of the moved (corner-side) endpoint. */
   previous: Point2D;
+  /**
+   * Projection of the far (stationary) endpoint onto the picked ray from the
+   * corner. The chamfer distance must stay below it, or the moved endpoint
+   * crosses the stationary one and the line flips.
+   */
+  farSide: number;
 }
 
 /**
@@ -84,9 +90,10 @@ function chamferedSide(
   // the picked direction) moves to the chamfer point; the other endpoint stays.
   const startSide = dot(subtract(line.start, corner), pickDirection);
   const endSide = dot(subtract(line.end, corner), pickDirection);
+  const farSide = Math.max(startSide, endSide);
   return startSide <= endSide
-    ? { line: { ...line, start: point }, point, previous: line.start }
-    : { line: { ...line, end: point }, point, previous: line.end };
+    ? { line: { ...line, start: point }, point, previous: line.start, farSide }
+    : { line: { ...line, end: point }, point, previous: line.end, farSide };
 }
 
 /**
@@ -122,6 +129,14 @@ export function chamferLinePair(
   const firstSide = chamferedSide(first, firstPick, corner, chamferDistance);
   const secondSide = chamferedSide(second, secondPick, corner, chamferDistance);
   if (!firstSide || !secondSide) return { ok: false, reason: 'parallel' };
+  // The chamfer point must not reach past the far endpoint on the picked ray
+  // (same guard as the polyline vertex workflow and cornerTrimLinePair),
+  // or the moved endpoint crosses the stationary one and the line flips.
+  if (
+    chamferDistance >= firstSide.farSide ||
+    chamferDistance >= secondSide.farSide
+  )
+    return { ok: false, reason: 'tooLarge' };
   return {
     ok: true,
     first: noTrim ? first : firstSide.line,

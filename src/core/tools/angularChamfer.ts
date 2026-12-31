@@ -14,7 +14,7 @@ import { pickedSide, trimToPoint } from './fillet';
 export const DEFAULT_ANGULAR_CHAMFER_ANGLE = 45;
 
 type AngularChamferFailure =
-  'parallel' | 'invalidDistance' | 'invalidAngle' | 'degenerate';
+  'parallel' | 'invalidDistance' | 'invalidAngle' | 'degenerate' | 'tooLarge';
 
 type AngularChamferOutcome =
   | {
@@ -105,6 +105,24 @@ export function angularChamferLinePair(
     !Number.isFinite(secondPoint.y)
   )
     return { ok: false, reason: 'degenerate' };
+
+  // The chamfer points must not reach past the far endpoint on the picked
+  // rays (same guard as chamfer/fillet and cornerTrimLinePair), or the moved
+  // endpoint crosses the stationary one and the line flips.
+  const reachesFarEndpoint = (
+    line: LineEntityData,
+    direction: Vector2,
+    distance: number,
+  ): boolean => {
+    const startSide = dot(subtract(line.start, corner), direction);
+    const endSide = dot(subtract(line.end, corner), direction);
+    return distance >= Math.max(startSide, endSide);
+  };
+  if (
+    reachesFarEndpoint(first, firstDirection, firstDistance) ||
+    reachesFarEndpoint(second, secondDirection, chamferDistance)
+  )
+    return { ok: false, reason: 'tooLarge' };
 
   if (noTrim) {
     return {

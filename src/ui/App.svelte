@@ -7810,6 +7810,7 @@
           invalidDistance: 'statusMessage.chamferInvalidDistance',
           invalidAngle: 'statusMessage.angularChamferInvalidAngle',
           degenerate: 'statusMessage.angularChamferDegenerate',
+          tooLarge: 'statusMessage.chamferTooLarge',
         } as const;
         setStatusMessage(tr(reasonKeys[outcome.reason]));
         return;
