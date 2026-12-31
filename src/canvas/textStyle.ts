@@ -5,6 +5,11 @@ export interface CanvasTextStyle {
   scale: number;
 }
 
+export function getCanvasFontFamily(canvas: HTMLCanvasElement): string {
+  const styles = canvas.ownerDocument?.defaultView?.getComputedStyle?.(canvas);
+  return styles?.getPropertyValue('--sl-font-ui')?.trim() || CANVAS_FONT_FAMILY;
+}
+
 export function getCanvasTextStyle(
   canvas: HTMLCanvasElement,
   sizeVariable: '--sl-font-xs' | '--sl-font-sm',
@@ -16,7 +21,8 @@ export function getCanvasTextStyle(
   );
   const fontSize =
     Number.isFinite(parsedSize) && parsedSize > 0 ? parsedSize : baseSize;
-  const fontFamily =
-    styles?.getPropertyValue('--sl-font-ui')?.trim() || CANVAS_FONT_FAMILY;
-  return { font: `${fontSize}px ${fontFamily}`, scale: fontSize / baseSize };
+  return {
+    font: `${fontSize}px ${getCanvasFontFamily(canvas)}`,
+    scale: fontSize / baseSize,
+  };
 }

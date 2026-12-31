@@ -15,6 +15,7 @@
     lock: () => void;
     unlock: () => void;
     delete: () => void;
+    editText: () => void;
     toFront: () => void;
     toBack: () => void;
     forward: () => void;
@@ -34,6 +35,7 @@
     selectedEntityCount,
     selectedDimensionCount = 0,
     selectedHatchCount = 0,
+    selectedTextCount = 0,
     canTransform,
     canLock,
     canUnlock,
@@ -45,7 +47,13 @@
     menu: {
       x: number;
       y: number;
-      target: 'canvas' | 'entity' | 'dimension' | 'dimensionSelected' | 'hatch';
+      target:
+        | 'canvas'
+        | 'entity'
+        | 'dimension'
+        | 'dimensionSelected'
+        | 'hatch'
+        | 'text';
       dimensionEntityId?: string;
       dimensionPoint?: { x: number; y: number };
     };
@@ -55,6 +63,7 @@
     selectedEntityCount: number;
     selectedDimensionCount?: number;
     selectedHatchCount?: number;
+    selectedTextCount?: number;
     canTransform: boolean;
     canLock: boolean;
     canUnlock: boolean;
@@ -77,6 +86,7 @@
     selectedEntityCount > 0 ||
       selectedDimensionCount > 0 ||
       selectedHatchCount > 0 ||
+      selectedTextCount > 0 ||
       menu.target === 'entity',
   );
 
@@ -161,6 +171,23 @@
         </span>
       </button>
     {/if}
+  {:else if menu.target === 'text'}
+    <button
+      role="menuitem"
+      disabled={selectedTextCount !== 1}
+      onclick={actions.editText}
+    >
+      <ToolIcon name="text" /><span>{tr('textDialog.editTitle')}</span>
+    </button>
+    <button role="menuitem" disabled={!canLock} onclick={actions.lock}>
+      <ToolIcon name="locked" /><span>{tr('menu.lock')}</span>
+    </button>
+    <button role="menuitem" disabled={!canUnlock} onclick={actions.unlock}>
+      <ToolIcon name="unlocked" /><span>{tr('menu.unlock')}</span>
+    </button>
+    <button role="menuitem" onclick={actions.delete}>
+      <ToolIcon name="delete" /><span>{tr('menu.deleteSelection')}</span>
+    </button>
   {:else if menu.target === 'dimensionSelected'}
     <button role="menuitem" disabled={!canLock} onclick={actions.lock}>
       <ToolIcon name="locked" /><span>{tr('menu.lock')}</span>
@@ -234,7 +261,8 @@
         role="menuitem"
         disabled={selectedEntityCount === 0 ||
           selectedDimensionCount > 0 ||
-          selectedHatchCount > 0}
+          selectedHatchCount > 0 ||
+          selectedTextCount > 0}
         onclick={actions.measureArea}
       >
         <ToolIcon name="measure" /><span>{tr('menu.measureArea')}</span>

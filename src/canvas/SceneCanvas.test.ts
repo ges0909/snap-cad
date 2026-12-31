@@ -8,6 +8,7 @@ import type {
   LineEntityData,
   RectangleEntityData,
   SnapCadDocument,
+  TextEntityData,
 } from '../core/storage/DocumentSchema';
 import { SceneCanvas } from './SceneCanvas';
 
@@ -119,6 +120,21 @@ function linearDimension(
       fallbackPoint: { x: 10, y: 0 },
     },
     offsetDistance: 5,
+    ...overrides,
+  };
+}
+
+function createText(
+  id: string,
+  overrides: Partial<TextEntityData> = {},
+): TextEntityData {
+  return {
+    id,
+    type: 'text',
+    layerId: 'layer1',
+    position: { x: 0, y: 0 },
+    text: 'Room',
+    height: 2,
     ...overrides,
   };
 }
@@ -562,5 +578,40 @@ describe('SceneCanvas', () => {
     expect(calls.filter((call) => call.method === 'clearRect')).toHaveLength(
       rendersBefore,
     );
+  });
+
+  it('renders text with its document height and baseline rotation', () => {
+    const calls: RecordedCall[] = [];
+    const scene = new SceneCanvas(createMockCanvas(calls));
+    scene.setDocument({
+      ...createDocument([]),
+      texts: [createText('label', { rotation: Math.PI / 2 })],
+    });
+    expect(calls).toContainEqual({
+      method: 'set:font',
+      args: ['2px Inter, ui-sans-serif, system-ui, sans-serif'],
+    });
+    expect(calls).toContainEqual({
+      method: 'rotate',
+      args: [-Math.PI / 2],
+    });
+    expect(calls).toContainEqual({
+      method: 'fillText',
+      args: ['Room', 0, 0],
+    });
+  });
+
+  it('hit-tests text topmost and keeps marquee available at radius zero', () => {
+    const scene = new SceneCanvas(createMockCanvas([]));
+    scene.setDocument({
+      ...createDocument([]),
+      texts: [createText('first'), createText('second')],
+    });
+    expect(scene.hitTextAt({ x: 405, y: 299 })?.id).toBe('second');
+    scene.setHitRadius(0);
+    expect(scene.hitTextAt({ x: 405, y: 299 })).toBeNull();
+    expect(
+      scene.textIdsInRectangle({ x: 390, y: 290 }, { x: 420, y: 310 }, false),
+    ).toEqual(['first', 'second']);
   });
 });

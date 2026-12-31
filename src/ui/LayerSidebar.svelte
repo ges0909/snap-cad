@@ -36,6 +36,7 @@
     selectedEntityCount,
     selectedDimensionCount,
     selectedHatchCount,
+    selectedTextCount,
     selectionLayerLabel,
     language,
     actions,
@@ -49,6 +50,7 @@
     selectedEntityCount: number;
     selectedDimensionCount: number;
     selectedHatchCount: number;
+    selectedTextCount: number;
     selectionLayerLabel: string;
     language: Locale;
     actions: LayerSidebarActions;
@@ -368,7 +370,7 @@
           </select>
         </label>
       </div>
-      {#if selectedEntityCount > 0 || selectedDimensionCount > 0 || selectedHatchCount > 0}
+      {#if selectedEntityCount > 0 || selectedDimensionCount > 0 || selectedHatchCount > 0 || selectedTextCount > 0}
         <div class="layer-move-selection">
           <span>{selectionLayerLabel}</span>
           <select

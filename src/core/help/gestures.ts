@@ -17,7 +17,13 @@ type HelpGesture =
   | 'shift';
 /** What is under the pointer in the select tool. */
 export type HoverContext =
-  'empty' | 'object' | 'selectedObject' | 'grip' | 'dimension';
+  | 'empty'
+  | 'object'
+  | 'selectedObject'
+  | 'grip'
+  | 'dimension'
+  | 'text'
+  | 'selectedText';
 
 export interface HelpItem {
   modifiers: readonly HelpModifier[];
@@ -52,6 +58,7 @@ export type HelpStep =
   | 'eyeDropperTarget'
   | 'measureFirst'
   | 'measureSecond'
+  | 'textStep'
   | 'zoomTool'
   | 'lineStart'
   | 'lineNext'
@@ -176,6 +183,8 @@ export const HELP_CONTEXTS: readonly HoverContext[] = [
   'selectedObject',
   'grip',
   'dimension',
+  'text',
+  'selectedText',
 ];
 
 const ITEMS: Record<HoverContext, readonly HelpItem[]> = {
@@ -210,6 +219,46 @@ const ITEMS: Record<HoverContext, readonly HelpItem[]> = {
       gesture: 'type',
       action: 'help.action.enterSize',
       needsEditable: true,
+    },
+  ],
+  text: [
+    {
+      modifiers: [],
+      gesture: 'click',
+      action: 'help.action.select',
+      contextual: true,
+    },
+    {
+      modifiers: [],
+      gesture: 'dblClick',
+      action: 'help.action.editText',
+      contextual: true,
+    },
+    {
+      modifiers: [],
+      gesture: 'delete',
+      action: 'help.action.remove',
+      contextual: true,
+    },
+  ],
+  selectedText: [
+    {
+      modifiers: [],
+      gesture: 'drag',
+      action: 'help.action.move',
+      contextual: true,
+    },
+    {
+      modifiers: ['copy'],
+      gesture: 'drag',
+      action: 'help.action.copy',
+      contextual: true,
+    },
+    {
+      modifiers: [],
+      gesture: 'dblClick',
+      action: 'help.action.editText',
+      contextual: true,
     },
   ],
   dimension: [
@@ -291,6 +340,7 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   eyeDropperTarget: [click('help.action.pickEyeDropperTarget')],
   measureFirst: [click('help.action.setStart')],
   measureSecond: [click('help.action.endPoint')],
+  textStep: [click('help.action.placeText')],
   zoomTool: [
     click('help.action.zoomIn'),
     { modifiers: [], gesture: 'drag', action: 'help.action.zoomBox' },
@@ -802,6 +852,7 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   eyeDropperTarget: 'tools.eyeDropper',
   measureFirst: 'tools.measure',
   measureSecond: 'tools.measure',
+  textStep: 'tools.text',
   zoomTool: 'tools.zoom',
   lineStart: 'tools.line',
   lineNext: 'tools.line',

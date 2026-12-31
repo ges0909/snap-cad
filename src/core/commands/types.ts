@@ -161,6 +161,7 @@ export interface SetEntityLockParams {
   entityIds?: string[];
   dimensionIds?: string[];
   hatchIds?: string[];
+  textIds?: string[];
   locked: boolean;
 }
 

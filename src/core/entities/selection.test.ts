@@ -93,6 +93,25 @@ describe('selectedLayerId', () => {
     const dimensions = [radialDimension('d', 'layer-2')];
     expect(selectedLayerId([], dimensions, [], ['d'])).toBe('layer-2');
   });
+
+  it('includes selected text annotations', () => {
+    const texts = [
+      {
+        id: 'label',
+        type: 'text' as const,
+        layerId: 'layer-3',
+        position: { x: 0, y: 0 },
+        text: 'Room',
+        height: 5,
+      },
+    ];
+    expect(selectedLayerId([], [], [], [], texts, ['label'])).toBe('layer-3');
+    expect(
+      selectedLayerId([lineOnLayer('a', 'layer-1')], [], ['a'], [], texts, [
+        'label',
+      ]),
+    ).toBeUndefined();
+  });
 });
 
 describe('pointsInArea', () => {

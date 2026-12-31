@@ -6,6 +6,7 @@ import type {
   LayerData,
   Point2D,
   SnapCadDocument,
+  TextEntityData,
   UnitSystem,
 } from '../storage/DocumentSchema';
 import {
@@ -22,11 +23,13 @@ import {
 } from './geometry';
 import { dimensionBounds, resolveDimension } from './dimensions';
 import { hatchLoops } from './hatch';
+import { textBounds } from './text';
 
 export interface ClipboardSelection {
   entityIds: readonly string[];
   dimensionIds: readonly string[];
   hatchIds: readonly string[];
+  textIds?: readonly string[];
 }
 
 /** A self-contained clipboard: referenced geometry travels with dimensions and hatches. */
@@ -34,6 +37,7 @@ export interface ClipboardData {
   entities: GeometryEntityData[];
   dimensions: DimensionEntityData[];
   hatches: HatchEntityData[];
+  texts: TextEntityData[];
   bounds: Bounds;
 }
 
@@ -42,6 +46,7 @@ export interface ClipboardPaste {
   entityIds: string[];
   dimensionIds: string[];
   hatchIds: string[];
+  textIds: string[];
 }
 
 /** System-clipboard exchange envelope. Bounds are never serialized; the
@@ -53,6 +58,7 @@ interface ClipboardEnvelope {
   entities: GeometryEntityData[];
   dimensions: DimensionEntityData[];
   hatches: HatchEntityData[];
+  texts?: TextEntityData[];
 }
 
 const CLIPBOARD_FORMAT = 'snapcad-clipboard';
@@ -101,6 +107,7 @@ function clipboardBounds(
   entities: readonly GeometryEntityData[],
   dimensions: readonly DimensionEntityData[],
   hatches: readonly HatchEntityData[],
+  texts: readonly TextEntityData[],
 ): Bounds | null {
   let bounds: Bounds | null = null;
   for (const entity of entities)
@@ -114,6 +121,7 @@ function clipboardBounds(
     const points = hatchLoops(document, hatch).flat();
     bounds = unionBounds(bounds, points.length > 0 ? boundsOf(points) : null);
   }
+  for (const text of texts) bounds = unionBounds(bounds, textBounds(text));
   return bounds;
 }
 
@@ -132,10 +140,12 @@ export function copyToClipboard(
   const selectedEntityIds = new Set(selection.entityIds);
   const selectedDimensionIds = new Set(selection.dimensionIds);
   const selectedHatchIds = new Set(selection.hatchIds);
+  const selectedTextIds = new Set(selection.textIds ?? []);
   if (
     selectedEntityIds.size +
       selectedDimensionIds.size +
-      selectedHatchIds.size ===
+      selectedHatchIds.size +
+      selectedTextIds.size ===
     0
   )
     return null;
@@ -146,9 +156,13 @@ export function copyToClipboard(
   const hatches = (document.hatches ?? []).filter((hatch) =>
     selectedHatchIds.has(hatch.id),
   );
+  const texts = (document.texts ?? []).filter((text) =>
+    selectedTextIds.has(text.id),
+  );
   if (
     dimensions.length !== selectedDimensionIds.size ||
-    hatches.length !== selectedHatchIds.size
+    hatches.length !== selectedHatchIds.size ||
+    texts.length !== selectedTextIds.size
   )
     return null;
 
@@ -174,10 +188,16 @@ export function copyToClipboard(
   );
   if (entities.length !== entityIds.size) return null;
 
-  const bounds = clipboardBounds(document, entities, dimensions, hatches);
+  const bounds = clipboardBounds(
+    document,
+    entities,
+    dimensions,
+    hatches,
+    texts,
+  );
   if (!bounds) return null;
 
-  return { entities, dimensions, hatches, bounds };
+  return { entities, dimensions, hatches, texts, bounds };
 }
 
 function referencesAreInternal(
@@ -205,7 +225,8 @@ export function pasteFromClipboard(
   if (
     clipboard.entities.length +
       clipboard.dimensions.length +
-      clipboard.hatches.length ===
+      clipboard.hatches.length +
+      clipboard.texts.length ===
       0 ||
     !referencesAreInternal(clipboard)
   )
@@ -301,6 +322,10 @@ export function pasteFromClipboard(
     ...withFreshBase(hatch),
     boundaries: hatch.boundaries.map((id) => entityIdMap.get(id)!),
   }));
+  const texts = clipboard.texts.map((text) => ({
+    ...withFreshBase(text),
+    position: movePoint(text.position),
+  }));
 
   return {
     document: {
@@ -310,10 +335,14 @@ export function pasteFromClipboard(
       ...(document.hatches || clipboard.hatches.length > 0
         ? { hatches: [...(document.hatches ?? []), ...hatches] }
         : {}),
+      ...(document.texts || clipboard.texts.length > 0
+        ? { texts: [...(document.texts ?? []), ...texts] }
+        : {}),
     },
     entityIds: entities.map((entity) => entity.id),
     dimensionIds: dimensions.map((dimension) => dimension.id),
     hatchIds: hatches.map((hatch) => hatch.id),
+    textIds: texts.map((text) => text.id),
   };
 }
 
@@ -325,10 +354,11 @@ function syntheticDocument(
   entities: GeometryEntityData[],
   dimensions: DimensionEntityData[],
   hatches: HatchEntityData[],
+  texts: TextEntityData[],
 ): SnapCadDocument {
   const layerIds = [
     ...new Set(
-      [...entities, ...dimensions, ...hatches]
+      [...entities, ...dimensions, ...hatches, ...texts]
         .map((item) => item?.layerId)
         .filter((id): id is string => typeof id === 'string'),
     ),
@@ -352,6 +382,7 @@ function syntheticDocument(
     entities,
     dimensions,
     hatches,
+    texts,
   };
 }
 
@@ -362,11 +393,16 @@ function validateExchange(
   entities: GeometryEntityData[],
   dimensions: DimensionEntityData[],
   hatches: HatchEntityData[],
+  texts: TextEntityData[],
 ): SnapCadDocument | null {
   try {
-    if (entities.length + dimensions.length + hatches.length === 0) return null;
+    if (
+      entities.length + dimensions.length + hatches.length + texts.length ===
+      0
+    )
+      return null;
     const document = migrateLegacyPerpendicularChains(
-      syntheticDocument(units, entities, dimensions, hatches),
+      syntheticDocument(units, entities, dimensions, hatches, texts),
     );
     validateDocument(document);
     return referencesAreInternal({ entities, dimensions, hatches })
@@ -391,6 +427,7 @@ export function serializeClipboard(
     clipboard.entities,
     clipboard.dimensions,
     clipboard.hatches,
+    clipboard.texts,
   );
   if (!document) return null;
   const envelope: ClipboardEnvelope = {
@@ -400,6 +437,7 @@ export function serializeClipboard(
     entities: document.entities,
     dimensions: document.dimensions,
     hatches: document.hatches ?? [],
+    texts: document.texts ?? [],
   };
   return `${JSON.stringify(envelope, null, 2)}\n`;
 }
@@ -430,7 +468,8 @@ export function parseClipboard(
     if (
       !Array.isArray(envelope.entities) ||
       !Array.isArray(envelope.dimensions) ||
-      !Array.isArray(envelope.hatches)
+      !Array.isArray(envelope.hatches) ||
+      (envelope.texts !== undefined && !Array.isArray(envelope.texts))
     )
       return null;
     const document = validateExchange(
@@ -438,21 +477,25 @@ export function parseClipboard(
       envelope.entities as GeometryEntityData[],
       envelope.dimensions as DimensionEntityData[],
       envelope.hatches as HatchEntityData[],
+      (envelope.texts ?? []) as TextEntityData[],
     );
     if (!document) return null;
     const converted = convertDocumentUnits(document, targetUnits);
     const hatches = converted.hatches ?? [];
+    const texts = converted.texts ?? [];
     const bounds = clipboardBounds(
       converted,
       converted.entities,
       converted.dimensions,
       hatches,
+      texts,
     );
     if (!bounds) return null;
     return {
       entities: converted.entities,
       dimensions: converted.dimensions,
       hatches,
+      texts,
       bounds,
     };
   } catch {

@@ -120,6 +120,16 @@ describe('default layers and document helpers', () => {
           boundaries: ['line'],
         },
       ],
+      texts: [
+        {
+          id: 'label',
+          type: 'text',
+          layerId: DIMENSIONS_LAYER_ID,
+          position: { x: 2, y: 3 },
+          text: 'Room',
+          height: 5,
+        },
+      ],
     };
     expect(removeLayer(withContent, GEOMETRY_LAYER_ID)).toBeNull();
     const next = removeLayer(withContent, DIMENSIONS_LAYER_ID)!;
@@ -128,6 +138,7 @@ describe('default layers and document helpers', () => {
     expect(next.entities[0]!.layerId).toBe(GEOMETRY_LAYER_ID);
     expect(next.dimensions[0]!.layerId).toBe(GEOMETRY_LAYER_ID);
     expect(next.hatches?.[0]?.layerId).toBe(GEOMETRY_LAYER_ID);
+    expect(next.texts?.[0]?.layerId).toBe(GEOMETRY_LAYER_ID);
   });
 
   it('removes construction lines with their layer instead of moving them', () => {
@@ -271,5 +282,39 @@ describe('default layers and document helpers', () => {
       DIMENSIONS_LAYER_ID,
     );
     expect('hatches' in plain).toBe(false);
+  });
+
+  it('reassigns texts without adding a texts key to older documents', () => {
+    const withText: SnapCadDocument = {
+      ...createEmptyDocument(names),
+      texts: [
+        {
+          id: 'label',
+          type: 'text',
+          layerId: GEOMETRY_LAYER_ID,
+          position: { x: 0, y: 0 },
+          text: 'Room',
+          height: 5,
+        },
+      ],
+    };
+    const next = reassignToLayer(
+      withText,
+      new Set(),
+      new Set(),
+      new Set(),
+      DIMENSIONS_LAYER_ID,
+      new Set(['label']),
+    );
+    expect(next.texts![0]!.layerId).toBe(DIMENSIONS_LAYER_ID);
+    const { texts: _omitted, ...withoutTexts } = withText;
+    const plain = reassignToLayer(
+      withoutTexts,
+      new Set(),
+      new Set(),
+      new Set(),
+      DIMENSIONS_LAYER_ID,
+    );
+    expect('texts' in plain).toBe(false);
   });
 });

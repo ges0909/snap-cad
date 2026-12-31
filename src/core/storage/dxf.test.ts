@@ -1699,4 +1699,29 @@ describe('DXF export dropped entity data warnings', () => {
       ),
     );
   });
+
+  it('warns and skips native text annotations', () => {
+    const warnings: string[] = [];
+    const dxf = exportDxf(
+      {
+        ...linearDocument([]),
+        texts: [
+          {
+            id: 'label',
+            type: 'text',
+            layerId: layer.id,
+            position: { x: 1, y: 2 },
+            text: 'Room',
+            height: 5,
+          },
+        ],
+      },
+      (message) => warnings.push(message),
+    );
+    expect(warnings).toEqual([
+      'DXF export skips 1 text annotation(s): text annotations are not supported by the DXF exporter.',
+    ]);
+    expect(dxf).not.toContain('Room');
+    expect(importDxf(dxf).texts ?? []).toEqual([]);
+  });
 });

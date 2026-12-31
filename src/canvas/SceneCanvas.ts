@@ -4,6 +4,7 @@ import type {
   LineStyle,
   Point2D,
   SnapCadDocument,
+  TextEntityData,
 } from '../core/storage/DocumentSchema';
 import { arcContainsAngle, rectangleCorners } from '../core/entities/geometry';
 import { arrowheadTriangles } from '../core/entities/arrowheads';
@@ -24,12 +25,22 @@ import {
   type HatchSegment,
 } from '../core/entities/hatch';
 import {
+  estimateTextWidth,
+  textBounds as computeTextBounds,
+  textHitAt,
+  textsInArea,
+} from '../core/entities/text';
+import {
   getBuiltInTheme,
   type ResolvedTheme,
 } from '../core/theme/ThemeDefinition';
 import { SNAP_RADIUS_PX } from '../core/assistant/SnapTypes';
 import { ViewportCamera } from './ViewportCamera';
-import { getCanvasTextStyle, type CanvasTextStyle } from './textStyle';
+import {
+  getCanvasFontFamily,
+  getCanvasTextStyle,
+  type CanvasTextStyle,
+} from './textStyle';
 
 import { drawTerminators } from './dimensionTerminator';
 function lineDash(style: LineStyle, scale: number): number[] {
@@ -47,6 +58,7 @@ export class SceneCanvas {
   private hitRadiusPx = SNAP_RADIUS_PX;
   private selectedDimensions: ReadonlySet<string> = new Set();
   private selectedHatches: ReadonlySet<string> = new Set();
+  private selectedTexts: ReadonlySet<string> = new Set();
   private context: CanvasRenderingContext2D | null;
   private document: SnapCadDocument | null = null;
   private readonly selected = new Set<string>();
@@ -126,6 +138,11 @@ export class SceneCanvas {
     this.render();
   }
 
+  setSelectedTextIds(ids: readonly string[]): void {
+    this.selectedTexts = new Set(ids);
+    this.render();
+  }
+
   setShowOrigin(show: boolean): void {
     this.showOrigin = show;
     this.render();
@@ -157,6 +174,63 @@ export class SceneCanvas {
     const width = context.measureText(text).width;
     context.restore();
     return width;
+  }
+
+  private textFont(text: TextEntityData): string {
+    const size = Math.max(1, text.height * this.camera.scale);
+    return `${size}px ${getCanvasFontFamily(this.canvas)}`;
+  }
+
+  measureTextWidth(text: TextEntityData): number {
+    const context = this.context;
+    if (!context) return estimateTextWidth(text);
+    context.save();
+    context.font = this.textFont(text);
+    const width = context.measureText(text.text).width / this.camera.scale;
+    context.restore();
+    return width;
+  }
+
+  getTextBounds(text: TextEntityData) {
+    return computeTextBounds(text, (candidate) =>
+      this.measureTextWidth(candidate),
+    );
+  }
+
+  hitTextAt(screenPoint: { x: number; y: number }): TextEntityData | null {
+    if (this.hitRadiusPx === 0 || !this.document) return null;
+    const id = textHitAt(
+      this.document.texts ?? [],
+      this.document,
+      this.camera.screenToWorld(screenPoint),
+      this.hitRadiusWorld,
+      (text) => this.measureTextWidth(text),
+    );
+    return (
+      this.document.texts?.find((candidate) => candidate.id === id) ?? null
+    );
+  }
+
+  textIdsInRectangle(
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+    crossing: boolean,
+  ): string[] {
+    if (!this.document) return [];
+    const first = this.camera.screenToWorld(start);
+    const last = this.camera.screenToWorld(end);
+    return textsInArea(
+      this.document.texts ?? [],
+      this.document,
+      {
+        minX: Math.min(first.x, last.x),
+        minY: Math.min(first.y, last.y),
+        maxX: Math.max(first.x, last.x),
+        maxY: Math.max(first.y, last.y),
+      },
+      crossing,
+      (text) => this.measureTextWidth(text),
+    );
   }
 
   /** Restricts hit-testing and selection to matching entities; rendering is unaffected. */
@@ -291,6 +365,12 @@ export class SceneCanvas {
           ),
         );
       }
+    }
+    for (const text of this.document.texts ?? []) {
+      const layer = layers.get(text.layerId);
+      if (!layer?.visible || (text.lineStyle ?? layer.lineStyle) === 'hidden')
+        continue;
+      bounds.push(this.getTextBounds(text));
     }
     if (bounds.length === 0) return;
     this.camera.fitBounds({
@@ -499,6 +579,33 @@ export class SceneCanvas {
         dimensionTextStyle,
       );
     }
+    for (const text of document.texts ?? []) {
+      const layer = layers.get(text.layerId);
+      if (!layer?.visible || (text.lineStyle ?? layer.lineStyle) === 'hidden')
+        continue;
+      this.drawText(context, text, layer);
+    }
+  }
+
+  private drawText(
+    context: CanvasRenderingContext2D,
+    text: TextEntityData,
+    layer: LayerData,
+  ): void {
+    const position = this.camera.worldToScreen(text.position);
+    context.save();
+    context.translate(position.x, position.y);
+    context.rotate(-(text.rotation ?? 0));
+    context.font = this.textFont(text);
+    context.fillStyle = this.selectedTexts.has(text.id)
+      ? this.theme.tokens.selection
+      : this.displayColor(
+          text.color && text.color !== 'BY_LAYER' ? text.color : layer.color,
+        );
+    context.textAlign = 'left';
+    context.textBaseline = 'alphabetic';
+    context.fillText(text.text, 0, 0);
+    context.restore();
   }
 
   // Origin marker: red X axis, green Y axis (Y up); fixed screen size.

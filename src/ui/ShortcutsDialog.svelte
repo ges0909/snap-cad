@@ -80,7 +80,7 @@
       <h3>{tr('help.title')}</h3>
       <div class="shortcut-grid">
         {#each HELP_CONTEXTS as context}
-          {#each allHelpItems(context) as item}
+          {#each allHelpItems(context).filter((item) => !item.contextual) as item}
             <span>
               {tr(`help.context.${context}` as TranslationKey)}: {tr(
                 item.action,

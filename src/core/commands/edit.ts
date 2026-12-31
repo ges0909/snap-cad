@@ -3,6 +3,7 @@ import type {
   GeometryEntityData,
   HatchEntityData,
   SnapCadDocument,
+  TextEntityData,
 } from '../storage/DocumentSchema';
 import {
   cloneEntities,
@@ -437,7 +438,8 @@ export function setEntityLock(
   const entityIds = new Set(params.entityIds ?? []);
   const dimensionIds = new Set(params.dimensionIds ?? []);
   const hatchIds = new Set(params.hatchIds ?? []);
-  if (entityIds.size + dimensionIds.size + hatchIds.size === 0)
+  const textIds = new Set(params.textIds ?? []);
+  if (entityIds.size + dimensionIds.size + hatchIds.size + textIds.size === 0)
     return fail(document, 'INVALID_INPUT', 'No entities selected');
   const checkLayer = (id: string, layerId: string): CommandFailure | null => {
     const layer = document.layers.find((candidate) => candidate.id === layerId);
@@ -490,6 +492,17 @@ export function setEntityLock(
     if (layerError) return layerError;
     hatches.push(hatch);
   }
+  const texts: TextEntityData[] = [];
+  for (const id of textIds) {
+    const text = (document.texts ?? []).find(
+      (candidate) => candidate.id === id,
+    );
+    if (!text)
+      return fail(document, 'ENTITY_NOT_FOUND', `Text not found: ${id}`, id);
+    const layerError = checkLayer(id, text.layerId);
+    if (layerError) return layerError;
+    texts.push(text);
+  }
   const changedIds = [
     ...entities
       .filter((entity) => !!entity.locked !== params.locked)
@@ -500,6 +513,9 @@ export function setEntityLock(
     ...hatches
       .filter((hatch) => !!hatch.locked !== params.locked)
       .map((hatch) => hatch.id),
+    ...texts
+      .filter((text) => !!text.locked !== params.locked)
+      .map((text) => text.id),
   ];
   if (changedIds.length === 0) return { ok: true, document, changedIds: [] };
   const changed = new Set(changedIds);
@@ -512,6 +528,7 @@ export function setEntityLock(
       entities: document.entities.map(withLock),
       dimensions: document.dimensions.map(withLock),
       ...(document.hatches ? { hatches: document.hatches.map(withLock) } : {}),
+      ...(document.texts ? { texts: document.texts.map(withLock) } : {}),
     },
     changedIds,
   };

@@ -122,6 +122,42 @@ describe('clipboard', () => {
     expect(JSON.stringify(clipboard)).toBe(clipboardBefore);
   });
 
+  it('copies, pastes and unit-converts text annotations', () => {
+    const doc = document([], {
+      texts: [
+        {
+          id: 't',
+          layerId: 'layer-0',
+          type: 'text',
+          position: { x: 2, y: 3 },
+          text: 'Wohnzimmer',
+          height: 5,
+          rotation: 0.2,
+        },
+      ],
+    });
+    const clipboard = copyToClipboard(doc, {
+      ...emptySelection,
+      textIds: ['t'],
+    })!;
+    const result = pasteFromClipboard(doc, clipboard, { x: 20, y: 30 }, ids())!;
+    expect(result.document.texts?.[1]).toMatchObject({
+      position: { x: 22, y: 33 },
+      text: 'Wohnzimmer',
+      height: 5,
+      rotation: 0.2,
+    });
+    expect(result.textIds[0]).not.toBe('t');
+
+    const parsed = parseClipboard(serializeClipboard(clipboard, 'mm')!, 'cm')!;
+    expect(parsed.texts[0]).toMatchObject({
+      height: 0.5,
+      rotation: 0.2,
+    });
+    expect(parsed.texts[0]?.position.x).toBeCloseTo(0.2);
+    expect(parsed.texts[0]?.position.y).toBeCloseTo(0.3);
+  });
+
   it('keeps arrowheads on paste and scales the width through the system clipboard', () => {
     const original = {
       ...line('l'),
@@ -514,7 +550,20 @@ describe('clipboard exchange format', () => {
     expect(parsed.entities).toEqual(clipboard.entities);
     expect(parsed.dimensions).toEqual(clipboard.dimensions);
     expect(parsed.hatches).toEqual(clipboard.hatches);
+    expect(parsed.texts).toEqual(clipboard.texts);
     expect(parsed.bounds).toEqual(clipboard.bounds);
+  });
+
+  it('accepts legacy envelopes without a texts array', () => {
+    const clipboard = copyToClipboard(document([line('l')]), {
+      ...emptySelection,
+      entityIds: ['l'],
+    })!;
+    const envelope = JSON.parse(serializeClipboard(clipboard, 'mm')!);
+    delete envelope.texts;
+    const parsed = parseClipboard(JSON.stringify(envelope), 'mm')!;
+    expect(parsed.entities).toEqual(clipboard.entities);
+    expect(parsed.texts).toEqual([]);
   });
 
   it('converts source units to target units keeping real-world sizes', () => {
@@ -615,6 +664,7 @@ describe('clipboard exchange format', () => {
           entities: [],
           dimensions: [],
           hatches: [],
+          texts: [],
           bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
         },
         'mm',

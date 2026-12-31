@@ -4,6 +4,7 @@
     | 'eyeDropper'
     | 'tracer'
     | 'measure'
+    | 'text'
     | 'line'
     | 'polyline'
     | 'midPointLine'
@@ -124,6 +125,8 @@
     <path d="m3 17 14-14 4 4L7 21l-4-4Z" /><path
       d="m7 13 2 2M10 10l2 2M13 7l2 2"
     />
+  {:else if name === 'text'}
+    <path d="M4 5h16M12 5v14M8 19h8" />
   {:else if name === 'line'}
     <path d="m5 19 14-14" />
   {:else if name === 'polyline'}

@@ -113,7 +113,9 @@
     "perpendicularBaselineZeroLength": "Perpendicular base line dimensions need a target off the baseline; nothing was added.",
     "perpendicularChainZeroLength": "Perpendicular chain dimensions need two points with different perpendicular coordinates; nothing was added.",
     "perpendicularBaselinePickLine": "Pick the body of an independent line, not an endpoint.",
-    "agentRunning": "The agent is running; document edits are locked."
+    "agentRunning": "The agent is running; document edits are locked.",
+    "textTransformUnsupported": "Move and Copy support text; the other transform tools leave text unchanged.",
+    "textEditObjectsUnsupported": "Edit Objects does not change text annotations; double-click a text or use its context menu to edit it."
   },
   "dimensionMenu": {
     "radius": "Dimension radius",
@@ -149,6 +151,7 @@
     "eyeDropper": "Eye Dropper",
     "measure": "Measure",
     "zoom": "Zoom",
+    "text": "Text",
     "line": "Line",
     "polyline": "Polyline",
     "midPointLine": "Mid-Point Line",
@@ -542,14 +545,18 @@
       "pickSideMidpoint": "pick side midpoint",
       "pickThirdCorner": "pick third corner",
       "pickPolygonCenter": "pick polygon center",
-      "pickCirclePoint": "pick point on circle"
+      "pickCirclePoint": "pick point on circle",
+      "placeText": "choose text position",
+      "editText": "edit text"
     },
     "context": {
       "empty": "Empty area",
       "object": "Object",
       "selectedObject": "Selected object",
       "grip": "Grip point",
-      "dimension": "Dimension"
+      "dimension": "Dimension",
+      "text": "Text",
+      "selectedText": "Selected text"
     }
   },
   "units": {
@@ -600,5 +607,14 @@
     "sectionCommands": "Commands",
     "sectionInput": "Input fields",
     "sectionToolGestures": "Tool variants"
+  },
+  "textDialog": {
+    "defaultText": "Text",
+    "newTitle": "Add text",
+    "editTitle": "Edit text",
+    "label": "Annotation text",
+    "height": "Text height",
+    "rotation": "Rotation (deg)",
+    "invalidValues": "Enter text, a positive height and a valid angle."
   }
 }

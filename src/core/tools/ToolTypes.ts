@@ -34,6 +34,7 @@ export type ActiveTool =
   | 'eyeDropper'
   | 'measure'
   | 'zoom'
+  | 'text'
   | DrawingTool
   | 'parallelLine'
   | 'trim'

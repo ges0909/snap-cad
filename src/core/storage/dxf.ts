@@ -164,6 +164,10 @@ export function exportDxf(
           : ''),
     );
   }
+  if (document.texts && document.texts.length > 0)
+    onWarning?.(
+      `DXF export skips ${document.texts.length} text annotation(s): text annotations are not supported by the DXF exporter.`,
+    );
   for (const entity of document.entities) {
     const layer =
       document.layers.find((candidate) => candidate.id === entity.layerId)

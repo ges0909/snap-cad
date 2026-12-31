@@ -796,6 +796,38 @@ describe('edit commands', () => {
     if (!empty.ok) expect(empty.error.code).toBe('INVALID_INPUT');
   });
 
+  it('setEntityLock locks text annotations and rejects missing texts atomically', () => {
+    const doc: SnapCadDocument = {
+      ...docWithDimensionAndHatch(),
+      texts: [
+        {
+          id: 'label',
+          type: 'text',
+          layerId: 'layer-0',
+          position: { x: 1, y: 2 },
+          text: 'Room',
+          height: 5,
+        },
+      ],
+    };
+    const locked = setEntityLock(doc, { textIds: ['label'], locked: true });
+    expect(locked.ok).toBe(true);
+    if (!locked.ok) return;
+    expect(locked.document.texts![0]).toMatchObject({ locked: true });
+    expect(locked.changedIds).toEqual(['label']);
+    expect(
+      setEntityLock(locked.document, { textIds: ['label'], locked: true }),
+    ).toEqual({ ok: true, document: locked.document, changedIds: [] });
+
+    const missing = setEntityLock(doc, {
+      entityIds: [doc.entities[0]!.id],
+      textIds: ['missing'],
+      locked: true,
+    });
+    expect(missing.ok).toBe(false);
+    expect(missing.document).toBe(doc);
+  });
+
   it('remove rejects locked dimensions and hatches without partial changes', () => {
     const doc = docWithDimensionAndHatch();
     const lineId = doc.entities[0]!.id;

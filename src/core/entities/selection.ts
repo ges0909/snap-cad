@@ -8,6 +8,7 @@ import type {
   LayerData,
   Point2D,
   SnapCadDocument,
+  TextEntityData,
 } from '../storage/DocumentSchema';
 import {
   angle,
@@ -533,17 +534,28 @@ export function selectedLayerId(
   dimensions: readonly DimensionEntityData[],
   selectedEntityIds: readonly string[],
   selectedDimensionIds: readonly string[],
+  texts: readonly TextEntityData[] = [],
+  selectedTextIds: readonly string[] = [],
 ): string | undefined {
-  if (selectedEntityIds.length + selectedDimensionIds.length === 0)
+  if (
+    selectedEntityIds.length +
+      selectedDimensionIds.length +
+      selectedTextIds.length ===
+    0
+  )
     return undefined;
   const entityIds = new Set(selectedEntityIds);
   const dimensionIds = new Set(selectedDimensionIds);
+  const textIds = new Set(selectedTextIds);
   const layerIds = new Set<string>();
   for (const entity of entities) {
     if (entityIds.has(entity.id)) layerIds.add(entity.layerId);
   }
   for (const dimension of dimensions) {
     if (dimensionIds.has(dimension.id)) layerIds.add(dimension.layerId);
+  }
+  for (const text of texts) {
+    if (textIds.has(text.id)) layerIds.add(text.layerId);
   }
   if (layerIds.size !== 1) return undefined;
   return [...layerIds][0];

@@ -21,6 +21,7 @@
     | 'eyeDropper'
     | 'tracer'
     | 'measure'
+    | 'text'
     | 'zoomIn'
     | 'line'
     | 'polyline'
@@ -226,6 +227,11 @@
       ],
     },
     {
+      id: 'text',
+      label: 'tools.text',
+      entries: [toolEntry('text', 'text')],
+    },
+    {
       id: 'dimension',
       label: 'toolGroups.dimensions',
       entries: DIMENSION_TOOLS.map((tool) =>
@@ -307,6 +313,8 @@
     activeTool,
     canTransformSelection,
     canCopySelection,
+    canMoveSelection,
+    canCopyMoveSelection,
     language,
     arcMode,
     circleMode,
@@ -322,6 +330,8 @@
     activeTool: ActiveTool;
     canTransformSelection: boolean;
     canCopySelection: boolean;
+    canMoveSelection: boolean;
+    canCopyMoveSelection: boolean;
     language: Locale;
     arcMode: ArcMode;
     circleMode: CircleMode;
@@ -406,13 +416,17 @@
       disabled ||
       (group.requiresSelection === true &&
         !canTransformSelection &&
-        !canCopySelection)
+        !canCopySelection &&
+        !canMoveSelection &&
+        !canCopyMoveSelection)
     );
   }
 
   function entryDisabled(group: RailGroup, entry: RailEntry): boolean {
     if (groupDisabled(group)) return true;
     if (group.requiresSelection !== true) return false;
+    if (entry.tool === 'move') return !canMoveSelection;
+    if (entry.tool === 'copy') return !canCopyMoveSelection;
     return entry.allowsLocked ? !canCopySelection : !canTransformSelection;
   }
 

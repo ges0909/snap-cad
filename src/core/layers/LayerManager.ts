@@ -128,7 +128,7 @@ export function dimensionLayerId(
     : activeLayerId;
 }
 
-/** Removes a layer and reassigns its entities/dimensions to the geometry layer (or first remaining). */
+/** Removes a layer and reassigns its content to the geometry layer (or first remaining). */
 export function removeLayer(
   document: SnapCadDocument,
   id: string,
@@ -169,6 +169,13 @@ export function removeLayer(
           ),
         }
       : {}),
+    ...(document.texts
+      ? {
+          texts: document.texts.map((text) =>
+            text.layerId === id ? { ...text, layerId: fallback.id } : text,
+          ),
+        }
+      : {}),
   };
 }
 
@@ -178,6 +185,7 @@ export function reassignToLayer(
   dimensionIds: ReadonlySet<string>,
   hatchIds: ReadonlySet<string>,
   layerId: string,
+  textIds: ReadonlySet<string> = new Set(),
 ): SnapCadDocument {
   if (!document.layers.some((layer) => layer.id === layerId)) return document;
   return {
@@ -192,6 +200,13 @@ export function reassignToLayer(
       ? {
           hatches: document.hatches.map((hatch) =>
             hatchIds.has(hatch.id) ? { ...hatch, layerId } : hatch,
+          ),
+        }
+      : {}),
+    ...(document.texts
+      ? {
+          texts: document.texts.map((text) =>
+            textIds.has(text.id) ? { ...text, layerId } : text,
           ),
         }
       : {}),

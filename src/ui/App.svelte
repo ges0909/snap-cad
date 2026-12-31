@@ -35,6 +35,11 @@
   } from '../core/entities/hatch';
   import { traceBoundaryLoop } from '../core/entities/tracer';
   import {
+    isTextSelectable,
+    selectableTextIds,
+    translateText,
+  } from '../core/entities/text';
+  import {
     entitiesEnclosedByPolygon,
     entitiesIntersectingSegment,
     hatchesEnclosedByPolygon,
@@ -61,7 +66,10 @@
     refreshWallProvenance,
   } from '../core/entities/smartWall';
   import { mergeImportedDocument } from '../core/storage/importMerge';
-  import type { HatchEntityData } from '../core/storage/DocumentSchema';
+  import type {
+    HatchEntityData,
+    TextEntityData,
+  } from '../core/storage/DocumentSchema';
   import type {
     SnapCadDocument,
     DimensionAnchorRef,
@@ -327,6 +335,7 @@
   import DimensionTextHud from './DimensionTextHud.svelte';
   import ToolModesHud from './ToolModesHud.svelte';
   import RecoveryDialog from './RecoveryDialog.svelte';
+  import TextDialog, { type TextDialogValues } from './TextDialog.svelte';
   import './App.css';
 
   import type {
@@ -415,6 +424,12 @@
   let measureStart = $state<Vector2 | null>(null);
   let selectedDimensionIds = $state<string[]>([]);
   let selectedHatchIds = $state<string[]>([]);
+  let selectedTextIds = $state<string[]>([]);
+  let textDialogOpen = $state(false);
+  let textDialogEditId = $state<string | null>(null);
+  let textDialogPosition = $state<Point2D>({ x: 0, y: 0 });
+  let textDialogInitial = $state<TextDialogValues | null>(null);
+  let lastTextHeightMm = $state(5);
   let dimensionTextDraft = $state('#');
   let dimTolUpperDraft = $state('');
   let dimTolLowerDraft = $state('');
@@ -663,7 +678,13 @@
   type ContextMenuState = {
     x: number;
     y: number;
-    target: 'canvas' | 'entity' | 'dimension' | 'dimensionSelected' | 'hatch';
+    target:
+      | 'canvas'
+      | 'entity'
+      | 'dimension'
+      | 'dimensionSelected'
+      | 'hatch'
+      | 'text';
     dimensionEntityId?: string;
     dimensionPoint?: { x: number; y: number };
   };
@@ -1163,6 +1184,8 @@
     pointsDrag = null;
     selectedDimensionIds = [];
     selectedHatchIds = [];
+    selectedTextIds = [];
+    closeTextDialog();
     operationActive = false;
     resetBaselineChain();
     resetDimensionChain();
@@ -1496,7 +1519,8 @@
       ) ||
       (drawing.hatches ?? []).some(
         (hatch) => hatch.layerId === id && hatch.locked,
-      )
+      ) ||
+      (drawing.texts ?? []).some((text) => text.layerId === id && text.locked)
     ) {
       setStatusMessage(tr('statusMessage.entityLocked'));
       return;
@@ -1514,13 +1538,20 @@
   }
   function moveSelectionToLayer(layerId: string) {
     if (isLocked(agentSession)) return;
-    if (rejectLockedSelection({ dimensions: true, hatches: true })) return;
+    if (rejectLockedSelection({ dimensions: true, hatches: true, texts: true }))
+      return;
     const target = drawing.layers.find((layer) => layer.id === layerId);
     if (!target || target.locked || !target.visible) return;
     const entityIds = new Set(selectedEntityIds);
     const dimensionIds = new Set(selectedDimensionIds);
     const hatchIds = new Set(selectedHatchIds);
-    if (entityIds.size === 0 && dimensionIds.size === 0 && hatchIds.size === 0)
+    const textIds = new Set(selectedTextIds);
+    if (
+      entityIds.size === 0 &&
+      dimensionIds.size === 0 &&
+      hatchIds.size === 0 &&
+      textIds.size === 0
+    )
       return;
     const next = reassignToLayer(
       drawing,
@@ -1528,6 +1559,7 @@
       dimensionIds,
       hatchIds,
       layerId,
+      textIds,
     );
     if (next === drawing) return;
     recordChange();
@@ -1543,6 +1575,7 @@
       ...drawing.entities,
       ...drawing.dimensions,
       ...(drawing.hatches ?? []),
+      ...(drawing.texts ?? []),
     ])
       counts[item.layerId] = (counts[item.layerId] ?? 0) + 1;
     return counts;
@@ -1564,6 +1597,12 @@
         (candidate) => candidate.id === id,
       );
       if (hatch) layerIds.add(hatch.layerId);
+    }
+    for (const id of selectedTextIds) {
+      const text = (drawing.texts ?? []).find(
+        (candidate) => candidate.id === id,
+      );
+      if (text) layerIds.add(text.layerId);
     }
     if (layerIds.size === 0) return '—';
     if (layerIds.size > 1) return tr('layers.mixed');
@@ -1619,6 +1658,97 @@
     drawing = next;
     scene.setDocument(drawing);
   }
+  function closeTextDialog(): void {
+    textDialogOpen = false;
+    textDialogEditId = null;
+    textDialogInitial = null;
+  }
+
+  function openTextCreation(position: Point2D): void {
+    if (isLocked(agentSession)) return;
+    textDialogPosition = { ...position };
+    textDialogEditId = null;
+    textDialogInitial = null;
+    textDialogOpen = true;
+  }
+
+  function openTextEditor(id: string): void {
+    const text = drawing.texts?.find((candidate) => candidate.id === id);
+    if (!text || isLocked(agentSession)) return;
+    const layer = layerMap.get(text.layerId);
+    if (text.locked || !layer?.visible || layer.locked) {
+      setStatusMessage(tr('statusMessage.entityLocked'));
+      return;
+    }
+    scene.clearSelection();
+    selectedEntityIds = [];
+    selectedDimensionIds = [];
+    selectedHatchIds = [];
+    selectedTextIds = [id];
+    selectedPoints = [];
+    textDialogPosition = { ...text.position };
+    textDialogEditId = id;
+    textDialogInitial = {
+      text: text.text,
+      height: text.height,
+      rotationDeg: Number((((text.rotation ?? 0) * 180) / Math.PI).toFixed(12)),
+    };
+    textDialogOpen = true;
+  }
+
+  function applyTextDialog(values: TextDialogValues): void {
+    if (isLocked(agentSession)) return;
+    const rotation = (values.rotationDeg * Math.PI) / 180;
+    if (textDialogEditId) {
+      const id = textDialogEditId;
+      const current = drawing.texts?.find((candidate) => candidate.id === id);
+      const layer = current ? layerMap.get(current.layerId) : undefined;
+      if (!current || current.locked || !layer?.visible || layer.locked) {
+        setStatusMessage(tr('statusMessage.entityLocked'));
+        return;
+      }
+      if (
+        current.text === values.text &&
+        current.height === values.height &&
+        Math.abs((current.rotation ?? 0) - rotation) <= 1e-12
+      ) {
+        closeTextDialog();
+        return;
+      }
+      recordChange();
+      drawing.texts = (drawing.texts ?? []).map((candidate) =>
+        candidate.id === id
+          ? {
+              ...candidate,
+              text: values.text,
+              height: values.height,
+              rotation,
+            }
+          : candidate,
+      );
+    } else {
+      const layer = layerMap.get(drawing.activeLayerId);
+      if (!layer?.visible || layer.locked) {
+        setStatusMessage(tr('statusMessage.activeLayerUnavailable'));
+        return;
+      }
+      const text: TextEntityData = {
+        id: createId(),
+        layerId: drawing.activeLayerId,
+        type: 'text',
+        position: { ...textDialogPosition },
+        text: values.text,
+        height: values.height,
+        rotation,
+      };
+      recordChange();
+      drawing.texts = [...(drawing.texts ?? []), text];
+    }
+    lastTextHeightMm = values.height * MM_PER_UNIT[drawing.units];
+    scene.setDocument(drawing);
+    closeTextDialog();
+  }
+
   function chooseTool(tool: ActiveTool) {
     if (isLocked(agentSession) && tool !== 'select') return;
     // Graphite "Sizing an Object with the Move Tool": a points-only selection
@@ -1627,12 +1757,17 @@
       tool === 'move' &&
       selectedEntityIds.length === 0 &&
       selectedPointsEditable();
-    if (
-      isTransformTool(tool) &&
-      !pointSizing &&
-      !(tool === 'copy' ? canCopySelection() : canTransformSelection())
-    )
-      return;
+    if (isTransformTool(tool) && !pointSizing) {
+      const moveTool = tool === 'move' || tool === 'copy';
+      if (selectedTextIds.length > 0 && !moveTool) {
+        setStatusMessage(tr('statusMessage.textTransformUnsupported'));
+        return;
+      }
+      const allowed = moveTool
+        ? canMoveSelection(tool === 'copy')
+        : canTransformSelection();
+      if (!allowed) return;
+    }
     activeTool = tool;
     tangentSourceA = null;
     tangentSourceB = null;
@@ -1722,11 +1857,31 @@
       })
     );
   }
+  function canEditTexts(allowLocked: boolean): boolean {
+    return selectedTextIds.every((id) => {
+      const text = drawing.texts?.find((candidate) => candidate.id === id);
+      const layer = text ? layerMap.get(text.layerId) : undefined;
+      return (
+        !!text &&
+        !!layer?.visible &&
+        !layer.locked &&
+        (allowLocked || !text.locked)
+      );
+    });
+  }
+  /** Move/Copy also accept annotations; the other transforms remain geometry-only. */
+  function canMoveSelection(allowLocked: boolean): boolean {
+    return (
+      (selectedEntityIds.length > 0 || selectedTextIds.length > 0) &&
+      (selectedEntityIds.length === 0 || canEditSelection(allowLocked)) &&
+      canEditTexts(allowLocked)
+    );
+  }
   function canTransformSelection(): boolean {
-    return canEditSelection(false);
+    return selectedTextIds.length === 0 && canEditSelection(false);
   }
   function canCopySelection(): boolean {
-    return canEditSelection(true);
+    return selectedTextIds.length === 0 && canEditSelection(true);
   }
   function rejectLockedEntity(
     entity: GeometryEntityData | null | undefined,
@@ -1752,13 +1907,19 @@
         true,
     );
   }
+  function selectionHasLockedText(): boolean {
+    return selectedTextIds.some(
+      (id) => drawing.texts?.find((text) => text.id === id)?.locked === true,
+    );
+  }
   function rejectLockedSelection(
-    include: { dimensions?: boolean; hatches?: boolean } = {},
+    include: { dimensions?: boolean; hatches?: boolean; texts?: boolean } = {},
   ): boolean {
     const locked =
       selectionHasLockedEntity() ||
       (include.dimensions === true && selectionHasLockedDimension()) ||
-      (include.hatches === true && selectionHasLockedHatch());
+      (include.hatches === true && selectionHasLockedHatch()) ||
+      (include.texts === true && selectionHasLockedText());
     if (!locked) return false;
     setStatusMessage(tr('statusMessage.entityLocked'));
     return true;
@@ -1949,6 +2110,12 @@
       );
       return !!hatch && isHatchSelectable(hatch, drawing);
     });
+    selectedTextIds = selectedTextIds.filter((id) => {
+      const text = (drawing.texts ?? []).find(
+        (candidate) => candidate.id === id,
+      );
+      return !!text && isTextSelectable(text, drawing);
+    });
   }
 
   function selectAllEntities() {
@@ -1970,6 +2137,9 @@
     selectedHatchIds = selectionMaskActive
       ? []
       : selectableHatchIds(drawing.hatches ?? [], drawing);
+    selectedTextIds = selectionMaskActive
+      ? []
+      : selectableTextIds(drawing.texts ?? [], drawing);
     selectedPoints = [];
     syncSelectionFromScene();
   }
@@ -2107,10 +2277,7 @@
       clearTransformState();
       return;
     }
-    if (
-      !transformBasePoint ||
-      !(copyMode ? canCopySelection() : canTransformSelection())
-    ) {
+    if (!transformBasePoint || !canMoveSelection(copyMode)) {
       clearTransformState();
       return;
     }
@@ -2124,8 +2291,26 @@
     }
     const ids = new Set(selectedEntityIds);
     const selected = drawing.entities.filter((entity) => ids.has(entity.id));
+    const textIds = new Set(selectedTextIds);
+    const selectedTexts = (drawing.texts ?? []).filter((text) =>
+      textIds.has(text.id),
+    );
     if (copyMode) {
       const copies = cloneEntities(selected, delta, createId);
+      const groupIds = new Map<string, string>();
+      selected.forEach((entity, index) => {
+        const groupId = copies[index]?.groupId;
+        if (entity.groupId && groupId) groupIds.set(entity.groupId, groupId);
+      });
+      const textCopies = selectedTexts.map((text) => {
+        let groupId = text.groupId;
+        if (groupId) {
+          const mapped = groupIds.get(groupId) ?? createId();
+          groupIds.set(groupId, mapped);
+          groupId = mapped;
+        }
+        return translateText(text, delta, createId(), groupId);
+      });
       const outcome = commands.applySmartWallInsert(
         drawing,
         copies,
@@ -2139,11 +2324,14 @@
       }
       recordChange();
       drawing = outcome.document;
+      if (textCopies.length > 0)
+        drawing.texts = [...(drawing.texts ?? []), ...textCopies];
       selectedEntityIds = copies
         .map((entity) => entity.id)
         .filter((id) => drawing.entities.some((entity) => entity.id === id));
       selectedDimensionIds = [];
       selectedHatchIds = [];
+      selectedTextIds = textCopies.map((text) => text.id);
       selectedPoints = [];
       scene.setDocument(drawing);
       scene.setSelectedIds(selectedEntityIds);
@@ -2163,6 +2351,10 @@
       }
       recordChange();
       drawing = outcome.document;
+      if (textIds.size > 0)
+        drawing.texts = (drawing.texts ?? []).map((text) =>
+          textIds.has(text.id) ? translateText(text, delta) : text,
+        );
       scene.setDocument(drawing);
     }
     syncSelectionFromScene();
@@ -2602,6 +2794,7 @@
     if (activeTool === 'measure')
       return measureStart ? 'measureSecond' : 'measureFirst';
     if (activeTool === 'zoom') return 'zoomTool';
+    if (activeTool === 'text') return 'textStep';
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
     if (activeTool === 'cornerTrim')
@@ -3035,6 +3228,11 @@
   ): HoverContext {
     if (hitRadiusPx === 0) return 'empty';
     if (gripIndexAt(screenPoint) >= 0) return 'grip';
+    const text = scene.hitTextAt(screenPoint);
+    if (text)
+      return selectedTextIds.includes(text.id) && canMoveSelection(false)
+        ? 'selectedText'
+        : 'text';
     if (dimensionTextAt(world)) return 'dimension';
     const hit = scene.hitAt(screenPoint);
     if (hit)
@@ -3053,7 +3251,10 @@
     if (spacePanActive) return 'scene cursor-pan';
     if (activeTool !== 'select') return 'scene';
     let shape = 'default';
-    if (hoverContext === 'selectedObject' && !heldShift)
+    if (
+      (hoverContext === 'selectedObject' || hoverContext === 'selectedText') &&
+      !heldShift
+    )
       shape = heldCopy ? 'copy' : 'move';
     else if (hoverContext === 'grip')
       shape = heldShift ? (heldCopy ? 'copy' : 'move') : 'resize';
@@ -3291,23 +3492,37 @@
     if (
       !selectedEntityIds.length &&
       !selectedDimensionIds.length &&
-      !selectedHatchIds.length
+      !selectedHatchIds.length &&
+      !selectedTextIds.length
     )
       return false;
-    if (selectedEntityIds.length && !canTransformSelection()) return false;
+    if (selectedEntityIds.length && !canEditSelection(false)) return false;
     const selectableDimensions = new Set(
       selectableDimensionIds(drawing.dimensions, drawing),
     );
     if (!selectedDimensionIds.every((id) => selectableDimensions.has(id)))
       return false;
-    if (selectionHasLockedDimension() || selectionHasLockedHatch())
+    if (
+      selectionHasLockedDimension() ||
+      selectionHasLockedHatch() ||
+      selectionHasLockedText()
+    )
       return false;
-    return selectedHatchIds.every((id) => {
+    const hatchesSelectable = selectedHatchIds.every((id) => {
       const hatch = (drawing.hatches ?? []).find(
         (candidate) => candidate.id === id,
       );
       return !!hatch && isHatchSelectable(hatch, drawing);
     });
+    return (
+      hatchesSelectable &&
+      selectedTextIds.every((id) => {
+        const text = (drawing.texts ?? []).find(
+          (candidate) => candidate.id === id,
+        );
+        return !!text && isTextSelectable(text, drawing);
+      })
+    );
   }
 
   function writeSystemClipboard(data: ClipboardData, operation: number): void {
@@ -3343,7 +3558,8 @@
     if (
       !selectedEntityIds.length &&
       !selectedDimensionIds.length &&
-      !selectedHatchIds.length
+      !selectedHatchIds.length &&
+      !selectedTextIds.length
     )
       return false;
     const data = copyToClipboard(
@@ -3352,6 +3568,7 @@
         entityIds: selectedEntityIds,
         dimensionIds: selectedDimensionIds,
         hatchIds: selectedHatchIds,
+        textIds: selectedTextIds,
       },
       requireExplicitDependencies,
     );
@@ -3374,7 +3591,8 @@
   }
 
   function cutSelectionToClipboard() {
-    if (rejectLockedSelection({ dimensions: true, hatches: true })) return;
+    if (rejectLockedSelection({ dimensions: true, hatches: true, texts: true }))
+      return;
     if (!canCutClipboardSelection()) return;
     if (!copySelectionToClipboard(true)) return;
     deleteSelected();
@@ -3446,6 +3664,7 @@
     selectedEntityIds = outcome.entityIds;
     selectedDimensionIds = outcome.dimensionIds;
     selectedHatchIds = outcome.hatchIds;
+    selectedTextIds = outcome.textIds;
     selectedPoints = [];
     scene.setDocument(drawing);
     scene.setSelectedIds(selectedEntityIds);
@@ -3456,8 +3675,9 @@
 
   function nudgeSelected(dx: number, dy: number) {
     if (isLocked(agentSession)) return;
-    if (!canTransformSelection()) return;
+    if (!canMoveSelection(false)) return;
     const ids = new Set(selectedEntityIds);
+    const textIds = new Set(selectedTextIds);
     const outcome = commands.applySmartWallEdit(
       drawing,
       { kind: 'translate', entityIds: [...ids], delta: { x: dx, y: dy } },
@@ -3470,6 +3690,10 @@
     }
     recordChange();
     drawing = outcome.document;
+    if (textIds.size > 0)
+      drawing.texts = (drawing.texts ?? []).map((text) =>
+        textIds.has(text.id) ? translateText(text, { x: dx, y: dy }) : text,
+      );
     const existingIds = new Set(drawing.entities.map((entity) => entity.id));
     selectedEntityIds = selectedEntityIds.filter((id) => existingIds.has(id));
     scene.setSelectedIds(selectedEntityIds);
@@ -3490,6 +3714,7 @@
       entityIds: selectedEntityIds,
       dimensionIds: selectedDimensionIds,
       hatchIds: selectedHatchIds,
+      textIds: selectedTextIds,
       locked,
     });
     if (!outcome.ok) {
@@ -3639,11 +3864,13 @@
   }
   function deleteSelected() {
     if (isLocked(agentSession)) return;
-    if (rejectLockedSelection({ dimensions: true, hatches: true })) return;
+    if (rejectLockedSelection({ dimensions: true, hatches: true, texts: true }))
+      return;
     if (
       !selectedEntityIds.length &&
       !selectedDimensionIds.length &&
-      !selectedHatchIds.length
+      !selectedHatchIds.length &&
+      !selectedTextIds.length
     )
       return;
     const ids = new Set(selectedEntityIds);
@@ -3674,11 +3901,18 @@
         (hatch) => !hatchIds.has(hatch.id),
       );
     }
+    if (selectedTextIds.length) {
+      const textIds = new Set(selectedTextIds);
+      drawing.texts = (drawing.texts ?? []).filter(
+        (text) => !textIds.has(text.id),
+      );
+    }
     scene.clearSelection();
     scene.setDocument(drawing);
     selectedEntityIds = [];
     selectedDimensionIds = [];
     selectedHatchIds = [];
+    selectedTextIds = [];
     selectedPoints = [];
     overlay.drawAssistant(
       scene.camera,
@@ -3731,6 +3965,7 @@
     selectedPoints = [];
     selectedDimensionIds = dimensionId ? [dimensionId] : [];
     selectedHatchIds = hatchId ? [hatchId] : [];
+    selectedTextIds = [];
     void placeContextMenu(event, { target });
   }
 
@@ -3741,6 +3976,19 @@
       x: event.clientX - canvasBounds.left,
       y: event.clientY - canvasBounds.top,
     };
+    const text = scene.hitTextAt(screenPoint);
+    if (text) {
+      if (!selectedTextIds.includes(text.id)) {
+        scene.clearSelection();
+        selectedEntityIds = [];
+        selectedDimensionIds = [];
+        selectedHatchIds = [];
+        selectedTextIds = [text.id];
+        selectedPoints = [];
+      }
+      void placeContextMenu(event, { target: 'text' });
+      return;
+    }
     const labelDimension = dimensionTextAt(
       scene.camera.screenToWorld(screenPoint),
     );
@@ -3751,6 +3999,7 @@
     if (hit) {
       selectedDimensionIds = [];
       selectedHatchIds = [];
+      selectedTextIds = [];
       selectedPoints = [];
     }
     const dimensionId =
@@ -3788,6 +4037,10 @@
   }
 
   function openEditObjects() {
+    if (selectedTextIds.length > 0) {
+      setStatusMessage(tr('statusMessage.textEditObjectsUnsupported'));
+      return;
+    }
     const entity = drawing.entities.find(
       (candidate) => candidate.id === selectedEntityIds[0],
     );
@@ -5364,6 +5617,10 @@
     const ids = [...selectedHatchIds];
     scene?.setSelectedHatchIds(ids);
   });
+  $effect(() => {
+    const ids = [...selectedTextIds];
+    scene?.setSelectedTextIds(ids);
+  });
   function preferencesSnapshot(themeId = activeThemeId) {
     return {
       themeId,
@@ -5402,12 +5659,15 @@
   $effect(() => {
     const entityIds = selectedEntityIds;
     const dimensionIds = selectedDimensionIds;
+    const textIds = selectedTextIds;
     const layerId = untrack(() =>
       selectedLayerId(
         drawing.entities,
         drawing.dimensions,
         entityIds,
         dimensionIds,
+        drawing.texts ?? [],
+        textIds,
       ),
     );
     // Active layer is serialized document state: never switch it while an
@@ -6191,6 +6451,7 @@
         activeTool === 'fillet' ||
         activeTool === 'chamfer' ||
         activeTool === 'chamferAngular' ||
+        activeTool === 'text' ||
         isDimensionTool(activeTool);
       const activeLayer = drawing.layers.find(
         (layer) => layer.id === drawing.activeLayerId,
@@ -6271,10 +6532,13 @@
         const copyRequested =
           activeTool === 'copy' || event.ctrlKey || event.altKey;
         const pointSizing = !copyRequested && pointSizingActive();
-        if (
-          !pointSizing &&
-          !(copyRequested ? canCopySelection() : canTransformSelection())
-        ) {
+        const selectionAllowed =
+          activeTool === 'move' || activeTool === 'copy'
+            ? canMoveSelection(copyRequested)
+            : copyRequested
+              ? canCopySelection()
+              : canTransformSelection();
+        if (!pointSizing && !selectionAllowed) {
           activePointer = null;
           chooseTool('select');
           return;
@@ -6329,8 +6593,8 @@
       }
       selectDragMoving = false;
       const selectionDragAllowed =
-        canTransformSelection() ||
-        ((event.ctrlKey || event.altKey) && canCopySelection());
+        canMoveSelection(false) ||
+        ((event.ctrlKey || event.altKey) && canMoveSelection(true));
       // Shift on a grip moves the whole object by that grip point (plain drag resizes).
       const moveGrip =
         event.button === 0 &&
@@ -6347,6 +6611,8 @@
         (!!moveGrip ||
           (!event.shiftKey &&
             (() => {
+              const text = scene.hitTextAt(cursor);
+              if (text) return selectedTextIds.includes(text.id);
               const hit = scene.hitAt(cursor);
               return !!hit && selectedEntityIds.includes(hit.id);
             })()));
@@ -6756,6 +7022,7 @@
         if (hatchHits)
           selectedHatchIds = [...new Set([...selectedHatchIds, ...hatchHits])];
       }
+      if (!additive) selectedTextIds = [];
       selectedPoints = [];
       syncDimensionTextDrafts();
     };
@@ -6777,8 +7044,12 @@
         return;
       }
       const world = scene.camera.screenToWorld(screen);
+      if (scene.hitTextAt(screen)) {
+        setStatusMessage(tr('statusMessage.eyeDropperUnsupported'));
+        return;
+      }
       // Same pick priority as the select tool: dimension label, geometry,
-      // dimension body, hatch area.
+      // dimension body, hatch area. Text annotations are not supported.
       const labelDimension = dimensionTextAt(world);
       const hit = labelDimension ? null : scene.hitAt(screen);
       const dimensionId =
@@ -6809,6 +7080,7 @@
         selectedEntityIds = [];
         selectedDimensionIds = [];
         selectedHatchIds = [];
+        selectedTextIds = [];
         chooseTool('select');
         return;
       }
@@ -6818,6 +7090,7 @@
         selectedEntityIds = [];
         selectedDimensionIds = [];
         selectedHatchIds = [];
+        selectedTextIds = [];
         if (pick.kind === 'entity') {
           scene.setSelectedIds([pick.id]);
           selectedEntityIds = scene.getSelectedIds();
@@ -6969,6 +7242,18 @@
     };
     const doubleClick = (event: MouseEvent) => {
       if (spacePanActive) return;
+      if (activeTool === 'select' && event.button === 0) {
+        const bounds = sceneElement.getBoundingClientRect();
+        const text = scene.hitTextAt({
+          x: event.clientX - bounds.left,
+          y: event.clientY - bounds.top,
+        });
+        if (text) {
+          event.preventDefault();
+          openTextEditor(text.id);
+          return;
+        }
+      }
       if (activeTool !== 'selectPolygon' || event.button !== 0) return;
       if (performance.now() < polygonDoubleClickBlockedUntil) {
         polygonDoubleClickBlockedUntil = 0;
@@ -6986,19 +7271,21 @@
     ) => {
       if (!moved && hitRadiusPx === 0) return;
       const additive = event.shiftKey || event.ctrlKey || event.metaKey;
-      const labelDimension = moved
-        ? null
-        : dimensionTextAt(scene.camera.screenToWorld(screen));
+      const textId = moved ? null : (scene.hitTextAt(screen)?.id ?? null);
+      const labelDimension =
+        moved || textId
+          ? null
+          : dimensionTextAt(scene.camera.screenToWorld(screen));
       const hit =
         moved && pointerStartScreen
           ? (scene.selectInRectangle(pointerStartScreen, screen, additive),
             null)
-          : labelDimension
+          : labelDimension || textId
             ? null
             : scene.selectAt(screen, additive);
       const dimensionId =
         labelDimension ??
-        (!moved && !hit
+        (!moved && !hit && !textId
           ? dimensionHitAt(
               drawing.dimensions,
               drawing,
@@ -7007,7 +7294,7 @@
             )
           : null);
       const hatchId =
-        !moved && !hit && !dimensionId
+        !moved && !hit && !dimensionId && !textId
           ? hatchHitAt(drawing.hatches ?? [], drawing, world)
           : null;
       if (moved && pointerStartScreen) {
@@ -7023,9 +7310,17 @@
           },
           screen.x < pointerStartScreen.x,
         );
+        const textInArea = scene.textIdsInRectangle(
+          pointerStartScreen,
+          screen,
+          screen.x < pointerStartScreen.x,
+        );
         selectedDimensionIds = additive
           ? [...new Set([...selectedDimensionIds, ...inArea])]
           : inArea;
+        selectedTextIds = additive
+          ? [...new Set([...selectedTextIds, ...textInArea])]
+          : textInArea;
         if (!additive) selectedHatchIds = [];
         selectedEntityIds = scene.getSelectedIds();
         selectedPoints = pointsInRectangle(
@@ -7033,6 +7328,19 @@
           screen,
           additive,
         );
+      } else if (textId) {
+        if (additive) {
+          selectedTextIds = selectedTextIds.includes(textId)
+            ? selectedTextIds.filter((id) => id !== textId)
+            : [...selectedTextIds, textId];
+        } else {
+          scene.clearSelection();
+          selectedEntityIds = [];
+          selectedDimensionIds = [];
+          selectedHatchIds = [];
+          selectedTextIds = [textId];
+          selectedPoints = [];
+        }
       } else if (dimensionId) {
         if (additive) {
           selectedDimensionIds = selectedDimensionIds.includes(dimensionId)
@@ -7044,6 +7352,7 @@
           selectedPoints = [];
           selectedDimensionIds = [dimensionId];
           selectedHatchIds = [];
+          selectedTextIds = [];
         }
       } else if (hatchId) {
         if (additive) {
@@ -7056,10 +7365,12 @@
           selectedPoints = [];
           selectedDimensionIds = [];
           selectedHatchIds = [hatchId];
+          selectedTextIds = [];
         }
       } else {
         if (!additive) selectedDimensionIds = [];
         if (!additive) selectedHatchIds = [];
+        if (!additive) selectedTextIds = [];
         selectedEntityIds = scene.getSelectedIds();
         selectedPoints = [];
       }
@@ -8568,6 +8879,8 @@
             constructionGuidesSuppressed = true;
             guideSuppressionPosition = { x: event.clientX, y: event.clientY };
           }
+        } else if (activeTool === 'text') {
+          if (!moved) openTextCreation(world);
         } else if (activeTool === 'measure') {
           if (!moved) measureAt(world);
         } else if (activeTool === 'eyeDropper') {
@@ -8723,6 +9036,7 @@
             hatchEditId = null;
           },
         ],
+        [textDialogOpen, closeTextDialog],
         [operationOpen, () => (operationOpen = false)],
         [divideOpen, () => (divideOpen = false)],
         [layerGroupsOpen, () => (layerGroupsOpen = false)],
@@ -8775,7 +9089,7 @@
           !event.ctrlKey &&
           !event.metaKey &&
           !event.altKey &&
-          ['v', 'l', 'p', 'r', 'c', 'a', 't', 'm', 'o', 'd'].includes(key);
+          ['v', 'l', 'p', 'r', 'c', 'a', 't', 'm', 'o', 'd', 'x'].includes(key);
         const isEditingShortcut =
           (event.ctrlKey || event.metaKey) &&
           ['x', 'c', 'v', 'z', 'y'].includes(key);
@@ -8866,7 +9180,7 @@
       if (
         !textEntry &&
         (activeTool === 'select' || activeTool === 'move') &&
-        selectedEntityIds.length > 0 &&
+        (selectedEntityIds.length > 0 || selectedTextIds.length > 0) &&
         ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)
       ) {
         event.preventDefault();
@@ -8898,6 +9212,7 @@
           selectedEntityIds = [];
           selectedDimensionIds = [];
           selectedHatchIds = [];
+          selectedTextIds = [];
           refreshCanvasText();
         } else if (activeTool === 'selectPolygon' && polygonPoints.length > 0) {
           event.preventDefault();
@@ -8913,7 +9228,8 @@
         } else if (
           selectedEntityIds.length ||
           selectedDimensionIds.length ||
-          selectedHatchIds.length
+          selectedHatchIds.length ||
+          selectedTextIds.length
         ) {
           event.preventDefault();
           deleteSelected();
@@ -9077,6 +9393,7 @@
             selectedEntityIds = [];
             selectedDimensionIds = [];
             selectedHatchIds = [];
+            selectedTextIds = [];
           }
           constructionGuidesSuppressed = false;
           guideSuppressionPosition = null;
@@ -9486,6 +9803,11 @@
       deleteSelected();
       contextMenu = null;
     },
+    editText: () => {
+      const id = selectedTextIds.length === 1 ? selectedTextIds[0] : undefined;
+      contextMenu = null;
+      if (id) openTextEditor(id);
+    },
     toFront: () => {
       bringSelectionToFront();
       contextMenu = null;
@@ -9583,6 +9905,12 @@
           (candidate) => candidate.id === id,
         );
         return !!hatch && !hatch.locked;
+      }) ||
+      selectedTextIds.some((id) => {
+        const text = (drawing.texts ?? []).find(
+          (candidate) => candidate.id === id,
+        );
+        return !!text && !text.locked;
       }),
   );
   let contextCanUnlock = $derived(
@@ -9591,7 +9919,8 @@
       return !!entity && !isSmartWall(entity) && !!entity.locked;
     }) ||
       selectionHasLockedDimension() ||
-      selectionHasLockedHatch(),
+      selectionHasLockedHatch() ||
+      selectionHasLockedText(),
   );
   let contextHasBoundaries = $derived(selectedBoundaryIds().length > 0);
   let maskColorOptions = $derived([
@@ -9640,7 +9969,8 @@
     canCopy={!isLocked(agentSession) &&
       (selectedEntityIds.length > 0 ||
         selectedDimensionIds.length > 0 ||
-        selectedHatchIds.length > 0)}
+        selectedHatchIds.length > 0 ||
+        selectedTextIds.length > 0)}
     canDuplicate={!isLocked(agentSession) && canCopySelection()}
     canPaste={!isLocked(agentSession)}
     recoveryPending={pendingRecovery !== null || recoveryCorrupt}
@@ -9651,6 +9981,8 @@
     {activeTool}
     canTransformSelection={canTransformSelection()}
     canCopySelection={canCopySelection()}
+    canMoveSelection={canMoveSelection(false)}
+    canCopyMoveSelection={canMoveSelection(true)}
     language={locale}
     {arcMode}
     {circleMode}
@@ -9686,6 +10018,7 @@
         selectedEntityCount={selectedEntityIds.length}
         selectedDimensionCount={selectedDimensionIds.length}
         selectedHatchCount={selectedHatchIds.length}
+        selectedTextCount={selectedTextIds.length}
         canTransform={canTransformSelection()}
         canLock={contextCanLock}
         canUnlock={contextCanUnlock}
@@ -9731,6 +10064,7 @@
     selectedEntityCount={selectedEntityIds.length}
     selectedDimensionCount={selectedDimensionIds.length}
     selectedHatchCount={selectedHatchIds.length}
+    selectedTextCount={selectedTextIds.length}
     selectionLayerLabel={selectionLayerLabel()}
     language={locale}
     actions={layerActions}
@@ -9765,6 +10099,15 @@
     language={locale}
     {zoomScaleDraft}
     actions={statusActions}
+  />
+  <TextDialog
+    open={textDialogOpen}
+    onclose={closeTextDialog}
+    language={locale}
+    units={drawing.units}
+    defaultHeight={lastTextHeightMm / MM_PER_UNIT[drawing.units]}
+    initial={textDialogInitial}
+    onapply={applyTextDialog}
   />
   <HatchDialog
     open={hatchOpen}

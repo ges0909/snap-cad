@@ -113,7 +113,9 @@
     "perpendicularBaselineZeroLength": "Senkrechte Basislinienbemaßung braucht ein Ziel außerhalb der Baseline; nichts wurde hinzugefügt.",
     "perpendicularChainZeroLength": "Senkrechte Kettenbemaßung braucht zwei Punkte mit verschiedener Lotkoordinate; nichts wurde hinzugefügt.",
     "perpendicularBaselinePickLine": "Linienkörper einer unabhängigen Linie wählen, nicht einen Endpunkt.",
-    "agentRunning": "Der Agent läuft; Dokumentänderungen sind gesperrt."
+    "agentRunning": "Der Agent läuft; Dokumentänderungen sind gesperrt.",
+    "textTransformUnsupported": "Verschieben und Kopieren unterstützen Text; die anderen Transformationswerkzeuge lassen Text unverändert.",
+    "textEditObjectsUnsupported": "Edit Objects ändert keine Textannotationen; doppelklicken Sie einen Text oder nutzen Sie sein Kontextmenü zum Bearbeiten."
   },
   "dimensionMenu": {
     "radius": "Radius bemaßen",
@@ -149,6 +151,7 @@
     "eyeDropper": "Eigenschaften übernehmen",
     "measure": "Messen",
     "zoom": "Zoom",
+    "text": "Text",
     "line": "Linie",
     "polyline": "Polylinie",
     "midPointLine": "Mittelpunkt-Linie",
@@ -542,14 +545,18 @@
       "pickSideMidpoint": "Seitenmitte wählen",
       "pickThirdCorner": "Dritte Ecke wählen",
       "pickPolygonCenter": "Polygonmitte wählen",
-      "pickCirclePoint": "Punkt auf Kreis wählen"
+      "pickCirclePoint": "Punkt auf Kreis wählen",
+      "placeText": "Textposition wählen",
+      "editText": "Text bearbeiten"
     },
     "context": {
       "empty": "Leere Fläche",
       "object": "Objekt",
       "selectedObject": "Ausgewähltes Objekt",
       "grip": "Griffpunkt",
-      "dimension": "Maß"
+      "dimension": "Maß",
+      "text": "Text",
+      "selectedText": "Ausgewählter Text"
     }
   },
   "units": {
@@ -600,5 +607,14 @@
     "sectionCommands": "Befehle",
     "sectionInput": "Eingabefelder",
     "sectionToolGestures": "Varianten der Werkzeuge"
+  },
+  "textDialog": {
+    "defaultText": "Text",
+    "newTitle": "Text hinzufügen",
+    "editTitle": "Text bearbeiten",
+    "label": "Textinhalt",
+    "height": "Texthöhe",
+    "rotation": "Drehung (Grad)",
+    "invalidValues": "Text, positive Höhe und gültigen Winkel eingeben."
   }
 }
