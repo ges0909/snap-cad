@@ -58,7 +58,7 @@ vi.stubGlobal('WebSocket', MockWebSocket);
 /** Connect a bridge and resolve once the mock server confirms readiness. */
 async function connectBridge(bridge: AgentBridge): Promise<MockWebSocket> {
   const promise = bridge.connect('ws://localhost:8765', 'token');
-  const ws = MockWebSocket.instances[MockWebSocket.instances.length - 1];
+  const ws = MockWebSocket.instances[MockWebSocket.instances.length - 1]!;
   ws.simulateOpen();
   ws.simulateReady();
   await promise;
@@ -77,7 +77,7 @@ describe('AgentBridge protocol', () => {
   it('connects and reports connected state', async () => {
     const bridge = new AgentBridge();
     const promise = bridge.connect('ws://localhost:8765', 'test-token');
-    const ws = MockWebSocket.instances[0];
+    const ws = MockWebSocket.instances[0]!;
     expect(ws.url).toBe('ws://localhost:8765?token=test-token');
     ws.simulateOpen();
     expect(bridge.connected).toBe(false);
@@ -134,7 +134,7 @@ describe('AgentBridge protocol', () => {
     try {
       const bridge = new AgentBridge();
       const promise = bridge.connect('ws://localhost:8765', 'token');
-      const ws = MockWebSocket.instances[0];
+      const ws = MockWebSocket.instances[0]!;
       ws.simulateOpen();
       ws.simulateClose(1006);
       const error = await promise.then(
@@ -196,7 +196,7 @@ describe('AgentBridge protocol', () => {
       start: { x: 0, y: 0 },
       end: { x: 10, y: 10 },
     });
-    const response = JSON.parse(ws.sent[0]);
+    const response = JSON.parse(ws.sent[0]!);
     expect(response.id).toBe('req-1');
     expect(response.result).toEqual({ ok: true, entity: { id: 'e1' } });
   });
@@ -224,7 +224,7 @@ describe('AgentBridge protocol', () => {
 
     // Two responses sent: original + cached replay
     expect(ws.sent).toHaveLength(2);
-    const replay = JSON.parse(ws.sent[1]);
+    const replay = JSON.parse(ws.sent[1]!);
     expect(replay.id).toBe('req-42');
     expect(replay.result).toEqual({ ok: true, count: 1 });
   });
@@ -270,7 +270,7 @@ describe('AgentBridge protocol', () => {
     });
     await new Promise((r) => setTimeout(r, 0));
 
-    const response = JSON.parse(ws.sent[0]);
+    const response = JSON.parse(ws.sent[0]!);
     expect(response.id).toBe('req-err');
     expect(response.error).toBeDefined();
     expect(response.error.code).toBe('COMMAND_ERROR');
@@ -302,12 +302,12 @@ describe('AgentBridge protocol', () => {
       });
       const promise = bridge.connect('ws://localhost:8765', 'wrong');
       const rejection = expect(promise).rejects.toThrow('Invalid token');
-      const ws = MockWebSocket.instances[0];
+      const ws = MockWebSocket.instances[0]!;
       ws.simulateOpen();
       ws.simulateClose(4001, 'Invalid token');
       await rejection;
 
-      expect(states[states.length - 1]).toEqual({
+      expect(states[states.length - 1]!).toEqual({
         connected: false,
         error: 'auth',
       });
@@ -333,13 +333,13 @@ describe('AgentBridge protocol', () => {
         states.push({ connected, error });
       });
       const promise = bridge.connect('ws://localhost:8765', 'token');
-      const ws = MockWebSocket.instances[0];
+      const ws = MockWebSocket.instances[0]!;
       ws.simulateOpen();
       ws.simulateReady();
       await promise;
       ws.simulateClose(1006);
 
-      expect(states[states.length - 1]).toEqual({
+      expect(states[states.length - 1]!).toEqual({
         connected: false,
         error: 'connection',
       });

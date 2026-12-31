@@ -494,7 +494,7 @@ export function setDimensionText(
       params.dimensionId,
     );
   }
-  const dim = document.dimensions[index];
+  const dim = document.dimensions[index]!;
   const layer = document.layers.find((l) => l.id === dim.layerId);
   if (layer?.locked) {
     return fail(
@@ -562,7 +562,7 @@ export function setDimensionTolerance(
       params.dimensionId,
     );
   }
-  const dim = document.dimensions[index];
+  const dim = document.dimensions[index]!;
   const layer = document.layers.find((l) => l.id === dim.layerId);
   if (layer?.locked) {
     return fail(

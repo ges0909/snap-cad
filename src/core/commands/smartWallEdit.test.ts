@@ -106,7 +106,7 @@ const walls = (doc: SnapCadDocument) =>
 
 const xs = (entity: PolylineEntityData) => entity.vertices.map((v) => v.x);
 const ys = (entity: PolylineEntityData) => entity.vertices.map((v) => v.y);
-const spanX = (entity: PolylineEntityData) => [
+const spanX = (entity: PolylineEntityData): [number, number] => [
   Math.min(...xs(entity)),
   Math.max(...xs(entity)),
 ];

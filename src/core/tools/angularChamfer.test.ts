@@ -124,7 +124,7 @@ describe('angularChamferLinePair', () => {
       [-5, 5],
       [-5, -5],
       [5, -5],
-    ]) {
+    ] as [number, number][]) {
       const result = angularChamferLinePair(
         first,
         { x: firstX, y: 0 },

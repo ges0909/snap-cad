@@ -109,7 +109,7 @@ describe('mergeImportedDocument', () => {
     expect(allIds).not.toContain('target-layer');
 
     // Layer mapping: imported layer got a fresh ID, entities point to it
-    const [mappedLayer] = result.layers;
+    const mappedLayer = result.layers[0]!;
     expect(mappedLayer.name).toBe('Imported');
     expect(result.entities.map((e) => e.layerId)).toEqual([
       mappedLayer.id,
@@ -117,11 +117,11 @@ describe('mergeImportedDocument', () => {
     ]);
 
     // Dimension references point to the remapped entity IDs
-    const [dim] = result.dimensions;
+    const dim = result.dimensions[0]!;
     expect(dim.type).toBe('dimension_linear');
     if (dim.type === 'dimension_linear') {
-      expect(dim.anchor1.entityId).toBe(result.entities[0].id);
-      expect(dim.anchor2.entityId).toBe(result.entities[1].id);
+      expect(dim.anchor1.entityId).toBe(result.entities[0]!.id);
+      expect(dim.anchor2.entityId).toBe(result.entities[1]!.id);
       expect(dim.layerId).toBe(mappedLayer.id);
     }
   });
@@ -157,9 +157,9 @@ describe('mergeImportedDocument', () => {
       makeIdFactory('new'),
     );
 
-    expect(result.layers[0].id).not.toBe('imported-layer');
-    expect(result.entities[0].id).not.toBe('free-line');
-    expect(result.entities[0].layerId).toBe(result.layers[0].id);
+    expect(result.layers[0]!.id).not.toBe('imported-layer');
+    expect(result.entities[0]!.id).not.toBe('free-line');
+    expect(result.entities[0]!.layerId).toBe(result.layers[0]!.id);
   });
 
   it('falls back to target activeLayerId for unmapped layers', () => {
@@ -193,13 +193,13 @@ describe('mergeImportedDocument', () => {
       makeIdFactory('new'),
     );
 
-    expect(result.entities[0].layerId).toBe('target-layer');
-    expect(result.dimensions[0].layerId).toBe('target-layer');
+    expect(result.entities[0]!.layerId).toBe('target-layer');
+    expect(result.dimensions[0]!.layerId).toBe('target-layer');
     // Entity reference is still remapped
-    const dim = result.dimensions[0];
+    const dim = result.dimensions[0]!;
     expect(dim.type).toBe('dimension_radial');
     if (dim.type === 'dimension_radial') {
-      expect(dim.targetEntityId).toBe(result.entities[0].id);
+      expect(dim.targetEntityId).toBe(result.entities[0]!.id);
     }
   });
 
@@ -240,11 +240,11 @@ describe('mergeImportedDocument', () => {
       makeIdFactory('new'),
     );
 
-    const dim = result.dimensions[0];
+    const dim = result.dimensions[0]!;
     expect(dim.type).toBe('dimension_angular');
     if (dim.type === 'dimension_angular') {
-      expect(dim.line1EntityId).toBe(result.entities[0].id);
-      expect(dim.line2EntityId).toBe(result.entities[1].id);
+      expect(dim.line1EntityId).toBe(result.entities[0]!.id);
+      expect(dim.line2EntityId).toBe(result.entities[1]!.id);
     }
   });
 
@@ -377,7 +377,7 @@ describe('mergeImportedDocument', () => {
       imported,
       makeIdFactory('new'),
     );
-    const line = result.entities[0];
+    const line = result.entities[0]!;
     if (line?.type !== 'line') throw new Error('expected line');
     // 10 inches must become 254 mm, not 10 mm.
     expect(line.end.x).toBeCloseTo(254, 9);

@@ -156,7 +156,7 @@ describe('create commands', () => {
       [8, 0],
       [-1, 3],
       [8, -1],
-    ]) {
+    ] as [number, number][]) {
       const result = addEllipse(
         doc,
         { center: { x: 0, y: 0 }, radiusX, radiusY },

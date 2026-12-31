@@ -676,11 +676,11 @@ describe('planFillet', () => {
       },
       offsetDistance: 5,
     };
-    const [remapped] = remapDimensionsForSplit(
+    const remapped = remapDimensionsForSplit(
       [dimension],
       chain,
       result.fragments,
-    );
+    )[0]!;
     if (remapped.type !== 'dimension_aligned')
       throw new Error('unexpected dimension type');
     expect(remapped.anchor1.entityId).toBe(result.fragments[0]!.id);

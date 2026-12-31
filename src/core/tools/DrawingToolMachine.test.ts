@@ -528,8 +528,8 @@ describe('Graphite arc modes', () => {
     expect(second).toMatchObject({ type: 'polyline' });
     if (second?.type === 'polyline') {
       expect(second.vertices[0]).toEqual({ x: 10, y: 0 });
-      expect(second.vertices[1].x).toBeCloseTo(10);
-      expect(second.vertices[1].y).toBeCloseTo(5);
+      expect(second.vertices[1]!.x).toBeCloseTo(10);
+      expect(second.vertices[1]!.y).toBeCloseTo(5);
     }
   });
 
@@ -585,8 +585,8 @@ describe('Graphite arc modes', () => {
       expect(result.vertices[0]).toEqual({ x: 0, y: 0 });
       expect(result.vertices[1]).toEqual({ x: 10, y: 0 });
       // Perpendicular is (0, 1) for a horizontal line, so offset is in y.
-      expect(result.vertices[2].y).toBeCloseTo(4);
-      expect(result.vertices[3].y).toBeCloseTo(4);
+      expect(result.vertices[2]!.y).toBeCloseTo(4);
+      expect(result.vertices[3]!.y).toBeCloseTo(4);
     }
   });
 
@@ -599,8 +599,8 @@ describe('Graphite arc modes', () => {
     const result = machine.click({ x: 10, y: 0 }, 'layer-0', 'sw-1');
     if (result?.type === 'polyline') {
       // Flipped: offset is in negative y direction.
-      expect(result.vertices[2].y).toBeCloseTo(-4);
-      expect(result.vertices[3].y).toBeCloseTo(-4);
+      expect(result.vertices[2]!.y).toBeCloseTo(-4);
+      expect(result.vertices[3]!.y).toBeCloseTo(-4);
     }
   });
 

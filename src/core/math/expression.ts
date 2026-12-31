@@ -4,7 +4,7 @@
  * or non-finite results.
  */
 
-import { MM_PER_UNIT } from './units';
+import { MM_PER_UNIT, mmPerUnit } from './units';
 import type { UnitSystem } from '../storage/DocumentSchema';
 
 // Longest first: mm before m, '' before '.
@@ -107,7 +107,7 @@ class Parser {
       const units = this.units;
       if (units === null) throw new Error('unit suffix in angle');
       this.pos += unit.length;
-      let mm = value * MM_PER_UNIT[unit];
+      let mm = value * mmPerUnit(unit);
       if (unit === "'") {
         // CAD feet/inches notation: 1'12'' or 1'12" = 1 foot + 12 inches.
         const inches = INCH_AFTER_FOOT_RE.exec(this.input.slice(this.pos));
@@ -142,7 +142,7 @@ class Parser {
   }
 
   private skipWhitespace(): void {
-    while (this.pos < this.input.length && /\s/.test(this.input[this.pos])) {
+    while (this.pos < this.input.length && /\s/.test(this.input[this.pos]!)) {
       this.pos++;
     }
   }

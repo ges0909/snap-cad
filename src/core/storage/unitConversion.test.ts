@@ -288,7 +288,7 @@ describe('convertDocumentUnits', () => {
     expect(text?.lineWidth).toBeCloseTo(0.2, 12);
     expect(text?.rotation).toBe(0.5);
     expect(text?.text).toBe('Living room');
-    expect(result.layers[0].lineWidth).toBeCloseTo(0.1, 12);
+    expect(result.layers[0]!.lineWidth).toBeCloseTo(0.1, 12);
     expect(result.drawingSettings?.gridSpacing).toBeCloseTo(1, 12);
     expect(result.drawingSettings?.gridColor).toBe('#123456');
     expect(result.drawingSettings?.gridSubdivisions).toBe(4);

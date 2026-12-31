@@ -1122,7 +1122,7 @@
     };
     if (method in createMap) {
       try {
-        const result = createMap[method](doc, params as never);
+        const result = createMap[method]!(doc, params as never);
         applyAgentResult(result);
         return trimCommandResult(result);
       } finally {
@@ -1148,7 +1148,7 @@
     };
     if (method in editMap) {
       try {
-        const result = editMap[method](doc, params as never);
+        const result = editMap[method]!(doc, params as never);
         applyAgentResult(result);
         return trimCommandResult(result);
       } finally {
@@ -1171,7 +1171,7 @@
     };
     if (method in dimMap) {
       try {
-        const result = dimMap[method](doc, params as never);
+        const result = dimMap[method]!(doc, params as never);
         applyAgentResult(result);
         return trimCommandResult(result);
       } finally {
@@ -3264,7 +3264,7 @@
 
   function selectionGrips() {
     if (activeTool !== 'select' || selectedEntityIds.length !== 1) return [];
-    const entity = entityMap.get(selectedEntityIds[0]);
+    const entity = entityMap.get(selectedEntityIds[0]!);
     return entity && !entity.locked ? entityGrips(entity) : [];
   }
 

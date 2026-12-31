@@ -230,6 +230,6 @@ export function reorderLayer(
     return null;
   const layers = [...document.layers];
   const [layer] = layers.splice(index, 1);
-  layers.splice(target, 0, layer);
+  layers.splice(target, 0, layer!);
   return { ...document, layers };
 }

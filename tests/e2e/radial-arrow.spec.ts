@@ -52,7 +52,8 @@ test('the modes HUD switches between arrow-out and arrow-in placement', async ({
   const drawing = await savedDrawing(page);
   const dimensions = radialDimensions(drawing);
   expect(dimensions).toHaveLength(2);
-  const [out, inside] = dimensions;
+  const out = dimensions[0]!;
+  const inside = dimensions[1]!;
   expect(out).not.toHaveProperty('arrowInside');
   expect(inside).toMatchObject({ arrowInside: true, mode: 'radius' });
 
