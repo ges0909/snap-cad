@@ -48,6 +48,221 @@ export const asVector = (value: Point2D): Vector2 => ({
   x: value.x,
   y: value.y,
 });
+function resolveLineParameter(
+  reference: DimensionAnchorRef,
+  entity: GeometryEntityData,
+): Vector2 | null {
+  if (entity.type === 'line' && reference.lineParameter !== undefined) {
+    const t = reference.lineParameter;
+    return {
+      x: entity.start.x + (entity.end.x - entity.start.x) * t,
+      y: entity.start.y + (entity.end.y - entity.start.y) * t,
+    };
+  }
+  if (
+    (entity.type === 'polyline' || entity.type === 'rectangle') &&
+    reference.lineParameter !== undefined &&
+    reference.segmentIndex !== undefined
+  ) {
+    const vertices =
+      entity.type === 'rectangle'
+        ? rectangleCorners(
+            entity.origin,
+            entity.width,
+            entity.height,
+            entity.rotation,
+          )
+        : entity.vertices;
+    const segmentCount =
+      entity.type === 'rectangle'
+        ? 4
+        : vertices.length - 1 + (entity.closed ? 1 : 0);
+    if (segmentCount > 0) {
+      const index = Math.max(
+        0,
+        Math.min(segmentCount - 1, reference.segmentIndex),
+      );
+      const start = vertices[index]!;
+      const end = vertices[(index + 1) % vertices.length]!;
+      const t = reference.lineParameter;
+      return {
+        x: start.x + (end.x - start.x) * t,
+        y: start.y + (end.y - start.y) * t,
+      };
+    }
+  }
+  return null;
+}
+
+function resolveEndpointStart(
+  reference: DimensionAnchorRef,
+  entity: GeometryEntityData,
+): Vector2 | null {
+  if (entity.type === 'line') return asVector(entity.start);
+  if (entity.type === 'arc')
+    return pointAt(entity.center, entity.radius, entity.startAngle);
+  if (entity.type === 'polyline')
+    return asVector(entity.vertices[0] ?? reference.fallbackPoint);
+  return null;
+}
+
+function resolveEndpointEnd(
+  reference: DimensionAnchorRef,
+  entity: GeometryEntityData,
+): Vector2 | null {
+  if (entity.type === 'line') return asVector(entity.end);
+  if (entity.type === 'arc')
+    return pointAt(entity.center, entity.radius, entity.endAngle);
+  if (entity.type === 'polyline')
+    return asVector(entity.vertices.at(-1) ?? reference.fallbackPoint);
+  return null;
+}
+
+function resolveMidpoint(
+  reference: DimensionAnchorRef,
+  entity: GeometryEntityData,
+): Vector2 | null {
+  if (entity.type === 'line') return midpoint(entity.start, entity.end);
+  if (entity.type === 'arc') {
+    const sweep =
+      entity.counterClockwise === false
+        ? -(
+            (((entity.startAngle - entity.endAngle) % (2 * Math.PI)) +
+              2 * Math.PI) %
+            (2 * Math.PI)
+          )
+        : (((entity.endAngle - entity.startAngle) % (2 * Math.PI)) +
+            2 * Math.PI) %
+          (2 * Math.PI);
+    return pointAt(entity.center, entity.radius, entity.startAngle + sweep / 2);
+  }
+  if (entity.type === 'rectangle') {
+    const corners = rectangleCorners(
+      entity.origin,
+      entity.width,
+      entity.height,
+      entity.rotation,
+    );
+    const index = Math.max(
+      0,
+      Math.min(
+        3,
+        reference.segmentIndex ??
+          nearestMidpointIndex(corners, reference.fallbackPoint),
+      ),
+    );
+    return midpoint(corners[index]!, corners[(index + 1) % 4]!);
+  }
+  if (entity.type === 'polyline' && entity.vertices.length > 1) {
+    const segmentCount = entity.vertices.length - 1 + (entity.closed ? 1 : 0);
+    const index = Math.max(
+      0,
+      Math.min(
+        segmentCount - 1,
+        reference.segmentIndex ??
+          nearestPolylineMidpointIndex(
+            entity.vertices,
+            reference.fallbackPoint,
+            entity.closed,
+          ),
+      ),
+    );
+    return midpoint(
+      entity.vertices[index]!,
+      entity.vertices[(index + 1) % entity.vertices.length]!,
+    );
+  }
+  return null;
+}
+
+function resolveCenter(
+  _reference: DimensionAnchorRef,
+  entity: GeometryEntityData,
+): Vector2 | null {
+  if (entity.type === 'circle' || entity.type === 'arc')
+    return asVector(entity.center);
+  if (entity.type === 'rectangle') {
+    const corners = rectangleCorners(
+      entity.origin,
+      entity.width,
+      entity.height,
+      entity.rotation,
+    );
+    return midpoint(corners[0]!, corners[2]!);
+  }
+  return null;
+}
+
+function resolveQuadrant(
+  reference: DimensionAnchorRef,
+  entity: GeometryEntityData,
+): Vector2 | null {
+  if (entity.type === 'circle' || entity.type === 'arc') {
+    if (reference.quadrantIndex !== undefined)
+      return pointAt(
+        entity.center,
+        entity.radius,
+        (reference.quadrantIndex * Math.PI) / 2,
+      );
+    const direction = angle({
+      x: reference.fallbackPoint.x - entity.center.x,
+      y: reference.fallbackPoint.y - entity.center.y,
+    });
+    return pointAt(entity.center, entity.radius, direction);
+  }
+  return null;
+}
+
+function resolveCorner(
+  reference: DimensionAnchorRef,
+  entity: GeometryEntityData,
+): Vector2 | null {
+  if (entity.type === 'rectangle')
+    return (
+      rectangleCorners(
+        entity.origin,
+        entity.width,
+        entity.height,
+        entity.rotation,
+      )[reference.cornerIndex ?? 0] ?? asVector(reference.fallbackPoint)
+    );
+  return null;
+}
+
+function resolveVertex(
+  reference: DimensionAnchorRef,
+  entity: GeometryEntityData,
+): Vector2 | null {
+  if (entity.type === 'polyline')
+    return asVector(
+      entity.vertices[reference.vertexIndex ?? 0] ?? reference.fallbackPoint,
+    );
+  if (entity.type === 'rectangle')
+    return (
+      rectangleCorners(
+        entity.origin,
+        entity.width,
+        entity.height,
+        entity.rotation,
+      )[reference.cornerIndex ?? 0] ?? asVector(reference.fallbackPoint)
+    );
+  return null;
+}
+
+const ANCHOR_RESOLVERS: Record<
+  DimensionAnchorRef['anchorType'],
+  (reference: DimensionAnchorRef, entity: GeometryEntityData) => Vector2 | null
+> = {
+  line_parameter: resolveLineParameter,
+  endpoint_start: resolveEndpointStart,
+  endpoint_end: resolveEndpointEnd,
+  midpoint: resolveMidpoint,
+  center: resolveCenter,
+  quadrant: resolveQuadrant,
+  corner: resolveCorner,
+  vertex: resolveVertex,
+};
+
 export function resolveAnchor(
   reference: DimensionAnchorRef,
   entities: readonly GeometryEntityData[],
@@ -56,179 +271,8 @@ export function resolveAnchor(
     (candidate) => candidate.id === reference.entityId,
   );
   if (!entity) return asVector(reference.fallbackPoint);
-  switch (reference.anchorType) {
-    case 'line_parameter':
-      if (entity.type === 'line' && reference.lineParameter !== undefined) {
-        const t = reference.lineParameter;
-        return {
-          x: entity.start.x + (entity.end.x - entity.start.x) * t,
-          y: entity.start.y + (entity.end.y - entity.start.y) * t,
-        };
-      }
-      if (
-        (entity.type === 'polyline' || entity.type === 'rectangle') &&
-        reference.lineParameter !== undefined &&
-        reference.segmentIndex !== undefined
-      ) {
-        // 'on' snap on a polyline/rectangle segment: resolve the normalized
-        // parameter on the stored segment.
-        const vertices =
-          entity.type === 'rectangle'
-            ? rectangleCorners(
-                entity.origin,
-                entity.width,
-                entity.height,
-                entity.rotation,
-              )
-            : entity.vertices;
-        const segmentCount =
-          entity.type === 'rectangle'
-            ? 4
-            : vertices.length - 1 + (entity.closed ? 1 : 0);
-        if (segmentCount > 0) {
-          const index = Math.max(
-            0,
-            Math.min(segmentCount - 1, reference.segmentIndex),
-          );
-          const start = vertices[index]!;
-          const end = vertices[(index + 1) % vertices.length]!;
-          const t = reference.lineParameter;
-          return {
-            x: start.x + (end.x - start.x) * t,
-            y: start.y + (end.y - start.y) * t,
-          };
-        }
-      }
-      break;
-    case 'endpoint_start':
-      if (entity.type === 'line') return asVector(entity.start);
-      if (entity.type === 'arc')
-        return pointAt(entity.center, entity.radius, entity.startAngle);
-      if (entity.type === 'polyline')
-        return asVector(entity.vertices[0] ?? reference.fallbackPoint);
-      break;
-    case 'endpoint_end':
-      if (entity.type === 'line') return asVector(entity.end);
-      if (entity.type === 'arc')
-        return pointAt(entity.center, entity.radius, entity.endAngle);
-      if (entity.type === 'polyline')
-        return asVector(entity.vertices.at(-1) ?? reference.fallbackPoint);
-      break;
-    case 'midpoint':
-      if (entity.type === 'line') return midpoint(entity.start, entity.end);
-      if (entity.type === 'arc') {
-        const sweep =
-          entity.counterClockwise === false
-            ? -(
-                (((entity.startAngle - entity.endAngle) % (2 * Math.PI)) +
-                  2 * Math.PI) %
-                (2 * Math.PI)
-              )
-            : (((entity.endAngle - entity.startAngle) % (2 * Math.PI)) +
-                2 * Math.PI) %
-              (2 * Math.PI);
-        return pointAt(
-          entity.center,
-          entity.radius,
-          entity.startAngle + sweep / 2,
-        );
-      }
-      if (entity.type === 'rectangle') {
-        const corners = rectangleCorners(
-          entity.origin,
-          entity.width,
-          entity.height,
-          entity.rotation,
-        );
-        const index = Math.max(
-          0,
-          Math.min(
-            3,
-            reference.segmentIndex ??
-              nearestMidpointIndex(corners, reference.fallbackPoint),
-          ),
-        );
-        return midpoint(corners[index]!, corners[(index + 1) % 4]!);
-      }
-      if (entity.type === 'polyline' && entity.vertices.length > 1) {
-        const segmentCount =
-          entity.vertices.length - 1 + (entity.closed ? 1 : 0);
-        const index = Math.max(
-          0,
-          Math.min(
-            segmentCount - 1,
-            reference.segmentIndex ??
-              nearestPolylineMidpointIndex(
-                entity.vertices,
-                reference.fallbackPoint,
-                entity.closed,
-              ),
-          ),
-        );
-        return midpoint(
-          entity.vertices[index]!,
-          entity.vertices[(index + 1) % entity.vertices.length]!,
-        );
-      }
-      break;
-    case 'center':
-      if (entity.type === 'circle' || entity.type === 'arc')
-        return asVector(entity.center);
-      if (entity.type === 'rectangle') {
-        const corners = rectangleCorners(
-          entity.origin,
-          entity.width,
-          entity.height,
-          entity.rotation,
-        );
-        return midpoint(corners[0]!, corners[2]!);
-      }
-      break;
-    case 'quadrant':
-      if (entity.type === 'circle' || entity.type === 'arc') {
-        if (reference.quadrantIndex !== undefined)
-          return pointAt(
-            entity.center,
-            entity.radius,
-            (reference.quadrantIndex * Math.PI) / 2,
-          );
-        // Files saved before quadrantIndex: direction from the current centre.
-        const direction = angle({
-          x: reference.fallbackPoint.x - entity.center.x,
-          y: reference.fallbackPoint.y - entity.center.y,
-        });
-        return pointAt(entity.center, entity.radius, direction);
-      }
-      break;
-    case 'corner':
-      if (entity.type === 'rectangle')
-        return (
-          rectangleCorners(
-            entity.origin,
-            entity.width,
-            entity.height,
-            entity.rotation,
-          )[reference.cornerIndex ?? 0] ?? asVector(reference.fallbackPoint)
-        );
-      break;
-    case 'vertex':
-      if (entity.type === 'polyline')
-        return asVector(
-          entity.vertices[reference.vertexIndex ?? 0] ??
-            reference.fallbackPoint,
-        );
-      if (entity.type === 'rectangle')
-        return (
-          rectangleCorners(
-            entity.origin,
-            entity.width,
-            entity.height,
-            entity.rotation,
-          )[reference.cornerIndex ?? 0] ?? asVector(reference.fallbackPoint)
-        );
-      break;
-  }
-  return asVector(reference.fallbackPoint);
+  const resolver = ANCHOR_RESOLVERS[reference.anchorType];
+  return resolver(reference, entity) ?? asVector(reference.fallbackPoint);
 }
 interface ResolveCacheEntry {
   entities: readonly GeometryEntityData[];
