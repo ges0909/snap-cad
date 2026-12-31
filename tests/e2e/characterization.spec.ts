@@ -430,6 +430,9 @@ test.describe('operations on a selected rectangle', () => {
     await openApp(page);
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('menuitem', { name: /Paste/ }).click();
+    await expect(
+      page.locator('.statusbar').getByLabel('Width', { exact: true }),
+    ).toHaveValue('200.00');
 
     const drawing = await savedDrawing(page);
     expect(drawing.entities).toHaveLength(1);

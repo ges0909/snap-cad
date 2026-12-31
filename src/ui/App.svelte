@@ -223,7 +223,11 @@
     cornerConnector,
     isCornerBridge,
   } from '../core/tools/cornerConnector';
-  import type { FileStorageProvider } from '../core/storage/FileStorageProvider';
+  import type {
+    FileResult,
+    FileStorageProvider,
+    RecentFileEntry,
+  } from '../core/storage/FileStorageProvider';
   import type { SystemClipboardProvider } from '../core/storage/SystemClipboard';
   import {
     parseRecoveryEnvelope,
@@ -553,6 +557,7 @@
   // Offer a stored recovery copy at startup, regardless of the AutoSave setting.
   onMount(() => {
     void checkRecoveryAtStartup();
+    void refreshRecentFiles();
   });
   // End the session on silence timeout; the lock releases directly.
   $effect(() => {
@@ -604,6 +609,8 @@
   let drawingSettingsOpen = $state(false);
   let currentPath = $state<string | undefined>(undefined);
   let currentName = $state<string | undefined>(undefined);
+  let hasFileCopy = $state(false);
+  let recentFiles = $state<RecentFileEntry[]>([]);
   let statusMessage = $state('');
   let statusTimer: ReturnType<typeof setTimeout> | undefined;
   function setStatusMessage(message: string) {
@@ -902,6 +909,7 @@
     isDirty = true;
     currentPath = undefined;
     currentName = envelope.currentName;
+    hasFileCopy = false;
     autoSave.markClean(serializeDocument(drawing));
     autoSave.unblock();
     pendingRecovery = null;
@@ -5383,6 +5391,7 @@
     );
     currentPath = undefined;
     currentName = undefined;
+    hasFileCopy = false;
     if (recoveryDataExists) void clearRecoveryData();
     clearStatusMessage();
     fileMenuOpen = false;
@@ -5396,6 +5405,14 @@
       setStatusMessage(tr('statusMessage.fileError'));
     } finally {
       fileMenuOpen = false;
+    }
+  }
+
+  async function refreshRecentFiles(): Promise<void> {
+    try {
+      recentFiles = await storage.listRecentFiles();
+    } catch {
+      recentFiles = [];
     }
   }
 
@@ -5413,9 +5430,11 @@
         if (result.confirmed && result.path) {
           currentPath = result.path;
           currentName = result.name;
+          hasFileCopy = true;
           savedContent = content;
           // Edits made while the write was in flight are not on disk yet.
           isDirty = serializeDocument(drawing) !== content;
+          await refreshRecentFiles();
           setStatusMessage(tr('statusMessage.saved'));
           // A confirmed save without newer edits retires the recovery copy,
           // unless an offer is still pending or the stored copy is damaged:
@@ -5428,6 +5447,12 @@
           )
             void clearRecoveryData();
         } else {
+          // An unconfirmed Save As download must not retain the old handle:
+          // the next Save would otherwise overwrite a different file.
+          if (saveAs || !currentPath) {
+            currentPath = undefined;
+            hasFileCopy = false;
+          }
           setStatusMessage(tr('statusMessage.downloadStarted'));
         }
       }
@@ -5440,20 +5465,38 @@
       const result = await storage.openFile([
         { name: tr('files.snapDrawing'), extensions: ['snap', 'json'] },
       ]);
-      // Re-check after the await: the session may have locked while the
-      // picker was open, and the picked file must not replace the document.
-      if (isLocked(agentSession)) return;
-      if (!result) return;
-      const opened = parseDocument(result.content);
-      if (!confirmDiscardChanges()) return;
-      currentPath = result.path;
-      currentName = result.name;
-      replaceDrawing(opened, true);
-      if (recoveryDataExists) void clearRecoveryData();
-      scene.fitToContent();
-      syncViewportReadout();
-      setStatusMessage(tr('statusMessage.opened'));
+      await finishOpenDrawing(result);
     });
+  }
+
+  function openRecentDrawing(id: string) {
+    return runFileAction(async () => {
+      if (isLocked(agentSession)) return;
+      const result = await storage.openRecentFile(id, [
+        { name: tr('files.snapDrawing'), extensions: ['snap', 'json'] },
+      ]);
+      await finishOpenDrawing(result);
+    });
+  }
+
+  async function finishOpenDrawing(result: FileResult | null): Promise<void> {
+    // Re-check after the await: the session may have locked while the
+    // picker was open, and the picked file must not replace the document.
+    if (isLocked(agentSession) || !result) return;
+    const opened = parseDocument(result.content);
+    if (!confirmDiscardChanges()) return;
+    currentPath = result.path;
+    currentName = result.name;
+    hasFileCopy = true;
+    replaceDrawing(opened, true);
+    if (recoveryDataExists) void clearRecoveryData();
+    scene.fitToContent();
+    syncViewportReadout();
+    await storage.rememberRecentFile(result, [
+      { name: tr('files.snapDrawing'), extensions: ['snap', 'json'] },
+    ]);
+    await refreshRecentFiles();
+    setStatusMessage(tr('statusMessage.opened'));
   }
 
   function importDrawingDxf() {
@@ -9670,6 +9713,9 @@
     openDrawing: () => {
       void openDrawing();
     },
+    openRecent: (id: string) => {
+      void openRecentDrawing(id);
+    },
     saveDrawing: (saveAs: boolean) => {
       void saveDrawing(saveAs);
     },
@@ -9962,6 +10008,8 @@
     activeLayerId={drawing.activeLayerId}
     {layersOpen}
     {currentName}
+    {hasFileCopy}
+    {recentFiles}
     {isDirty}
     {canUndo}
     {canRedo}

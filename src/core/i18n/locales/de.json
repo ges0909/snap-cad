@@ -337,6 +337,7 @@
     "keyboardShortcuts": "Tastenkürzel",
     "new": "Neu",
     "open": "Öffnen...",
+    "recentFiles": "Zuletzt verwendet",
     "save": "Speichern",
     "saveAs": "Speichern unter...",
     "importDxf": "DXF importieren...",
@@ -380,7 +381,10 @@
     "snap": "Fang",
     "origin": "Ursprung",
     "showPoints": "Punkte anzeigen",
-    "zoomScale": "Zoommaßstab"
+    "zoomScale": "Zoommaßstab",
+    "saved": "Gespeichert",
+    "unsavedChanges": "Ungespeichert",
+    "notSaved": "Nicht gespeichert"
   },
   "theme": {
     "selector": "Design",

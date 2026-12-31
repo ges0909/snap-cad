@@ -2,6 +2,7 @@
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import { commandKeys } from '../core/help/shortcuts';
   import type { LayerData, UnitSystem } from '../core/storage/DocumentSchema';
+  import type { RecentFileEntry } from '../core/storage/FileStorageProvider';
   import ToolIcon from './ToolIcon.svelte';
 
   type HeaderActions = {
@@ -19,6 +20,7 @@
     openRecovery: () => void;
     newDrawing: () => void;
     openDrawing: () => void;
+    openRecent: (id: string) => void;
     saveDrawing: (saveAs: boolean) => void;
     importDxf: () => void;
     exportDxf: () => void;
@@ -54,6 +56,8 @@
     activeLayerId,
     layersOpen,
     currentName,
+    hasFileCopy,
+    recentFiles,
     isDirty,
     canUndo,
     canRedo,
@@ -82,6 +86,8 @@
     activeLayerId: string;
     layersOpen: boolean;
     currentName: string | undefined;
+    hasFileCopy: boolean;
+    recentFiles: readonly RecentFileEntry[];
     isDirty: boolean;
     canUndo: boolean;
     canRedo: boolean;
@@ -109,6 +115,13 @@
   );
   let activeLayer = $derived(
     layers.find((layer) => layer.id === activeLayerId),
+  );
+  let saveState = $derived(
+    isDirty
+      ? tr('status.unsavedChanges')
+      : hasFileCopy
+        ? tr('status.saved')
+        : tr('status.notSaved'),
   );
 
   // Move focus to the first item when a menu opens.
@@ -267,6 +280,21 @@
         <button role="menuitem" onclick={actions.openAgentConnect}>
           <ToolIcon name="connect" /><span>{tr('menu.connectAgent')}</span>
         </button>
+        {#if recentFiles.length > 0}
+          <span class="file-menu-divider"></span>
+          <div class="file-menu-label">{tr('menu.recentFiles')}</div>
+          {#each recentFiles as file (file.id)}
+            <button
+              role="menuitem"
+              title={file.name}
+              onclick={() => actions.openRecent(file.id)}
+            >
+              <ToolIcon name="openFile" /><span class="recent-file-name">
+                {file.name}
+              </span>
+            </button>
+          {/each}
+        {/if}
       </div>{/if}
   </div>
   <div class="edit-menu-wrap">
@@ -413,9 +441,11 @@
         </button>
       </div>{/if}
   </div>
-  <div class="drawing-name">
+  <div class="drawing-name" title={saveState}>
     <span class="drawing-name-text">{currentName ?? tr('app.untitled')}</span>
-    <span class={{ 'saved-dot': true, unsaved: isDirty }}></span>
+    <span class={{ 'saved-dot': true, unsaved: isDirty }} aria-hidden="true"
+    ></span>
+    <span class={{ 'save-state': true, unsaved: isDirty }}>{saveState}</span>
   </div>
   {#if recoveryPending}
     <button

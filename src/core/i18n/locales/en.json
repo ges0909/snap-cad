@@ -337,6 +337,7 @@
     "keyboardShortcuts": "Keyboard shortcuts",
     "new": "New",
     "open": "Open...",
+    "recentFiles": "Recent files",
     "save": "Save",
     "saveAs": "Save As...",
     "importDxf": "Import DXF...",
@@ -380,7 +381,10 @@
     "snap": "Snap",
     "origin": "Origin",
     "showPoints": "Show points",
-    "zoomScale": "Zoom scale"
+    "zoomScale": "Zoom scale",
+    "saved": "Saved",
+    "unsavedChanges": "Unsaved",
+    "notSaved": "Not saved"
   },
   "theme": {
     "selector": "Theme",

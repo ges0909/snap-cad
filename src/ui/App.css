@@ -163,6 +163,15 @@ body {
 .saved-dot.unsaved {
   background: #f0ad4e;
 }
+.save-state {
+  flex: none;
+  color: var(--sl-text-muted);
+  font-size: var(--sl-font-sm);
+  white-space: nowrap;
+}
+.save-state.unsaved {
+  color: #f0ad4e;
+}
 .file-menu-wrap {
   position: relative;
   margin-left: var(--sl-space-15);
@@ -248,6 +257,19 @@ body {
   height: 1px;
   margin: var(--sl-space-4) var(--sl-space-5);
   background: var(--sl-border);
+}
+.file-menu {
+  max-width: min(360px, calc(100vw - 24px));
+}
+.file-menu-label {
+  padding: var(--sl-space-4) var(--sl-space-9);
+  color: var(--sl-text-muted);
+  font-size: var(--sl-font-sm);
+}
+.file-menu .recent-file-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .help-menu,
 .layer-menu {
@@ -1386,6 +1408,12 @@ html.kb-focus .workspace select:focus {
   background: var(--sl-bg-secondary);
   box-shadow: none;
 }
+@media (max-width: 1100px) {
+  .brand strong,
+  .menu-trigger > span:not(.menu-chevron) {
+    display: none;
+  }
+}
 @media (max-width: 900px) {
   .layer-picker-name {
     display: none;
@@ -1404,10 +1432,6 @@ html.kb-focus .workspace select:focus {
   }
   .workspace {
     grid-template-rows: auto minmax(0, 1fr) var(--sl-chrome-height);
-  }
-  .brand strong,
-  .menu-trigger > span:not(.menu-chevron) {
-    display: none;
   }
 }
 @media (max-width: 640px) {

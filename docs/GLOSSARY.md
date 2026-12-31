@@ -152,6 +152,15 @@ Die Spalten **Deutsch** und **Englisch** enthalten den Text, den die App zeigt. 
 | Zoom Alles      | Zoom All      | `menu.fit`              | Ansicht so zoomen, dass die ganze Zeichnung sichtbar ist.                                                                                                                                                                                                                               |
 | Vorheriger Zoom | Zoom Previous | `canvas.zoomPrevious`   | Zur vorherigen Vergrößerung zurückkehren, bis zu fünf Schritte.                                                                                                                                                                                                                         |
 
+## Dateien
+
+| Deutsch           | Englisch     | Schlüssel               | Bedeutung                                                                                                                                                                                                                                        |
+| ----------------- | ------------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Zuletzt verwendet | Recent files | `menu.recentFiles`      | Bis zu acht zuletzt geöffnete oder bestätigt gespeicherte `.snap`-Dateien im File-Menü, neueste zuerst. Dateigriffe liegen getrennt in IndexedDB; fehlt der Zugriff, öffnet der normale Dialog. DXF und unbestätigte Downloads erscheinen nicht. |
+| Gespeichert       | Saved        | `status.saved`          | Die geöffnete oder bestätigt gespeicherte Dateikopie entspricht dem aktuellen Stand; es gibt keine ungespeicherten Änderungen.                                                                                                                   |
+| Ungespeichert     | Unsaved      | `status.unsavedChanges` | Der aktuelle Stand unterscheidet sich von der geöffneten oder bestätigt gespeicherten Dateikopie.                                                                                                                                                |
+| Nicht gespeichert | Not saved    | `status.notSaved`       | Es gibt keine geöffnete oder bestätigt gespeicherte Dateikopie und keine ungespeicherten Änderungen, etwa bei einer neuen Zeichnung.                                                                                                             |
+
 ## Einstellungen
 
 | Deutsch               | Englisch            | Schlüssel                        | Bedeutung                                                                                                                                                                                                                                                            |

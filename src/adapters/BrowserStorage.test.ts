@@ -277,4 +277,112 @@ describe('BrowserStorage', () => {
       content: 'dxf data',
     });
   });
+
+  it('returns an empty recent list when IndexedDB is unavailable', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    const storage = new BrowserStorage();
+    await expect(storage.listRecentFiles()).resolves.toEqual([]);
+  });
+
+  it('uses the normal picker when a recent handle is unavailable', async () => {
+    const handle = {
+      name: 'picked.snap',
+      getFile: vi.fn().mockResolvedValue({
+        name: 'picked.snap',
+        text: vi.fn().mockResolvedValue('drawing'),
+      }),
+      createWritable: vi.fn(),
+    };
+    const showOpenFilePicker = vi.fn().mockResolvedValue([handle]);
+    vi.stubGlobal('window', { showOpenFilePicker } as unknown as Window);
+    vi.stubGlobal('indexedDB', undefined);
+    const storage = new BrowserStorage();
+
+    await expect(
+      storage.openRecentFile('missing', filters),
+    ).resolves.toMatchObject({ name: 'picked.snap', content: 'drawing' });
+    expect(showOpenFilePicker).toHaveBeenCalledOnce();
+  });
+
+  it('distinguishes handle-less files with the same name by metadata', async () => {
+    const storage = new BrowserStorage();
+    type Stored = {
+      id: string;
+      name: string;
+      size?: number;
+      lastModified?: number;
+      lastUsed: number;
+    };
+    const records: Stored[] = [];
+    const internals = storage as unknown as {
+      readRecentRecords: () => Promise<Stored[]>;
+      writeRecentRecord: (record: Omit<Stored, 'lastUsed'>) => Promise<void>;
+    };
+    vi.spyOn(internals, 'readRecentRecords').mockImplementation(
+      async () => records,
+    );
+    vi.spyOn(internals, 'writeRecentRecord').mockImplementation(
+      async (record) => {
+        const stored = { ...record, lastUsed: records.length };
+        const index = records.findIndex(
+          (candidate) => candidate.id === record.id,
+        );
+        if (index >= 0) records[index] = stored;
+        else records.push(stored);
+      },
+    );
+    const file = (size: number, lastModified: number) => ({
+      name: 'plan.snap',
+      content: 'drawing',
+      size,
+      lastModified,
+    });
+
+    await storage.rememberRecentFile(file(100, 1), filters);
+    await storage.rememberRecentFile(file(200, 2), filters);
+    await storage.rememberRecentFile(file(100, 1), filters);
+
+    expect(records).toHaveLength(2);
+    expect(records[0]).toMatchObject({ size: 100, lastModified: 1 });
+    expect(records[1]).toMatchObject({ size: 200, lastModified: 2 });
+    expect(records[1]!.id).not.toBe(records[0]!.id);
+  });
+
+  it('reopens a stored handle after checking read permission', async () => {
+    const handle = {
+      name: 'room.snap',
+      getFile: vi.fn().mockResolvedValue({
+        name: 'room.snap',
+        text: vi.fn().mockResolvedValue('room drawing'),
+      }),
+      createWritable: vi.fn(),
+      queryPermission: vi.fn().mockResolvedValue('prompt'),
+      requestPermission: vi.fn().mockResolvedValue('granted'),
+    };
+    vi.stubGlobal('indexedDB', undefined);
+    const storage = new BrowserStorage();
+    const internals = storage as unknown as {
+      readRecentRecords: () => Promise<unknown[]>;
+      writeRecentRecord: (record: unknown) => Promise<void>;
+    };
+    vi.spyOn(internals, 'readRecentRecords').mockResolvedValue([
+      { id: 'recent-1', name: 'room.snap', handle, lastUsed: 1 },
+    ]);
+    const write = vi
+      .spyOn(internals, 'writeRecentRecord')
+      .mockResolvedValue(undefined);
+
+    const result = await storage.openRecentFile('recent-1', filters);
+    expect(result).toMatchObject({
+      path: 'browser:1',
+      name: 'room.snap',
+      content: 'room drawing',
+    });
+    expect(handle.requestPermission).toHaveBeenCalledWith({ mode: 'read' });
+    expect(write).not.toHaveBeenCalled();
+    await storage.rememberRecentFile(result!, filters);
+    expect(write).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'recent-1', handle }),
+    );
+  });
 });
