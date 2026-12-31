@@ -3,7 +3,6 @@ import {
   applyGrip,
   arcContainsAngle,
   cloneEntities,
-  canStretchEntity,
   entityBounds,
   entityGrips,
   entityPoints,
@@ -14,10 +13,8 @@ import {
   moveEntityPoints,
   rectangleCorners,
   referenceScaleFactor,
-  referenceStretchAxis,
   rotateEntity,
   scaleEntity,
-  stretchEntity,
   translateEntity,
 } from './geometry';
 
@@ -826,151 +823,6 @@ describe('entity transformations', () => {
     expect(scaleEntity(line, { x: 0, y: 0 }, NaN)).toBeNull();
     expect(scaleEntity(line, { x: 0, y: 0 }, Infinity)).toBeNull();
   });
-
-  it('stretchEntity stretches a line along the axis and keeps the perpendicular component', () => {
-    const line = stretchEntity(
-      { ...base, type: 'line', start: { x: 1, y: 1 }, end: { x: 3, y: 2 } },
-      { x: 0, y: 0 },
-      0,
-      2,
-    );
-    if (line?.type !== 'line') throw new Error('expected line');
-    expectVecClose(line.start, 2, 1);
-    expectVecClose(line.end, 6, 2);
-  });
-
-  it('stretchEntity keeps the anchor fixed and stretches along a rotated axis', () => {
-    const anchor = { x: 1, y: 1 };
-    const fixed = stretchEntity(
-      { ...base, type: 'line', start: anchor, end: { x: 1, y: 5 } },
-      anchor,
-      Math.PI / 2,
-      3,
-    );
-    if (fixed?.type !== 'line') throw new Error('expected line');
-    expectVecClose(fixed.start, 1, 1);
-    expectVecClose(fixed.end, 1, 13);
-
-    const diagonal = stretchEntity(
-      { ...base, type: 'line', start: { x: 0, y: 0 }, end: { x: 1, y: 0 } },
-      { x: 0, y: 0 },
-      Math.PI / 4,
-      2,
-    );
-    if (diagonal?.type !== 'line') throw new Error('expected line');
-    expectVecClose(diagonal.end, 1.5, 0.5);
-  });
-
-  it('stretchEntity stretches polyline vertices and keeps metadata', () => {
-    const polyline = stretchEntity(
-      {
-        ...base,
-        groupId: 'group-1',
-        type: 'polyline',
-        vertices: [
-          { x: 1, y: 1 },
-          { x: 3, y: 2 },
-        ],
-        closed: true,
-      },
-      { x: 0, y: 0 },
-      0,
-      2,
-    );
-    if (polyline?.type !== 'polyline') throw new Error('expected polyline');
-    expect(polyline.closed).toBe(true);
-    expect(polyline.groupId).toBe('group-1');
-    expectVecClose(polyline.vertices[0], 2, 1);
-    expectVecClose(polyline.vertices[1], 6, 2);
-  });
-
-  it('stretchEntity rejects unsupported types, smart walls and invalid factors', () => {
-    const anchor = { x: 0, y: 0 };
-    expect(
-      canStretchEntity({ ...base, type: 'circle', center: anchor, radius: 1 }),
-    ).toBe(false);
-    expect(
-      canStretchEntity({
-        ...base,
-        type: 'arc',
-        center: anchor,
-        radius: 1,
-        startAngle: 0,
-        endAngle: 1,
-      }),
-    ).toBe(false);
-    expect(
-      canStretchEntity({
-        ...base,
-        type: 'rectangle',
-        origin: anchor,
-        width: 1,
-        height: 1,
-        rotation: 0,
-      }),
-    ).toBe(false);
-    expect(
-      canStretchEntity({
-        ...base,
-        type: 'ellipse',
-        center: anchor,
-        radiusX: 2,
-        radiusY: 1,
-        rotation: 0,
-      }),
-    ).toBe(false);
-    expect(
-      canStretchEntity({
-        ...base,
-        type: 'polyline',
-        vertices: [anchor, { x: 1, y: 0 }],
-        closed: false,
-        wallThickness: 0.5,
-      }),
-    ).toBe(false);
-    expect(
-      canStretchEntity({
-        ...base,
-        type: 'polyline',
-        vertices: [anchor, { x: 1, y: 0 }],
-        closed: false,
-        wallSources: [
-          {
-            id: 'e1',
-            axisStart: anchor,
-            axisEnd: { x: 1, y: 0 },
-            offset: { x: 0, y: 0.5 },
-          },
-        ],
-      }),
-    ).toBe(false);
-    expect(
-      canStretchEntity({
-        ...base,
-        type: 'polyline',
-        vertices: [anchor, { x: 1, y: 0 }],
-        closed: false,
-      }),
-    ).toBe(true);
-
-    const line = {
-      ...base,
-      type: 'line' as const,
-      start: { x: 0, y: 0 },
-      end: { x: 1, y: 1 },
-    };
-    expect(stretchEntity(line, anchor, 0, 0)).toBeNull();
-    expect(stretchEntity(line, anchor, 0, -2)).toBeNull();
-    expect(stretchEntity(line, anchor, 0, NaN)).toBeNull();
-    expect(
-      stretchEntity(
-        { ...base, type: 'circle', center: anchor, radius: 1 },
-        anchor,
-        0,
-        2,
-      ),
-    ).toBeNull();
-  });
 });
 
 describe('marqueeMatches', () => {
@@ -1109,43 +961,5 @@ describe('referenceScaleFactor', () => {
     expect(
       referenceScaleFactor({ x: 0, y: 0 }, { x: 10, y: 0 }, { x: 0, y: 0 }),
     ).toBe(0);
-  });
-});
-
-describe('referenceStretchAxis', () => {
-  it('takes the angle from the beginning reference and the factor from the end projection', () => {
-    const axis = referenceStretchAxis(
-      { x: 0, y: 0 },
-      { x: 10, y: 0 },
-      { x: 25, y: 7 },
-    );
-    expect(axis).not.toBeNull();
-    expect(axis!.angle).toBeCloseTo(0);
-    expect(axis!.factor).toBeCloseTo(2.5);
-  });
-
-  it('supports angled axes', () => {
-    const axis = referenceStretchAxis(
-      { x: 0, y: 0 },
-      { x: 10, y: 10 },
-      { x: 30, y: 30 },
-    );
-    expect(axis!.angle).toBeCloseTo(Math.PI / 4);
-    expect(axis!.factor).toBeCloseTo(3);
-  });
-
-  it('returns null when the beginning reference coincides with the anchor', () => {
-    expect(
-      referenceStretchAxis({ x: 0, y: 0 }, { x: 0, y: 0 }, { x: 10, y: 0 }),
-    ).toBeNull();
-  });
-
-  it('returns a non-positive factor when the end projects behind the anchor', () => {
-    const axis = referenceStretchAxis(
-      { x: 0, y: 0 },
-      { x: 10, y: 0 },
-      { x: -5, y: 0 },
-    );
-    expect(axis!.factor).toBeCloseTo(-0.5);
   });
 });

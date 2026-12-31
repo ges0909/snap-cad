@@ -4,10 +4,8 @@ import type {
   PolylineEntityData,
 } from '../storage/DocumentSchema';
 import {
-  copyEntitiesAlongPath,
   linearDuplicateEntities,
   offsetEntity,
-  pointAtDistanceOnPath,
   polarDuplicateEntities,
 } from './duplicate';
 import { rotate } from '../math/Vector2';
@@ -24,80 +22,6 @@ const polyline = (
   vertices: { x: number; y: number }[],
   closed: boolean,
 ): PolylineEntityData => ({ ...base, type: 'polyline', vertices, closed });
-
-describe('pointAtDistanceOnPath', () => {
-  it('returns position and tangent angle on a line', () => {
-    expect(
-      pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 4),
-    ).toEqual({ point: { x: 4, y: 0 }, angle: 0 });
-    expect(
-      pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 0)?.point,
-    ).toEqual({ x: 0, y: 0 });
-    expect(
-      pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 10)?.point,
-    ).toEqual({ x: 10, y: 0 });
-    const diagonal = pointAtDistanceOnPath(
-      line({ x: 0, y: 0 }, { x: 3, y: 4 }),
-      2.5,
-    );
-    expect(diagonal?.point.x).toBeCloseTo(1.5);
-    expect(diagonal?.point.y).toBeCloseTo(2);
-    expect(diagonal?.angle).toBeCloseTo(Math.atan2(4, 3));
-  });
-
-  it('walks an open polyline segment by segment', () => {
-    const path = polyline(
-      [
-        { x: 0, y: 0 },
-        { x: 10, y: 0 },
-        { x: 10, y: 10 },
-      ],
-      false,
-    );
-    expect(pointAtDistanceOnPath(path, 5)).toEqual({
-      point: { x: 5, y: 0 },
-      angle: 0,
-    });
-    const second = pointAtDistanceOnPath(path, 15);
-    expect(second?.point).toEqual({ x: 10, y: 5 });
-    expect(second?.angle).toBeCloseTo(Math.PI / 2);
-    expect(pointAtDistanceOnPath(path, 20)?.point).toEqual({ x: 10, y: 10 });
-  });
-
-  it('includes the closing segment only when the polyline is closed', () => {
-    const vertices = [
-      { x: 0, y: 0 },
-      { x: 10, y: 0 },
-      { x: 10, y: 10 },
-      { x: 0, y: 10 },
-    ];
-    const open = pointAtDistanceOnPath(polyline(vertices, false), 35);
-    expect(open).toBeNull();
-    const closed = pointAtDistanceOnPath(polyline(vertices, true), 35);
-    expect(closed?.point).toEqual({ x: 0, y: 5 });
-    expect(closed?.angle).toBeCloseTo(-Math.PI / 2);
-    expect(pointAtDistanceOnPath(polyline(vertices, true), 40)?.point).toEqual({
-      x: 0,
-      y: 0,
-    });
-  });
-
-  it('returns null for negative distance, too-short or zero-length paths', () => {
-    expect(
-      pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), -1),
-    ).toBeNull();
-    expect(
-      pointAtDistanceOnPath(line({ x: 0, y: 0 }, { x: 10, y: 0 }), 11),
-    ).toBeNull();
-    expect(
-      pointAtDistanceOnPath(line({ x: 2, y: 2 }, { x: 2, y: 2 }), 1),
-    ).toBeNull();
-    expect(pointAtDistanceOnPath(polyline([], false), 1)).toBeNull();
-    expect(
-      pointAtDistanceOnPath(polyline([{ x: 1, y: 1 }], true), 1),
-    ).toBeNull();
-  });
-});
 
 describe('offsetEntity', () => {
   it('shifts a line along its left normal', () => {
@@ -366,99 +290,6 @@ describe('linearDuplicateEntities', () => {
         ),
       ).toEqual([]);
     }
-  });
-});
-
-describe('copyEntitiesAlongPath', () => {
-  const createId = makeIdFactory('path-copy');
-  const path = line({ x: 0, y: 0 }, { x: 100, y: 0 });
-
-  it('preserves selection layout and creates fresh ids for every path position', () => {
-    const selected = [
-      { ...line({ x: 10, y: 10 }, { x: 12, y: 10 }), groupId: 'g1' },
-      {
-        ...base,
-        id: 'e2',
-        groupId: 'g1',
-        type: 'circle' as const,
-        center: { x: 15, y: 12 },
-        radius: 1,
-      },
-    ];
-    const copies = copyEntitiesAlongPath(
-      selected,
-      path,
-      3,
-      10,
-      false,
-      createId,
-    );
-    expect(copies).toHaveLength(4);
-    expect(copies?.[0]).toMatchObject({
-      start: { x: 10, y: 0 },
-      end: { x: 12, y: 0 },
-    });
-    expect(copies?.[1]).toMatchObject({ center: { x: 15, y: 2 } });
-    expect(copies?.[2]).toMatchObject({
-      start: { x: 20, y: 0 },
-      end: { x: 22, y: 0 },
-    });
-    expect(copies?.[3]).toMatchObject({ center: { x: 25, y: 2 } });
-    expect(new Set(copies?.map((entity) => entity.id)).size).toBe(4);
-    expect(copies?.[0]?.groupId).toBe(copies?.[1]?.groupId);
-    expect(copies?.[2]?.groupId).toBe(copies?.[3]?.groupId);
-    expect(copies?.[0]?.groupId).not.toBe(copies?.[2]?.groupId);
-  });
-
-  it('rotates the whole selection around each path position', () => {
-    const verticalPath = line({ x: 0, y: 0 }, { x: 0, y: 100 });
-    const copies = copyEntitiesAlongPath(
-      [line({ x: 10, y: 10 }, { x: 12, y: 10 })],
-      verticalPath,
-      2,
-      10,
-      true,
-      createId,
-    );
-    expect(copies).toHaveLength(1);
-    if (copies?.[0]?.type !== 'line') throw new Error('expected line');
-    expect(copies[0].start.x).toBeCloseTo(0);
-    expect(copies[0].start.y).toBeCloseTo(10);
-    expect(copies[0].end.x).toBeCloseTo(0);
-    expect(copies[0].end.y).toBeCloseTo(12);
-  });
-
-  it('returns null atomically when the path is too short or input is invalid', () => {
-    expect(
-      copyEntitiesAlongPath(
-        [line({ x: 0, y: 0 }, { x: 1, y: 1 })],
-        path,
-        3,
-        60,
-        false,
-        createId,
-      ),
-    ).toBeNull();
-    expect(
-      copyEntitiesAlongPath(
-        [line({ x: 0, y: 0 }, { x: 1, y: 1 })],
-        path,
-        2,
-        0,
-        false,
-        createId,
-      ),
-    ).toBeNull();
-    expect(
-      copyEntitiesAlongPath(
-        [line({ x: 0, y: 0 }, { x: 1, y: 1 })],
-        path,
-        1,
-        10,
-        false,
-        createId,
-      ),
-    ).toEqual([]);
   });
 });
 

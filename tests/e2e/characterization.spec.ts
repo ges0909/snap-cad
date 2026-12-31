@@ -156,8 +156,8 @@ test.describe('replacing the drawing resets the running operation', () => {
     await page.keyboard.press('m');
     await page.mouse.click(corners.bl.x, corners.bl.y);
     await expect(
-      page.locator('[data-group="transform"] .group-tool'),
-    ).toHaveAttribute('aria-pressed', 'true');
+      page.locator('.statusbar').getByLabel('X', { exact: true }),
+    ).toBeVisible();
   }
   async function expectReset(page: Page) {
     await expect(
@@ -344,7 +344,7 @@ test.describe('draw ordering', () => {
 test.describe('operations on a selected rectangle', () => {
   async function operation(page: Page, origin: Point, item: string) {
     await drawAndSelectRectangle(page, origin, 40, 20);
-    await page.locator('[data-group="transform"] .subpalette-arrow').click();
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('menuitem', { name: item, exact: true }).click();
     return page.getByRole('dialog');
   }

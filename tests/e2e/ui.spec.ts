@@ -265,7 +265,6 @@ test('selection context menu keeps object commands without transform duplicates'
     'Scale',
     'Linear Duplicate',
     'Polar Duplicate',
-    'Copy by Path',
     'Offset',
   ]) {
     await expect(
@@ -338,7 +337,7 @@ test('context menu stays inside a tall drawing area', async ({ page }) => {
   await expectInside();
 });
 
-test('groups related tools and opens duplicate operations from the rail', async ({
+test('groups related tools and opens duplicate operations from the Edit menu', async ({
   page,
 }) => {
   const center = await openApp(page);
@@ -351,74 +350,12 @@ test('groups related tools and opens duplicate operations from the rail', async 
   );
 
   await drawAndSelectRectangle(page, center);
-  const transformGroup = page.locator('[data-group="transform"]');
-  await transformGroup.locator('.subpalette-arrow').click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page
     .getByRole('menuitem', { name: 'Linear Duplicate', exact: true })
     .click();
   await expect(page.locator('dialog[open]')).toContainText('Linear Duplicate');
 });
-
-for (const [
-  language,
-  groupName,
-  moveName,
-  transformationName,
-  duplicationName,
-  copyName,
-] of [
-  [
-    'en',
-    'Transform and Duplicate',
-    'Move (M)',
-    'Transformation Tools',
-    'Duplication Tools',
-    'Copy (SnapCAD extension)',
-  ],
-  [
-    'de',
-    'Transformieren und Duplizieren',
-    'Verschieben (M)',
-    'Transformationswerkzeuge',
-    'Duplikationswerkzeuge',
-    'Kopieren (SnapCAD-Erweiterung)',
-  ],
-] as const) {
-  test(`shows Graphite group and section names in the transform subpalette (${language})`, async ({
-    page,
-  }) => {
-    await page.addInitScript(
-      (locale) =>
-        localStorage.setItem(
-          'snapcad.preferences',
-          JSON.stringify({ language: locale }),
-        ),
-      language,
-    );
-    const center = await openApp(page);
-    await drawAndSelectRectangle(page, center);
-    const transformGroup = page.locator('[data-group="transform"]');
-    const button = transformGroup.locator('.group-tool');
-    await expect(button).toHaveAttribute('title', `${groupName}: ${moveName}`);
-    await expect(button).toHaveAttribute(
-      'aria-label',
-      `${groupName}: ${moveName}`,
-    );
-    await transformGroup.locator('.subpalette-arrow').click();
-    const menu = page.getByRole('menu', { name: groupName, exact: true });
-    await expect(menu.locator('.subpalette-title')).toHaveText(groupName);
-    await expect(menu.locator('.subpalette-section')).toHaveText([
-      transformationName,
-      duplicationName,
-    ]);
-    await expect(
-      menu.locator('.subpalette-item[data-tool="move"]'),
-    ).toBeVisible();
-    await expect(
-      menu.locator('.subpalette-item[data-tool="copy"]'),
-    ).toContainText(copyName);
-  });
-}
 
 test('keeps Graphite line order and exposes subpalette state', async ({
   page,
@@ -622,7 +559,7 @@ test('rail group click activates the displayed tool, arrow opens the subpalette'
 });
 
 test('rail submenu highlights only the running state', async ({ page }) => {
-  const center = await openApp(page);
+  await openApp(page);
   // Inactive groups highlight nothing: not the first entry (line), not the
   // current mode (arc).
   for (const groupId of ['line', 'arc']) {
@@ -632,23 +569,13 @@ test('rail submenu highlights only the running state', async ({ page }) => {
     await expect(group.locator('.subpalette-item.active')).toHaveCount(0);
     await page.keyboard.press('Escape');
   }
-  // Same for the transform group once a selection enables it.
-  await drawAndSelectRectangle(page, center);
-  const transformGroup = page.locator('[data-group="transform"]');
-  await transformGroup.locator('.subpalette-arrow').click();
-  await expect(transformGroup.locator('.subpalette')).toBeVisible();
-  await expect(transformGroup.locator('.subpalette-item.active')).toHaveCount(
-    0,
-  );
-  await page.keyboard.press('Escape');
-  // Running tool: exactly that entry is highlighted, operations never.
-  await page.keyboard.press('m');
-  await transformGroup.locator('.subpalette-arrow').click();
-  await expect(transformGroup.locator('.subpalette-item.active')).toHaveCount(
-    1,
-  );
+  // Running tool: exactly that entry is highlighted in its group.
+  await page.keyboard.press('p');
+  const lineGroup = page.locator('[data-group="line"]');
+  await lineGroup.locator('.subpalette-arrow').click();
+  await expect(lineGroup.locator('.subpalette-item.active')).toHaveCount(1);
   await expect(
-    transformGroup.locator('.subpalette-item[data-tool="move"]'),
+    lineGroup.locator('.subpalette-item[data-tool="polyline"]'),
   ).toHaveClass(/active/);
 });
 

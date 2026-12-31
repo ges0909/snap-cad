@@ -32,10 +32,8 @@ export type ActiveTool =
   | 'selectPolygon'
   | 'tracer'
   | 'eyeDropper'
-  | 'measure'
   | 'zoom'
   | 'text'
-  | 'symbol'
   | DrawingTool
   | 'parallelLine'
   | 'trim'
@@ -50,8 +48,7 @@ export type ActiveTool =
   | 'copy'
   | 'rotate'
   | 'mirror'
-  | 'scale'
-  | 'stretch';
+  | 'scale';
 
 // Append variants so existing D-cycle pick counts keep their meaning.
 export const DIMENSION_TOOLS = [
@@ -119,7 +116,6 @@ const TRANSFORM_TOOLS: readonly ActiveTool[] = [
   'rotate',
   'mirror',
   'scale',
-  'stretch',
 ];
 const DRAWING_TOOLS: readonly DrawingTool[] = [
   'line',

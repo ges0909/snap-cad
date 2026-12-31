@@ -5,7 +5,6 @@
     | 'tracer'
     | 'measure'
     | 'text'
-    | 'symbol'
     | 'line'
     | 'polyline'
     | 'midPointLine'
@@ -55,11 +54,9 @@
     | 'rotate'
     | 'mirror'
     | 'scale'
-    | 'stretch'
     | 'duplicateLinear'
     | 'duplicatePolar'
     | 'offset'
-    | 'copyPath'
     | 'group'
     | 'delete'
     | 'snap'
@@ -128,8 +125,6 @@
     />
   {:else if name === 'text'}
     <path d="M4 5h16M12 5v14M8 19h8" />
-  {:else if name === 'symbol'}
-    <path d="M4 20V4h16v16M4 20 20 4M4 4a16 16 0 0 1 16 16" />
   {:else if name === 'line'}
     <path d="m5 19 14-14" />
   {:else if name === 'polyline'}
@@ -337,8 +332,6 @@
     /><path d="m15 7 5 5-5 5V7Z" />
   {:else if name === 'scale'}
     <path d="M4 9V4h5M20 15v5h-5" /><path d="m4 4 5 5m11 11-5-5" />
-  {:else if name === 'stretch'}
-    <path d="M4 4v16" /><path d="M8 12h12m-4-4 4 4-4 4" />
   {:else if name === 'duplicateLinear'}
     <rect x="3" y="5" width="6" height="5" rx="1" /><rect
       x="15"
@@ -361,12 +354,6 @@
     /><circle cx="5" cy="16" r="1.5" />
   {:else if name === 'offset'}
     <path d="M3 17 17 3M7 21 21 7" />
-  {:else if name === 'copyPath'}
-    <path d="M4 18c4-10 8 4 16-10" stroke-dasharray="3 3" /><circle
-      cx="4"
-      cy="18"
-      r="1.5"
-    /><circle cx="20" cy="8" r="1.5" />
   {:else if name === 'group'}
     <rect x="3" y="4" width="8" height="7" rx="1" /><rect
       x="13"

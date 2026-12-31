@@ -40,7 +40,6 @@
     selectableTextIds,
     translateText,
   } from '../core/entities/text';
-  import { createSymbolEntities } from '../core/entities/symbols';
   import {
     entitiesEnclosedByPolygon,
     entitiesIntersectingSegment,
@@ -100,7 +99,6 @@
   import {
     applyGrip,
     cloneEntities,
-    canStretchEntity,
     entityBounds,
     entityGrips,
     entityPoints,
@@ -111,9 +109,7 @@
     rectangleCorners,
     rotateEntity,
     referenceScaleFactor,
-    referenceStretchAxis,
     scaleEntity,
-    stretchEntity,
     translateEntity,
     pointOnCircle,
   } from '../core/entities/geometry';
@@ -126,7 +122,6 @@
     type ClipboardData,
   } from '../core/entities/clipboard';
   import {
-    copyEntitiesAlongPath,
     linearDuplicateEntities,
     offsetEntity,
     polarDuplicateEntities,
@@ -354,7 +349,6 @@
   import ToolModesHud from './ToolModesHud.svelte';
   import RecoveryDialog from './RecoveryDialog.svelte';
   import TextDialog, { type TextDialogValues } from './TextDialog.svelte';
-  import SymbolDialog, { type SymbolDialogValues } from './SymbolDialog.svelte';
   import './App.css';
 
   import type {
@@ -413,8 +407,6 @@
   let transformBasePoint = $state<Point2D | null>(null);
   /** Beginning reference point of the Graphite 10-7 Expand/Shrink workflow. */
   let scaleRefStart = $state<Point2D | null>(null);
-  /** Beginning reference point of the Graphite 10-7 Stretch workflow. */
-  let stretchRefStart = $state<Point2D | null>(null);
   let gripDrag = $state<{
     entityId: string;
     index: number;
@@ -439,8 +431,6 @@
   let polygonPoints = $state<Point2D[]>([]);
   let polygonDoubleClickBlockedUntil = 0;
   let eyeDropperSource = $state<EyeDropperRef | null>(null);
-  // Measuring tool (Graphite 13-4): first click start, second click shows the distance.
-  let measureStart = $state<Vector2 | null>(null);
   let selectedDimensionIds = $state<string[]>([]);
   let selectedHatchIds = $state<string[]>([]);
   let selectedTextIds = $state<string[]>([]);
@@ -448,8 +438,6 @@
   let textDialogEditId = $state<string | null>(null);
   let textDialogPosition = $state<Point2D>({ x: 0, y: 0 });
   let textDialogInitial = $state<TextDialogValues | null>(null);
-  let symbolDialogOpen = $state(false);
-  let symbolValues = $state<SymbolDialogValues | null>(null);
   let lastTextHeightMm = $state(5);
   let dimensionTextDraft = $state('#');
   let dimTolUpperDraft = $state('');
@@ -666,7 +654,7 @@
   $effect(() => {
     if (agentConnectionError === 'auth') agentConnectOpen = true;
   });
-  type OperationKind = 'linear' | 'polar' | 'offset' | 'path';
+  type OperationKind = 'linear' | 'polar' | 'offset';
   let operationKind = $state<OperationKind>('linear');
   let operationError = $state(false);
   let operationLimitExceeded = $state(false);
@@ -695,10 +683,6 @@
     totalAngle: 360,
     rotateObjects: true,
     distance: 10,
-    pathId: '',
-    pathCount: 2,
-    pathStep: 10,
-    rotateToPath: false,
   });
   type ContextMenuState = {
     x: number;
@@ -1196,7 +1180,6 @@
   function resetTransientInteractionState() {
     transformBasePoint = null;
     scaleRefStart = null;
-    stretchRefStart = null;
     gripDrag = null;
     balloonDrag = null;
     lastCreatedEntity = null;
@@ -1206,14 +1189,11 @@
     polygonPoints = [];
     polygonDoubleClickBlockedUntil = 0;
     eyeDropperSource = null;
-    measureStart = null;
     pointsDrag = null;
     selectedDimensionIds = [];
     selectedHatchIds = [];
     selectedTextIds = [];
     closeTextDialog();
-    symbolDialogOpen = false;
-    symbolValues = null;
     operationActive = false;
     resetBaselineChain();
     resetDimensionChain();
@@ -1777,61 +1757,6 @@
     closeTextDialog();
   }
 
-  function closeSymbolDialog(): void {
-    symbolDialogOpen = false;
-  }
-
-  function openSymbolDialog(): void {
-    if (isLocked(agentSession)) return;
-    symbolValues = null;
-    symbolDialogOpen = true;
-  }
-
-  function applySymbolDialog(values: SymbolDialogValues): void {
-    if (isLocked(agentSession)) return;
-    symbolValues = values;
-    closeSymbolDialog();
-    setStatusMessage(tr('statusMessage.symbolPlace'));
-  }
-
-  function placeSymbol(position: Point2D): void {
-    if (isLocked(agentSession)) return;
-    const values = symbolValues;
-    if (!values) {
-      openSymbolDialog();
-      return;
-    }
-    const layer = layerMap.get(drawing.activeLayerId);
-    if (!layer?.visible || layer.locked) {
-      setStatusMessage(tr('statusMessage.activeLayerUnavailable'));
-      return;
-    }
-    const entities = createSymbolEntities(
-      values.kind,
-      position,
-      values.width,
-      (values.rotationDeg * Math.PI) / 180,
-      drawing.activeLayerId,
-      createId,
-    );
-    if (!entities) {
-      setStatusMessage(tr('symbolDialog.invalidValues'));
-      openSymbolDialog();
-      return;
-    }
-    recordChange();
-    drawing.entities = [...drawing.entities, ...entities];
-    selectedEntityIds = entities.map((entity) => entity.id);
-    selectedDimensionIds = [];
-    selectedHatchIds = [];
-    selectedTextIds = [];
-    selectedPoints = [];
-    scene.setDocument(drawing);
-    scene.setSelectedIds(selectedEntityIds);
-    syncSelectionFromScene();
-    setStatusMessage(tr('statusMessage.symbolDone'));
-  }
-
   function chooseTool(tool: ActiveTool) {
     if (isLocked(agentSession) && tool !== 'select') return;
     // Graphite "Sizing an Object with the Move Tool": a points-only selection
@@ -1862,7 +1787,6 @@
     polygonPoints = [];
     polygonDoubleClickBlockedUntil = 0;
     eyeDropperSource = null;
-    measureStart = null;
     if (wakeTimer) {
       clearTimeout(wakeTimer);
       wakeTimer = undefined;
@@ -1872,7 +1796,6 @@
     operationActive = false;
     transformBasePoint = null;
     scaleRefStart = null;
-    stretchRefStart = null;
     resetBaselineChain();
     resetDimensionChain();
     dimensionRadialTargetId = null;
@@ -1917,11 +1840,6 @@
         null,
         displayedGrips(),
       );
-    if (tool === 'symbol') openSymbolDialog();
-    else {
-      symbolDialogOpen = false;
-      symbolValues = null;
-    }
   }
 
   function createId() {
@@ -2235,7 +2153,6 @@
   function clearTransformState() {
     transformBasePoint = null;
     scaleRefStart = null;
-    stretchRefStart = null;
     operationActive = false;
     hudValues = {};
     assistant.clearWakePoints();
@@ -2604,53 +2521,6 @@
     );
   }
 
-  /**
-   * Graphite 10-7 Stretch reference points: the first click after the fixed
-   * point stores the beginning reference (it defines the axis angle), the
-   * second commits the stretch along that axis so the beginning reference
-   * meets the ending reference's axis projection.
-   */
-  function commitStretchPointer(target: Vector2, copyModifier: boolean) {
-    if (
-      !transformBasePoint ||
-      !(copyModifier ? canCopySelection() : canTransformSelection())
-    ) {
-      clearTransformState();
-      return;
-    }
-    const base = transformBasePoint;
-    if (!stretchRefStart) {
-      stretchRefStart = { ...target };
-      return;
-    }
-    const axis = referenceStretchAxis(base, stretchRefStart, target);
-    if (axis === null) {
-      // Beginning reference on the fixed point: re-pick it with the next click.
-      stretchRefStart = null;
-      setStatusMessage(tr('operations.invalid'));
-      return;
-    }
-    if (axis.factor <= 0 || !Number.isFinite(axis.factor)) {
-      // Ending reference projecting behind the fixed point: keep the
-      // beginning reference for a retry.
-      setStatusMessage(tr('operations.invalid'));
-      return;
-    }
-    const ids = new Set(selectedEntityIds);
-    if (
-      drawing.entities.some(
-        (entity) => ids.has(entity.id) && !canStretchEntity(entity),
-      )
-    ) {
-      setStatusMessage(tr('statusMessage.stretchUnsupported'));
-      return;
-    }
-    applyEntityTransform(
-      (entity) => stretchEntity(entity, base, axis.angle, axis.factor)!,
-      copyModifier,
-    );
-  }
-
   // Finite value typed into a status-line field, or undefined while empty or invalid.
   function typedValue(field: string): number | undefined {
     const draft = hudValues[field];
@@ -2691,25 +2561,6 @@
         (entity) => scaleEntity(entity, base, factor) ?? [],
       );
     }
-    if (activeTool === 'stretch') {
-      // Typed values win; otherwise the preview follows the cursor once the
-      // beginning reference point is set (Graphite 10-7 Stretch).
-      const reference =
-        stretchRefStart &&
-        typedValue('factor') === undefined &&
-        typedValue('angle') === undefined
-          ? referenceStretchAxis(base, stretchRefStart, target)
-          : null;
-      const factor = typedValue('factor') ?? reference?.factor;
-      const degrees = typedValue('angle');
-      const radians =
-        degrees !== undefined ? (degrees * Math.PI) / 180 : reference?.angle;
-      if (factor === undefined || factor <= 0 || radians === undefined)
-        return null;
-      return selected.flatMap(
-        (entity) => stretchEntity(entity, base, radians, factor) ?? [],
-      );
-    }
     const delta = {
       x: typedValue('x') ?? target.x - base.x,
       y: typedValue('y') ?? target.y - base.y,
@@ -2747,7 +2598,6 @@
   }
 
   function activeInputFields(): readonly string[] {
-    if (activeTool === 'symbol') return [];
     if (activeTool === 'select') {
       const entity = parameterEntity();
       return entity ? entityParameterFields(entity) : [];
@@ -2760,8 +2610,6 @@
       return transformBasePoint || pointSizingActive() ? ['x', 'y'] : [];
     if (activeTool === 'rotate') return transformBasePoint ? ['angle'] : [];
     if (activeTool === 'scale') return transformBasePoint ? ['factor'] : [];
-    if (activeTool === 'stretch')
-      return transformBasePoint ? ['factor', 'angle'] : [];
     if (activeTool === 'circle' && circleMode === 'tangent')
       return ['diameter'];
     if (isDrawingTool(activeTool) && !toolMachine.isActive) return ['x', 'y'];
@@ -2880,10 +2728,7 @@
       return selectPolygonHelpStep(polygonPoints.length, heldShift);
     if (activeTool === 'eyeDropper')
       return eyeDropperHelpStep(eyeDropperSource !== null);
-    if (activeTool === 'measure')
-      return measureStart ? 'measureSecond' : 'measureFirst';
     if (activeTool === 'zoom') return 'zoomTool';
-    if (activeTool === 'symbol') return 'symbolStep';
     if (activeTool === 'text') return 'textStep';
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
@@ -2911,12 +2756,9 @@
       rotate: ['rotateBase', 'rotateAngle'],
       mirror: ['mirrorFirst', 'mirrorSecond'],
       scale: ['scaleBase', 'scaleFactor'],
-      stretch: ['stretchBase', 'stretchValues'],
     };
     if (activeTool === 'scale' && transformBasePoint && scaleRefStart)
       return 'scaleRefEnd';
-    if (activeTool === 'stretch' && transformBasePoint && stretchRefStart)
-      return 'stretchRefEnd';
     const pair = steps[activeTool];
     if (pair) return pair[transformBasePoint ? 1 : 0];
     return null;
@@ -4345,16 +4187,11 @@
     if (layerId) setActiveLayer(layerId, false);
   }
 
-  function entityLabel(type: GeometryEntityData['type']) {
-    return tr(`tools.${type}` as TranslationKey);
-  }
-
   function operationTitleKey(kind: OperationKind): TranslationKey {
     const keys: Record<OperationKind, TranslationKey> = {
       linear: 'tools.duplicateLinear',
       polar: 'tools.duplicatePolar',
       offset: 'tools.offset',
-      path: 'tools.copyPath',
     };
     return keys[kind];
   }
@@ -4530,12 +4367,6 @@
         );
       }
     }
-    if (kind === 'path') {
-      operationValues.pathId =
-        drawing.entities.find(
-          (entity) => entity.type === 'line' || entity.type === 'polyline',
-        )?.id ?? '';
-    }
     operationOpen = true;
   }
 
@@ -4617,45 +4448,6 @@
         return;
       }
       copies = offset as GeometryEntityData[];
-    } else {
-      const path = drawing.entities.find(
-        (
-          entity,
-        ): entity is Extract<
-          GeometryEntityData,
-          { type: 'line' | 'polyline' }
-        > =>
-          entity.id === operationValues.pathId &&
-          (entity.type === 'line' || entity.type === 'polyline'),
-      );
-      const count = Math.floor(operationValues.pathCount);
-      if (
-        !path ||
-        !Number.isFinite(count) ||
-        count < 2 ||
-        !Number.isFinite(operationValues.pathStep) ||
-        operationValues.pathStep <= 0
-      ) {
-        operationError = true;
-        return;
-      }
-      if ((count - 1) * selected.length > MAX_DUPLICATE_COPIES) {
-        operationLimitExceeded = true;
-        return;
-      }
-      copies =
-        copyEntitiesAlongPath(
-          selected,
-          path,
-          count,
-          operationValues.pathStep,
-          operationValues.rotateToPath,
-          createId,
-        ) ?? [];
-      if (copies.length !== (count - 1) * selected.length) {
-        operationError = true;
-        return;
-      }
     }
     if (!copies.length) {
       operationOpen = false;
@@ -5336,36 +5128,10 @@
       );
       return;
     }
-    if (activeTool === 'stretch' && transformBasePoint) {
-      const factor = input.factor;
-      const degrees = input.angle;
-      if (factor === undefined || degrees === undefined) return;
-      if (factor <= 0 || !Number.isFinite(factor)) {
-        setStatusMessage(tr('operations.invalid'));
-        return;
-      }
-      const ids = new Set(selectedEntityIds);
-      if (
-        drawing.entities.some(
-          (entity) => ids.has(entity.id) && !canStretchEntity(entity),
-        )
-      ) {
-        setStatusMessage(tr('statusMessage.stretchUnsupported'));
-        return;
-      }
-      const radians = (degrees * Math.PI) / 180;
-      applyEntityTransform(
-        (entity) =>
-          stretchEntity(entity, transformBasePoint!, radians, factor)!,
-        copyModifier,
-      );
-      return;
-    }
     if (
       activeTool === 'rotate' ||
       activeTool === 'mirror' ||
-      activeTool === 'scale' ||
-      activeTool === 'stretch'
+      activeTool === 'scale'
     )
       return;
     const entity = toolMachine.commitExact(
@@ -6295,15 +6061,6 @@
       );
       if (activeTool === 'selectPolygon')
         overlay.drawSelectionPolygon(scene.camera, polygonPoints, cursor);
-      if (activeTool === 'measure' && measureStart && cursor) {
-        const world = currentSnap?.point ?? scene.camera.screenToWorld(cursor);
-        overlay.drawMeasurePreview(
-          scene.camera,
-          measureStart,
-          cursor,
-          measureLabel(measureStart, world),
-        );
-      }
       if (
         assistantActive &&
         hitRadiusPx > 0 &&
@@ -6554,8 +6311,7 @@
         if (
           activeTool !== 'selectLine' &&
           activeTool !== 'selectPolygon' &&
-          activeTool !== 'tracer' &&
-          activeTool !== 'measure'
+          activeTool !== 'tracer'
         )
           chooseTool('select');
         constructionGestureStart = null;
@@ -6671,7 +6427,6 @@
         activeTool === 'chamfer' ||
         activeTool === 'chamferAngular' ||
         activeTool === 'text' ||
-        activeTool === 'symbol' ||
         isDimensionTool(activeTool);
       const activeLayer = drawing.layers.find(
         (layer) => layer.id === drawing.activeLayerId,
@@ -6733,14 +6488,12 @@
       }
       if (event.button === 0 && isTransformTool(activeTool)) {
         // Graphite 10-5: Shift+click selects more objects instead of
-        // starting the operation (Move/Rotate 10-6, Expand/Shrink/Stretch
-        // 10-7, Mirror 10-8). Copy is SnapCAD's separate tool.
+        // starting the operation (Move/Rotate 10-6, Expand/Shrink 10-7, Mirror 10-8). Copy is SnapCAD's separate tool.
         if (
           (activeTool === 'move' ||
             activeTool === 'rotate' ||
             activeTool === 'mirror' ||
-            activeTool === 'scale' ||
-            activeTool === 'stretch') &&
+            activeTool === 'scale') &&
           event.shiftKey &&
           !transformBasePoint
         ) {
@@ -7090,10 +6843,7 @@
           y: event.clientY - bounds.top,
         };
         cursorPosition = scene.camera.screenToWorld(screen);
-        if (
-          (activeTool === 'selectPolygon' || activeTool === 'measure') &&
-          !panGesture
-        )
+        if (activeTool === 'selectPolygon' && !panGesture)
           updateAssistant(event);
         if (activePointer === event.pointerId) {
           const dx = event.clientX - lastX;
@@ -7248,18 +6998,6 @@
       if (!additive) selectedTextIds = [];
       selectedPoints = [];
       syncDimensionTextDrafts();
-    };
-    /** Formats a measured distance in the document units, like the status bar. */
-    const measureLabel = (start: Vector2, end: Vector2): string =>
-      `${Math.hypot(end.x - start.x, end.y - start.y).toFixed(drawing.precision)} ${tr(`units.${drawing.units}`)}`;
-    const measureAt = (world: Vector2) => {
-      if (!measureStart) {
-        measureStart = { ...world };
-        return;
-      }
-      const label = measureLabel(measureStart, world);
-      measureStart = null;
-      setStatusMessage(`${tr('statusMessage.measuredDistance')} ${label}`);
     };
     const eyeDropperAt = (screen: ScreenPoint) => {
       if (hitRadiusPx === 0) {
@@ -8992,8 +8730,7 @@
         if (
           activeTool !== 'selectLine' &&
           activeTool !== 'selectPolygon' &&
-          activeTool !== 'tracer' &&
-          activeTool !== 'measure'
+          activeTool !== 'tracer'
         )
           chooseTool('select');
         constructionGestureStart = null;
@@ -9009,9 +8746,6 @@
         if (activeTool === 'selectLine') finishSelectLine(event, screen);
         else if (activeTool === 'selectPolygon') {
           if (!moved) addSelectPolygonPoint(world);
-          updateAssistant(event);
-        } else if (activeTool === 'measure') {
-          if (!moved) measureAt(world);
           updateAssistant(event);
         } else finishSelectClick(event, screen, world);
         endPointerGesture();
@@ -9111,12 +8845,6 @@
             (pointerStartedDrawingOperation && moved)
           )
             commitScalePointer(world, event.ctrlKey || event.altKey);
-        } else if (activeTool === 'stretch' && transformBasePoint) {
-          if (
-            pointerHadDrawingOperation ||
-            (pointerStartedDrawingOperation && moved)
-          )
-            commitStretchPointer(world, event.ctrlKey || event.altKey);
         } else if (isDrawingTool(activeTool)) {
           if (
             pointerHadDrawingOperation ||
@@ -9126,12 +8854,8 @@
             constructionGuidesSuppressed = true;
             guideSuppressionPosition = { x: event.clientX, y: event.clientY };
           }
-        } else if (activeTool === 'symbol') {
-          if (!moved) placeSymbol(world);
         } else if (activeTool === 'text') {
           if (!moved) openTextCreation(world);
-        } else if (activeTool === 'measure') {
-          if (!moved) measureAt(world);
         } else if (activeTool === 'eyeDropper') {
           if (!moved) eyeDropperAt(screen);
         } else if (activeTool === 'selectPolygon') {
@@ -9286,7 +9010,6 @@
           },
         ],
         [textDialogOpen, closeTextDialog],
-        [symbolDialogOpen, closeSymbolDialog],
         [operationOpen, () => (operationOpen = false)],
         [divideOpen, () => (divideOpen = false)],
         [flooringOpen, () => (flooringOpen = false)],
@@ -9452,11 +9175,7 @@
         return;
       }
       if (!textEntry && (event.key === 'Delete' || event.key === 'Backspace')) {
-        if (activeTool === 'measure' && measureStart !== null) {
-          event.preventDefault();
-          measureStart = null;
-          refreshCanvasText();
-        } else if (activeTool === 'eyeDropper' && eyeDropperSource !== null) {
+        if (activeTool === 'eyeDropper' && eyeDropperSource !== null) {
           event.preventDefault();
           eyeDropperSource = null;
           scene.clearSelection();
@@ -9595,7 +9314,6 @@
           cornerTrimFirst !== null ||
           chamferFirst !== null ||
           angularChamferFirst !== null ||
-          measureStart !== null ||
           eyeDropperSource !== null;
         assistant.reset();
         if (removingPolygonVertex) {
@@ -9616,7 +9334,6 @@
           endChain();
           transformBasePoint = null;
           scaleRefStart = null;
-          stretchRefStart = null;
           resetBaselineChain();
           resetDimensionChain();
           dimensionRadialTargetId = null;
@@ -9637,7 +9354,6 @@
           cornerTrimFirst = null;
           chamferFirst = null;
           angularChamferFirst = null;
-          measureStart = null;
           if (activeTool === 'eyeDropper') {
             eyeDropperSource = null;
             scene.clearSelection();
@@ -10239,17 +9955,12 @@
 
   <ToolRail
     {activeTool}
-    canTransformSelection={canTransformSelection()}
-    canCopySelection={canCopySelection()}
-    canMoveSelection={canMoveSelection(false)}
-    canCopyMoveSelection={canMoveSelection(true)}
     language={locale}
     {arcMode}
     {circleMode}
     {ellipseMode}
     onSelect={chooseTool}
     onSelectAll={selectAllEntities}
-    onOperation={openOperationDialog}
     onArcModeChange={setArcMode}
     onCircleModeChange={setCircleMode}
     onEllipseModeChange={setEllipseMode}
@@ -10370,13 +10081,6 @@
     initial={textDialogInitial}
     onapply={applyTextDialog}
   />
-  <SymbolDialog
-    open={symbolDialogOpen}
-    onclose={closeSymbolDialog}
-    language={locale}
-    units={drawing.units}
-    onapply={applySymbolDialog}
-  />
   <HatchDialog
     open={hatchOpen}
     onclose={() => {
@@ -10432,8 +10136,6 @@
     titleKey={operationTitleKey(operationKind)}
     {operationError}
     {operationLimitExceeded}
-    entities={drawing.entities}
-    {entityLabel}
     onapply={applyOperation}
     bind:values={operationValues}
   />

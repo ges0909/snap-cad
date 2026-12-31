@@ -1,9 +1,4 @@
-import type {
-  GeometryEntityData,
-  LineEntityData,
-  Point2D,
-  PolylineEntityData,
-} from '../storage/DocumentSchema';
+import type { GeometryEntityData } from '../storage/DocumentSchema';
 import {
   add,
   dot,
@@ -22,50 +17,6 @@ import {
   translateEntity,
 } from './geometry';
 import { refreshWallProvenance } from './smartWall';
-
-/** Position and tangent angle at `distance` along a line or polyline path (closing segment only when closed). */
-export function pointAtDistanceOnPath(
-  path: LineEntityData | PolylineEntityData,
-  distance: number,
-): { point: Vector2; angle: number } | null {
-  if (distance < 0) return null;
-  const vertices: Point2D[] =
-    path.type === 'line' ? [path.start, path.end] : path.vertices;
-  const segmentCount =
-    path.type === 'line'
-      ? 1
-      : path.closed
-        ? vertices.length
-        : vertices.length - 1;
-  if (segmentCount < 1) return null;
-  const segment = (k: number): [Point2D, Point2D] => [
-    vertices[k]!,
-    vertices[(k + 1) % vertices.length]!,
-  ];
-  let total = 0;
-  for (let k = 0; k < segmentCount; k++) {
-    const [a, b] = segment(k);
-    total += Math.hypot(b.x - a.x, b.y - a.y);
-  }
-  if (total <= EPSILON || total < distance) return null;
-  let remaining = distance;
-  let last: { point: Vector2; angle: number } | null = null;
-  for (let k = 0; k < segmentCount; k++) {
-    const [a, b] = segment(k);
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const length = Math.hypot(dx, dy);
-    if (length <= EPSILON) continue;
-    const tangent = Math.atan2(dy, dx);
-    if (remaining <= length) {
-      const t = remaining / length;
-      return { point: { x: a.x + dx * t, y: a.y + dy * t }, angle: tangent };
-    }
-    remaining -= length;
-    last = { point: { x: b.x, y: b.y }, angle: tangent };
-  }
-  return last;
-}
 
 /** Offsets an entity perpendicular/outward by `distance` (positive = left of line direction / outward for circles). */
 export function offsetEntity(
@@ -190,63 +141,6 @@ export function linearDuplicateEntities(
         ...cloneEntities(entities, { x: i * stepX, y: j * stepY }, createId),
       );
     }
-  }
-  return copies;
-}
-
-function entityForwardAngle(entity: GeometryEntityData): number {
-  if (entity.type === 'line')
-    return Math.atan2(
-      entity.end.y - entity.start.y,
-      entity.end.x - entity.start.x,
-    );
-  if (entity.type === 'polyline' && entity.vertices.length > 1) {
-    const first = entity.vertices[0]!,
-      second = entity.vertices[1]!;
-    return Math.atan2(second.y - first.y, second.x - first.x);
-  }
-  if (entity.type === 'rectangle') return entity.rotation ?? 0;
-  return 0;
-}
-
-/** Copies a selection along a path, preserving its relative layout and remapping IDs/groups per position. */
-export function copyEntitiesAlongPath(
-  entities: readonly GeometryEntityData[],
-  path: LineEntityData | PolylineEntityData,
-  count: number,
-  step: number,
-  rotateToPath: boolean,
-  createId: () => string,
-): GeometryEntityData[] | null {
-  if (
-    !Number.isInteger(count) ||
-    count < 1 ||
-    !Number.isFinite(step) ||
-    step <= 0
-  )
-    return null;
-  if (count === 1 || entities.length === 0) return [];
-  const positions: { point: Vector2; angle: number }[] = [];
-  for (let i = 1; i < count; i++) {
-    const at = pointAtDistanceOnPath(path, i * step);
-    if (!at) return null;
-    positions.push(at);
-  }
-  const anchor = entityReferencePoint(entities[0]!);
-  const forwardAngle = entityForwardAngle(entities[0]!);
-  const copies: GeometryEntityData[] = [];
-  for (const at of positions) {
-    const stepEntities = cloneEntities(
-      entities,
-      { x: at.point.x - anchor.x, y: at.point.y - anchor.y },
-      createId,
-    );
-    if (rotateToPath) {
-      const deltaAngle = at.angle - forwardAngle;
-      for (let i = 0; i < stepEntities.length; i++)
-        stepEntities[i] = rotateEntity(stepEntities[i]!, at.point, deltaAngle);
-    }
-    copies.push(...stepEntities);
   }
   return copies;
 }

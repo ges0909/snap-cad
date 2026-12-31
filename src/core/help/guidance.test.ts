@@ -436,11 +436,6 @@ describe('home-core situational guidance', () => {
       ['scale', 'typed factor copy', 'scaleFactor'],
       ['scale', 'ending reference', 'scaleRefEnd'],
       ['scale', 'ending reference copy', 'scaleRefEnd'],
-      ['stretch', 'fixed point', 'stretchBase'],
-      ['stretch', 'factor and angle', 'stretchValues'],
-      ['stretch', 'typed factor and angle copy', 'stretchValues'],
-      ['stretch', 'ending reference', 'stretchRefEnd'],
-      ['stretch', 'ending reference copy', 'stretchRefEnd'],
     ];
     for (const [tool, state, expected] of cases)
       expectMatrixStep(tool, state, expected);
@@ -489,14 +484,12 @@ describe('home-core situational guidance', () => {
     ).toBe(false);
   });
 
-  it('covers text, smart wall, measure and zoom guidance states', () => {
+  it('covers text, smart wall and zoom guidance states', () => {
     const cases: readonly [GuidanceTool, string, HelpStep][] = [
       ['text', 'placement', 'textStep'],
       ['smartWall', 'first point', 'smartWallStart'],
       ['smartWall', 'next point', 'smartWallNext'],
       ['smartWall', 'next point flip side', 'smartWallNext'],
-      ['measure', 'first point', 'measureFirst'],
-      ['measure', 'end point', 'measureSecond'],
       ['zoom', 'active', 'zoomTool'],
       ['zoom', 'reverse click or drag', 'zoomTool'],
     ];
@@ -522,33 +515,9 @@ describe('home-core situational guidance', () => {
       'non-canonical smart wall edit',
       'statusMessage.wallEditNonCanonical',
     );
-    expectMatrixMessage('measure', 'result', 'statusMessage.measuredDistance');
     expect(
       HOME_CORE_GUIDANCE_MATRIX.some(
         (row) => row.tools.includes('text') && row.exception,
-      ),
-    ).toBe(true);
-  });
-
-  it('covers curated symbol placement guidance', () => {
-    expectMatrixStep('symbol', 'placement', 'symbolStep');
-    expectMatrixMessage(
-      'symbol',
-      'ready to place',
-      'statusMessage.symbolPlace',
-    );
-    expectMatrixMessage(
-      'symbol',
-      'invalid values',
-      'symbolDialog.invalidValues',
-    );
-    expectMatrixMessage('symbol', 'result', 'statusMessage.symbolDone');
-    expect(
-      HOME_CORE_GUIDANCE_MATRIX.some(
-        (row) =>
-          row.tools.includes('symbol') &&
-          row.state === 'dialog' &&
-          row.exception,
       ),
     ).toBe(true);
   });
@@ -752,11 +721,9 @@ describe('home-core situational guidance', () => {
       'rotate',
       'mirror',
       'scale',
-      'stretch',
       'trim',
       'text',
       'smartWall',
-      'measure',
       'zoom',
       'dimensionAuto',
       'dimensionLinear',

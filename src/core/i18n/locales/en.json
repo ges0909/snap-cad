@@ -31,7 +31,6 @@
     "recoveryUnavailable": "Recovery storage is not available in this browser.",
     "recoveryInvalid": "The recovery data could not be read.",
     "activeLayerUnavailable": "The active layer is locked or hidden. Choose a visible, unlocked layer.",
-    "measuredDistance": "Distance:",
     "measuredArea": "Area:",
     "measuredPerimeter": "Perimeter:",
     "areaUnsupported": "Area and perimeter need closed, non-degenerate entities forming separate or nested closed loops that do not touch or cross.",
@@ -55,7 +54,6 @@
     "extendBoundaryNeeded": "Ctrl/Alt+click a different line to extend to its theoretical intersection.",
     "extendTheoreticalFailed": "Theoretical Extend needs two different, non-parallel lines and an intersection beyond the picked end.",
     "cornerTrimFailed": "Corner Trim needs two independent, non-parallel lines with a clear corner side, or there is nothing to change.",
-    "stretchUnsupported": "Stretch supports only lines and plain polylines; nothing was changed.",
     "chamferParallel": "Chamfer needs two non-parallel lines.",
     "chamferInvalidDistance": "Chamfer distance must be greater than zero.",
     "chamferNeedsLines": "Chamfer: click two lines, rectangle sides or polyline segments.",
@@ -98,8 +96,6 @@
     "divideDegenerate": "Divide needs geometry with a length or angle above zero.",
     "divideTooManyParts": "Too many parts: divide creates at most 10000 fragments per run.",
     "divideDone": "Selection divided into equal parts.",
-    "symbolPlace": "Click in the drawing to place the symbol; further clicks place copies.",
-    "symbolDone": "Symbol inserted as a grouped object.",
     "flooringDone": "Flooring grid created; the boundary and tiles are selected together.",
     "clipboardCopyFailed": "Clipboard could not resolve all dimension or hatch references; nothing was copied.",
     "clipboardCutFailed": "Cut needs all referenced geometry in the selection; nothing was cut.",
@@ -166,10 +162,8 @@
     "selectPolygon": "Select by Polygon",
     "tracer": "Closed Boundary",
     "eyeDropper": "Eye Dropper",
-    "measure": "Measure",
     "zoom": "Zoom",
     "text": "Text",
-    "symbol": "Symbol",
     "line": "Line",
     "polyline": "Polyline",
     "midPointLine": "Mid-Point Line",
@@ -220,14 +214,11 @@
     "offset": "Offset",
     "move": "Move",
     "copy": "Copy",
-    "copySnapCad": "Copy (SnapCAD extension)",
     "rotate": "Rotate",
     "mirror": "Mirror",
     "scale": "Scale",
-    "stretch": "Stretch",
     "duplicateLinear": "Linear Duplicate",
     "duplicatePolar": "Polar Duplicate",
-    "copyPath": "Copy by Path",
     "circleTangent": "Tangent Circle",
     "ellipse": "Ellipse",
     "ellipseCenter2Point": "2-Point Center Ellipse",
@@ -242,10 +233,7 @@
     "polygon": "Polygon tools",
     "dimensions": "Dimension tools",
     "filletChamfer": "Fillet and Chamfer",
-    "trim": "Trim tools",
-    "transformDuplicate": "Transform and Duplicate",
-    "transformation": "Transformation Tools",
-    "duplication": "Duplication Tools"
+    "trim": "Trim tools"
   },
   "operations": {
     "countX": "Columns",
@@ -258,10 +246,7 @@
     "totalAngle": "Total angle",
     "rotateObjects": "Rotate objects",
     "distance": "Offset distance",
-    "path": "Path (line or polyline)",
-    "step": "Distance between copies",
-    "rotateToPath": "Rotate copies along path",
-    "invalid": "Invalid values or path."
+    "invalid": "Invalid values."
   },
   "divide": {
     "title": "Divide into equal parts",
@@ -584,7 +569,6 @@
       "pickPolygonCenter": "pick polygon center",
       "pickCirclePoint": "pick point on circle",
       "placeText": "choose text position",
-      "placeSymbol": "choose symbol position",
       "editText": "edit text"
     },
     "context": {
@@ -645,18 +629,6 @@
     "sectionCommands": "Commands",
     "sectionInput": "Input fields",
     "sectionToolGestures": "Tool variants"
-  },
-  "symbolDialog": {
-    "title": "Insert symbol",
-    "kind": "Symbol type",
-    "door": "Door",
-    "windowSymbol": "Window",
-    "plant": "Plant",
-    "gardenBed": "Garden bed",
-    "diyMarker": "DIY marker",
-    "width": "Symbol width",
-    "rotation": "Symbol rotation (deg)",
-    "invalidValues": "Enter a positive width and a valid angle."
   },
   "textDialog": {
     "defaultText": "Text",

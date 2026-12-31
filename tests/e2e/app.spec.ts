@@ -6,6 +6,11 @@ test('loads the drawing workspace', async ({ page }) => {
 
   await expect(page.locator('canvas.scene')).toBeVisible();
   await expect(page.locator('.statusbar')).toBeVisible();
+  await expect(page.locator('[data-group="measure"]')).toHaveCount(0);
+  await expect(page.locator('[data-group="symbol"]')).toHaveCount(0);
+  await expect(page.locator('[data-group="zoom"]')).toHaveCount(0);
+  await expect(page.locator('.group-tool[data-tool="move"]')).toHaveCount(0);
+  await expect(page.locator('[data-group="transform"]')).toHaveCount(0);
 });
 
 test('toggles grid visibility', async ({ page }) => {

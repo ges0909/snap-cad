@@ -117,10 +117,9 @@ test('moves and copies text with the dedicated transform tools', async ({
 
   await page.keyboard.press('m');
   await page.mouse.click(at.x + 1, at.y - 1);
-  await expect(page.locator('.group-tool[data-tool="move"]')).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(
+    page.locator('.statusbar').getByLabel('X', { exact: true }),
+  ).toBeVisible();
   await page.keyboard.type('10');
   await page.keyboard.press('Tab');
   await page.keyboard.type('20');

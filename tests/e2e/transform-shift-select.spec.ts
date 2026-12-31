@@ -4,7 +4,7 @@ import type {
   LineEntityData,
   SnapCadDocument,
 } from '../../src/core/storage/DocumentSchema';
-import { helpLine, openApp, selectRailTool, type Point } from './helpers';
+import { helpLine, openApp, type Point } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   // Without the File System Access API, saving falls back to a download.
@@ -52,7 +52,7 @@ test('rotate: Shift+click adds to the selection without starting the operation',
   await drawTwoLines(page, origin);
   await page.keyboard.press('v');
   await page.mouse.click(origin.x - 100, origin.y); // select line A
-  await selectRailTool(page, 'transform', 'rotate');
+  await page.keyboard.press('Shift+R');
   await expect(helpLine(page)).toContainText('set base point');
   await expect(helpLine(page)).toContainText('select objects');
 
@@ -92,7 +92,7 @@ test('mirror: Shift+click removes a selected line from the selection', async ({
   await page.keyboard.press('v');
   await page.mouse.click(origin.x - 100, origin.y); // select A
   await shiftClick(page, { x: origin.x + 100, y: origin.y }); // extend: B too
-  await selectRailTool(page, 'transform', 'mirror');
+  await page.keyboard.press('Shift+M');
   await expect(helpLine(page)).toContainText('set first axis point');
   await expect(helpLine(page)).toContainText('select objects');
 
@@ -118,7 +118,7 @@ test('scale: Shift+click adds to the selection', async ({ page }) => {
   await drawTwoLines(page, origin);
   await page.keyboard.press('v');
   await page.mouse.click(origin.x - 100, origin.y); // select A
-  await selectRailTool(page, 'transform', 'scale');
+  await page.keyboard.press('Shift+S');
   await expect(helpLine(page)).toContainText('set anchor point');
   await expect(helpLine(page)).toContainText('select objects');
 
@@ -143,43 +143,12 @@ test('scale: Shift+click adds to the selection', async ({ page }) => {
   }
 });
 
-test('stretch: Shift+click adds to the selection without setting the fixed point', async ({
-  page,
-}) => {
-  const origin = await openApp(page);
-  await drawTwoLines(page, origin);
-  await page.keyboard.press('v');
-  await page.mouse.click(origin.x - 100, origin.y); // select line A
-  await selectRailTool(page, 'transform', 'stretch');
-
-  await shiftClick(page, { x: origin.x + 100, y: origin.y }); // add line B
-  await expect(helpLine(page)).toContainText('set anchor point');
-  await expect(helpLine(page)).toContainText('select objects');
-
-  // Fixed point at A's left endpoint; factor 2 along the horizontal axis.
-  await page.mouse.click(origin.x - 150, origin.y);
-  await page.keyboard.type('2');
-  await page.keyboard.press('Tab');
-  await page.keyboard.type('0');
-  await page.keyboard.press('Enter');
-
-  const ranges = linesOf(await savedDrawing(page))
-    .map(xsOf)
-    .sort((a, b) => a[0]! - b[0]!);
-  expect(ranges).toHaveLength(2);
-  // A (-150..-50) -> -150..50; B (50..150) -> 250..450.
-  expect(ranges[0]![0]).toBeCloseTo(-150);
-  expect(ranges[0]![1]).toBeCloseTo(50);
-  expect(ranges[1]![0]).toBeCloseTo(250);
-  expect(ranges[1]![1]).toBeCloseTo(450);
-});
-
 test('move: Shift+click still toggles the selection', async ({ page }) => {
   const origin = await openApp(page);
   await drawTwoLines(page, origin);
   await page.keyboard.press('v');
   await page.mouse.click(origin.x - 100, origin.y); // select A
-  await selectRailTool(page, 'transform', 'move');
+  await page.keyboard.press('m');
 
   await shiftClick(page, { x: origin.x + 100, y: origin.y }); // add B
   await page.mouse.click(origin.x, origin.y); // base point

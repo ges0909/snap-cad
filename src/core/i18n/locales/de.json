@@ -31,7 +31,6 @@
     "recoveryUnavailable": "Der Wiederherstellungsspeicher ist in diesem Browser nicht verfügbar.",
     "recoveryInvalid": "Die Wiederherstellungsdaten konnten nicht gelesen werden.",
     "activeLayerUnavailable": "Der aktive Layer ist gesperrt oder unsichtbar. Wähle einen sichtbaren, entsperrten Layer.",
-    "measuredDistance": "Distanz:",
     "measuredArea": "Fläche:",
     "measuredPerimeter": "Umfang:",
     "areaUnsupported": "Fläche und Umfang brauchen geschlossene, nicht degenerierte Objekte, die getrennte oder geschachtelte Schleifen ohne Berührung oder Schnitt bilden.",
@@ -55,7 +54,6 @@
     "extendBoundaryNeeded": "Mit Strg/Alt eine andere Linie anklicken, um bis zu ihrem theoretischen Schnittpunkt zu verlängern.",
     "extendTheoreticalFailed": "Theoretisches Verlängern braucht zwei verschiedene, nicht parallele Linien und einen Schnittpunkt hinter dem gewählten Ende.",
     "cornerTrimFailed": "Ecken trimmen braucht zwei unabhängige, nicht parallele Linien mit eindeutiger Eckseite, oder es gibt nichts zu ändern.",
-    "stretchUnsupported": "Strecken unterstützt nur Linien und einfache Polylinien; nichts wurde geändert.",
     "chamferParallel": "Fase braucht zwei nicht parallele Linien.",
     "chamferInvalidDistance": "Fasenabstand muss größer als null sein.",
     "chamferNeedsLines": "Fase: zwei Linien, Rechteckseiten oder Polyliniesegmente anklicken.",
@@ -98,8 +96,6 @@
     "divideDegenerate": "Gleichmäßig teilen braucht Geometrie mit Länge oder Winkel über null.",
     "divideTooManyParts": "Zu viele Teile: Gleichmäßig teilen erzeugt höchstens 10000 Fragmente pro Aufruf.",
     "divideDone": "Auswahl in gleich große Teile geteilt.",
-    "symbolPlace": "Zum Platzieren in die Zeichnung klicken; weitere Klicks erzeugen Kopien.",
-    "symbolDone": "Symbol als grupiertes Objekt eingefügt.",
     "flooringDone": "Bodenraster erstellt; Begrenzung und Fliesen sind gemeinsam ausgewählt.",
     "clipboardCopyFailed": "Die Zwischenablage konnte nicht alle Bemaßungs- oder Schraffur-Referenzen auflösen; nichts wurde kopiert.",
     "clipboardCutFailed": "Ausschneiden braucht alle referenzierten Geometrien in der Selektion; nichts wurde ausgeschnitten.",
@@ -166,10 +162,8 @@
     "selectPolygon": "Mit Polygon auswählen",
     "tracer": "Geschlossene Begrenzung",
     "eyeDropper": "Eigenschaften übernehmen",
-    "measure": "Messen",
     "zoom": "Zoom",
     "text": "Text",
-    "symbol": "Symbol",
     "line": "Linie",
     "polyline": "Polylinie",
     "midPointLine": "Mittelpunkt-Linie",
@@ -219,15 +213,12 @@
     "chamferAngular": "Winkelfase",
     "move": "Verschieben",
     "copy": "Kopieren",
-    "copySnapCad": "Kopieren (SnapCAD-Erweiterung)",
     "rotate": "Drehen",
     "mirror": "Spiegeln",
     "scale": "Skalieren",
-    "stretch": "Strecken",
     "duplicateLinear": "Lineares Mehrfachkopieren",
     "duplicatePolar": "Polares Mehrfachkopieren",
     "offset": "Parallele",
-    "copyPath": "Entlang Pfad kopieren",
     "circleTangent": "Tangentialkreis",
     "ellipse": "Ellipse",
     "ellipseCenter2Point": "2-Punkt-Mittelpunkt-Ellipse",
@@ -242,10 +233,7 @@
     "polygon": "Polygon-Werkzeuge",
     "dimensions": "Bemaßungswerkzeuge",
     "filletChamfer": "Abrundung und Fase",
-    "trim": "Trimm-Werkzeuge",
-    "transformDuplicate": "Transformieren und Duplizieren",
-    "transformation": "Transformationswerkzeuge",
-    "duplication": "Duplikationswerkzeuge"
+    "trim": "Trimm-Werkzeuge"
   },
   "operations": {
     "countX": "Spalten",
@@ -258,10 +246,7 @@
     "totalAngle": "Gesamtwinkel",
     "rotateObjects": "Objekte mitdrehen",
     "distance": "Versatzabstand",
-    "path": "Pfad (Linie oder Polylinie)",
-    "step": "Abstand zwischen Kopien",
-    "rotateToPath": "Kopien entlang des Pfads drehen",
-    "invalid": "Ungültige Werte oder Pfad."
+    "invalid": "Ungültige Werte."
   },
   "divide": {
     "title": "Gleichmäßig teilen",
@@ -584,7 +569,6 @@
       "pickPolygonCenter": "Polygonmitte wählen",
       "pickCirclePoint": "Punkt auf Kreis wählen",
       "placeText": "Textposition wählen",
-      "placeSymbol": "Symbolposition wählen",
       "editText": "Text bearbeiten"
     },
     "context": {
@@ -645,18 +629,6 @@
     "sectionCommands": "Befehle",
     "sectionInput": "Eingabefelder",
     "sectionToolGestures": "Varianten der Werkzeuge"
-  },
-  "symbolDialog": {
-    "title": "Symbol einfügen",
-    "kind": "Symboltyp",
-    "door": "Tür",
-    "windowSymbol": "Fenster",
-    "plant": "Pflanze",
-    "gardenBed": "Beet",
-    "diyMarker": "DIY-Marker",
-    "width": "Symbolbreite",
-    "rotation": "Symbol-Drehung (Grad)",
-    "invalidValues": "Positive Breite und gültigen Winkel eingeben."
   },
   "textDialog": {
     "defaultText": "Text",

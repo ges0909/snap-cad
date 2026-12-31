@@ -56,10 +56,7 @@ export type HelpStep =
   | 'selectPolygonAdditive'
   | 'eyeDropperSource'
   | 'eyeDropperTarget'
-  | 'measureFirst'
-  | 'measureSecond'
   | 'textStep'
-  | 'symbolStep'
   | 'zoomTool'
   | 'lineStart'
   | 'lineNext'
@@ -128,9 +125,6 @@ export type HelpStep =
   | 'scaleBase'
   | 'scaleFactor'
   | 'scaleRefEnd'
-  | 'stretchRefEnd'
-  | 'stretchBase'
-  | 'stretchValues'
   | 'dimAutoFirst'
   | 'dimAutoSecond'
   | 'dimFirst'
@@ -339,10 +333,7 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   ],
   eyeDropperSource: [click('help.action.pickEyeDropperSource')],
   eyeDropperTarget: [click('help.action.pickEyeDropperTarget')],
-  measureFirst: [click('help.action.setStart')],
-  measureSecond: [click('help.action.endPoint')],
   textStep: [click('help.action.placeText')],
-  symbolStep: [click('help.action.placeSymbol')],
   zoomTool: [
     click('help.action.zoomIn'),
     { modifiers: [], gesture: 'drag', action: 'help.action.zoomBox' },
@@ -658,29 +649,6 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
       contextual: true,
     },
   ],
-  stretchBase: [
-    click('help.action.setAnchor'),
-    {
-      modifiers: ['shift'],
-      gesture: 'click',
-      action: 'help.action.selectObjects',
-      contextual: true,
-    },
-  ],
-  stretchValues: [
-    type('help.action.enterFactorAngle'),
-    { modifiers: ['copy'], gesture: 'enter', action: 'help.action.copy' },
-    click('help.action.referenceStart'),
-  ],
-  stretchRefEnd: [
-    click('help.action.referenceEnd'),
-    {
-      modifiers: ['copy'],
-      gesture: 'click',
-      action: 'help.action.copy',
-      contextual: true,
-    },
-  ],
   dimAutoFirst: [click('help.action.pickObject')],
   dimAutoSecond: [click('help.action.pickSecondLine')],
   dimFirst: [click('help.action.firstPoint')],
@@ -852,10 +820,7 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   selectPolygonAdditive: 'tools.selectPolygon',
   eyeDropperSource: 'tools.eyeDropper',
   eyeDropperTarget: 'tools.eyeDropper',
-  measureFirst: 'tools.measure',
-  measureSecond: 'tools.measure',
   textStep: 'tools.text',
-  symbolStep: 'tools.symbol',
   zoomTool: 'tools.zoom',
   lineStart: 'tools.line',
   lineNext: 'tools.line',
@@ -924,9 +889,6 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   scaleBase: 'tools.scale',
   scaleFactor: 'tools.scale',
   scaleRefEnd: 'tools.scale',
-  stretchBase: 'tools.stretch',
-  stretchValues: 'tools.stretch',
-  stretchRefEnd: 'tools.stretch',
   dimAutoFirst: 'tools.dimensionAuto',
   dimAutoSecond: 'tools.dimensionAuto',
   dimFirst: 'tools.dimensionLinear',

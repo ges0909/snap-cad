@@ -181,9 +181,7 @@ export type GuidanceTool =
   | 'tracer'
   | 'eyeDropper'
   | 'text'
-  | 'symbol'
   | 'smartWall'
-  | 'measure'
   | 'zoom'
   | HomeCoreDimensionTool
   | BasicDrawingTool
@@ -198,7 +196,6 @@ export type GuidanceTool =
   | 'rotate'
   | 'mirror'
   | 'scale'
-  | 'stretch'
   | 'trim';
 
 /** One tool/state/pointer/modifier row in the situational-guidance matrix. */
@@ -432,35 +429,13 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     exception:
       'TextDialog provides labeled text, height and rotation fields plus Apply/Cancel.',
   },
-  { tools: ['symbol'], state: 'placement', hint: step('symbolStep') },
-  {
-    tools: ['symbol'],
-    state: 'ready to place',
-    message: 'statusMessage.symbolPlace',
-  },
-  {
-    tools: ['symbol'],
-    state: 'dialog',
-    exception:
-      'SymbolDialog provides five curated kinds plus labeled width and rotation fields with formula/unit input and Apply/Cancel.',
-  },
-  {
-    tools: ['symbol'],
-    state: 'invalid values',
-    message: 'symbolDialog.invalidValues',
-  },
-  {
-    tools: ['symbol'],
-    state: 'result',
-    message: 'statusMessage.symbolDone',
-  },
   {
     tools: ['select'],
     state: 'text Edit Objects attempt',
     message: 'statusMessage.textEditObjectsUnsupported',
   },
   {
-    tools: ['rotate', 'mirror', 'scale', 'stretch'],
+    tools: ['rotate', 'mirror', 'scale'],
     state: 'text annotation transform',
     message: 'statusMessage.textTransformUnsupported',
   },
@@ -481,13 +456,6 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     tools: ['select', 'move'],
     state: 'non-canonical smart wall edit',
     message: 'statusMessage.wallEditNonCanonical',
-  },
-  { tools: ['measure'], state: 'first point', hint: step('measureFirst') },
-  { tools: ['measure'], state: 'end point', hint: step('measureSecond') },
-  {
-    tools: ['measure'],
-    state: 'result',
-    message: 'statusMessage.measuredDistance',
   },
   { tools: ['zoom'], state: 'active', hint: step('zoomTool') },
   {
@@ -872,35 +840,6 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     modifier: 'Ctrl/Alt',
     hint: step('scaleRefEnd'),
   },
-  { tools: ['stretch'], state: 'fixed point', hint: step('stretchBase') },
-  {
-    tools: ['stretch'],
-    state: 'fixed point selection',
-    modifier: 'Shift',
-    hint: step('stretchBase'),
-  },
-  {
-    tools: ['stretch'],
-    state: 'factor and angle',
-    hint: step('stretchValues'),
-  },
-  {
-    tools: ['stretch'],
-    state: 'typed factor and angle copy',
-    modifier: 'Ctrl/Alt',
-    hint: step('stretchValues'),
-  },
-  {
-    tools: ['stretch'],
-    state: 'ending reference',
-    hint: step('stretchRefEnd'),
-  },
-  {
-    tools: ['stretch'],
-    state: 'ending reference copy',
-    modifier: 'Ctrl/Alt',
-    hint: step('stretchRefEnd'),
-  },
   { tools: ['trim'], state: 'trim mode', hint: step('trim') },
   {
     tools: ['trim'],
@@ -1123,7 +1062,7 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     message: 'statusMessage.pointsUnsupported',
   },
   {
-    tools: ['scale', 'stretch'],
+    tools: ['scale'],
     state: 'invalid factor or reference',
     message: 'operations.invalid',
   },
@@ -1140,7 +1079,6 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
       'copy',
       'rotate',
       'scale',
-      'stretch',
     ],
     state: 'invalid numeric input',
     message: 'statusMessage.invalidInput',
@@ -1165,7 +1103,6 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
       'rotate',
       'mirror',
       'scale',
-      'stretch',
       'trim',
     ],
     state: 'locked edit attempt',
@@ -1186,7 +1123,6 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
       'rotate',
       'mirror',
       'scale',
-      'stretch',
       'trim',
     ],
     state: 'recovery offer',

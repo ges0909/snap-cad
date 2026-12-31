@@ -15,15 +15,11 @@
   import { TOOL_SHORTCUTS, type ShortcutTool } from '../core/help/shortcuts';
   import ToolIcon from './ToolIcon.svelte';
 
-  type OperationKind = 'linear' | 'polar' | 'offset' | 'path';
   type RailIcon =
     | 'select'
     | 'eyeDropper'
     | 'tracer'
-    | 'measure'
     | 'text'
-    | 'symbol'
-    | 'zoomIn'
     | 'line'
     | 'polyline'
     | 'midPointLine'
@@ -64,35 +60,21 @@
     | 'extend'
     | 'fillet'
     | 'chamfer'
-    | 'chamferAngular'
-    | 'move'
-    | 'copy'
-    | 'rotate'
-    | 'mirror'
-    | 'scale'
-    | 'stretch'
-    | 'duplicateLinear'
-    | 'duplicatePolar'
-    | 'offset'
-    | 'copyPath';
+    | 'chamferAngular';
   type RailEntry = {
     id: string;
     icon: RailIcon;
     label: TranslationKey;
-    section?: TranslationKey;
     tool?: ActiveTool;
-    operation?: OperationKind;
     arcMode?: ArcMode;
     circleMode?: CircleMode;
     ellipseMode?: EllipseMode;
-    allowsLocked?: boolean;
   };
   type RailGroup = {
     id: string;
     label: TranslationKey;
     entries: readonly RailEntry[];
     mainEntry?: RailEntry;
-    requiresSelection?: boolean;
   };
 
   const toolEntry = (tool: ActiveTool, icon: RailIcon): RailEntry => ({
@@ -100,17 +82,6 @@
     tool,
     icon,
     label: `tools.${tool}` as TranslationKey,
-  });
-  const operationEntry = (
-    operation: OperationKind,
-    icon: RailIcon,
-    label: TranslationKey,
-  ): RailEntry => ({
-    id: operation,
-    operation,
-    icon,
-    label,
-    allowsLocked: true,
   });
   const arcModeEntry = (
     mode: ArcMode,
@@ -233,11 +204,6 @@
       entries: [toolEntry('text', 'text')],
     },
     {
-      id: 'symbol',
-      label: 'tools.symbol',
-      entries: [toolEntry('symbol', 'symbol')],
-    },
-    {
       id: 'dimension',
       label: 'toolGroups.dimensions',
       entries: DIMENSION_TOOLS.map((tool) =>
@@ -269,82 +235,28 @@
         toolEntry('extend', 'extend'),
       ],
     },
-    {
-      id: 'transform',
-      label: 'toolGroups.transformDuplicate',
-      requiresSelection: true,
-      entries: [
-        {
-          ...toolEntry('move', 'move'),
-          section: 'toolGroups.transformation',
-        },
-        toolEntry('rotate', 'rotate'),
-        toolEntry('scale', 'scale'),
-        toolEntry('stretch', 'stretch'),
-        toolEntry('mirror', 'mirror'),
-        {
-          ...toolEntry('copy', 'copy'),
-          label: 'tools.copySnapCad',
-          allowsLocked: true,
-        },
-        {
-          ...operationEntry(
-            'linear',
-            'duplicateLinear',
-            'tools.duplicateLinear',
-          ),
-          section: 'toolGroups.duplication',
-        },
-        operationEntry('polar', 'duplicatePolar', 'tools.duplicatePolar'),
-        operationEntry('path', 'copyPath', 'tools.copyPath'),
-        operationEntry('offset', 'offset', 'tools.offset'),
-      ],
-    },
-    // Graphite 13-4, Measuring Tool: inquiry only, never creates entities.
-    {
-      id: 'measure',
-      label: 'tools.measure',
-      entries: [toolEntry('measure', 'measure')],
-    },
-    // Graphite 13-2, Zoom tools / magnifying glass: click zooms by a factor,
-    // dragging a box fits that area; Ctrl/Alt reverses the direction.
-    {
-      id: 'zoom',
-      label: 'tools.zoom',
-      entries: [toolEntry('zoom', 'zoomIn')],
-    },
   ];
 
   let {
     activeTool,
-    canTransformSelection,
-    canCopySelection,
-    canMoveSelection,
-    canCopyMoveSelection,
     language,
     arcMode,
     circleMode,
     ellipseMode,
     onSelect,
     onSelectAll,
-    onOperation,
     onArcModeChange,
     onCircleModeChange,
     onEllipseModeChange,
     disabled = false,
   }: {
     activeTool: ActiveTool;
-    canTransformSelection: boolean;
-    canCopySelection: boolean;
-    canMoveSelection: boolean;
-    canCopyMoveSelection: boolean;
     language: Locale;
     arcMode: ArcMode;
     circleMode: CircleMode;
     ellipseMode: EllipseMode;
     onSelect: (tool: ActiveTool) => void;
     onSelectAll: () => void;
-    onOperation: (kind: OperationKind) => void;
     onArcModeChange: (mode: ArcMode) => void;
     onCircleModeChange: (mode: CircleMode) => void;
     onEllipseModeChange: (mode: EllipseMode) => void;
@@ -373,8 +285,7 @@
   }
 
   function groupButtonLabel(group: RailGroup): string {
-    const entry = entryLabel(currentEntry(group));
-    return group.id === 'transform' ? `${tr(group.label)}: ${entry}` : entry;
+    return entryLabel(currentEntry(group));
   }
 
   function currentEntry(group: RailGroup): RailEntry {
@@ -406,10 +317,7 @@
   }
 
   // One rule: an entry is highlighted only while it is the running state.
-  // Operations are one-shot commands and never highlighted; the group button
-  // icon keeps showing the last used entry via currentEntry.
   function isEntryActive(group: RailGroup, entry: RailEntry): boolean {
-    if (entry.operation) return false;
     if (!isGroupActive(group)) return false;
     if (entry.arcMode) return entry.arcMode === arcMode;
     if (entry.circleMode) return entry.circleMode === circleMode;
@@ -417,23 +325,8 @@
     return entry.tool === activeTool;
   }
 
-  function groupDisabled(group: RailGroup): boolean {
-    return (
-      disabled ||
-      (group.requiresSelection === true &&
-        !canTransformSelection &&
-        !canCopySelection &&
-        !canMoveSelection &&
-        !canCopyMoveSelection)
-    );
-  }
-
-  function entryDisabled(group: RailGroup, entry: RailEntry): boolean {
-    if (groupDisabled(group)) return true;
-    if (group.requiresSelection !== true) return false;
-    if (entry.tool === 'move') return !canMoveSelection;
-    if (entry.tool === 'copy') return !canCopyMoveSelection;
-    return entry.allowsLocked ? !canCopySelection : !canTransformSelection;
+  function groupDisabled(): boolean {
+    return disabled;
   }
 
   function focusGroup(groupId: string): void {
@@ -445,7 +338,7 @@
   }
 
   function selectEntry(group: RailGroup, entry: RailEntry): void {
-    if (entryDisabled(group, entry)) return;
+    if (groupDisabled()) return;
     openGroupId = null;
     if (entry.tool) lastSelected[group.id] = entry.id;
     if (entry.arcMode) {
@@ -458,7 +351,6 @@
       onEllipseModeChange(entry.ellipseMode);
       onSelect('ellipse');
     } else if (entry.tool) onSelect(entry.tool);
-    else if (entry.operation) onOperation(entry.operation);
     if (entry.tool || entry.arcMode || entry.circleMode || entry.ellipseMode)
       focusGroup(group.id);
   }
@@ -467,12 +359,7 @@
     group: RailGroup,
     trigger: HTMLElement,
   ): Promise<void> {
-    if (
-      groupDisabled(group) ||
-      group.entries.length < 2 ||
-      group.entries.every((entry) => entryDisabled(group, entry))
-    )
-      return;
+    if (groupDisabled() || group.entries.length < 2) return;
     const rect = trigger.getBoundingClientRect();
     const estimatedMenuHeight = group.entries.length * 36 + 42;
     subpalettePosition = {
@@ -499,7 +386,7 @@
   }
 
   function toggleGroup(group: RailGroup, event: MouseEvent): void {
-    if (groupDisabled(group)) return;
+    if (groupDisabled()) return;
     if (group.entries.length === 1) {
       selectEntry(group, group.entries[0]!);
       return;
@@ -517,10 +404,6 @@
     // Already the running state: re-clicking must not reset the operation
     // (selectEntry -> chooseTool clears chains, dimension points, drags).
     const entry = currentEntry(group);
-    if (entryDisabled(group, entry)) {
-      void showSubpalette(group, event.currentTarget as HTMLElement);
-      return;
-    }
     if (isEntryActive(group, entry)) return;
     selectEntry(group, entry);
   }
@@ -608,7 +491,7 @@
           ? openGroupId === group.id
           : undefined}
         data-tool={group.mainEntry?.id ?? currentEntry(group).id}
-        disabled={groupDisabled(group)}
+        disabled={groupDisabled()}
         onclick={(event) => toggleGroup(group, event)}
         ondblclick={(event) => doubleClickGroup(group, event)}
         onkeydown={(event) => onMainKeydown(event, group)}
@@ -634,15 +517,6 @@
             {tr(group.label)}
           </div>
           {#each group.entries as entry (entry.id)}
-            {#if entry.section}
-              <div
-                class="subpalette-section"
-                role="separator"
-                aria-label={tr(entry.section)}
-              >
-                {tr(entry.section)}
-              </div>
-            {/if}
             <button
               class={isEntryActive(group, entry)
                 ? 'subpalette-item active'
@@ -650,7 +524,7 @@
               role="menuitem"
               title={entryLabel(entry)}
               data-tool={entry.id}
-              disabled={entryDisabled(group, entry)}
+              disabled={groupDisabled()}
               onclick={() => selectEntry(group, entry)}
             >
               <ToolIcon name={entry.icon} /><span>{tr(entry.label)}</span>
@@ -751,13 +625,6 @@
 
   .subpalette-item.active {
     background: var(--sl-surface-active);
-  }
-
-  .subpalette-section {
-    margin: var(--sl-space-4) var(--sl-space-5) var(--sl-space-2);
-    color: var(--sl-text-muted);
-    font-size: var(--sl-menu-font-size);
-    font-weight: 600;
   }
 
   .toolrail.disabled {

@@ -582,29 +582,6 @@ export function referenceScaleFactor(
   return Math.hypot(end.x - anchor.x, end.y - anchor.y) / startDistance;
 }
 
-/**
- * Stretch axis and factor from two reference points (Graphite 10-7 Stretch):
- * the axis angle runs from the anchor through the beginning reference, and
- * the factor projects the ending reference onto that axis relative to the
- * beginning reference, so the beginning reference meets the ending
- * reference's axis projection. Returns null when the beginning reference
- * coincides with the anchor.
- */
-export function referenceStretchAxis(
-  anchor: Point2D,
-  start: Point2D,
-  end: Point2D,
-): { angle: number; factor: number } | null {
-  const dx = start.x - anchor.x;
-  const dy = start.y - anchor.y;
-  const startDistance = Math.hypot(dx, dy);
-  if (startDistance <= 1e-10) return null;
-  const ux = dx / startDistance;
-  const uy = dy / startDistance;
-  const along = (end.x - anchor.x) * ux + (end.y - anchor.y) * uy;
-  return { angle: Math.atan2(dy, dx), factor: along / startDistance };
-}
-
 /** Scales the entity relative to `anchor` by `factor`; returns null for non-positive or non-finite factors. */
 export function scaleEntity(
   entity: GeometryEntityData,
@@ -650,52 +627,6 @@ export function scaleEntity(
     vertices: entity.vertices.map(resize),
     wallSources: undefined,
   };
-}
-
-/** Only plain lines and polylines can stretch: a non-uniform scale turns arcs
- *  into elliptical arcs, circles into ellipses (breaking hatch boundaries and
- *  radial anchors) and rectangles into parallelograms, none of which the
- *  native entity types represent; smart-wall geometry would distort. */
-export function canStretchEntity(entity: GeometryEntityData): boolean {
-  return (
-    entity.type === 'line' ||
-    (entity.type === 'polyline' &&
-      entity.wallThickness === undefined &&
-      entity.wallSources === undefined)
-  );
-}
-
-/** Stretches the entity along the axis at `axisAngle` through `anchor` by
- *  `factor`; the perpendicular component stays unchanged. Returns null for
- *  non-positive/non-finite factors and unsupported entity types. */
-export function stretchEntity(
-  entity: GeometryEntityData,
-  anchor: Vector2,
-  axisAngle: number,
-  factor: number,
-): GeometryEntityData | null {
-  if (factor <= 0 || !Number.isFinite(factor) || !canStretchEntity(entity))
-    return null;
-  const cos = Math.cos(axisAngle);
-  const sin = Math.sin(axisAngle);
-  const stretch = (p: Point2D): Vector2 => {
-    const dx = p.x - anchor.x;
-    const dy = p.y - anchor.y;
-    const along = dx * cos + dy * sin;
-    return {
-      x: anchor.x + dx - along * cos + along * factor * cos,
-      y: anchor.y + dy - along * sin + along * factor * sin,
-    };
-  };
-  if (entity.type === 'line')
-    return {
-      ...entity,
-      start: stretch(entity.start),
-      end: stretch(entity.end),
-    };
-  if (entity.type === 'polyline')
-    return { ...entity, vertices: entity.vertices.map(stretch) };
-  return null;
 }
 
 export function marqueeMatches(

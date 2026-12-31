@@ -161,7 +161,7 @@ test.describe('scale reference points (Graphite 10-7 Expand/Shrink)', () => {
       await page.mouse.click(corners.bl.x, corners.bl.y); // beginning reference on the anchor
       await page.mouse.click(corners.bl.x + 400, corners.bl.y); // degenerate factor
       await expect(page.locator('.status-message')).toContainText(
-        'Invalid values or path.',
+        'Invalid values.',
       );
       expect((await listEntities()).entities[0]!.width).toBeCloseTo(
         rect.width!,

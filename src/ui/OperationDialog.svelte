@@ -10,17 +10,12 @@
     totalAngle: number;
     rotateObjects: boolean;
     distance: number;
-    pathId: string;
-    pathCount: number;
-    pathStep: number;
-    rotateToPath: boolean;
   }
 </script>
 
 <script lang="ts">
   import Dialog from './Dialog.svelte';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
-  import type { GeometryEntityData } from '../core/storage/DocumentSchema';
 
   let {
     open,
@@ -30,20 +25,16 @@
     titleKey,
     operationError,
     operationLimitExceeded,
-    entities,
-    entityLabel,
     onapply,
     values = $bindable(),
   }: {
     open: boolean;
     onclose: () => void;
     language: Locale;
-    operationKind: 'linear' | 'polar' | 'offset' | 'path';
+    operationKind: 'linear' | 'polar' | 'offset';
     titleKey: TranslationKey;
     operationError: boolean;
     operationLimitExceeded: boolean;
-    entities: GeometryEntityData[];
-    entityLabel: (type: GeometryEntityData['type']) => string;
     onapply: () => void;
     values: OperationValues;
   } = $props();
@@ -127,39 +118,12 @@
         bind:checked={values.rotateObjects}
         aria-label={tr('operations.rotateObjects')}
       />
-    {:else if operationKind === 'offset'}
+    {:else}
       <span>{tr('operations.distance')}</span><input
         type="number"
         step="any"
         bind:value={values.distance}
         aria-label={tr('operations.distance')}
-      />
-    {:else}
-      <span>{tr('operations.path')}</span>
-      <select bind:value={values.pathId} aria-label={tr('operations.path')}>
-        {#each entities.filter((entity) => entity.type === 'line' || entity.type === 'polyline') as path (path.id)}
-          <option value={path.id}>
-            {entityLabel(path.type)} · {path.id}
-          </option>
-        {/each}
-      </select>
-      <span>{tr('operations.count')}</span><input
-        type="number"
-        min="2"
-        step="1"
-        bind:value={values.pathCount}
-        aria-label={tr('operations.count')}
-      />
-      <span>{tr('operations.step')}</span><input
-        type="number"
-        step="any"
-        bind:value={values.pathStep}
-        aria-label={tr('operations.step')}
-      />
-      <span>{tr('operations.rotateToPath')}</span><input
-        type="checkbox"
-        bind:checked={values.rotateToPath}
-        aria-label={tr('operations.rotateToPath')}
       />
     {/if}
   </div>

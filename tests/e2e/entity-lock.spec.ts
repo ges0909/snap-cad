@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
 import {
   drawAndSelectRectangle,
+  helpLine,
   openApp,
   selectRailTool,
   type Point,
@@ -57,9 +58,7 @@ test('locked geometry stays selectable and copyable but rejects edits', async ({
   expect((await savedDrawing(page)).entities).toHaveLength(1);
 
   await page.keyboard.press('o');
-  const copyTool = page.locator('.group-tool[data-tool="copy"]');
-  await expect(copyTool).toHaveAttribute('aria-pressed', 'true');
-  await expect(copyTool).not.toBeDisabled();
+  await expect(helpLine(page)).toContainText('set base point');
   await page.keyboard.press('v');
 
   await page.mouse.move(bottom.x, bottom.y);
