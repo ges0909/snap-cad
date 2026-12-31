@@ -30,6 +30,8 @@ export interface HelpItem {
   /** Situational hint shown only in the message line while its context is
    *  active, not as a static row in the shortcuts reference dialog. */
   contextual?: true;
+  /** Display Ctrl/Cmd for a modifier accepted as either key. */
+  ctrlCmd?: true;
 }
 
 export interface HeldModifiers {
@@ -940,7 +942,9 @@ export function modifierKeys(item: HelpItem): string[] {
     ctrl: 'Ctrl',
     alt: 'Alt',
   } as const;
-  return item.modifiers.map((modifier) => labels[modifier]);
+  return item.modifiers.map((modifier) =>
+    modifier === 'ctrl' && item.ctrlCmd ? 'Ctrl/Cmd' : labels[modifier],
+  );
 }
 
 /**
@@ -952,11 +956,12 @@ export function globalHelpItems(): readonly HelpItem[] {
   return [{ modifiers: ['space'], gesture: 'drag', action: 'help.action.pan' }];
 }
 
-/** Stroke zoom (Graphite 13-3): Shift+Ctrl on Windows, Shift+Cmd on macOS. */
+/** Stroke zoom (Graphite 13-3; SnapCAD macOS deviation): Shift+Ctrl on Windows, Shift+Cmd on macOS; help shows Ctrl/Cmd. */
 export function strokeZoomHelpItems(): readonly HelpItem[] {
   return [
     {
       modifiers: ['shift', 'ctrl'],
+      ctrlCmd: true,
       gesture: 'drag',
       action: 'help.action.strokeZoom',
     },

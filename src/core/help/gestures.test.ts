@@ -140,12 +140,12 @@ describe('help gestures', () => {
     }
   });
 
-  it('uses the Graphite modifier for stroke zoom', () => {
+  it('uses the SnapCAD stroke-zoom modifier', () => {
     const items = strokeZoomHelpItems();
     expect(items).toHaveLength(1);
     expect(items[0]!.modifiers).toEqual(['shift', 'ctrl']);
     expect(items[0]!.gesture).toBe('drag');
-    expect(modifierKeys(items[0]!)).toEqual(['Shift', 'Ctrl']);
+    expect(modifierKeys(items[0]!)).toEqual(['Shift', 'Ctrl/Cmd']);
   });
 
   it('treats Ctrl and Alt alike for copy and relimit', () => {

@@ -341,7 +341,7 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     name: 'delete_entities',
-    description: 'Delete entities and/or dimensions.',
+    description: 'Delete entities, dimensions and/or hatches.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -355,18 +355,33 @@ export const TOOLS: ToolDefinition[] = [
           items: { type: 'string' },
           description: 'Dimension IDs to delete',
         },
+        hatchIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Hatch IDs to delete',
+        },
       },
     },
     method: 'entity.delete',
   },
   {
     name: 'set_entity_layer',
-    description: 'Move entities/dimensions to a different layer.',
+    description:
+      'Move entities, dimensions and/or hatches to a different layer.',
     inputSchema: {
       type: 'object',
       properties: {
-        entityIds: { type: 'array', items: { type: 'string' } },
+        entityIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Entity IDs to move; use [] for hatch-only changes',
+        },
         dimensionIds: { type: 'array', items: { type: 'string' } },
+        hatchIds: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'Hatch IDs to move',
+        },
         layerId: { type: 'string', description: 'Target layer ID' },
       },
       required: ['entityIds', 'layerId'],

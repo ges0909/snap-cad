@@ -36,3 +36,18 @@ test('entity.addEllipse tool schema exposes the native ellipse fields', () => {
     'rotation',
   ]);
 });
+
+test('entity delete and layer schemas expose hatchIds', () => {
+  for (const method of ['entity.delete', 'entity.setLayer']) {
+    const tool = TOOLS.find((candidate) => candidate.method === method);
+    assert.ok(tool, `${method} tool definition missing`);
+    const hatchIds = (tool.inputSchema.properties as Record<string, any>)
+      .hatchIds;
+    assert.equal(hatchIds?.type, 'array', `${method} hatchIds type`);
+    assert.deepEqual(
+      hatchIds?.items,
+      { type: 'string' },
+      `${method} hatchIds items`,
+    );
+  }
+});

@@ -5556,7 +5556,7 @@
     let lastY = 0;
     let moved = false;
     let panGesture = false;
-    // Stroke zoom (Graphite 13-3): Shift+Ctrl/Cmd+drag, see pointerDown.
+    // Stroke zoom: Shift+Ctrl on Windows, Shift+Cmd on macOS (SnapCAD deviation from Graphite 13-3).
     let strokeZoomStart: ScreenPoint | null = null;
     // Zoom tool (Graphite 13-2): click or drag a box, Ctrl/Alt zooms out.
     let zoomGestureStart: ScreenPoint | null = null;
@@ -6276,9 +6276,10 @@
         return;
       }
       if (event.button === 0 && isTransformTool(activeTool)) {
-        // Graphite 10-6/10-7: Shift+click selects more objects instead of
-        // starting the operation (Move, Rotate, Expand/Shrink, Mirror message
-        // lines). Copy and Stretch carry no such modifier in the guide.
+        // Graphite 10-5: Shift+click selects more objects instead of
+        // starting the operation (Move/Rotate 10-6, Expand/Shrink 10-7,
+        // Mirror 10-8). Stretch is included in the general rule but is not
+        // handled here yet; copy is SnapCAD's separate tool.
         if (
           (activeTool === 'move' ||
             activeTool === 'rotate' ||
