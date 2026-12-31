@@ -1,6 +1,6 @@
 # SnapCAD Home-Use Backlog with Graphite Reference
 
-Code baseline: `06bdaae` (`fix: sample DXF polyline bulges`).
+Code baseline: `756cc70` (`feat: localize DXF export warnings`).
 
 **Product focus:** Active: 2D-only CAD for laypeople at home. Target drawings are floor plans for houses and rooms, garden bed layouts, flooring panel and tile layouts, and technical drawings for small DIY projects. Graphite is an interaction and terminology reference, not a feature-parity target.
 
