@@ -169,6 +169,7 @@
     basicDrawingHelpStep,
     circleHelpStep,
     ellipseHelpStep,
+    eyeDropperHelpStep,
     lineVariantHelpStep,
     parallelLineHelpStep,
     polygonHelpStep,
@@ -2597,7 +2598,7 @@
     if (activeTool === 'selectPolygon')
       return selectPolygonHelpStep(polygonPoints.length, heldShift);
     if (activeTool === 'eyeDropper')
-      return eyeDropperSource ? 'eyeDropperTarget' : 'eyeDropperSource';
+      return eyeDropperHelpStep(eyeDropperSource !== null);
     if (activeTool === 'measure')
       return measureStart ? 'measureSecond' : 'measureFirst';
     if (activeTool === 'zoom') return 'zoomTool';

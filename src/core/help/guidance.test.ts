@@ -9,6 +9,7 @@ import {
   basicDrawingHelpStep,
   circleHelpStep,
   ellipseHelpStep,
+  eyeDropperHelpStep,
   lineVariantHelpStep,
   parallelLineHelpStep,
   polygonHelpStep,
@@ -361,6 +362,35 @@ describe('home-core situational guidance', () => {
     ).toBe(true);
   });
 
+  it('maps eye dropper picks and rejected targets to matrix rows', () => {
+    expectMappedStep(
+      'eyeDropper',
+      'source pick',
+      eyeDropperHelpStep(false),
+      'eyeDropperSource',
+    );
+    expectMappedStep(
+      'eyeDropper',
+      'target pick',
+      eyeDropperHelpStep(true),
+      'eyeDropperTarget',
+    );
+    expect(
+      HOME_CORE_GUIDANCE_MATRIX.some(
+        (row) =>
+          row.tools.includes('eyeDropper') &&
+          row.message === 'statusMessage.eyeDropperUnsupported',
+      ),
+    ).toBe(true);
+    expect(
+      HOME_CORE_GUIDANCE_MATRIX.some(
+        (row) =>
+          row.tools.includes('eyeDropper') &&
+          row.message === 'statusMessage.entityLocked',
+      ),
+    ).toBe(true);
+  });
+
   it('covers transform base, target, reference and copy states', () => {
     const cases: readonly [GuidanceTool, string, HelpStep][] = [
       ['rotate', 'base point', 'rotateBase'],
@@ -447,6 +477,7 @@ describe('home-core situational guidance', () => {
       'select',
       'selectLine',
       'selectPolygon',
+      'eyeDropper',
       'line',
       'polyline',
       'rectangle',

@@ -157,10 +157,16 @@ export function selectPolygonHelpStep(
   return additive ? 'selectPolygonAdditive' : 'selectPolygonReady';
 }
 
+/** Maps the eye-dropper source pick to the next message-line step. */
+export function eyeDropperHelpStep(sourcePicked: boolean): HelpStep {
+  return sourcePicked ? 'eyeDropperTarget' : 'eyeDropperSource';
+}
+
 export type GuidanceTool =
   | 'select'
   | 'selectLine'
   | 'selectPolygon'
+  | 'eyeDropper'
   | BasicDrawingTool
   | LineVariantGuidanceTool
   | 'parallelLine'
@@ -281,6 +287,21 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     tools: ['selectPolygon'],
     state: 'degenerate polygon',
     message: 'statusMessage.selectionPolygonDegenerate',
+  },
+  {
+    tools: ['eyeDropper'],
+    state: 'source pick',
+    hint: step('eyeDropperSource'),
+  },
+  {
+    tools: ['eyeDropper'],
+    state: 'target pick',
+    hint: step('eyeDropperTarget'),
+  },
+  {
+    tools: ['eyeDropper'],
+    state: 'unsupported target',
+    message: 'statusMessage.eyeDropperUnsupported',
   },
   { tools: ['line'], state: 'first point', hint: step('lineStart') },
   { tools: ['line'], state: 'next point', hint: step('lineNext') },
@@ -776,7 +797,16 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     message: 'statusMessage.invalidInput',
   },
   {
-    tools: ['select', 'move', 'rotate', 'mirror', 'scale', 'stretch', 'trim'],
+    tools: [
+      'select',
+      'eyeDropper',
+      'move',
+      'rotate',
+      'mirror',
+      'scale',
+      'stretch',
+      'trim',
+    ],
     state: 'locked edit attempt',
     message: 'statusMessage.entityLocked',
   },
