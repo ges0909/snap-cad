@@ -1012,6 +1012,9 @@ test.describe('operations on a selected rectangle', () => {
     // Right-click on the selected rectangle's edge opens the entity menu.
     await page.mouse.click(origin.x, origin.y + 20, { button: 'right' });
     await page.getByRole('menuitem', { name: /Fill/ }).click();
+    await expect(page.locator('.status-message')).toHaveText(
+      'Solid fill created or updated.',
+    );
     expect((await savedDrawing(page)).hatches).toMatchObject([
       { kind: 'solid' },
     ]);
@@ -1021,6 +1024,9 @@ test.describe('operations on a selected rectangle', () => {
     const dialog = page.getByRole('dialog', { name: 'Crosshatch' });
     await expect(dialog).toBeVisible();
     await dialog.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.locator('.status-message')).toHaveText(
+      'Hatch created or updated.',
+    );
     expect((await savedDrawing(page)).hatches).toMatchObject([
       { kind: 'solid' },
       { kind: 'pattern' },

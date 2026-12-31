@@ -47,6 +47,8 @@
     "parallelLines": "Parallel lines have no angle to dimension.",
     "linesCross": "Lines cross — choose angle to line instead.",
     "selectClosedBoundaries": "Select entities forming a closed loop first.",
+    "fillDone": "Solid fill created or updated.",
+    "hatchDone": "Hatch created or updated.",
     "splitFailed": "Split needs an interior point on an open line, polyline, or arc.",
     "splitNoIntersections": "No intersections with the selected boundary objects.",
     "extendFailed": "Extend needs an open end and a visible boundary in its path.",

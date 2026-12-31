@@ -47,6 +47,8 @@
     "parallelLines": "Parallele Linien haben keinen zu bemaßenden Winkel.",
     "linesCross": "Linien kreuzen sich — stattdessen Winkel zu Linie wählen.",
     "selectClosedBoundaries": "Zuerst Entities auswählen, die einen geschlossenen Zug bilden.",
+    "fillDone": "Füllung erstellt oder aktualisiert.",
+    "hatchDone": "Schraffur erstellt oder aktualisiert.",
     "splitFailed": "Segmentieren braucht einen inneren Punkt auf einer offenen Linie, Polylinie oder einem Bogen.",
     "splitNoIntersections": "Keine Schnittpunkte mit den ausgewählten Begrenzungsobjekten.",
     "extendFailed": "Verlängern braucht ein offenes Ende und eine sichtbare Begrenzung in seiner Richtung.",

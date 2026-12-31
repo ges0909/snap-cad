@@ -4366,6 +4366,13 @@
       return selected.map((entity) => entity.id);
     return closedBoundaryIds(selectedEntityIds, drawing.entities);
   }
+  function showHatchDone(kind: 'pattern' | 'solid') {
+    setStatusMessage(
+      tr(
+        kind === 'solid' ? 'statusMessage.fillDone' : 'statusMessage.hatchDone',
+      ),
+    );
+  }
   function createHatch(
     kind: 'pattern' | 'solid',
     patternId = 'lines-45',
@@ -4392,6 +4399,7 @@
     };
     drawing.hatches = [...(drawing.hatches ?? []), hatch];
     scene.setDocument(drawing);
+    showHatchDone(hatch.kind);
   }
   /** The single selected hatch when no entities are selected (edit target). */
   function singleSelectedHatch(): HatchEntityData | undefined {
@@ -4419,6 +4427,7 @@
         hatch.id === editTarget.id ? { ...hatch, kind: 'solid' } : hatch,
       );
       scene.setDocument(drawing);
+      showHatchDone('solid');
       return;
     }
     createHatch('solid');
@@ -4471,22 +4480,26 @@
         return;
       }
       const pattern = getHatchPattern(patternId) ?? HATCH_PATTERNS[0]!;
+      // Applying an unchanged pattern keeps a solid fill solid; picking a
+      // different pattern converts it to pattern fill (crosshatch only for
+      // patterns with cross: true).
+      const resultKind =
+        edited?.kind === 'solid' && patternId === edited.pattern
+          ? 'solid'
+          : 'pattern';
       recordChange();
       drawing.hatches = (drawing.hatches ?? []).map((hatch) => {
         if (hatch.id !== hatchEditId) return hatch;
-        // Applying an unchanged pattern keeps a solid fill solid; picking a
-        // different pattern converts it to pattern fill (crosshatch only for
-        // patterns with cross: true).
-        const keepSolid = hatch.kind === 'solid' && patternId === hatch.pattern;
         return {
           ...hatch,
-          kind: keepSolid ? 'solid' : 'pattern',
+          kind: resultKind,
           pattern: pattern.id,
           spacing,
           angle: (angleDeg * Math.PI) / 180,
         };
       });
       scene.setDocument(drawing);
+      showHatchDone(resultKind);
       hatchEditId = null;
       hatchOpen = false;
       return;

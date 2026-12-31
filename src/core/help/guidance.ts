@@ -312,6 +312,42 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     message: 'statusMessage.flooringDone',
   },
   {
+    tools: ['select'],
+    state: 'closed boundary context menu Fill',
+    message: 'menu.fill',
+  },
+  {
+    tools: ['select'],
+    state: 'closed boundary context menu Hatch',
+    message: 'menu.hatch',
+  },
+  {
+    tools: ['select'],
+    state: 'missing closed hatch boundaries',
+    message: 'statusMessage.selectClosedBoundaries',
+  },
+  {
+    tools: ['select'],
+    state: 'hatch dialog',
+    exception:
+      'HatchDialog provides labeled pattern, spacing and angle fields with Apply/Cancel.',
+  },
+  {
+    tools: ['select'],
+    state: 'invalid hatch values',
+    message: 'hatch.invalidValues',
+  },
+  {
+    tools: ['select'],
+    state: 'fill result',
+    message: 'statusMessage.fillDone',
+  },
+  {
+    tools: ['select'],
+    state: 'hatch result',
+    message: 'statusMessage.hatchDone',
+  },
+  {
     tools: ['selectLine'],
     state: 'drag selection line',
     hint: step('selectLine'),

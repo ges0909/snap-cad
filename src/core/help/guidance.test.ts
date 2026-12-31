@@ -594,6 +594,39 @@ describe('home-core situational guidance', () => {
     ).toBe(true);
   });
 
+  it('covers Fill and Hatch menu, dialog, errors and results', () => {
+    expectMatrixMessage(
+      'select',
+      'closed boundary context menu Fill',
+      'menu.fill',
+    );
+    expectMatrixMessage(
+      'select',
+      'closed boundary context menu Hatch',
+      'menu.hatch',
+    );
+    expectMatrixMessage(
+      'select',
+      'missing closed hatch boundaries',
+      'statusMessage.selectClosedBoundaries',
+    );
+    expectMatrixMessage(
+      'select',
+      'invalid hatch values',
+      'hatch.invalidValues',
+    );
+    expectMatrixMessage('select', 'fill result', 'statusMessage.fillDone');
+    expectMatrixMessage('select', 'hatch result', 'statusMessage.hatchDone');
+    expect(
+      HOME_CORE_GUIDANCE_MATRIX.some(
+        (row) =>
+          row.tools.includes('select') &&
+          row.state === 'hatch dialog' &&
+          row.exception,
+      ),
+    ).toBe(true);
+  });
+
   it('covers Home-Core dimension steps and rejected picks', () => {
     const cases: readonly [GuidanceTool, string, HelpStep][] = [
       ['dimensionAuto', 'first object', 'dimAutoFirst'],
