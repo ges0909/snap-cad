@@ -2,7 +2,9 @@ import type { GeometryEntityData, Point2D } from '../storage/DocumentSchema';
 import {
   add,
   angle,
+  cross,
   distance,
+  EPSILON,
   fromAngle,
   projectPointToLine,
   rotate,
@@ -128,6 +130,34 @@ export function unionBounds(
     maxX: Math.max(bounds.maxX, next.maxX),
     maxY: Math.max(bounds.maxY, next.maxY),
   };
+}
+
+/** Removes repeated adjacent vertices and rejects chains without polygon area. */
+export function usablePolygon(polygon: readonly Point2D[]): Vector2[] | null {
+  const vertices: Vector2[] = [];
+  for (const vertex of polygon) {
+    const p = point(vertex);
+    if (
+      vertices.length === 0 ||
+      distance(p, vertices[vertices.length - 1]!) > EPSILON
+    )
+      vertices.push(p);
+  }
+  if (
+    vertices.length > 1 &&
+    distance(vertices[0]!, vertices[vertices.length - 1]!) <= EPSILON
+  )
+    vertices.pop();
+  if (vertices.length < 3) return null;
+  const origin = vertices[0]!;
+  let twiceArea = 0;
+  for (let index = 1; index < vertices.length - 1; index++) {
+    twiceArea += cross(
+      subtract(vertices[index]!, origin),
+      subtract(vertices[index + 1]!, origin),
+    );
+  }
+  return Math.abs(twiceArea) <= EPSILON ? null : vertices;
 }
 
 export function boundsOf(points: readonly Point2D[]): Bounds {

@@ -3,14 +3,18 @@ import type {
   DimensionAnchorRef,
   GeometryEntityData,
   LineEntityData,
+  PolylineEntityData,
+  RectangleEntityData,
 } from '../../storage/DocumentSchema';
 import { rectangleCorners } from '../geometry';
 import {
   angle,
+  distance,
   dot,
   lengthSquared,
   projectPointToSegment,
   subtract,
+  type Vector2,
 } from '../../math/Vector2';
 import type { SnapResult } from '../../assistant/SnapTypes';
 import { asVector } from './resolve';
@@ -35,6 +39,62 @@ export function makeLineParameterAnchor(
 }
 
 /**
+ * Creates an associative normalized-position anchor on the segment of a
+ * polyline or rectangle nearest to `point` (an 'on' snap). The segment index
+ * and the normalized parameter on that segment keep the anchor associative
+ * when the entity moves.
+ */
+function makeSegmentParameterAnchor(
+  point: { x: number; y: number },
+  entity: PolylineEntityData | RectangleEntityData,
+): DimensionAnchorRef | null {
+  const vertices =
+    entity.type === 'rectangle'
+      ? rectangleCorners(
+          entity.origin,
+          entity.width,
+          entity.height,
+          entity.rotation,
+        )
+      : entity.vertices;
+  const segmentCount =
+    entity.type === 'rectangle'
+      ? 4
+      : vertices.length - 1 + (entity.closed ? 1 : 0);
+  let best: {
+    index: number;
+    lineParameter: number;
+    fallbackPoint: Vector2;
+    distance: number;
+  } | null = null;
+  for (let index = 0; index < segmentCount; index++) {
+    const start = vertices[index]!;
+    const end = vertices[(index + 1) % vertices.length]!;
+    const direction = subtract(end, start);
+    const denominator = lengthSquared(direction);
+    if (denominator <= 1e-9) continue;
+    const projected = projectPointToSegment(point, start, end);
+    const current = distance(point, projected);
+    if (best && current >= best.distance) continue;
+    const parameter = dot(subtract(point, start), direction) / denominator;
+    best = {
+      index,
+      lineParameter: Math.max(0, Math.min(1, parameter)),
+      fallbackPoint: projected,
+      distance: current,
+    };
+  }
+  if (!best) return null;
+  return {
+    entityId: entity.id,
+    anchorType: 'line_parameter',
+    segmentIndex: best.index,
+    lineParameter: best.lineParameter,
+    fallbackPoint: best.fallbackPoint,
+  };
+}
+
+/**
  * Creates a dimension anchor reference from a snap result and the target point.
  * Pure function: no DOM, no UI dependencies.
  */
@@ -51,9 +111,14 @@ export function makeDimensionAnchor(
       anchorType: 'endpoint_start',
       fallbackPoint: { ...point },
     };
-  if (snap.type === 'on' && entity.type === 'line') {
-    const anchor = makeLineParameterAnchor(point, entity);
-    if (anchor) return anchor;
+  if (snap.type === 'on') {
+    if (entity.type === 'line') {
+      const anchor = makeLineParameterAnchor(point, entity);
+      if (anchor) return anchor;
+    } else if (entity.type === 'polyline' || entity.type === 'rectangle') {
+      const anchor = makeSegmentParameterAnchor(point, entity);
+      if (anchor) return anchor;
+    }
   }
   if (snap.type === 'center')
     return { entityId, anchorType: 'center', fallbackPoint: { ...point } };

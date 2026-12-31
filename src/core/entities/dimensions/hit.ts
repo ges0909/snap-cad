@@ -4,15 +4,17 @@ import type {
   Point2D,
   SnapCadDocument,
 } from '../../storage/DocumentSchema';
-import { arcContainsAngle, marqueeMatches, type Bounds } from '../geometry';
 import {
-  arcEnclosedByPolygon,
-  segmentEnclosedByPolygon,
+  arcContainsAngle,
+  marqueeMatches,
   usablePolygon,
-} from '../selection';
+  type Bounds,
+} from '../geometry';
+import { arcEnclosedByPolygon, segmentEnclosedByPolygon } from '../selection';
 import {
   angle,
   distance,
+  EPSILON,
   projectPointToSegment,
   segmentCircleIntersections,
   segmentsIntersect,
@@ -20,6 +22,16 @@ import {
   type Vector2,
 } from '../../math/Vector2';
 import { resolveDimension, pointAt, type DimensionGeometry } from './resolve';
+
+const TAU = Math.PI * 2;
+/**
+ * Dimension arcs whose endAngle - startAngle spans 2π are full circles
+ * (balloon frames resolve 0..2π); arcContainsAngle normalizes them to a
+ * zero sweep, so hit tests must treat them as containing every angle.
+ */
+function isFullCircleArc(startAngle: number, endAngle: number): boolean {
+  return endAngle - startAngle >= TAU - EPSILON;
+}
 
 /** Hidden-style and invisible or locked layers keep a dimension out of every selection. */
 function isDimensionSelectable(
@@ -176,9 +188,12 @@ function dimensionIntersectsSegment(
     return true;
   if (geometry.arc) {
     const { center, radius, startAngle, endAngle } = geometry.arc;
+    const fullCircle = isFullCircleArc(startAngle, endAngle);
     if (
-      segmentCircleIntersections(a, b, center, radius).some((hit) =>
-        arcContainsAngle(startAngle, endAngle, angle(subtract(hit, center))),
+      segmentCircleIntersections(a, b, center, radius).some(
+        (hit) =>
+          fullCircle ||
+          arcContainsAngle(startAngle, endAngle, angle(subtract(hit, center))),
       )
     )
       return true;
@@ -320,17 +335,15 @@ export function dimensionHitAt(
       );
     }
     if (geometry.arc) {
-      const radians = angle(subtract(point, geometry.arc.center));
+      const { center, radius, startAngle, endAngle } = geometry.arc;
+      const radians = angle(subtract(point, center));
       if (
-        arcContainsAngle(
-          geometry.arc.startAngle,
-          geometry.arc.endAngle,
-          radians,
-        )
+        isFullCircleArc(startAngle, endAngle) ||
+        arcContainsAngle(startAngle, endAngle, radians)
       ) {
         bestDistance = Math.min(
           bestDistance,
-          Math.abs(distance(point, geometry.arc.center) - geometry.arc.radius),
+          Math.abs(distance(point, center) - radius),
         );
       }
     }

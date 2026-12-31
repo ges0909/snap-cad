@@ -9,6 +9,7 @@ import type {
 import {
   dimensionsEnclosedByPolygon,
   dimensionsIntersectingSegment,
+  dimensionHitAt,
 } from './hit';
 import { resolveDimension } from './resolve';
 
@@ -66,6 +67,23 @@ function arcLengthDimension(): DimensionEntityData {
     type: 'dimension_arcLength',
     targetEntityId: 'arc',
     arcOffset: 5,
+  };
+}
+
+/** Balloon with anchor (0,0), frame center (100,0) and radius 5 (width 10). */
+function balloonDimension(): DimensionEntityData {
+  return {
+    id: 'balloon',
+    layerId: layer.id,
+    type: 'dimension_balloon',
+    anchor: {
+      entityId: '',
+      anchorType: 'endpoint_start',
+      fallbackPoint: { x: 0, y: 0 },
+    },
+    balloonPoint: { x: 100, y: 0 },
+    text: '1',
+    width: 10,
   };
 }
 
@@ -210,6 +228,35 @@ describe('dimensionsIntersectingSegment', () => {
       ),
     ).toEqual([]);
   });
+
+  it('hits the full-circle balloon frame away from angle 0', () => {
+    const document = documentWith([balloonDimension()]);
+    // Crosses the frame ring at (96,3) and (104,3), away from angle 0 and
+    // clear of the leader (y=0) and the label box.
+    expect(hits(document, { x: 90, y: 3 }, { x: 110, y: 3 })).toEqual([
+      'balloon',
+    ]);
+    // A segment missing the ring entirely stays a miss.
+    expect(hits(document, { x: 90, y: 8 }, { x: 110, y: 8 })).toEqual([]);
+  });
+});
+
+describe('dimensionHitAt', () => {
+  it('hits the balloon frame ring away from angle 0', () => {
+    const document = documentWith([balloonDimension()]);
+    // Top of the frame ring (angle pi/2): only the full-circle arc is near.
+    expect(
+      dimensionHitAt(document.dimensions, document, { x: 100, y: 5 }, 1),
+    ).toBe('balloon');
+    // Control: near angle 0 the ring already hit before the full-circle fix.
+    expect(
+      dimensionHitAt(document.dimensions, document, { x: 105, y: 0 }, 1),
+    ).toBe('balloon');
+    // Clearly outside the frame stays a miss.
+    expect(
+      dimensionHitAt(document.dimensions, document, { x: 100, y: 8 }, 1),
+    ).toBeNull();
+  });
 });
 
 describe('dimensionsEnclosedByPolygon', () => {
@@ -338,6 +385,28 @@ describe('dimensionsEnclosedByPolygon', () => {
         documentWith([linearDimension()], [], [{ ...layer, visible: false }]),
         polygon,
       ),
+    ).toEqual([]);
+  });
+
+  it('selects a balloon whose full-circle frame lies inside the polygon', () => {
+    const document = documentWith([balloonDimension()]);
+    expect(
+      enclosed(document, [
+        { x: -10, y: -10 },
+        { x: 120, y: -10 },
+        { x: 120, y: 10 },
+        { x: -10, y: 10 },
+      ]),
+    ).toEqual(['balloon']);
+    // The polygon edge x=102 cuts the frame ring (center (100,0), radius 5),
+    // so the balloon is not fully enclosed even though leader and label are.
+    expect(
+      enclosed(document, [
+        { x: -10, y: -10 },
+        { x: 102, y: -10 },
+        { x: 102, y: 10 },
+        { x: -10, y: 10 },
+      ]),
     ).toEqual([]);
   });
 });

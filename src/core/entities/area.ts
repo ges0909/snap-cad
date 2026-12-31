@@ -8,9 +8,8 @@ import {
 } from '../math/Vector2';
 import type { GeometryEntityData, Point2D } from '../storage/DocumentSchema';
 import { SpatialIndex } from '../spatial/SpatialIndex';
-import { rectangleCorners } from './geometry';
+import { rectangleCorners, usablePolygon } from './geometry';
 import { assembleBoundaryLoops, pointInLoop } from './hatch';
-import { usablePolygon } from './selection';
 
 // Finer than hatch rendering keeps sampled circle area error near 0.01%.
 const MEASUREMENT_CURVE_SEGMENTS = 256;

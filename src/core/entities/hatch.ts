@@ -5,7 +5,7 @@ import type {
   SnapCadDocument,
 } from '../storage/DocumentSchema';
 import { EPSILON, equals, segmentsIntersect } from '../math/Vector2';
-import { rectangleCorners } from './geometry';
+import { rectangleCorners, usablePolygon } from './geometry';
 
 interface HatchPattern {
   id: string;
@@ -226,7 +226,9 @@ export function assembleBoundaryLoops(
     const chain = boundaryChain(entity, curveSegments);
     if (!chain) return null;
     if (chain.closed) {
-      if (chain.points.length < 3) return null;
+      // Degenerate closed geometry (out-and-back vertices, no area) rejects
+      // like an open chain that cannot close.
+      if (!usablePolygon(chain.points)) return null;
       loops.push(chain.points);
     } else {
       open.push(chain.points);
@@ -262,7 +264,11 @@ export function assembleBoundaryLoops(
       }
     }
     if (!isClosed(current)) return null;
-    loops.push(current.slice(0, -1));
+    // Dropping the closing duplicate can leave an out-and-back chain with
+    // fewer than three points or no area: reject it as degenerate geometry.
+    const loop = current.slice(0, -1);
+    if (!usablePolygon(loop)) return null;
+    loops.push(loop);
   }
   return loops;
 }

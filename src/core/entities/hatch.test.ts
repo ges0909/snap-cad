@@ -351,6 +351,45 @@ describe('assembleBoundaryLoops', () => {
     expect(loops).toHaveLength(1);
     expect(loops![0]).toHaveLength(3);
   });
+
+  it('rejects out-and-back chains that close without area', () => {
+    // Two coincident opposite lines assemble to a 2-point "loop".
+    expect(
+      assembleBoundaryLoops([line('a', 0, 0, 10, 0), line('b', 10, 0, 0, 0)]),
+    ).toBeNull();
+    // One open polyline that runs out and back.
+    expect(
+      assembleBoundaryLoops([
+        {
+          id: 'p',
+          type: 'polyline',
+          layerId: 'layer-0',
+          closed: false,
+          vertices: [
+            { x: 0, y: 0 },
+            { x: 10, y: 0 },
+            { x: 0, y: 0 },
+          ],
+        },
+      ]),
+    ).toBeNull();
+    // A closed polyline with out-and-back vertices has no area either.
+    expect(
+      assembleBoundaryLoops([
+        {
+          id: 'c',
+          type: 'polyline',
+          layerId: 'layer-0',
+          closed: true,
+          vertices: [
+            { x: 0, y: 0 },
+            { x: 10, y: 0 },
+            { x: 0, y: 0 },
+          ],
+        },
+      ]),
+    ).toBeNull();
+  });
 });
 
 describe('validHatchBoundaryIds', () => {
@@ -384,6 +423,11 @@ describe('validHatchBoundaryIds', () => {
     );
     expect(validHatchBoundaryIds(['missing'], entities)).toBe(false);
     expect(validHatchBoundaryIds([], entities)).toBe(false);
+  });
+
+  it('rejects out-and-back boundaries without area', () => {
+    const backAndForth = [line('a', 0, 0, 10, 0), line('b', 10, 0, 0, 0)];
+    expect(validHatchBoundaryIds(['a', 'b'], backAndForth)).toBe(false);
   });
 });
 

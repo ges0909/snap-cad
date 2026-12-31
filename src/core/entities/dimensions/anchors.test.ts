@@ -73,6 +73,11 @@ const cases: Array<[string, SnapType, string, { x: number; y: number }]> = [
   ['rectangle centre', 'center', 'rect', { x: 43, y: 1 }],
   ['polyline vertex', 'vertex', 'poly', { x: 54, y: 4 }],
   ['polyline closing segment midpoint', 'midpoint', 'poly', { x: 52, y: 2 }],
+  ['line body', 'on', 'line', { x: 3, y: 0 }],
+  ['rectangle edge', 'on', 'rect', { x: 43, y: 0 }],
+  ['rectangle side edge', 'on', 'rect', { x: 46, y: 1 }],
+  ['polyline segment', 'on', 'poly', { x: 52, y: 0 }],
+  ['polyline closing segment', 'on', 'poly', { x: 52, y: 2 }],
 ];
 
 const delta = { x: 7, y: -3 };
@@ -127,6 +132,41 @@ describe('dimension anchors', () => {
     const anchor = makeDimensionAnchor({ x: 1, y: 2 }, null, entities);
     expect(anchor.entityId).toBe('');
     expect(resolveAnchor(anchor, moved)).toEqual({ x: 1, y: 2 });
+  });
+
+  it("stores 'on' snap anchors on polyline and rectangle segments", () => {
+    const point = { x: 52, y: 0 };
+    const anchor = makeDimensionAnchor(
+      point,
+      { type: 'on', point, entityIds: ['poly'], screenDistance: 0 },
+      entities,
+    );
+    expect(anchor).toMatchObject({
+      entityId: 'poly',
+      anchorType: 'line_parameter',
+      segmentIndex: 0,
+      lineParameter: 0.5,
+    });
+    // Stays associative when the polyline moves.
+    const there = resolveAnchor(anchor, moved);
+    expect(there.x).toBeCloseTo(point.x + delta.x, 9);
+    expect(there.y).toBeCloseTo(point.y + delta.y, 9);
+    // Rectangle edge likewise (right edge, segment 1).
+    const rectPoint = { x: 46, y: 1 };
+    const rectAnchor = makeDimensionAnchor(
+      rectPoint,
+      { type: 'on', point: rectPoint, entityIds: ['rect'], screenDistance: 0 },
+      entities,
+    );
+    expect(rectAnchor).toMatchObject({
+      entityId: 'rect',
+      anchorType: 'line_parameter',
+      segmentIndex: 1,
+      lineParameter: 0.5,
+    });
+    const rectThere = resolveAnchor(rectAnchor, moved);
+    expect(rectThere.x).toBeCloseTo(rectPoint.x + delta.x, 9);
+    expect(rectThere.y).toBeCloseTo(rectPoint.y + delta.y, 9);
   });
 
   it('falls back to the stored point when the object is gone or does not fit', () => {

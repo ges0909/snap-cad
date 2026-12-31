@@ -8,6 +8,7 @@ import type {
   SnapCadDocument,
 } from '../storage/DocumentSchema';
 import {
+  arcEnclosedByPolygon,
   computeSelectedGroup,
   entitiesEnclosedByPolygon,
   entitiesIntersectingSegment,
@@ -1047,5 +1048,48 @@ describe('hatchesEnclosedByPolygon', () => {
     expect(select(document, polygon, (item) => item.id === 'masked')).toEqual([
       'masked',
     ]);
+  });
+});
+
+describe('arcEnclosedByPolygon', () => {
+  const square = [
+    { x: 0, y: 0 },
+    { x: 20, y: 0 },
+    { x: 20, y: 20 },
+    { x: 0, y: 20 },
+  ];
+
+  it('treats a 0..2π arc as a full circle', () => {
+    // Balloon frames resolve startAngle 0, endAngle 2π.
+    expect(
+      arcEnclosedByPolygon({ x: 10, y: 10 }, 5, 0, Math.PI * 2, square),
+    ).toBe(true);
+    // A polygon edge cutting the circle still rejects it.
+    expect(
+      arcEnclosedByPolygon({ x: 10, y: 10 }, 5, 0, Math.PI * 2, [
+        { x: 0, y: 0 },
+        { x: 12, y: 0 },
+        { x: 12, y: 20 },
+        { x: 0, y: 20 },
+      ]),
+    ).toBe(false);
+  });
+
+  it('keeps the exact sweep check for partial arcs', () => {
+    // Quarter arc in the lower right of the circle stays inside.
+    expect(
+      arcEnclosedByPolygon({ x: 10, y: 10 }, 5, 0, Math.PI / 2, square),
+    ).toBe(true);
+    // The same radius around a center near the polygon corner, sweeping
+    // towards the outside, leaves the polygon.
+    expect(
+      arcEnclosedByPolygon(
+        { x: 1, y: 1 },
+        5,
+        Math.PI,
+        (3 * Math.PI) / 2,
+        square,
+      ),
+    ).toBe(false);
   });
 });

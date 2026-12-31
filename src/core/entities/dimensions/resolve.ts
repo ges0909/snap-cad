@@ -65,6 +65,40 @@ export function resolveAnchor(
           y: entity.start.y + (entity.end.y - entity.start.y) * t,
         };
       }
+      if (
+        (entity.type === 'polyline' || entity.type === 'rectangle') &&
+        reference.lineParameter !== undefined &&
+        reference.segmentIndex !== undefined
+      ) {
+        // 'on' snap on a polyline/rectangle segment: resolve the normalized
+        // parameter on the stored segment.
+        const vertices =
+          entity.type === 'rectangle'
+            ? rectangleCorners(
+                entity.origin,
+                entity.width,
+                entity.height,
+                entity.rotation,
+              )
+            : entity.vertices;
+        const segmentCount =
+          entity.type === 'rectangle'
+            ? 4
+            : vertices.length - 1 + (entity.closed ? 1 : 0);
+        if (segmentCount > 0) {
+          const index = Math.max(
+            0,
+            Math.min(segmentCount - 1, reference.segmentIndex),
+          );
+          const start = vertices[index]!;
+          const end = vertices[(index + 1) % vertices.length]!;
+          const t = reference.lineParameter;
+          return {
+            x: start.x + (end.x - start.x) * t,
+            y: start.y + (end.y - start.y) * t,
+          };
+        }
+      }
       break;
     case 'endpoint_start':
       if (entity.type === 'line') return asVector(entity.start);

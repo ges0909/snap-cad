@@ -12,8 +12,6 @@ import type {
 } from '../storage/DocumentSchema';
 import {
   angle,
-  cross,
-  distance,
   dot,
   EPSILON,
   lengthSquared,
@@ -30,6 +28,7 @@ import {
   entityPoints,
   point,
   rectangleCorners,
+  usablePolygon,
 } from './geometry';
 import { isHatchSelectable, validHatchBoundaryIds } from './hatch';
 
@@ -190,34 +189,6 @@ export function entitiesIntersectingSegment(
     if (entityIntersectsSegment(entity, a, b)) ids.push(entity.id);
   }
   return ids;
-}
-
-/** Removes repeated adjacent vertices and rejects chains without polygon area. */
-export function usablePolygon(polygon: readonly Point2D[]): Vector2[] | null {
-  const vertices: Vector2[] = [];
-  for (const vertex of polygon) {
-    const p = point(vertex);
-    if (
-      vertices.length === 0 ||
-      distance(p, vertices[vertices.length - 1]!) > EPSILON
-    )
-      vertices.push(p);
-  }
-  if (
-    vertices.length > 1 &&
-    distance(vertices[0]!, vertices[vertices.length - 1]!) <= EPSILON
-  )
-    vertices.pop();
-  if (vertices.length < 3) return null;
-  const origin = vertices[0]!;
-  let twiceArea = 0;
-  for (let index = 1; index < vertices.length - 1; index++) {
-    twiceArea += cross(
-      subtract(vertices[index]!, origin),
-      subtract(vertices[index + 1]!, origin),
-    );
-  }
-  return Math.abs(twiceArea) <= EPSILON ? null : vertices;
 }
 
 /** True when the chain has at least three distinct vertices and non-zero area. */
@@ -421,6 +392,16 @@ export function arcEnclosedByPolygon(
   endAngle: number,
   polygon: readonly Vector2[],
 ): boolean {
+  // Full-circle arcs (balloon frames resolve 0..2π) normalize to a zero
+  // sweep in curveEnclosedByPolygon; check them as circles instead.
+  if (endAngle - startAngle >= Math.PI * 2 - EPSILON) {
+    const circle = {
+      type: 'circle',
+      center,
+      radius,
+    } as unknown as CircleEntityData;
+    return curveEnclosedByPolygon(circle, polygon);
+  }
   // curveEnclosedByPolygon reads only the curve fields of an arc entity.
   const arc = {
     type: 'arc',
