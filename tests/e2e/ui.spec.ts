@@ -611,13 +611,13 @@ test.describe('theme settings', () => {
     await expect(groups).toHaveCount(2);
     await expect(groups.nth(0)).toHaveAttribute('label', 'Light');
     await expect(groups.nth(0).locator('option')).toHaveText([
-      'Atomic Light',
       'Light',
+      'Atomic Light',
     ]);
     await expect(groups.nth(1)).toHaveAttribute('label', 'Dark');
     await expect(groups.nth(1).locator('option')).toHaveText([
-      'Atomic Dark',
       'Dark',
+      'Atomic Dark',
       'Monokai',
       'Nord',
     ]);
@@ -628,13 +628,13 @@ test.describe('theme settings', () => {
       .locator('optgroup');
     await expect(germanGroups.nth(0)).toHaveAttribute('label', 'Hell');
     await expect(germanGroups.nth(0).locator('option')).toHaveText([
-      'Atomic Light',
       'Light',
+      'Atomic Light',
     ]);
     await expect(germanGroups.nth(1)).toHaveAttribute('label', 'Dunkel');
     await expect(germanGroups.nth(1).locator('option')).toHaveText([
-      'Atomic Dark',
       'Dark',
+      'Atomic Dark',
       'Monokai',
       'Nord',
     ]);

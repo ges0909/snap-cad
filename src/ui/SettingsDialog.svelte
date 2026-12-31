@@ -67,20 +67,31 @@
     return t(key);
   }
 
-  function compareThemes(a: ResolvedTheme, b: ResolvedTheme): number {
-    return tr(`theme.${a.id}` as TranslationKey).localeCompare(
-      tr(`theme.${b.id}` as TranslationKey),
-      language,
+  function compareThemes(
+    a: ResolvedTheme,
+    b: ResolvedTheme,
+    firstId: string,
+  ): number {
+    const aPriority = a.id === firstId ? 0 : 1;
+    const bPriority = b.id === firstId ? 0 : 1;
+    return (
+      aPriority - bPriority ||
+      tr(`theme.${a.id}` as TranslationKey).localeCompare(
+        tr(`theme.${b.id}` as TranslationKey),
+        language,
+      )
     );
   }
 
   let lightThemes = $derived.by(() =>
-    themes.filter((theme) => LIGHT_THEME_IDS.has(theme.id)).sort(compareThemes),
+    themes
+      .filter((theme) => LIGHT_THEME_IDS.has(theme.id))
+      .sort((a, b) => compareThemes(a, b, 'light')),
   );
   let darkThemes = $derived.by(() =>
     themes
       .filter((theme) => !LIGHT_THEME_IDS.has(theme.id))
-      .sort(compareThemes),
+      .sort((a, b) => compareThemes(a, b, 'dark')),
   );
 </script>
 
