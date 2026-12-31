@@ -822,6 +822,37 @@
     if (isLocked(agentSession)) return;
     recordChangeWithContent(serializeDocument(drawing));
   }
+  /**
+   * Restores the pre-drag document for any in-flight grip/points/balloon drag.
+   * Safe even while agent-locked: a modifying agent command clears the drag
+   * state through applyDocument, so an active drag means no agent edit has
+   * landed since the drag began and restoring cannot discard agent work.
+   * Without this, releasing the pointer (or Esc) while locked silently dropped
+   * the half-dragged geometry without history entry or dirty flag.
+   */
+  function restoreInflightDrags(): void {
+    if (gripDrag) {
+      const drag = gripDrag;
+      gripDrag = null;
+      drawing.entities = drawing.entities.map((entity) =>
+        entity.id === drag.entityId ? drag.entity : entity,
+      );
+      scene.setDocument(drawing);
+    }
+    if (pointsDrag) {
+      const drag = pointsDrag;
+      pointsDrag = null;
+      drawing = parseDocument(drag.originalContent);
+      scene.setDocument(drawing);
+      selectedPoints = [];
+    }
+    if (balloonDrag) {
+      const drag = balloonDrag;
+      balloonDrag = null;
+      drawing = parseDocument(drag.originalContent);
+      scene.setDocument(drawing);
+    }
+  }
   // ---------------------------------------------------------------------------
   // AutoSave & recovery (Graphite 15-4 adapted to the browser: the recovery
   // copy lives in IndexedDB, the original .snap file is never touched)
@@ -952,6 +983,10 @@
    * is a single undo step. */
   function applyAgentResult(result: commands.CommandOutcome<unknown>): void {
     if (!result.ok) return;
+    // No-op commands (empty selections, unchanged values) must not dirty the
+    // document, record undo steps or wipe the user's selection/tool state.
+    if (serializeDocument(result.document) === serializeDocument(drawing))
+      return;
     if (!agentSessionRecorded) {
       documentHistory.record(serializeDocument(drawing));
       agentSessionRecorded = true;
@@ -1229,6 +1264,7 @@
     angularChamferAngle = null;
     filletFirst = null;
     filletRadius = null;
+    tangentDiameter = 10;
     parallelSourceLine = null;
     tangentSourceA = null;
     tangentSourceB = null;
@@ -1842,6 +1878,7 @@
     angularChamferAngle = null;
     filletFirst = null;
     filletRadius = null;
+    tangentDiameter = 10;
     if (isDrawingTool(tool)) toolMachine.setTool(tool as DrawingTool);
     toolMachine.cancel();
     syncToolPointCount();
@@ -3765,6 +3802,8 @@
         setStatusMessage(tr('statusMessage.invalidInput'));
         return;
       }
+      if (dimension.text === dimensionTextDraft && dimension.width === width)
+        return;
       recordChange();
       drawing.dimensions = drawing.dimensions.map((candidate) =>
         candidate.id === id && candidate.type === 'dimension_balloon'
@@ -3786,13 +3825,26 @@
       setStatusMessage(tr('statusMessage.invalidInput'));
       return;
     }
+    // '#' is the draft marker for "measured value" and equivalent to no
+    // override, so normalize both sides before the no-op comparison.
+    const textOverride =
+      dimensionTextDraft === '' || dimensionTextDraft === '#'
+        ? undefined
+        : dimensionTextDraft;
+    const currentOverride =
+      dimension.textOverride === '#' ? undefined : dimension.textOverride;
+    if (
+      currentOverride === textOverride &&
+      dimension.toleranceUpper === toleranceUpper &&
+      dimension.toleranceLower === toleranceLower
+    )
+      return;
     recordChange();
     drawing.dimensions = drawing.dimensions.map((dimension) =>
       dimension.id === id
         ? {
             ...dimension,
-            textOverride:
-              dimensionTextDraft === '' ? undefined : dimensionTextDraft,
+            textOverride,
             toleranceUpper,
             toleranceLower,
           }
@@ -4997,6 +5049,21 @@
     const next = applyEntityParameters(entity, values);
     if (!next) {
       setStatusMessage(tr('operations.invalid'));
+      return;
+    }
+    // No-op apply (typed value equals the current one): no undo step, no dirty
+    // document - compare against the current parameter values with float tolerance.
+    const unchanged = (
+      Object.entries(values) as [EntityParameterField, number][]
+    ).every(([field, value]) => {
+      const current = entityParameterValue(entity, field);
+      return (
+        current !== undefined &&
+        Math.abs(current - value) <= 1e-9 * Math.max(1, Math.abs(current))
+      );
+    });
+    if (unchanged) {
+      (globalThis.document.activeElement as HTMLElement | null)?.blur();
       return;
     }
     recordChange();
@@ -8765,6 +8832,7 @@
         return;
       }
       if (isLocked(agentSession) && !panGesture) {
+        restoreInflightDrags();
         if (
           activeTool !== 'selectLine' &&
           activeTool !== 'selectPolygon' &&
@@ -8830,6 +8898,9 @@
           } else if (serializeDocument(drawing) !== drag.originalContent) {
             recordChangeWithContent(drag.originalContent);
           }
+          // Wake points were captured from the pre-drag geometry; drop them so
+          // no phantom snap guides linger at the old positions.
+          assistant.clearWakePoints();
         } else if (pointsDrag) {
           const drag = pointsDrag;
           pointsDrag = null;
@@ -8846,6 +8917,7 @@
           } else if (serializeDocument(drawing) !== drag.originalContent) {
             recordChangeWithContent(drag.originalContent);
           }
+          assistant.clearWakePoints();
         } else if (balloonDrag) {
           const drag = balloonDrag;
           balloonDrag = null;
@@ -9301,32 +9373,7 @@
           }
           return;
         }
-        if (gripDrag) {
-          // Restore pre-drag geometry without history when editing is allowed.
-          const drag = gripDrag;
-          if (!isLocked(agentSession)) {
-            drawing.entities = drawing.entities.map((entity) =>
-              entity.id === drag.entityId ? drag.entity : entity,
-            );
-            scene.setDocument(drawing);
-          }
-          gripDrag = null;
-        }
-        if (pointsDrag) {
-          if (!isLocked(agentSession)) {
-            drawing = parseDocument(pointsDrag.originalContent);
-            scene.setDocument(drawing);
-          }
-          pointsDrag = null;
-          selectedPoints = [];
-        }
-        if (balloonDrag) {
-          if (!isLocked(agentSession)) {
-            drawing = parseDocument(balloonDrag.originalContent);
-            scene.setDocument(drawing);
-          }
-          balloonDrag = null;
-        }
+        restoreInflightDrags();
         resetPointerInteraction?.();
         contextMenu = null;
         snapOverride = null;
@@ -9469,10 +9516,16 @@
           activeTool === 'chamferAngular' ||
           (isDimensionTool(activeTool) && dimensionDistanceReady())) &&
         event.key === 'Enter' &&
+        !event.repeat &&
         (!formControl || hudInput)
       ) {
         event.preventDefault();
         commitHud(event.ctrlKey || event.altKey);
+        // An Enter commit completes the operation: clear the pointer-started
+        // flags so the following pointerUp cannot place a phantom point or
+        // double-commit the gesture.
+        pointerHadDrawingOperation = false;
+        pointerStartedDrawingOperation = false;
         // Leave the field so the next digit starts fresh in the primary field.
         if (statusInput && rejectedHudFields.length === 0) {
           (event.target as HTMLInputElement).blur();
