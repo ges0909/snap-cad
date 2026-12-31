@@ -1194,6 +1194,7 @@ function parseLayers(
       } else if (pair.code === 62) {
         const value = pair.value === '' ? NaN : Number(pair.value);
         if (Number.isFinite(value)) colorIndex = value;
+        else onWarning?.();
       } else if (pair.code === 370) {
         const valid = /^-?\d+$/.test(pair.value);
         const hundredthsMm = valid ? Number(pair.value) : NaN;
@@ -1217,6 +1218,9 @@ function parseLayers(
     }
     if (!name) continue;
     const color = trueColor ?? legacyColor;
+    // ACI group 62 also carries a color, not only the negative off flag.
+    // Without truecolor we keep the default rather than guessing a palette.
+    if (!color && colorIndex !== undefined && colorIndex !== 0) onWarning?.();
     layers.push({
       ...createDefaultLayer(`layer-${layers.length}`),
       name,

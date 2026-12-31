@@ -1181,6 +1181,24 @@ describe('DXF truecolor', () => {
       color: '#e2e8f0',
     });
   });
+  it('warns instead of silently dropping ACI color indices', () => {
+    for (const value of ['5', '-5', 'abc']) {
+      let warnings = 0;
+      const imported = importDxf(
+        layerDxf(['0', 'LAYER', '2', 'ACI', '70', '0', '62', value]),
+        () => warnings++,
+      );
+      expect(imported.layers[0]!.color).toBe('#e2e8f0');
+      expect(warnings).toBe(1);
+      if (value === '-5') expect(imported.layers[0]!.visible).toBe(false);
+    }
+    let warnings = 0;
+    importDxf(
+      layerDxf(['0', 'LAYER', '2', 'ByBlock', '70', '0', '62', '0']),
+      () => warnings++,
+    );
+    expect(warnings).toBe(0);
+  });
 });
 
 describe('DXF layer state and line weight', () => {
