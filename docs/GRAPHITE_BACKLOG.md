@@ -1,6 +1,6 @@
 # SnapCAD Home-Use Backlog with Graphite Reference
 
-Code baseline: `83b53be` (`feat: cover eye dropper guidance`).
+Code baseline: `5a5fd97` (`feat: add home-use text annotations`).
 
 **Product focus:** Active: 2D-only CAD for laypeople at home. Target drawings are floor plans for houses and rooms, garden bed layouts, flooring panel and tile layouts, and technical drawings for small DIY projects. Graphite is an interaction and terminology reference, not a feature-parity target.
 
