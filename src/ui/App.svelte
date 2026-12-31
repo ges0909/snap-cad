@@ -6367,7 +6367,10 @@
         !operationActive &&
         (event.ctrlKey || event.altKey) &&
         lastCreatedEntity &&
-        (activeTool !== 'parallelLine' || parallelSourceLine === null)
+        (activeTool !== 'parallelLine' || parallelSourceLine === null) &&
+        (activeTool !== 'circle' ||
+          circleMode !== 'tangent' ||
+          tangentSourceA === null)
       ) {
         copyLastEntity(pointerStartWorld);
       } else if (event.button === 0 && drawingTool && !operationActive) {

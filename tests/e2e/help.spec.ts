@@ -159,6 +159,29 @@ test.describe('message line and pointer shape in the select tool', () => {
     await expect(helpLine(page)).toContainText('set direction');
   });
 
+  test('keeps copy-last out of an active tangent object pick', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await page.keyboard.press('l');
+    await page.mouse.click(origin.x - 100, origin.y);
+    await page.mouse.click(origin.x + 100, origin.y);
+    await page.mouse.click(origin.x, origin.y - 100);
+    await page.mouse.click(origin.x, origin.y + 100);
+
+    await selectRailTool(page, 'circle', 'circle-tangent');
+    await expect(helpLine(page)).toContainText('enter diameter');
+    await page.mouse.click(origin.x - 50, origin.y);
+    await expect(helpLine(page)).toContainText('pick tangent object');
+    await expect(helpLine(page)).not.toContainText('enter diameter');
+
+    await page.keyboard.down('Control');
+    await page.mouse.click(origin.x, origin.y + 50);
+    await page.keyboard.up('Control');
+    await expect(helpLine(page)).toContainText('enter diameter');
+    await expect(helpLine(page)).toContainText('pick tangent object');
+  });
+
   test('shows mid-point and construction line steps with copy-last', async ({
     page,
   }) => {
