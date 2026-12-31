@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
-import { openApp, selectRailTool, type Point } from './helpers';
+import { helpLine, openApp, selectRailTool, type Point } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   // Without the File System Access API, saving falls back to a download.
@@ -124,7 +124,11 @@ test.describe('stretch reference points (Graphite 10-7 Stretch)', () => {
     // Fixed point on the left endpoint, beginning reference on the right
     // endpoint (axis 0°), ending reference twice as far: factor 2.
     await page.mouse.click(origin.x - 120, origin.y);
+    await expect(helpLine(page)).toContainText('enter factor / angle');
+    await expect(helpLine(page)).toContainText('start reference point');
     await page.mouse.click(origin.x + 120, origin.y);
+    await expect(helpLine(page)).toContainText('end reference point');
+    await expect(helpLine(page)).toContainText('copy');
     await page.mouse.click(origin.x + 360, origin.y);
     const line = onlyLine(await savedDrawing(page));
     expect(line.start.x).toBeCloseTo(-120);

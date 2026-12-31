@@ -80,7 +80,16 @@ export function arcHelpStep({ mode, pointCount }: ArcGuidanceState): HelpStep {
 }
 
 export type GuidanceTool =
-  'select' | BasicDrawingTool | 'circle' | 'arc' | 'move' | 'copy' | 'stretch';
+  | 'select'
+  | BasicDrawingTool
+  | 'circle'
+  | 'arc'
+  | 'move'
+  | 'copy'
+  | 'rotate'
+  | 'mirror'
+  | 'scale'
+  | 'stretch';
 
 /** One tool/state/pointer/modifier row in the situational-guidance matrix. */
 export interface GuidanceRow {
@@ -291,6 +300,67 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
   },
   { tools: ['copy'], state: 'base point', hint: step('copyBase') },
   { tools: ['copy'], state: 'target point', hint: step('copyTarget') },
+  { tools: ['rotate'], state: 'base point', hint: step('rotateBase') },
+  {
+    tools: ['rotate'],
+    state: 'base point selection',
+    modifier: 'Shift',
+    hint: step('rotateBase'),
+  },
+  { tools: ['rotate'], state: 'direction or angle', hint: step('rotateAngle') },
+  {
+    tools: ['rotate'],
+    state: 'direction or angle copy',
+    modifier: 'Ctrl/Alt',
+    hint: step('rotateAngle'),
+  },
+  { tools: ['mirror'], state: 'first axis point', hint: step('mirrorFirst') },
+  {
+    tools: ['mirror'],
+    state: 'first axis point selection',
+    modifier: 'Shift',
+    hint: step('mirrorFirst'),
+  },
+  {
+    tools: ['mirror'],
+    state: 'second axis point',
+    hint: step('mirrorSecond'),
+  },
+  {
+    tools: ['mirror'],
+    state: 'second axis point copy',
+    modifier: 'Ctrl/Alt',
+    hint: step('mirrorSecond'),
+  },
+  { tools: ['scale'], state: 'anchor point', hint: step('scaleBase') },
+  {
+    tools: ['scale'],
+    state: 'anchor point selection',
+    modifier: 'Shift',
+    hint: step('scaleBase'),
+  },
+  {
+    tools: ['scale'],
+    state: 'factor or starting reference',
+    hint: step('scaleFactor'),
+  },
+  {
+    tools: ['scale'],
+    state: 'typed factor copy',
+    modifier: 'Ctrl/Alt',
+    hint: step('scaleFactor'),
+  },
+  {
+    tools: ['scale'],
+    state: 'ending reference',
+    hint: step('scaleRefEnd'),
+  },
+  {
+    tools: ['scale'],
+    state: 'ending reference copy',
+    modifier: 'Ctrl/Alt',
+    hint: step('scaleRefEnd'),
+  },
   { tools: ['stretch'], state: 'fixed point', hint: step('stretchBase') },
   {
     tools: ['stretch'],
@@ -305,7 +375,19 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
   },
   {
     tools: ['stretch'],
+    state: 'typed factor and angle copy',
+    modifier: 'Ctrl/Alt',
+    hint: step('stretchValues'),
+  },
+  {
+    tools: ['stretch'],
     state: 'ending reference',
+    hint: step('stretchRefEnd'),
+  },
+  {
+    tools: ['stretch'],
+    state: 'ending reference copy',
+    modifier: 'Ctrl/Alt',
     hint: step('stretchRefEnd'),
   },
   {
@@ -329,6 +411,11 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     message: 'statusMessage.pointsUnsupported',
   },
   {
+    tools: ['scale', 'stretch'],
+    state: 'invalid factor or reference',
+    message: 'operations.invalid',
+  },
+  {
     tools: [
       'select',
       'line',
@@ -338,13 +425,15 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
       'arc',
       'move',
       'copy',
+      'rotate',
+      'scale',
       'stretch',
     ],
     state: 'invalid numeric input',
     message: 'statusMessage.invalidInput',
   },
   {
-    tools: ['select', 'move', 'stretch'],
+    tools: ['select', 'move', 'rotate', 'mirror', 'scale', 'stretch'],
     state: 'locked edit attempt',
     message: 'statusMessage.entityLocked',
   },
@@ -358,6 +447,9 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
       'arc',
       'move',
       'copy',
+      'rotate',
+      'mirror',
+      'scale',
       'stretch',
     ],
     state: 'recovery offer',

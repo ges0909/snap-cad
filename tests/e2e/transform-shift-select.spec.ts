@@ -53,12 +53,17 @@ test('rotate: Shift+click adds to the selection without starting the operation',
   await page.keyboard.press('v');
   await page.mouse.click(origin.x - 100, origin.y); // select line A
   await selectRailTool(page, 'transform', 'rotate');
+  await expect(helpLine(page)).toContainText('set base point');
+  await expect(helpLine(page)).toContainText('select objects');
 
   await shiftClick(page, { x: origin.x + 100, y: origin.y }); // add line B
   // The tool still waits for the base point: no operation was started.
   await expect(helpLine(page)).toContainText('set base point');
 
   await page.mouse.click(origin.x, origin.y); // base point at the origin
+  await expect(helpLine(page)).toContainText('set direction');
+  await expect(helpLine(page)).toContainText('enter angle');
+  await expect(helpLine(page)).toContainText('copy');
   await page.keyboard.type('90');
   await page.keyboard.press('Enter');
 
@@ -88,10 +93,14 @@ test('mirror: Shift+click removes a selected line from the selection', async ({
   await page.mouse.click(origin.x - 100, origin.y); // select A
   await shiftClick(page, { x: origin.x + 100, y: origin.y }); // extend: B too
   await selectRailTool(page, 'transform', 'mirror');
+  await expect(helpLine(page)).toContainText('set first axis point');
+  await expect(helpLine(page)).toContainText('select objects');
 
   await shiftClick(page, { x: origin.x + 100, y: origin.y }); // remove B again
   // Mirror only A about the vertical axis at world x=-200.
   await page.mouse.click(origin.x - 200, origin.y - 100);
+  await expect(helpLine(page)).toContainText('set second axis point');
+  await expect(helpLine(page)).toContainText('copy');
   await page.mouse.click(origin.x - 200, origin.y + 100);
 
   const lines = linesOf(await savedDrawing(page));
@@ -110,9 +119,13 @@ test('scale: Shift+click adds to the selection', async ({ page }) => {
   await page.keyboard.press('v');
   await page.mouse.click(origin.x - 100, origin.y); // select A
   await selectRailTool(page, 'transform', 'scale');
+  await expect(helpLine(page)).toContainText('set anchor point');
+  await expect(helpLine(page)).toContainText('select objects');
 
   await shiftClick(page, { x: origin.x + 100, y: origin.y }); // add B
   await page.mouse.click(origin.x, origin.y); // anchor at the origin
+  await expect(helpLine(page)).toContainText('enter factor');
+  await expect(helpLine(page)).toContainText('start reference point');
   await page.keyboard.type('2');
   await page.keyboard.press('Enter');
 

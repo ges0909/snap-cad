@@ -3,6 +3,7 @@ import {
   TestBridge,
   canvasCenter,
   drawAndSelectRectangle,
+  helpLine,
   openApp,
   openAppWithAgent,
   overlayInk,
@@ -97,7 +98,10 @@ test.describe('scale reference points (Graphite 10-7 Expand/Shrink)', () => {
       const { corners, listEntities, rect } = await setup(page, bridge);
       await page.keyboard.press('Shift+S');
       await page.mouse.click(corners.bl.x, corners.bl.y); // anchor
+      await expect(helpLine(page)).toContainText('start reference point');
       await page.mouse.click(corners.br.x, corners.br.y); // beginning reference
+      await expect(helpLine(page)).toContainText('end reference point');
+      await expect(helpLine(page)).toContainText('copy');
       // Ending reference twice as far from the anchor: factor 2.
       await page.mouse.click(corners.bl.x + 400, corners.bl.y);
 

@@ -23,6 +23,19 @@ function translator(dictionary: unknown) {
   };
 }
 
+function expectMatrixStep(
+  tool: GuidanceTool,
+  state: string,
+  expected: HelpStep,
+) {
+  const row = HOME_CORE_GUIDANCE_MATRIX.find(
+    (candidate) => candidate.tools.includes(tool) && candidate.state === state,
+  );
+  expect(row?.hint, `${tool}/${state}`).toEqual(
+    stepHint(expected, { hasLastEntity: false }),
+  );
+}
+
 function expectMappedStep(
   tool: GuidanceTool,
   state: string,
@@ -30,12 +43,7 @@ function expectMappedStep(
   expected: HelpStep,
 ) {
   expect(actual).toBe(expected);
-  const row = HOME_CORE_GUIDANCE_MATRIX.find(
-    (candidate) => candidate.tools.includes(tool) && candidate.state === state,
-  );
-  expect(row?.hint, `${tool}/${state}`).toEqual(
-    stepHint(expected, { hasLastEntity: false }),
-  );
+  expectMatrixStep(tool, state, expected);
 }
 
 describe('home-core situational guidance', () => {
@@ -162,6 +170,29 @@ describe('home-core situational guidance', () => {
       expectMappedStep('arc', state, arcHelpStep(input), expected);
   });
 
+  it('covers transform base, target, reference and copy states', () => {
+    const cases: readonly [GuidanceTool, string, HelpStep][] = [
+      ['rotate', 'base point', 'rotateBase'],
+      ['rotate', 'direction or angle', 'rotateAngle'],
+      ['rotate', 'direction or angle copy', 'rotateAngle'],
+      ['mirror', 'first axis point', 'mirrorFirst'],
+      ['mirror', 'second axis point', 'mirrorSecond'],
+      ['mirror', 'second axis point copy', 'mirrorSecond'],
+      ['scale', 'anchor point', 'scaleBase'],
+      ['scale', 'factor or starting reference', 'scaleFactor'],
+      ['scale', 'typed factor copy', 'scaleFactor'],
+      ['scale', 'ending reference', 'scaleRefEnd'],
+      ['scale', 'ending reference copy', 'scaleRefEnd'],
+      ['stretch', 'fixed point', 'stretchBase'],
+      ['stretch', 'factor and angle', 'stretchValues'],
+      ['stretch', 'typed factor and angle copy', 'stretchValues'],
+      ['stretch', 'ending reference', 'stretchRefEnd'],
+      ['stretch', 'ending reference copy', 'stretchRefEnd'],
+    ];
+    for (const [tool, state, expected] of cases)
+      expectMatrixStep(tool, state, expected);
+  });
+
   it('keeps point-sizing guidance separate from whole-entity copy guidance', () => {
     const delta = HOME_CORE_GUIDANCE_MATRIX.find(
       (row) =>
@@ -205,6 +236,9 @@ describe('home-core situational guidance', () => {
       'arc',
       'move',
       'copy',
+      'rotate',
+      'mirror',
+      'scale',
       'stretch',
     ] as const)
       expect(
