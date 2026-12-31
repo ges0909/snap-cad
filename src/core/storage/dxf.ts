@@ -712,12 +712,14 @@ export function importDxf(
     (entities: GeometryEntityData[]) => DimensionEntityData | null
   > = [];
   let inEntitiesSection = false;
+  let inAnySection = false;
   for (let index = 0; index < pairs.length; index++) {
     if (pairs[index]?.code !== 0) continue;
     const type = pairs[index]!.value.toUpperCase();
     // Track the current section so structural markers (SECTION, table
     // entries, ENDSEC, EOF) are not mistaken for unsupported entities.
     if (type === 'SECTION') {
+      inAnySection = true;
       inEntitiesSection =
         pairs[index + 1]?.code === 2 &&
         pairs[index + 1]?.value.toUpperCase() === 'ENTITIES';
@@ -725,6 +727,7 @@ export function importDxf(
     }
     if (type === 'ENDSEC' || type === 'EOF') {
       inEntitiesSection = false;
+      inAnySection = false;
       continue;
     }
     if (
@@ -739,6 +742,13 @@ export function importDxf(
       ].includes(type)
     ) {
       if (inEntitiesSection) onWarning?.();
+      continue;
+    }
+    if (inAnySection && !inEntitiesSection) {
+      // Recognized geometry outside the ENTITIES section (block definitions
+      // in BLOCKS, for example) is not drawing content: skip it with a
+      // warning. Section-less minimal files still import.
+      onWarning?.();
       continue;
     }
     try {
@@ -856,7 +866,9 @@ export function importDxf(
                 near(entity.center, center, entity.radius) &&
                 nearly(entity.radius, radius, entity.radius),
             );
-            return target
+            // A negative leader length is degenerate: warn and skip like a
+            // missing target instead of failing document validation.
+            return target && leaderLength >= 0
               ? {
                   id: '',
                   type: 'dimension_radial',
@@ -944,15 +956,28 @@ export function importDxf(
         });
       } else if (type === 'CIRCLE') {
         requireGroups(group, [10, 20, 40]);
+        const radius = number(40);
+        // A non-positive radius is degenerate: skip it with a warning like
+        // the ellipse branch instead of aborting the whole import later in
+        // document validation.
+        if (radius <= 0) {
+          onWarning?.();
+          continue;
+        }
         entities.push({
           id: entityId,
           type: 'circle',
           layerId: layer.id,
           center: { x: number(10), y: number(20) },
-          radius: number(40),
+          radius,
         });
       } else if (type === 'ARC') {
         requireGroups(group, [10, 20, 40, 50, 51]);
+        const radius = number(40);
+        if (radius <= 0) {
+          onWarning?.();
+          continue;
+        }
         const startAngle = (number(50) * Math.PI) / 180;
         const endAngle = (number(51) * Math.PI) / 180;
         // A zero-sweep arc (startAngle == endAngle mod 2π) is degenerate: skip it
@@ -963,7 +988,7 @@ export function importDxf(
           type: 'arc',
           layerId: layer.id,
           center: { x: number(10), y: number(20) },
-          radius: number(40),
+          radius,
           startAngle,
           endAngle,
           counterClockwise: true,
@@ -1125,17 +1150,40 @@ function dxfPoint(code: number, point: Point2D): string[] {
   ];
 }
 
-/** DXF group 1: empty = measured value, `<>` stands for the measured value inside a text (our `#`). */
+/**
+ * DXF group 1: empty = measured value, `<>` stands for the measured value
+ * inside a text (our `#`). Literal angle brackets are doubled on export so
+ * the mapping stays unambiguous and lossless on re-import.
+ */
 function dxfText(dimension: DimensionEntityData): string {
   const override =
     'textOverride' in dimension ? dimension.textOverride : undefined;
-  const text = (override ?? '#').replaceAll('#', '<>');
-  return text === '<>' ? '' : text;
+  if (override === undefined) return '';
+  return override
+    .replaceAll('<', '<<')
+    .replaceAll('>', '>>')
+    .replaceAll('#', '<>');
 }
+
+/** Inverse of dxfText; brackets that form no escape pair stay literal. */
 function textOverrideFromDxf(text: string): { textOverride?: string } {
-  return text === '' || text === '<>'
-    ? {}
-    : { textOverride: text.replaceAll('<>', '#') };
+  if (text === '') return {};
+  let override = '';
+  for (let index = 0; index < text.length;) {
+    const char = text[index]!;
+    const next = text[index + 1];
+    if (char === '<' && (next === '<' || next === '>')) {
+      override += next === '<' ? '<' : '#';
+      index += 2;
+    } else if (char === '>' && next === '>') {
+      override += '>';
+      index += 2;
+    } else {
+      override += char;
+      index += 1;
+    }
+  }
+  return { textOverride: override };
 }
 
 /** Orientation of a linear dimension from its DXF group 50 rotation (degrees), or null when not axis-aligned. */

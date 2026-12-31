@@ -510,4 +510,59 @@ describe('sameGeometry', () => {
     expect(sameGeometry(arc, { ...arc, endAngle: 1 })).toBe(false);
     expect(sameGeometry(arc, { ...arc, counterClockwise: false })).toBe(false);
   });
+
+  it('treats an unchanged draft apply as a no-op at draft precision', () => {
+    // Values like this appear after unit conversion; the draft rounds to 6
+    // decimals, so re-parsing it must not count as an edit.
+    const precise: CircleEntityData = {
+      id: 'c2',
+      type: 'circle',
+      layerId: 'layer-0',
+      center: { x: 0.123456789, y: 50 },
+      radius: 25,
+    };
+    const drafts = geometryDraftsFor(precise)!;
+    expect(drafts.centerX).toBe('0.123457');
+    const applied = applyGeometryDrafts(precise, drafts, 'mm');
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+    expect(sameGeometry(precise, applied.entity)).toBe(true);
+  });
+
+  it('round-trips arc angles through the degree drafts as a no-op', () => {
+    const precise: ArcEntityData = {
+      id: 'a2',
+      type: 'arc',
+      layerId: 'layer-0',
+      center: { x: 0, y: 0 },
+      radius: 10,
+      startAngle: 0.123456789,
+      endAngle: 2.987654321,
+      counterClockwise: true,
+    };
+    const drafts = geometryDraftsFor(precise)!;
+    const applied = applyGeometryDrafts(precise, drafts, 'mm');
+    expect(applied.ok).toBe(true);
+    if (!applied.ok) return;
+    expect(sameGeometry(precise, applied.entity)).toBe(true);
+  });
+
+  it('still detects real edits at draft resolution', () => {
+    const precise: CircleEntityData = {
+      id: 'c2',
+      type: 'circle',
+      layerId: 'layer-0',
+      center: { x: 0.123456789, y: 50 },
+      radius: 25,
+    };
+    const drafts = geometryDraftsFor(precise)!;
+    const edited = applyGeometryDrafts(
+      precise,
+      { ...drafts, centerX: '0.123458' },
+      'mm',
+    );
+    expect(edited.ok).toBe(true);
+    if (!edited.ok) return;
+    expect(sameGeometry(precise, edited.entity)).toBe(false);
+  });
 });

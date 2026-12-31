@@ -435,6 +435,45 @@ describe('DXF dimension roundtrip', () => {
     });
     expect(asAligned(imported.dimensions[2]!).offsetDistance).toBeCloseTo(5);
   });
+
+  it('round trips text overrides containing #, < and > losslessly', () => {
+    const overrideDocument = (textOverride: string): SnapCadDocument =>
+      linearDocument([
+        {
+          id: 'dim',
+          type: 'dimension_linear',
+          layerId: layer.id,
+          orientation: 'horizontal',
+          offsetDistance: 3,
+          anchor1: {
+            entityId: '',
+            anchorType: 'endpoint_start',
+            fallbackPoint: { x: 0, y: 0 },
+          },
+          anchor2: {
+            entityId: '',
+            anchorType: 'endpoint_start',
+            fallbackPoint: { x: 4, y: 0 },
+          },
+          textOverride,
+        },
+      ]);
+    for (const textOverride of [
+      'a<>b',
+      '#',
+      'x#y',
+      'a<b',
+      'a>b',
+      '2x #',
+      '#<>#',
+    ]) {
+      const imported = importDxf(exportDxf(overrideDocument(textOverride)));
+      expect(imported.dimensions[0]).toMatchObject({ textOverride });
+    }
+    // A pure '#' override exports as '<>' (the measured value), not as an
+    // empty group that would re-import without any override.
+    expect(exportDxf(overrideDocument('#'))).toContain('\n1\n<>\n');
+  });
 });
 
 describe('DXF import robustness', () => {
@@ -535,6 +574,214 @@ describe('DXF import robustness', () => {
       startAngle: 0,
       endAngle: Math.PI / 2,
     });
+  });
+
+  it('skips degenerate circles and arcs with a warning instead of aborting the import', () => {
+    let warnings = 0;
+    const imported = importDxf(
+      entitiesDxf([
+        '0',
+        'LINE',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '11',
+        '1',
+        '21',
+        '1',
+        // CIRCLE with radius 0
+        '0',
+        'CIRCLE',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '40',
+        '0',
+        // ARC with a negative radius
+        '0',
+        'ARC',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '40',
+        '-3',
+        '50',
+        '0',
+        '51',
+        '90',
+        // second valid LINE
+        '0',
+        'LINE',
+        '8',
+        '0',
+        '10',
+        '2',
+        '20',
+        '2',
+        '11',
+        '3',
+        '21',
+        '3',
+      ]),
+      () => {
+        warnings += 1;
+      },
+    );
+    expect(imported.entities.map((entity) => entity.type)).toEqual([
+      'line',
+      'line',
+    ]);
+    expect(warnings).toBe(2);
+  });
+
+  it('skips a radial dimension with a negative leader length instead of aborting the import', () => {
+    let warnings = 0;
+    const imported = importDxf(
+      entitiesDxf([
+        '0',
+        'CIRCLE',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '40',
+        '5',
+        // Radial dimension (type 4) on that circle with leader length -5.
+        '0',
+        'DIMENSION',
+        '8',
+        '0',
+        '70',
+        '4',
+        '10',
+        '0',
+        '20',
+        '0',
+        '15',
+        '5',
+        '25',
+        '0',
+        '40',
+        '-5',
+      ]),
+      () => {
+        warnings += 1;
+      },
+    );
+    expect(imported.entities).toHaveLength(1);
+    expect(imported.dimensions).toHaveLength(0);
+    expect(warnings).toBe(1);
+  });
+
+  it('skips recognized entities outside the ENTITIES section (BLOCKS) with a warning', () => {
+    let warnings = 0;
+    const imported = importDxf(
+      [
+        '0',
+        'SECTION',
+        '2',
+        'HEADER',
+        '9',
+        '$INSUNITS',
+        '70',
+        '4',
+        '0',
+        'ENDSEC',
+        '0',
+        'SECTION',
+        '2',
+        'BLOCKS',
+        '0',
+        'BLOCK',
+        '2',
+        'BlockA',
+        '70',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        // Block-definition geometry must not become drawing content.
+        '0',
+        'LINE',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '11',
+        '5',
+        '21',
+        '5',
+        '0',
+        'ENDBLK',
+        '0',
+        'ENDSEC',
+        '0',
+        'SECTION',
+        '2',
+        'ENTITIES',
+        '0',
+        'LINE',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '11',
+        '1',
+        '21',
+        '1',
+        '0',
+        'ENDSEC',
+        '0',
+        'EOF',
+      ].join('\n'),
+      () => {
+        warnings += 1;
+      },
+    );
+    expect(imported.entities).toHaveLength(1);
+    expect(imported.entities[0]).toMatchObject({
+      type: 'line',
+      end: { x: 1, y: 1 },
+    });
+    expect(warnings).toBe(1);
+  });
+
+  it('still imports section-less minimal files', () => {
+    const imported = importDxf(
+      [
+        '0',
+        'LINE',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '11',
+        '1',
+        '21',
+        '1',
+        '0',
+        'EOF',
+      ].join('\n'),
+    );
+    expect(imported.entities).toHaveLength(1);
   });
 });
 

@@ -197,6 +197,7 @@ export function validateDocument(
       !layer ||
       typeof layer.id !== 'string' ||
       typeof layer.name !== 'string' ||
+      /[\r\n]/.test(layer.name) ||
       typeof layer.color !== 'string' ||
       !Number.isFinite(layer.lineWidth) ||
       layer.lineWidth <= 0 ||
@@ -219,6 +220,7 @@ export function validateDocument(
         typeof group.id !== 'string' ||
         group.id.length === 0 ||
         typeof group.name !== 'string' ||
+        /[\r\n]/.test(group.name) ||
         !isRecord(group.visible) ||
         !Object.values(group.visible).every(
           (visible) => typeof visible === 'boolean',

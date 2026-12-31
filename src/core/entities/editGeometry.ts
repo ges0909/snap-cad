@@ -229,8 +229,23 @@ export function applyGeometryDrafts(
   }
 }
 
+/**
+ * Absolute comparison tolerance for the no-op check: geometry drafts round
+ * to 6 decimal places, so re-parsing an unchanged draft may differ from the
+ * stored value by up to half a draft unit. Comparing within one draft unit
+ * keeps an unchanged apply a no-op while real edits (at draft resolution)
+ * still differ. Angles are drafted in degrees, so they compare in degrees.
+ */
+const GEOMETRY_EPSILON = 1e-6;
+
+const sameNumber = (a: number, b: number): boolean =>
+  Math.abs(a - b) <= GEOMETRY_EPSILON;
+
 const samePoint = (a: Point2D, b: Point2D): boolean =>
-  a.x === b.x && a.y === b.y;
+  sameNumber(a.x, b.x) && sameNumber(a.y, b.y);
+
+const sameAngle = (a: number, b: number): boolean =>
+  sameNumber(toDegrees(a), toDegrees(b));
 
 /** Field keys of the geometry drafts, for common-value merging. */
 const DRAFT_KEYS = Object.keys(
@@ -288,7 +303,10 @@ export function applyCommonGeometryDrafts(
   return applyGeometryDrafts(entity, merged, units);
 }
 
-/** Value-based geometry comparison for the Edit Objects no-op check. */
+/**
+ * Value-based geometry comparison for the Edit Objects no-op check, within
+ * the draft display precision (see GEOMETRY_EPSILON).
+ */
 export function sameGeometry(
   a: GeometryEntityData,
   b: GeometryEntityData,
@@ -311,15 +329,17 @@ export function sameGeometry(
     }
     case 'circle': {
       const other = b as CircleEntityData;
-      return samePoint(a.center, other.center) && a.radius === other.radius;
+      return (
+        samePoint(a.center, other.center) && sameNumber(a.radius, other.radius)
+      );
     }
     case 'arc': {
       const other = b as ArcEntityData;
       return (
         samePoint(a.center, other.center) &&
-        a.radius === other.radius &&
-        a.startAngle === other.startAngle &&
-        a.endAngle === other.endAngle &&
+        sameNumber(a.radius, other.radius) &&
+        sameAngle(a.startAngle, other.startAngle) &&
+        sameAngle(a.endAngle, other.endAngle) &&
         !!a.counterClockwise === !!other.counterClockwise
       );
     }
@@ -327,18 +347,18 @@ export function sameGeometry(
       const other = b as Extract<GeometryEntityData, { type: 'rectangle' }>;
       return (
         samePoint(a.origin, other.origin) &&
-        a.width === other.width &&
-        a.height === other.height &&
-        (a.rotation ?? 0) === (other.rotation ?? 0)
+        sameNumber(a.width, other.width) &&
+        sameNumber(a.height, other.height) &&
+        sameAngle(a.rotation ?? 0, other.rotation ?? 0)
       );
     }
     case 'ellipse': {
       const other = b as Extract<GeometryEntityData, { type: 'ellipse' }>;
       return (
         samePoint(a.center, other.center) &&
-        a.radiusX === other.radiusX &&
-        a.radiusY === other.radiusY &&
-        (a.rotation ?? 0) === (other.rotation ?? 0)
+        sameNumber(a.radiusX, other.radiusX) &&
+        sameNumber(a.radiusY, other.radiusY) &&
+        sameAngle(a.rotation ?? 0, other.rotation ?? 0)
       );
     }
   }

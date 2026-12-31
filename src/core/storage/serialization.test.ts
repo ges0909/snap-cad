@@ -149,6 +149,22 @@ describe('document serialization', () => {
     ).toThrow('Duplicate layer group id');
   });
 
+  it('rejects layer and layer group names with line breaks', () => {
+    // A raw newline in a name would corrupt the line-based DXF export.
+    const parseWith = (override: Record<string, unknown>) => () =>
+      parseDocument(JSON.stringify({ ...sample, ...override }));
+    for (const name of ['Bad\n0\nEOF\nname', 'Bad\rname']) {
+      expect(parseWith({ layers: [{ ...sample.layers[0]!, name }] })).toThrow(
+        'invalid layer',
+      );
+      expect(
+        parseWith({
+          layerGroups: [{ id: 'g', name, visible: {}, workLayerId: 'layer-0' }],
+        }),
+      ).toThrow('invalid layer group');
+    }
+  });
+
   it('round trips drawing settings and rejects invalid values', () => {
     const document: SnapCadDocument = {
       ...sample,
