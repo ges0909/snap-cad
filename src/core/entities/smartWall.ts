@@ -492,47 +492,31 @@ function mergeInterval(
   };
 }
 
-/**
- * Smart Wall resolution when a wall is committed. Same-layer walls only:
- * the drawn wall is trimmed against existing walls (it yields), collinear
- * touching walls merge into one, and existing walls are split where the drawn
- * wall's centerline crosses theirs. `touchTolerance` (world units) relaxes
- * the merge checks for hand-drawn imprecision; it defaults to exact matching.
- * Returns null when the entity is no wall.
- */
-export function applySmartWall(
-  entities: GeometryEntityData[],
+interface WorkItem {
+  vertices: Vector2[];
+  thickness: number;
+  source: PolylineEntityData | null;
+  sources: WallSource[];
+}
+
+/** Phase A: initialize provenance on the drawn wall (legacy callers may pass
+ *  walls without wallSources) so every output fragment can carry its source. */
+function prepareDrawnWall(newWall: PolylineEntityData): PolylineEntityData {
+  if (newWall.wallSources && newWall.wallSources.length > 0) return newWall;
+  const source = wallSourceFromWall(newWall);
+  return source ? { ...newWall, wallSources: [source] } : newWall;
+}
+
+/** Phase B: merge collinear touching walls. Work items are the surviving
+ *  pieces of the drawn wall; an item carries the id and style of the first
+ *  existing wall it absorbed. Returns the work items and the ids of existing
+ *  walls absorbed by a merge. */
+function mergeWallPieces(
+  pieces: Vector2[][],
   newWall: PolylineEntityData,
-  createId: () => string,
-  touchTolerance: number = TOUCH_EPS,
-): SmartWallUpdate | null {
-  if (!isSmartWall(newWall)) return null;
-  // Initialize provenance on the drawn wall so every output fragment can
-  // carry its source (legacy callers may pass walls without wallSources).
-  if (!newWall.wallSources || newWall.wallSources.length === 0) {
-    const source = wallSourceFromWall(newWall);
-    if (source) newWall = { ...newWall, wallSources: [source] };
-  }
-  const walls = entities.filter(
-    (e): e is PolylineEntityData =>
-      isSmartWall(e) && e.layerId === newWall.layerId && e.id !== newWall.id,
-  );
-  const wallPolygons = walls.map((w) => w.vertices.map(asVec));
-
-  const pieces = trimAgainstWalls(newWall.vertices.map(asVec), wallPolygons);
-  if (pieces.length === 0) {
-    return { additions: [], replacements: [], removedIds: [], primary: null };
-  }
-
-  // Phase B: merge collinear touching walls. Work items are the surviving
-  // pieces of the drawn wall; an item carries the id and style of the first
-  // existing wall it absorbed.
-  interface WorkItem {
-    vertices: Vector2[];
-    thickness: number;
-    source: PolylineEntityData | null;
-    sources: WallSource[];
-  }
+  walls: PolylineEntityData[],
+  touchTolerance: number,
+): { work: WorkItem[]; consumed: Set<string> } {
   const work: WorkItem[] = pieces.map((vertices) => ({
     vertices,
     thickness: newWall.wallThickness!,
@@ -588,7 +572,22 @@ export function applySmartWall(
       }
     }
   }
+  return { work, consumed };
+}
 
+/** Assembles additions/replacements/removedIds from the merged work items.
+ *  The largest surviving piece keeps the drawn wall's id, the rest get fresh ones. */
+function assembleMergeResults(
+  work: WorkItem[],
+  consumed: Set<string>,
+  walls: PolylineEntityData[],
+  newWall: PolylineEntityData,
+  createId: () => string,
+): {
+  additions: PolylineEntityData[];
+  replacements: PolylineEntityData[];
+  removedIds: string[];
+} {
   const carriedIds = new Set(
     work.map((item) => item.source?.id).filter((id): id is string => !!id),
   );
@@ -611,7 +610,6 @@ export function applySmartWall(
       unassigned.push(item);
     }
   }
-  // The largest surviving piece keeps the drawn wall's id, the rest get fresh ones.
   unassigned.sort((a, b) => polygonArea(b.vertices) - polygonArea(a.vertices));
   unassigned.forEach((item, index) => {
     additions.push({
@@ -622,49 +620,106 @@ export function applySmartWall(
       wallSources: item.sources.length > 0 ? item.sources : undefined,
     });
   });
+  return { additions, replacements, removedIds };
+}
 
-  // Phase C: split existing walls where the drawn wall's centerline crosses theirs.
-  const drawn = wallGeometry(newWall);
-  if (drawn) {
-    for (const wall of walls) {
-      if (consumed.has(wall.id)) continue;
-      const gv = wallGeometry(wall);
-      if (!gv) continue;
-      const p = segmentIntersection(
-        drawn.axisStart,
-        drawn.axisEnd,
-        gv.axisStart,
-        gv.axisEnd,
-      );
-      if (!p) continue;
-      const t = dot(subtract(p, gv.axisStart), gv.dir);
-      if (t <= TOUCH_EPS || t >= gv.length - TOUCH_EPS) continue;
-      // No split that leaves a sliver shorter than the wall is thick: at
-      // corners the axis crossing always sits within one thickness of the
-      // wall end, and the sliver plus its seam lines show as an artifact.
-      if (Math.min(t, gv.length - t) < gv.thickness) continue;
-      const first = wallPolygon(gv.axisStart, p, gv.offset);
-      const second = wallPolygon(p, gv.axisEnd, gv.offset);
-      const [keep, other] =
-        t >= gv.length - t ? [first, second] : [second, first];
-      const splitSources = sourcesOf(wall);
-      replacements.push({
-        ...wall,
-        vertices: keep.map(toPoint),
-        wallSources: splitSources,
-      });
-      additions.push({
-        ...wall,
-        id: createId(),
-        vertices: other.map(toPoint),
-        wallSources: splitSources,
-      });
-    }
+/** Phase C: split existing walls where the drawn wall's centerline crosses theirs. */
+function splitCrossedWalls(
+  walls: PolylineEntityData[],
+  consumed: Set<string>,
+  drawn: WallGeometry,
+  createId: () => string,
+): { additions: PolylineEntityData[]; replacements: PolylineEntityData[] } {
+  const additions: PolylineEntityData[] = [];
+  const replacements: PolylineEntityData[] = [];
+  for (const wall of walls) {
+    if (consumed.has(wall.id)) continue;
+    const gv = wallGeometry(wall);
+    if (!gv) continue;
+    const p = segmentIntersection(
+      drawn.axisStart,
+      drawn.axisEnd,
+      gv.axisStart,
+      gv.axisEnd,
+    );
+    if (!p) continue;
+    const t = dot(subtract(p, gv.axisStart), gv.dir);
+    if (t <= TOUCH_EPS || t >= gv.length - TOUCH_EPS) continue;
+    // No split that leaves a sliver shorter than the wall is thick: at
+    // corners the axis crossing always sits within one thickness of the
+    // wall end, and the sliver plus its seam lines show as an artifact.
+    if (Math.min(t, gv.length - t) < gv.thickness) continue;
+    const first = wallPolygon(gv.axisStart, p, gv.offset);
+    const second = wallPolygon(p, gv.axisEnd, gv.offset);
+    const [keep, other] =
+      t >= gv.length - t ? [first, second] : [second, first];
+    const splitSources = sourcesOf(wall);
+    replacements.push({
+      ...wall,
+      vertices: keep.map(toPoint),
+      wallSources: splitSources,
+    });
+    additions.push({
+      ...wall,
+      id: createId(),
+      vertices: other.map(toPoint),
+      wallSources: splitSources,
+    });
+  }
+  return { additions, replacements };
+}
+
+/**
+ * Smart Wall resolution when a wall is committed. Same-layer walls only:
+ * the drawn wall is trimmed against existing walls (it yields), collinear
+ * touching walls merge into one, and existing walls are split where the drawn
+ * wall's centerline crosses theirs. `touchTolerance` (world units) relaxes
+ * the merge checks for hand-drawn imprecision; it defaults to exact matching.
+ * Returns null when the entity is no wall.
+ */
+export function applySmartWall(
+  entities: GeometryEntityData[],
+  newWall: PolylineEntityData,
+  createId: () => string,
+  touchTolerance: number = TOUCH_EPS,
+): SmartWallUpdate | null {
+  if (!isSmartWall(newWall)) return null;
+  const prepared = prepareDrawnWall(newWall);
+  const walls = entities.filter(
+    (e): e is PolylineEntityData =>
+      isSmartWall(e) && e.layerId === prepared.layerId && e.id !== prepared.id,
+  );
+  const wallPolygons = walls.map((w) => w.vertices.map(asVec));
+
+  const pieces = trimAgainstWalls(prepared.vertices.map(asVec), wallPolygons);
+  if (pieces.length === 0) {
+    return { additions: [], replacements: [], removedIds: [], primary: null };
   }
 
+  const { work, consumed } = mergeWallPieces(
+    pieces,
+    prepared,
+    walls,
+    touchTolerance,
+  );
+  const merged = assembleMergeResults(
+    work,
+    consumed,
+    walls,
+    prepared,
+    createId,
+  );
+
+  const drawn = wallGeometry(prepared);
+  const split = drawn
+    ? splitCrossedWalls(walls, consumed, drawn, createId)
+    : { additions: [], replacements: [] };
+
+  const additions = [...merged.additions, ...split.additions];
+  const replacements = [...merged.replacements, ...split.replacements];
   const primary =
-    additions.find((entity) => entity.id === newWall.id) ??
+    additions.find((entity) => entity.id === prepared.id) ??
     replacements.find((entity) => consumed.has(entity.id)) ??
     null;
-  return { additions, replacements, removedIds, primary };
+  return { additions, replacements, removedIds: merged.removedIds, primary };
 }
