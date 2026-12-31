@@ -582,7 +582,15 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
       contextual: true,
     },
   ],
-  stretchBase: [click('help.action.setAnchor')],
+  stretchBase: [
+    click('help.action.setAnchor'),
+    {
+      modifiers: ['shift'],
+      gesture: 'click',
+      action: 'help.action.selectObjects',
+      contextual: true,
+    },
+  ],
   stretchValues: [
     type('help.action.enterFactorAngle'),
     { modifiers: ['copy'], gesture: 'enter', action: 'help.action.copy' },

@@ -27,7 +27,7 @@ export function basicDrawingHelpStep({
   return copyModifier && pointCount >= 2 ? 'polylineTangent' : 'polylineNext';
 }
 
-export type GuidanceTool = 'select' | BasicDrawingTool;
+export type GuidanceTool = 'select' | BasicDrawingTool | 'stretch';
 
 /** One tool/state/pointer/modifier row in the situational-guidance matrix. */
 export interface GuidanceRow {
@@ -112,18 +112,35 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     modifier: 'Ctrl/Alt',
     hint: step('rectStart', true),
   },
+  { tools: ['stretch'], state: 'fixed point', hint: step('stretchBase') },
   {
-    tools: ['select', 'line', 'polyline', 'rectangle'],
+    tools: ['stretch'],
+    state: 'fixed point selection',
+    modifier: 'Shift',
+    hint: step('stretchBase'),
+  },
+  {
+    tools: ['stretch'],
+    state: 'factor and angle',
+    hint: step('stretchValues'),
+  },
+  {
+    tools: ['stretch'],
+    state: 'ending reference',
+    hint: step('stretchRefEnd'),
+  },
+  {
+    tools: ['select', 'line', 'polyline', 'rectangle', 'stretch'],
     state: 'invalid numeric input',
     message: 'statusMessage.invalidInput',
   },
   {
-    tools: ['select'],
+    tools: ['select', 'stretch'],
     state: 'locked edit attempt',
     message: 'statusMessage.entityLocked',
   },
   {
-    tools: ['select', 'line', 'polyline', 'rectangle'],
+    tools: ['select', 'line', 'polyline', 'rectangle', 'stretch'],
     state: 'recovery offer',
     exception:
       'RecoveryDialog intentionally provides modal Restore/Discard guidance instead of a canvas hint.',

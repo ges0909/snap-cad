@@ -6280,14 +6280,14 @@
       }
       if (event.button === 0 && isTransformTool(activeTool)) {
         // Graphite 10-5: Shift+click selects more objects instead of
-        // starting the operation (Move/Rotate 10-6, Expand/Shrink 10-7,
-        // Mirror 10-8). Stretch is included in the general rule but is not
-        // handled here yet; copy is SnapCAD's separate tool.
+        // starting the operation (Move/Rotate 10-6, Expand/Shrink/Stretch
+        // 10-7, Mirror 10-8). Copy is SnapCAD's separate tool.
         if (
           (activeTool === 'move' ||
             activeTool === 'rotate' ||
             activeTool === 'mirror' ||
-            activeTool === 'scale') &&
+            activeTool === 'scale' ||
+            activeTool === 'stretch') &&
           event.shiftKey &&
           !transformBasePoint
         ) {

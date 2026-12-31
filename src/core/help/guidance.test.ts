@@ -69,7 +69,13 @@ describe('home-core situational guidance', () => {
       [row.tools.join(','), row.state, row.pointer, row.modifier].join('|'),
     );
     expect(new Set(keys).size).toBe(keys.length);
-    for (const tool of ['select', 'line', 'polyline', 'rectangle'] as const)
+    for (const tool of [
+      'select',
+      'line',
+      'polyline',
+      'rectangle',
+      'stretch',
+    ] as const)
       expect(
         HOME_CORE_GUIDANCE_MATRIX.some((row) => row.tools.includes(tool)),
         tool,
