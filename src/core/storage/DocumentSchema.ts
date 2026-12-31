@@ -349,6 +349,18 @@ export interface HatchEntityData extends LockableEntityBaseData {
   boundaries: string[]; // ids of closed boundary entities (polyline/rectangle/circle)
 }
 
+/** Single-line annotation for room names, garden labels and DIY notes. */
+export interface TextEntityData extends LockableEntityBaseData {
+  type: 'text';
+  /** Left end of the text baseline in world coordinates. */
+  position: Point2D;
+  text: string;
+  /** Font size in document units. */
+  height: number;
+  /** Rotation in radians; missing means zero. */
+  rotation?: number;
+}
+
 export interface SnapCadDocument {
   format: 'snapcad';
   version: 1;
@@ -361,4 +373,5 @@ export interface SnapCadDocument {
   entities: GeometryEntityData[];
   dimensions: DimensionEntityData[];
   hatches?: HatchEntityData[];
+  texts?: TextEntityData[];
 }

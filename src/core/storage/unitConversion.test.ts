@@ -168,6 +168,18 @@ function createDocument(
         boundaries: ['rect'],
       },
     ],
+    texts: [
+      {
+        id: 'label',
+        type: 'text',
+        layerId: 'layer',
+        lineWidth: 2,
+        position: { x: 10, y: 20 },
+        text: 'Living room',
+        height: 5,
+        rotation: 0.5,
+      },
+    ],
   };
 }
 
@@ -270,6 +282,12 @@ describe('convertDocumentUnits', () => {
     expect(hatch?.lineWidth).toBeCloseTo(0.4, 12);
     expect(hatch?.angle).toBe(0.5);
     expect(hatch?.boundaries).toEqual(['rect']);
+    const text = result.texts?.[0];
+    expectPoint(text?.position, 1, 2);
+    expect(text?.height).toBeCloseTo(0.5, 12);
+    expect(text?.lineWidth).toBeCloseTo(0.2, 12);
+    expect(text?.rotation).toBe(0.5);
+    expect(text?.text).toBe('Living room');
     expect(result.layers[0].lineWidth).toBeCloseTo(0.1, 12);
     expect(result.drawingSettings?.gridSpacing).toBeCloseTo(1, 12);
     expect(result.drawingSettings?.gridColor).toBe('#123456');

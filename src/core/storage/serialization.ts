@@ -635,4 +635,37 @@ export function validateDocument(
       hatchIds.add(value.id);
     }
   }
+  if (document.texts !== undefined) {
+    if (!Array.isArray(document.texts))
+      throw new Error('Document texts must be an array');
+    const textIds = new Set<string>();
+    for (const value of document.texts as unknown[]) {
+      if (
+        !isRecord(value) ||
+        typeof value.id !== 'string' ||
+        value.id.length === 0 ||
+        typeof value.layerId !== 'string' ||
+        !layerIds.has(value.layerId) ||
+        textIds.has(value.id) ||
+        !validOptionalStyle(value)
+      ) {
+        throw new Error('Document contains an invalid text or layer reference');
+      }
+      if (
+        value.type !== 'text' ||
+        !isPoint(value.position) ||
+        typeof value.text !== 'string' ||
+        value.text.trim().length === 0 ||
+        /[\r\n]/.test(value.text) ||
+        typeof value.height !== 'number' ||
+        !Number.isFinite(value.height) ||
+        value.height <= 0 ||
+        (value.rotation !== undefined &&
+          (typeof value.rotation !== 'number' ||
+            !Number.isFinite(value.rotation)))
+      )
+        throw new Error(`Text ${value.id} contains invalid content`);
+      textIds.add(value.id);
+    }
+  }
 }

@@ -164,6 +164,11 @@ export function convertDocumentUnits(
       ...scaleLineWidth(hatch),
       spacing: hatch.spacing * factor,
     })),
+    texts: document.texts?.map((text) => ({
+      ...scaleLineWidth(text),
+      position: point(text.position),
+      height: text.height * factor,
+    })),
     drawingSettings: document.drawingSettings
       ? {
           ...document.drawingSettings,

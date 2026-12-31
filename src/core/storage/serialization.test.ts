@@ -6,6 +6,7 @@ import type {
   HatchEntityData,
   LineEntityData,
   SnapCadDocument,
+  TextEntityData,
 } from './DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 
@@ -297,6 +298,43 @@ describe('document serialization', () => {
       ],
     };
     expect(parseDocument(serializeDocument(document))).toEqual(document);
+  });
+
+  it('round trips text annotations and rejects invalid content', () => {
+    const text: TextEntityData = {
+      id: 'label',
+      type: 'text',
+      layerId: 'layer-0',
+      position: { x: 4, y: 5 },
+      text: 'Living room',
+      height: 3,
+      rotation: 0.25,
+      color: '#ff0000',
+    };
+    const document: SnapCadDocument = { ...sample, texts: [text] };
+    expect(parseDocument(serializeDocument(document))).toEqual(document);
+    expect(parseDocument(serializeDocument(sample)).texts).toBeUndefined();
+
+    const parseTexts = (texts: unknown) => () =>
+      parseDocument(JSON.stringify({ ...sample, texts }));
+    for (const invalid of [
+      { ...text, text: '' },
+      { ...text, text: '   ' },
+      { ...text, text: 'two\nlines' },
+      { ...text, height: 0 },
+      { ...text, height: Number.POSITIVE_INFINITY },
+      { ...text, rotation: Number.NaN },
+      { ...text, position: { x: 0, y: Number.NaN } },
+    ])
+      expect(parseTexts([invalid])).toThrow('invalid content');
+    expect(parseTexts([{ ...text, layerId: 'missing' }])).toThrow(
+      'invalid text or layer reference',
+    );
+    expect(parseTexts([{ ...text, lineWidth: 'wide' }])).toThrow(
+      'invalid text or layer reference',
+    );
+    expect(parseTexts([text, text])).toThrow('invalid text or layer reference');
+    expect(parseTexts('no-array')).toThrow('texts must be an array');
   });
 
   it('round trips hatches bounded by a loop of lines and rejects open chains', () => {
