@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { projectConstructionLines } from './ConstructionLines';
+import {
+  parseConstructionAngles,
+  projectConstructionLines,
+} from './ConstructionLines';
 import type { WakePoint } from './SnapTypes';
 
 const wake = (angle?: number): WakePoint => ({
@@ -70,5 +73,32 @@ describe('projectConstructionLines', () => {
       `anchor:${-Math.PI / 4}`,
     ]);
     expect(new Set(lines.map((line) => line.id)).size).toBe(lines.length);
+  });
+});
+
+describe('parseConstructionAngles', () => {
+  it('parses semicolon-separated degree values into radians', () => {
+    expect(parseConstructionAngles('0;45;90')).toEqual([
+      0,
+      Math.PI / 4,
+      Math.PI / 2,
+    ]);
+  });
+
+  it('handles whitespace and negative values', () => {
+    expect(parseConstructionAngles(' 30 ; -45 ')).toEqual([
+      Math.PI / 6,
+      -Math.PI / 4,
+    ]);
+  });
+
+  it('returns null for empty or invalid input', () => {
+    expect(parseConstructionAngles('')).toBeNull();
+    expect(parseConstructionAngles('   ')).toBeNull();
+    expect(parseConstructionAngles('abc')).toBeNull();
+    expect(parseConstructionAngles('0;abc;90')).toBeNull();
+    expect(parseConstructionAngles('0;;90')).toBeNull();
+    expect(parseConstructionAngles('0;')).toBeNull();
+    expect(parseConstructionAngles('0;Infinity')).toBeNull();
   });
 });

@@ -612,8 +612,6 @@
     "cancel": "Abbrechen",
     "nextHudField": "Nächstes Eingabefeld",
     "selectionMask": "Auswahlmaske",
-    "deleteConstructions": "Permanente Hilfslinien löschen",
-    "construction": "Permanente Hilfslinien",
     "constructionAngles": "Hilfswinkel (Grad, durch Semikolon getrennt)",
     "additionalConstructionAngles": "Zusätzliche Anker-Winkel (Grad, durch Semikolon getrennt)",
     "maskTypes": "Auswählbare Objektarten",

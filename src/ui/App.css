@@ -913,12 +913,6 @@ canvas {
   color: var(--sl-text-muted);
   font-size: var(--sl-font-xs);
 }
-.layer-row.layer-construction .layer-name {
-  font-style: italic;
-}
-.layer-row.layer-construction .color-trigger {
-  border-style: dashed;
-}
 .layer-toggle,
 .layer-remove,
 .layer-move {

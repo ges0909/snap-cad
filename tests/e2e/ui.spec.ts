@@ -222,7 +222,7 @@ test('canvas context menu leaves drawing tools to the rail', async ({
   };
 
   let menu = await openMenu();
-  await expect(menu.getByRole('menuitem')).toHaveCount(3);
+  await expect(menu.getByRole('menuitem')).toHaveCount(1);
   await expect(
     menu.getByRole('menuitem', { name: 'Select', exact: true }),
   ).toHaveCount(0);

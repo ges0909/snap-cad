@@ -1708,12 +1708,6 @@ test('Ctrl shortcuts run their commands', async ({ page }) => {
   const ungrouped = await savedDrawing(page);
   expect(ungrouped.entities.some((entity) => entity.groupId)).toBe(false);
 
-  // Ctrl+K adds construction lines through the cursor.
-  await page.mouse.move(origin.x - 150, origin.y - 80);
-  const before = (await savedDrawing(page)).entities.length;
-  await page.keyboard.press('Control+k');
-  expect((await savedDrawing(page)).entities.length).toBeGreaterThan(before);
-
   // Ctrl+F zooms to the drawing, Ctrl+L toggles the layer sidebar.
   const zoom = page.locator('.zoom-scale');
   await expect(zoom).toHaveValue('100%');
@@ -2040,28 +2034,6 @@ test('a dimension stays where its moved and then deleted line was', async ({
     anchor1: { entityId: '', fallbackPoint: { x: -100, y: 100 } },
     anchor2: { entityId: '', fallbackPoint: { x: 100, y: 100 } },
   });
-});
-
-test('deleting the construction layer removes its lines', async ({ page }) => {
-  const origin = await openApp(page);
-  await page.mouse.move(origin.x + 50, origin.y + 50);
-  await page.keyboard.press('Control+k');
-  expect((await savedDrawing(page)).entities.length).toBeGreaterThan(0);
-
-  const sidebar = page.getByRole('complementary', { name: 'Layers' });
-  if (!(await sidebar.isVisible()))
-    await page.getByRole('button', { name: 'Toggle layer sidebar' }).click();
-  await sidebar
-    .getByRole('button', {
-      name: 'Delete Layer: Permanent construction lines',
-    })
-    .click({ force: true });
-
-  const drawing = await savedDrawing(page);
-  expect(drawing.entities).toEqual([]);
-  expect(drawing.layers.map((layer) => layer.name)).not.toContain(
-    'Permanent construction lines',
-  );
 });
 
 test('a status bar field turns red only after Enter rejects it', async ({

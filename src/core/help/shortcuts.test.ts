@@ -55,7 +55,6 @@ describe('shortcuts', () => {
       F: 'menu.fit',
       ']': 'canvas.zoomIn',
       '[': 'canvas.zoomOut',
-      K: 'shortcuts.construction',
     };
     for (const [combo, command] of Object.entries(expected)) {
       const shift = combo.startsWith('Shift+');
@@ -65,6 +64,7 @@ describe('shortcuts', () => {
     expect(commandForKey('s', true)).toBe('menu.save');
     expect(commandForKey('y', true)).toBe('menu.redo');
     expect(commandForKey('q', false)).toBeNull();
+    expect(commandForKey('k', false)).toBeNull();
     expect(commandForKey('ArrowUp', false)).toBeNull();
   });
 
@@ -73,10 +73,6 @@ describe('shortcuts', () => {
     expect(commandKeys('canvas.zoomIn')).toBe('Ctrl+]');
     expect(commandKeys('canvas.zoomOut')).toBe('Ctrl+[');
     expect(commandKeys('menu.apply')).toBeUndefined();
-    expect(COMMAND_SHORTCUTS).toContainEqual({
-      label: 'shortcuts.construction',
-      keys: 'Ctrl+Shift+Alt+drag',
-    });
   });
 
   it('do not assign one command key combination twice', () => {

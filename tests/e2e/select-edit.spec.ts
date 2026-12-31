@@ -113,22 +113,6 @@ test.describe('editing a selected rectangle', () => {
       await expect(helpLine(page)).toContainText('add to selection');
     });
   }
-  test('Ctrl+Shift+Alt+drag on an empty area draws a construction line', async ({
-    page,
-  }) => {
-    const origin = await openApp(page);
-    await page.keyboard.down('Control');
-    await page.keyboard.down('Shift');
-    await page.keyboard.down('Alt');
-    await drag(page, origin, { x: origin.x + 120, y: origin.y + 5 });
-    await page.keyboard.up('Alt');
-    await page.keyboard.up('Shift');
-    await page.keyboard.up('Control');
-    await page.getByRole('button', { name: 'Layers', exact: true }).click();
-    await expect(
-      page.locator('.layer-row', { hasText: 'Permanent construction lines' }),
-    ).toBeVisible();
-  });
 });
 
 test('a line and hatch selection exposes no single-entity HUD or lock checkbox', async ({

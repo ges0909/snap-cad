@@ -65,8 +65,6 @@ export const COMMAND_SHORTCUTS: readonly Shortcut[] = [
   { label: 'menu.fit', keys: 'Ctrl+F' },
   { label: 'canvas.zoomIn', keys: 'Ctrl+]' },
   { label: 'canvas.zoomOut', keys: 'Ctrl+[' },
-  { label: 'shortcuts.construction', keys: 'Ctrl+K' },
-  { label: 'shortcuts.construction', keys: 'Ctrl+Shift+Alt+drag' },
 ];
 
 export const INPUT_SHORTCUTS: readonly Shortcut[] = [

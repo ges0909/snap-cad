@@ -612,8 +612,6 @@
     "cancel": "Cancel",
     "nextHudField": "Next input field",
     "selectionMask": "Selection Mask",
-    "deleteConstructions": "Delete permanent construction lines",
-    "construction": "Permanent construction lines",
     "constructionAngles": "Construction angles (degrees, semicolon-separated)",
     "additionalConstructionAngles": "Additional anchor angles (degrees, semicolon-separated)",
     "maskTypes": "Selectable object types",

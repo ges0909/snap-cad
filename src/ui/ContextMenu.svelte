@@ -7,8 +7,6 @@
 
   type ContextMenuActions = {
     chooseTool: (tool: ActiveTool) => void;
-    construction: () => void;
-    deleteConstructions: () => void;
     selectionMask: () => void;
     group: () => void;
     ungroup: () => void;
@@ -41,7 +39,6 @@
     canFlooring,
     canLock,
     canUnlock,
-    hasConstructions,
     canUngroup,
     hasClosedBoundaries,
     actions,
@@ -70,7 +67,6 @@
     canFlooring: boolean;
     canLock: boolean;
     canUnlock: boolean;
-    hasConstructions: boolean;
     canUngroup: boolean;
     hasClosedBoundaries: boolean;
     actions: ContextMenuActions;
@@ -225,16 +221,6 @@
       </button>
       <span class="context-menu-divider"></span>
     {/if}
-    <button role="menuitem" onclick={actions.construction}>
-      <span>{tr('shortcuts.construction')}</span><kbd>Ctrl+K</kbd>
-    </button>
-    <button
-      role="menuitem"
-      disabled={!hasConstructions}
-      onclick={actions.deleteConstructions}
-    >
-      <span>{tr('shortcuts.deleteConstructions')}</span>
-    </button>
     <button role="menuitem" onclick={actions.selectionMask}>
       <span>{tr('shortcuts.selectionMask')}</span>
     </button>

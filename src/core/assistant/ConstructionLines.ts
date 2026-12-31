@@ -56,3 +56,23 @@ export function constructionLineIntersection(
   const bEnd = { x: b.origin.x + b.direction.x, y: b.origin.y + b.direction.y };
   return lineIntersection(a.origin, aEnd, b.origin, bEnd);
 }
+
+/**
+ * Parses a semicolon-separated degree string (the baseAngles/additionalAngles
+ * drawing settings) into radians. Returns null for empty or invalid input.
+ * Moved here from PermanentConstruction: it serves the drafting-assistant
+ * angle guides, not the removed permanent construction lines.
+ */
+export function parseConstructionAngles(input: string): number[] | null {
+  const trimmed = input.trim();
+  if (!trimmed) return null;
+  const parts = trimmed.split(';').map((part) => part.trim());
+  const angles: number[] = [];
+  for (const part of parts) {
+    if (part === '') return null;
+    const value = Number(part);
+    if (!Number.isFinite(value)) return null;
+    angles.push((value * Math.PI) / 180);
+  }
+  return angles.length > 0 ? angles : null;
+}

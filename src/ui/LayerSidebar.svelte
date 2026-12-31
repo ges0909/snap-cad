@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { CONSTRUCTION_LAYER_ID } from '../core/assistant/PermanentConstruction';
   import { t, type Locale, type TranslationKey } from '../core/i18n';
   import { GEOMETRY_LAYER_ID } from '../core/layers/LayerManager';
   import {
@@ -192,7 +191,6 @@
             'layer-row': true,
             'active-layer': layer.id === activeLayerId,
             'layer-hidden': !layer.visible,
-            'layer-construction': layer.id === CONSTRUCTION_LAYER_ID,
             dragging: layer.id === dragId,
             'drop-before': dropIndex === index && dragFrom > index,
             'drop-after': dropIndex === index && dragFrom < index,

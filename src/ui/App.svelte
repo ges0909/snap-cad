@@ -262,12 +262,7 @@
     evaluateExpression,
   } from '../core/math/expression';
   import { MM_PER_UNIT } from '../core/math/units';
-  import {
-    CONSTRUCTION_LAYER_ID,
-    constructionLineEntity,
-    strokeConstructionAngle,
-    parseConstructionAngles,
-  } from '../core/assistant/PermanentConstruction';
+  import { parseConstructionAngles } from '../core/assistant/ConstructionLines';
   import {
     BUILT_IN_THEMES,
     DEFAULT_THEME_ID,
@@ -1982,84 +1977,6 @@
         -Math.PI / 4,
       ]
     );
-  }
-  function viewportDiagonalExtent(): number {
-    const { width, height } = scene.camera.viewportSize;
-    return Math.hypot(width, height) / scene.camera.scale;
-  }
-  function ensureConstructionLayer(): void {
-    if (!drawing.layers.some((layer) => layer.id === CONSTRUCTION_LAYER_ID)) {
-      drawing.layers = [
-        ...drawing.layers,
-        {
-          id: CONSTRUCTION_LAYER_ID,
-          name: tr('shortcuts.construction'),
-          color: '#66d9bd',
-          lineWidth: 1,
-          lineStyle: 'center',
-          visible: true,
-          locked: true,
-        },
-      ];
-    }
-  }
-  function addConstructionLine(
-    point: { x: number; y: number },
-    angleRadians: number,
-  ): void {
-    if (isLocked(agentSession)) return;
-    recordChange();
-    ensureConstructionLayer();
-    const entity = constructionLineEntity(
-      point,
-      angleRadians,
-      viewportDiagonalExtent(),
-      CONSTRUCTION_LAYER_ID,
-      createId(),
-    );
-    drawing.entities = [...drawing.entities, entity];
-    scene.setDocument(drawing);
-  }
-  function createConstructionAtCursor(): void {
-    if (isLocked(agentSession)) return;
-    const point = { ...cursorPosition };
-    recordChange();
-    ensureConstructionLayer();
-    const extent = viewportDiagonalExtent();
-    const entities = parsedBaseAngles().map((angle) =>
-      constructionLineEntity(
-        point,
-        angle,
-        extent,
-        CONSTRUCTION_LAYER_ID,
-        createId(),
-      ),
-    );
-    drawing.entities = [...drawing.entities, ...entities];
-    scene.setDocument(drawing);
-  }
-  function deleteConstructions(): void {
-    if (isLocked(agentSession)) return;
-    if (
-      !drawing.entities.some(
-        (entity) => entity.layerId === CONSTRUCTION_LAYER_ID,
-      )
-    )
-      return;
-    recordChange();
-    const entitiesBefore = drawing.entities;
-    drawing.entities = drawing.entities.filter(
-      (entity) => entity.layerId !== CONSTRUCTION_LAYER_ID,
-    );
-    pruneOrphanedHatches();
-    pruneOrphanedDimensions(entitiesBefore);
-    selectedEntityIds = selectedEntityIds.filter((id) => {
-      const entity = drawing.entities.find((candidate) => candidate.id === id);
-      return !!entity && entity.layerId !== CONSTRUCTION_LAYER_ID;
-    });
-    scene.setDocument(drawing);
-    scene.setSelectedIds(selectedEntityIds);
-    syncSelectionFromScene();
   }
   function effectiveEntityColor(
     entity: GeometryEntityData | HatchEntityData,
@@ -5792,7 +5709,6 @@
     'menu.fit': fitDrawing,
     'canvas.zoomIn': () => zoomBy(2),
     'canvas.zoomOut': () => zoomBy(0.5),
-    'shortcuts.construction': createConstructionAtCursor,
   };
 
   onMount(() => {
@@ -5853,10 +5769,6 @@
       entityId: string;
     } | null = null;
     let lockedConstraint: GestureConstraint | undefined;
-    let constructionGestureStart: {
-      point: { x: number; y: number };
-      screen: { x: number; y: number };
-    } | null = null;
 
     resetPointerInteraction = () => {
       // Clear activePointer first so a synchronously fired lostpointercapture
@@ -5885,7 +5797,6 @@
       snapOverrideKey = null;
       lockedConstraint = undefined;
       tangentGestureStart = null;
-      constructionGestureStart = null;
       panGesture = false;
       strokeZoomStart = null;
       zoomGestureStart = null;
@@ -6372,7 +6283,6 @@
           activeTool !== 'tracer'
         )
           chooseTool('select');
-        constructionGestureStart = null;
         selectDragMoving = false;
         selectDragCandidate = false;
       }
@@ -6400,7 +6310,7 @@
         x: event.clientX - modifierBounds.left,
         y: event.clientY - modifierBounds.top,
       };
-      // Grip gestures keep priority over stroke zoom and construction drag.
+      // Grip gestures keep priority over stroke zoom.
       const onSelectionGrip =
         activeTool === 'select' && gripIndexAt(modifierCursor) >= 0;
       if (
@@ -6411,7 +6321,7 @@
         !onSelectionGrip
       ) {
         // Stroke zoom (Graphite 13-3): drag diagonally without leaving the
-        // current tool. Shift+Ctrl+Alt is the construction-line gesture.
+        // current tool.
         strokeZoomStart = { ...modifierCursor };
         activePointer = event.pointerId;
         snapOverride = null;
@@ -6526,22 +6436,6 @@
         pointerStartScreen = cursor;
         pointerStartWorld =
           currentSnap?.point ?? scene.camera.screenToWorld(cursor);
-        return;
-      }
-      if (
-        event.button === 0 &&
-        (event.ctrlKey || event.metaKey) &&
-        event.shiftKey &&
-        event.altKey &&
-        activeTool !== 'selectPolygon' &&
-        !onSelectionGrip
-      ) {
-        constructionGestureStart = {
-          point: {
-            ...(currentSnap?.point ?? scene.camera.screenToWorld(cursor)),
-          },
-          screen: { ...cursor },
-        };
         return;
       }
       if (event.button === 0 && isTransformTool(activeTool)) {
@@ -6693,48 +6587,6 @@
       }
     };
     /** Previews the construction line a Ctrl+Shift drag from `start` would add. */
-    const previewConstructionGesture = (
-      event: PointerEvent,
-      start: Vector2,
-    ) => {
-      const bounds = sceneElement.getBoundingClientRect();
-      const currentScreen = {
-        x: event.clientX - bounds.left,
-        y: event.clientY - bounds.top,
-      };
-      const currentWorld = scene.camera.screenToWorld(currentScreen);
-      const angle = strokeConstructionAngle(
-        start,
-        currentWorld,
-        3,
-        scene.camera.scale,
-      );
-      if (angle !== null) {
-        const extent = viewportDiagonalExtent();
-        const preview = constructionLineEntity(
-          start,
-          angle,
-          extent,
-          CONSTRUCTION_LAYER_ID,
-          'preview',
-        );
-        overlay.drawAssistant(
-          scene.camera,
-          [],
-          [],
-          null,
-          currentScreen,
-          hitRadiusPx,
-          assistantReleaseRadiusPx,
-          preview,
-          undefined,
-          null,
-          [],
-          -1,
-          [],
-        );
-      }
-    };
     /**
      * Starts dragging a selected balloon frame (Graphite 12-20: move the
      * dimension by dragging the text). Locked balloons never start a drag.
@@ -6979,8 +6831,6 @@
       }
       if (!panGesture || !moved) updateAssistant(event);
       if (activePointer === event.pointerId) {
-        if (constructionGestureStart)
-          previewConstructionGesture(event, constructionGestureStart.point);
         if (gripDrag) dragGrip(gripDrag);
         if (balloonDrag) dragBalloon(balloonDrag);
         if (pointsDrag) dragSelectedPoints(pointsDrag);
@@ -8793,7 +8643,6 @@
           activeTool !== 'tracer'
         )
           chooseTool('select');
-        constructionGestureStart = null;
         selectDragMoving = false;
         selectDragCandidate = false;
         updateAssistant(event);
@@ -8819,24 +8668,6 @@
           y: event.clientY - bounds.top,
         };
         const world = currentSnap?.point ?? scene.camera.screenToWorld(screen);
-        if (constructionGestureStart) {
-          const angle = strokeConstructionAngle(
-            constructionGestureStart.point,
-            world,
-            3,
-            scene.camera.scale,
-          );
-          if (angle !== null)
-            addConstructionLine(constructionGestureStart.point, angle);
-          constructionGestureStart = null;
-          snapOverride = null;
-          snapOverrideKey = null;
-          lockedConstraint = undefined;
-          tangentGestureStart = null;
-          updateAssistant(event);
-          endPointerGesture();
-          return;
-        }
         if (gripDrag) {
           const drag = gripDrag;
           gripDrag = null;
@@ -9789,14 +9620,6 @@
       chooseTool(tool);
       contextMenu = null;
     },
-    construction: () => {
-      createConstructionAtCursor();
-      contextMenu = null;
-    },
-    deleteConstructions: () => {
-      deleteConstructions();
-      contextMenu = null;
-    },
     selectionMask: () => openSelectionMaskDialog(),
     group: () => {
       groupSelected();
@@ -9885,9 +9708,6 @@
     divide: () => openDivideDialog(),
     flooringGrid: () => openFlooringDialog(),
   };
-  let contextHasConstructions = $derived(
-    drawing.entities.some((entity) => entity.layerId === CONSTRUCTION_LAYER_ID),
-  );
   let contextDimensionEntity = $derived.by(() => {
     const dimensionEntityId =
       contextMenu?.target === 'dimension'
@@ -10047,7 +9867,6 @@
         canFlooring={contextCanFlooring}
         canLock={contextCanLock}
         canUnlock={contextCanUnlock}
-        hasConstructions={contextHasConstructions}
         canUngroup={contextCanUngroup}
         hasClosedBoundaries={contextHasBoundaries}
         actions={contextMenuActions}
