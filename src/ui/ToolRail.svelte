@@ -472,7 +472,7 @@
 
 <div
   bind:this={railEl}
-  class={`toolrail${disabled ? ' disabled' : ''}`}
+  class={['toolrail', disabled && 'disabled']}
   role="toolbar"
   tabindex="0"
   aria-label={tr('canvas.drawingTools')}
@@ -482,7 +482,7 @@
   {#each GROUPS as group (group.id)}
     <div class="tool-group" data-group={group.id}>
       <button
-        class={`tool group-tool${isGroupActive(group) ? ' active' : ''}`}
+        class={['tool', 'group-tool', isGroupActive(group) && 'active']}
         title={groupButtonLabel(group)}
         aria-label={groupButtonLabel(group)}
         aria-pressed={isGroupActive(group)}
@@ -510,7 +510,8 @@
           role="menu"
           tabindex="-1"
           aria-label={tr(group.label)}
-          style={`left:${subpalettePosition.left}px;top:${subpalettePosition.top}px`}
+          style:left="{subpalettePosition.left}px"
+          style:top="{subpalettePosition.top}px"
           onkeydown={onSubpaletteKeydown}
         >
           <div class="subpalette-title" aria-hidden="true">
@@ -518,9 +519,10 @@
           </div>
           {#each group.entries as entry (entry.id)}
             <button
-              class={isEntryActive(group, entry)
-                ? 'subpalette-item active'
-                : 'subpalette-item'}
+              class={[
+                'subpalette-item',
+                isEntryActive(group, entry) && 'active',
+              ]}
               role="menuitem"
               title={entryLabel(entry)}
               data-tool={entry.id}

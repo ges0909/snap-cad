@@ -272,7 +272,6 @@
     BUILT_IN_THEMES,
     DEFAULT_THEME_ID,
     getBuiltInTheme,
-    type ResolvedTheme,
   } from '../core/theme/ThemeDefinition';
   import {
     browserLocale,
@@ -354,6 +353,8 @@
   import ToolModesHud from './ToolModesHud.svelte';
   import RecoveryDialog from './RecoveryDialog.svelte';
   import TextDialog, { type TextDialogValues } from './TextDialog.svelte';
+  import { StatusMessage } from './app/statusMessage.svelte.ts';
+  import { applyTheme } from './app/theme.ts';
   import './App.css';
 
   import type {
@@ -621,25 +622,9 @@
   let currentName = $state<string | undefined>(undefined);
   let hasFileCopy = $state(false);
   let recentFiles = $state<RecentFileEntry[]>([]);
-  let statusMessage = $state('');
-  let statusTimer: ReturnType<typeof setTimeout> | undefined;
-  function setStatusMessage(message: string) {
-    statusMessage = message;
-    if (statusTimer) clearTimeout(statusTimer);
-    statusTimer = message
-      ? setTimeout(() => {
-          statusMessage = '';
-          statusTimer = undefined;
-        }, 4000)
-      : undefined;
-  }
-  function clearStatusMessage() {
-    if (statusTimer) {
-      clearTimeout(statusTimer);
-      statusTimer = undefined;
-    }
-    statusMessage = '';
-  }
+  const status = new StatusMessage();
+  const setStatusMessage = (message: string) => status.set(message);
+  const clearStatusMessage = () => status.clear();
   let fileMenuOpen = $state(false);
   let editMenuOpen = $state(false);
   let arrangeMenuOpen = $state(false);
@@ -5647,39 +5632,8 @@
     refreshZoomOverlay();
   }
 
-  function applyTheme(theme: ResolvedTheme) {
-    const tokens = theme.tokens;
-    const root = globalThis.document?.documentElement;
-    if (root) {
-      const variables: Record<string, string> = {
-        '--sl-bg-primary': tokens.bgPrimary,
-        '--sl-bg-secondary': tokens.bgSecondary,
-        '--sl-bg-elevated': tokens.bgElevated,
-        '--sl-surface': tokens.surface,
-        '--sl-surface-hover': tokens.surfaceHover,
-        '--sl-surface-active': tokens.surfaceActive,
-        '--sl-border': tokens.border,
-        '--sl-border-strong': tokens.borderStrong,
-        '--sl-text-primary': tokens.textPrimary,
-        '--sl-text-muted': tokens.textMuted,
-        '--sl-accent': tokens.accent,
-        '--sl-accent-contrast': tokens.accentContrast,
-        '--sl-accent-text': tokens.accentText,
-        '--sl-input-bg': tokens.inputBg,
-        '--sl-overlay-bg': tokens.overlayBg,
-        '--sl-shadow': tokens.shadow,
-        '--sl-canvas-bg': tokens.canvasBackground,
-        '--sl-grid-minor': tokens.gridMinor,
-      };
-      for (const [name, value] of Object.entries(variables))
-        root.style.setProperty(name, value);
-    }
-    scene?.setTheme(theme);
-    overlay?.setTheme(theme);
-  }
-
   $effect(() => {
-    applyTheme(activeTheme);
+    applyTheme(activeTheme, scene, overlay);
   });
   $effect(() => {
     const size = fontSize;
@@ -5845,7 +5799,7 @@
     scene = new SceneCanvas(sceneElement);
     scene.setHitRadius(hitRadiusPx);
     overlay = new OverlayCanvas(overlayElement);
-    applyTheme(activeTheme);
+    applyTheme(activeTheme, scene, overlay);
     scene.setShowOrigin(showOrigin);
     scene.setDocument(drawing);
     savedContent = serializeDocument(drawing);
@@ -9635,7 +9589,7 @@
       window.removeEventListener('pointerdown', closeContextMenu);
       window.removeEventListener('beforeunload', warnUnsavedChanges);
       if (wakeTimer) clearTimeout(wakeTimer);
-      if (statusTimer) clearTimeout(statusTimer);
+      status.destroy();
     };
   });
 
@@ -10002,11 +9956,11 @@
 </svelte:head>
 
 <main
-  class={`workspace ${layersOpen ? 'layers-open' : ''}`}
+  class={['workspace', layersOpen && 'layers-open']}
   data-font-size={fontSize}
-  style={layerSidebarWidth === undefined
+  style:--sl-layer-sidebar-width={layerSidebarWidth === undefined
     ? undefined
-    : `--sl-layer-sidebar-width: ${layerSidebarWidth}px`}
+    : `${layerSidebarWidth}px`}
 >
   <Header
     language={locale}
@@ -10059,8 +10013,16 @@
   />
 
   <section
-    class={`drawing-area ${gridVisible ? 'grid-visible' : ''} ${gridSubdivisionsVisible ? 'grid-subdivided' : ''}`}
-    style={`--grid-step:${gridStepPx}px;--grid-subdivision-step:${gridSubdivisionStepPx}px;--grid-x:${gridOriginX}px;--grid-y:${gridOriginY}px${gridColor ? `;--grid-color:${gridColor}` : ''}`}
+    class={[
+      'drawing-area',
+      gridVisible && 'grid-visible',
+      gridSubdivisionsVisible && 'grid-subdivided',
+    ]}
+    style:--grid-step="{gridStepPx}px"
+    style:--grid-subdivision-step="{gridSubdivisionStepPx}px"
+    style:--grid-x="{gridOriginX}px"
+    style:--grid-y="{gridOriginY}px"
+    style:--grid-color={gridColor ?? undefined}
   >
     <div class="canvas-stack">
       <canvas
@@ -10138,7 +10100,7 @@
     {snapType}
     precision={drawing.precision}
     units={drawing.units}
-    {statusMessage}
+    statusMessage={status.message}
     helpItems={spacePanActive
       ? globalHelpItems()
       : heldShift &&

@@ -36,32 +36,28 @@
   {#if activeTool === 'dimensionRadial'}
     <div class="hud-modes">
       <button
-        class={dimensionRadialMode === 'radius'
-          ? 'hud-mode active'
-          : 'hud-mode'}
+        class={['hud-mode', dimensionRadialMode === 'radius' && 'active']}
         aria-pressed={dimensionRadialMode === 'radius'}
         onclick={() => (dimensionRadialMode = 'radius')}
       >
         R
       </button>
       <button
-        class={dimensionRadialMode === 'diameter'
-          ? 'hud-mode active'
-          : 'hud-mode'}
+        class={['hud-mode', dimensionRadialMode === 'diameter' && 'active']}
         aria-pressed={dimensionRadialMode === 'diameter'}
         onclick={() => (dimensionRadialMode = 'diameter')}
       >
         Ø
       </button>
       <button
-        class={!dimensionRadialInside ? 'hud-mode active' : 'hud-mode'}
+        class={['hud-mode', !dimensionRadialInside && 'active']}
         aria-pressed={!dimensionRadialInside}
         onclick={() => (dimensionRadialInside = false)}
       >
         {tr('tools.radialOut')}
       </button>
       <button
-        class={dimensionRadialInside ? 'hud-mode active' : 'hud-mode'}
+        class={['hud-mode', dimensionRadialInside && 'active']}
         aria-pressed={dimensionRadialInside}
         onclick={() => (dimensionRadialInside = true)}
       >
@@ -72,14 +68,14 @@
   {#if activeTool === 'trim'}
     <div class="hud-modes">
       <button
-        class={!trimRelimit ? 'hud-mode active' : 'hud-mode'}
+        class={['hud-mode', !trimRelimit && 'active']}
         aria-pressed={!trimRelimit}
         onclick={() => (trimRelimit = false)}
       >
         {tr('tools.trim')}
       </button>
       <button
-        class={trimRelimit ? 'hud-mode active' : 'hud-mode'}
+        class={['hud-mode', trimRelimit && 'active']}
         aria-pressed={trimRelimit}
         onclick={() => (trimRelimit = true)}
       >
@@ -90,7 +86,7 @@
   {#if activeTool === 'constructionLine'}
     <div class="hud-modes">
       <button
-        class={constructionInfinite ? 'hud-mode active' : 'hud-mode'}
+        class={['hud-mode', constructionInfinite && 'active']}
         aria-pressed={constructionInfinite}
         onclick={() => (constructionInfinite = !constructionInfinite)}
       >
@@ -101,7 +97,7 @@
   {#if activeTool === 'smartWall'}
     <div class="hud-modes">
       <button
-        class={wallFlip ? 'hud-mode active' : 'hud-mode'}
+        class={['hud-mode', wallFlip && 'active']}
         aria-pressed={wallFlip}
         onclick={onToggleWallFlip}
       >

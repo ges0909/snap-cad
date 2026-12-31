@@ -516,7 +516,7 @@
       >
         <span
           class="layer-swatch"
-          style={`background:${activeLayer?.color ?? 'transparent'}`}
+          style:background={activeLayer?.color ?? 'transparent'}
           aria-hidden="true"
         ></span><span class="layer-picker-name">{activeLayer?.name}</span><span
           class="menu-chevron"
@@ -541,7 +541,7 @@
             >
               <span
                 class="layer-swatch"
-                style={`background:${layer.color}`}
+                style:background={layer.color}
                 aria-hidden="true"
               ></span><span>{layer.name}</span>
             </button>

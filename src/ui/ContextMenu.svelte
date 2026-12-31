@@ -129,7 +129,8 @@
   class="canvas-context-menu"
   role="menu"
   tabindex="-1"
-  style={`left:${menu.x}px;top:${menu.y}px`}
+  style:left="{menu.x}px"
+  style:top="{menu.y}px"
   onpointerdown={(event) => event.stopPropagation()}
   onkeydown={onMenuKeydown}
 >

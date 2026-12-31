@@ -113,7 +113,7 @@
   <button
     bind:this={trigger}
     class={['color-trigger', variant]}
-    style={`background:${value}`}
+    style:background={value}
     aria-haspopup="listbox"
     aria-expanded={open}
     aria-label={`${label}: ${value}`}
@@ -152,7 +152,7 @@
         <li
           id={`${uid}-${index}`}
           class={{ 'color-option': true, active: index === activeIndex }}
-          style={`background:${color}`}
+          style:background={color}
           role="option"
           tabindex="-1"
           aria-selected={color === value.toLowerCase()}

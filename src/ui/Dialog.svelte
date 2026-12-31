@@ -100,7 +100,7 @@
   </div>
   {#if error}
     <p
-      class={`dialog-error${errorTone === 'danger' ? ' dialog-error-danger' : ''}`}
+      class={['dialog-error', errorTone === 'danger' && 'dialog-error-danger']}
       role="alert"
     >
       {error}

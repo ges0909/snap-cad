@@ -94,7 +94,7 @@
       aria-label={tr(`tools.${activeTool}` as 'tools.line')}
     >
       {#each items as item, index}
-        <label class={index === 0 ? 'hud-field primary' : 'hud-field'}>
+        <label class={['hud-field', index === 0 && 'primary']}>
           <span>{tr(`hud.${item.field}` as 'hud.length')}</span><input
             type="text"
             inputmode="decimal"

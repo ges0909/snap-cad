@@ -94,8 +94,7 @@
                 [color]: event.currentTarget.checked,
               })}
           />
-          <span class="dialog-color-swatch" style={`background:${color}`}
-          ></span>
+          <span class="dialog-color-swatch" style:background={color}></span>
           {color}
         </label>
       {/each}
