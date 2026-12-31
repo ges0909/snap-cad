@@ -1093,6 +1093,28 @@ describe('DXF layer state and line weight', () => {
     });
   });
 
+  it('defines and round trips every layer linetype', () => {
+    const document: SnapCadDocument = {
+      ...linearDocument([]),
+      layers: [
+        layer,
+        { ...layer, id: 'layer-1', name: 'Dashed', lineStyle: 'dashed' },
+        { ...layer, id: 'layer-2', name: 'Center', lineStyle: 'center' },
+        { ...layer, id: 'layer-3', name: 'Hidden', lineStyle: 'hidden' },
+      ],
+    };
+    const dxf = exportDxf(document);
+    expect(dxf).toContain('\n2\nLTYPE\n70\n4\n');
+    for (const name of ['CONTINUOUS', 'DASHED', 'CENTER', 'HIDDEN'])
+      expect(dxf).toContain(`\n0\nLTYPE\n2\n${name}\n`);
+    expect(importDxf(dxf).layers.map((entry) => entry.lineStyle)).toEqual([
+      'solid',
+      'dashed',
+      'center',
+      'hidden',
+    ]);
+  });
+
   it('imports frozen and locked flags independently of a negative color index', () => {
     const flagged = importDxf(
       layerDxf(['0', 'LAYER', '2', 'Flagged', '70', '5', '62', '7']),
@@ -1441,7 +1463,7 @@ describe('DXF ellipse axes', () => {
     };
     const dxf = exportDxf(document, (message) => warnings.push(message));
     expect(warnings).toHaveLength(0);
-    const ratio = Number(/\n40\n([^\n]+)/.exec(dxf)?.[1]);
+    const ratio = Number(/0\nELLIPSE\n[\s\S]*?\n40\n([^\n]+)/.exec(dxf)?.[1]);
     expect(ratio).toBeGreaterThan(0);
     expect(ratio).toBeLessThanOrEqual(1);
     const imported = importDxf(dxf);
