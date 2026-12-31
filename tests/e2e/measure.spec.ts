@@ -27,6 +27,7 @@ test('two clicks show the distance in the status line and create nothing', async
 }) => {
   const origin = await openApp(page);
   await activateMeasure(page);
+  await expect(helpLine(page)).toContainText('choose the first point');
 
   const start = { x: origin.x - 100, y: origin.y };
   const end = { x: origin.x + 100, y: origin.y };

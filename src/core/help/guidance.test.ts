@@ -44,6 +44,17 @@ function expectMatrixStep(
   );
 }
 
+function expectMatrixMessage(
+  tool: GuidanceTool,
+  state: string,
+  expected: TranslationKey,
+) {
+  const row = HOME_CORE_GUIDANCE_MATRIX.find(
+    (candidate) => candidate.tools.includes(tool) && candidate.state === state,
+  );
+  expect(row?.message, `${tool}/${state}`).toBe(expected);
+}
+
 function expectMappedStep(
   tool: GuidanceTool,
   state: string,
@@ -457,6 +468,133 @@ describe('home-core situational guidance', () => {
     ).toBe(false);
   });
 
+  it('covers text, smart wall, measure and zoom guidance states', () => {
+    const cases: readonly [GuidanceTool, string, HelpStep][] = [
+      ['text', 'placement', 'textStep'],
+      ['smartWall', 'first point', 'smartWallStart'],
+      ['smartWall', 'next point', 'smartWallNext'],
+      ['smartWall', 'next point flip side', 'smartWallNext'],
+      ['measure', 'first point', 'measureFirst'],
+      ['measure', 'end point', 'measureSecond'],
+      ['zoom', 'active', 'zoomTool'],
+      ['zoom', 'reverse click or drag', 'zoomTool'],
+    ];
+    for (const [tool, state, expected] of cases)
+      expectMatrixStep(tool, state, expected);
+    expectMatrixMessage(
+      'select',
+      'text Edit Objects attempt',
+      'statusMessage.textEditObjectsUnsupported',
+    );
+    expectMatrixMessage(
+      'rotate',
+      'text annotation transform',
+      'statusMessage.textTransformUnsupported',
+    );
+    expectMatrixMessage(
+      'move',
+      'ambiguous smart wall edit',
+      'statusMessage.wallEditAmbiguous',
+    );
+    expectMatrixMessage(
+      'select',
+      'non-canonical smart wall edit',
+      'statusMessage.wallEditNonCanonical',
+    );
+    expectMatrixMessage('measure', 'result', 'statusMessage.measuredDistance');
+    expect(
+      HOME_CORE_GUIDANCE_MATRIX.some(
+        (row) => row.tools.includes('text') && row.exception,
+      ),
+    ).toBe(true);
+  });
+
+  it('covers Home-Core dimension steps and rejected picks', () => {
+    const cases: readonly [GuidanceTool, string, HelpStep][] = [
+      ['dimensionAuto', 'first object', 'dimAutoFirst'],
+      ['dimensionAuto', 'second line', 'dimAutoSecond'],
+      ['dimensionAuto', 'linear or aligned placement', 'dimPlace'],
+      ['dimensionAuto', 'radial placement', 'dimRadialPlace'],
+      ['dimensionAuto', 'angular placement', 'dimAngularPlace'],
+      ['dimensionLinear', 'first point', 'dimFirst'],
+      ['dimensionLinear', 'second point', 'dimSecond'],
+      ['dimensionLinear', 'placement', 'dimPlace'],
+      ['dimensionAligned', 'first point', 'dimFirst'],
+      ['dimensionAligned', 'second point', 'dimSecond'],
+      ['dimensionAligned', 'placement', 'dimPlace'],
+      ['dimensionRadial', 'target pick', 'dimRadial'],
+      ['dimensionRadial', 'leader placement', 'dimRadialPlace'],
+      ['dimensionAngular', 'first line', 'dimAngularFirst'],
+      ['dimensionAngular', 'second line', 'dimAngularSecond'],
+      ['dimensionAngular', 'placement', 'dimAngularPlace'],
+      [
+        'dimensionHorizontalBaseline',
+        'base point',
+        'dimHorizontalBaselineBase',
+      ],
+      [
+        'dimensionHorizontalBaseline',
+        'next target',
+        'dimHorizontalBaselineNext',
+      ],
+      ['dimensionVerticalBaseline', 'base point', 'dimVerticalBaselineBase'],
+      ['dimensionVerticalBaseline', 'next target', 'dimVerticalBaselineNext'],
+      ['dimensionHorizontalChain', 'first point', 'dimHorizontalChainBase'],
+      ['dimensionHorizontalChain', 'next target', 'dimHorizontalChainNext'],
+      ['dimensionVerticalChain', 'first point', 'dimVerticalChainBase'],
+      ['dimensionVerticalChain', 'next target', 'dimVerticalChainNext'],
+      ['dimensionArcLength', 'first arc point', 'dimArcLength'],
+      ['dimensionArcLength', 'start point picked', 'dimArcLengthMid'],
+      ['dimensionArcLength', 'mid point picked', 'dimArcLengthEnd'],
+      ['dimensionArcLength', 'end point picked', 'dimArcLengthPlace'],
+    ];
+    for (const [tool, state, expected] of cases)
+      expectMatrixStep(tool, state, expected);
+    expectMatrixMessage(
+      'dimensionHorizontalBaseline',
+      'repeated X position',
+      'statusMessage.horizontalBaselineZeroLength',
+    );
+    expectMatrixMessage(
+      'dimensionVerticalBaseline',
+      'repeated Y position',
+      'statusMessage.verticalBaselineZeroLength',
+    );
+    expectMatrixMessage(
+      'dimensionHorizontalChain',
+      'repeated X position',
+      'statusMessage.horizontalChainZeroLength',
+    );
+    expectMatrixMessage(
+      'dimensionVerticalChain',
+      'repeated Y position',
+      'statusMessage.verticalChainZeroLength',
+    );
+    expectMatrixMessage(
+      'dimensionArcLength',
+      'off-arc end pick',
+      'statusMessage.arcLengthPickOnArc',
+    );
+    expectMatrixMessage(
+      'dimensionArcLength',
+      'degenerate arc picks',
+      'statusMessage.arcLengthInvalidPick',
+    );
+    for (const tool of [
+      'dimensionAuto',
+      'dimensionLinear',
+      'dimensionAligned',
+      'dimensionRadial',
+      'dimensionAngular',
+      'dimensionArcLength',
+    ] as const)
+      expectMatrixMessage(
+        tool,
+        'invalid distance input',
+        'statusMessage.invalidInput',
+      );
+  });
+
   it('gives every matrix row one hint, message or documented exception', () => {
     for (const row of HOME_CORE_GUIDANCE_MATRIX) {
       const coverage = [row.hint, row.message, row.exception].filter(
@@ -497,6 +635,20 @@ describe('home-core situational guidance', () => {
       'scale',
       'stretch',
       'trim',
+      'text',
+      'smartWall',
+      'measure',
+      'zoom',
+      'dimensionAuto',
+      'dimensionLinear',
+      'dimensionAligned',
+      'dimensionRadial',
+      'dimensionAngular',
+      'dimensionHorizontalBaseline',
+      'dimensionVerticalBaseline',
+      'dimensionHorizontalChain',
+      'dimensionVerticalChain',
+      'dimensionArcLength',
     ] as const)
       expect(
         HOME_CORE_GUIDANCE_MATRIX.some((row) => row.tools.includes(tool)),

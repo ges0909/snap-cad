@@ -4,7 +4,7 @@ import type {
   LinearDimensionData,
   SnapCadDocument,
 } from '../../src/core/storage/DocumentSchema';
-import { openApp, selectRailTool, type Point } from './helpers';
+import { helpLine, openApp, selectRailTool, type Point } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -54,8 +54,12 @@ test('horizontal baseline dimensions share their base anchor, stack and undo sep
   const points = horizontalPoints(origin);
   await drawVertexChain(page, points);
   await selectRailTool(page, 'dimension', 'dimensionHorizontalBaseline');
+  await expect(helpLine(page)).toContainText('set base point');
 
-  for (const point of points) await page.mouse.click(point.x, point.y);
+  await page.mouse.click(points[0]!.x, points[0]!.y);
+  await expect(helpLine(page)).toContainText('choose the next point');
+  await expect(helpLine(page)).toContainText('end dimension chain');
+  for (const point of points.slice(1)) await page.mouse.click(point.x, point.y);
 
   const drawing = await savedDrawing(page);
   const dimensions = linearDimensions(drawing);

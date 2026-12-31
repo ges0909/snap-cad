@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
 import { resolveDimension } from '../../src/core/entities/dimensions';
-import { openApp, selectRailTool, type Point } from './helpers';
+import { helpLine, openApp, selectRailTool, type Point } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   // Without the File System Access API, saving falls back to a download.
@@ -64,8 +64,11 @@ test('arc length dimension picks an arc and places an offset dimension arc', asy
   expect(arc.radius).toBeCloseTo(100);
 
   await selectRailTool(page, 'dimension', 'dimensionArcLength');
+  await expect(helpLine(page)).toContainText('pick start point on arc');
   // Pick the arc at its top point (world (0, 100)).
   await page.mouse.click(origin.x, origin.y - 100);
+  await expect(helpLine(page)).toContainText('pick mid point on arc');
+  await expect(helpLine(page)).toContainText('click outside for full arc');
   // Place the dimension arc at world (0, 160): offset 60 outside the arc.
   await page.mouse.click(origin.x, origin.y - 160);
 
@@ -98,8 +101,11 @@ test('arc length dimension measures a three-point sub-arc', async ({
   // Start point at world (100, 0), mid point at (0, 100), opposite end at
   // (-100, 0): the upper semicircle section.
   await page.mouse.click(origin.x + 100, origin.y);
+  await expect(helpLine(page)).toContainText('click outside for full arc');
   await page.mouse.click(origin.x, origin.y - 100);
+  await expect(helpLine(page)).toContainText('pick opposite end on arc');
   await page.mouse.click(origin.x - 100, origin.y);
+  await expect(helpLine(page)).toContainText('place dimension arc');
   // Place the dimension arc outside at world (0, 160): offset 60.
   await page.mouse.click(origin.x, origin.y - 160);
 

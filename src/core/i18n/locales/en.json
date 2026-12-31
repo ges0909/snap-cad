@@ -532,7 +532,7 @@
       "flipWall": "flip wall side",
       "pickCircle": "choose circle or arc",
       "pickArc": "pick start point on arc",
-      "pickArcMid": "pick mid point on arc",
+      "pickArcMid": "pick mid point on arc or click outside for full arc",
       "pickArcEnd": "pick opposite end on arc",
       "placeDimensionArc": "place dimension arc",
       "firstPoint": "set first point",

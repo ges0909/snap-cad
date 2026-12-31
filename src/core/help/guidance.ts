@@ -162,11 +162,28 @@ export function eyeDropperHelpStep(sourcePicked: boolean): HelpStep {
   return sourcePicked ? 'eyeDropperTarget' : 'eyeDropperSource';
 }
 
+type HomeCoreDimensionTool =
+  | 'dimensionAuto'
+  | 'dimensionLinear'
+  | 'dimensionAligned'
+  | 'dimensionRadial'
+  | 'dimensionAngular'
+  | 'dimensionHorizontalBaseline'
+  | 'dimensionVerticalBaseline'
+  | 'dimensionHorizontalChain'
+  | 'dimensionVerticalChain'
+  | 'dimensionArcLength';
+
 export type GuidanceTool =
   | 'select'
   | 'selectLine'
   | 'selectPolygon'
   | 'eyeDropper'
+  | 'text'
+  | 'smartWall'
+  | 'measure'
+  | 'zoom'
+  | HomeCoreDimensionTool
   | BasicDrawingTool
   | LineVariantGuidanceTool
   | 'parallelLine'
@@ -302,6 +319,55 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     tools: ['eyeDropper'],
     state: 'unsupported target',
     message: 'statusMessage.eyeDropperUnsupported',
+  },
+  { tools: ['text'], state: 'placement', hint: step('textStep') },
+  {
+    tools: ['text'],
+    state: 'edit dialog',
+    exception:
+      'TextDialog provides labeled text, height and rotation fields plus Apply/Cancel.',
+  },
+  {
+    tools: ['select'],
+    state: 'text Edit Objects attempt',
+    message: 'statusMessage.textEditObjectsUnsupported',
+  },
+  {
+    tools: ['rotate', 'mirror', 'scale', 'stretch'],
+    state: 'text annotation transform',
+    message: 'statusMessage.textTransformUnsupported',
+  },
+  { tools: ['smartWall'], state: 'first point', hint: step('smartWallStart') },
+  { tools: ['smartWall'], state: 'next point', hint: step('smartWallNext') },
+  {
+    tools: ['smartWall'],
+    state: 'next point flip side',
+    modifier: 'Shift',
+    hint: step('smartWallNext'),
+  },
+  {
+    tools: ['select', 'move'],
+    state: 'ambiguous smart wall edit',
+    message: 'statusMessage.wallEditAmbiguous',
+  },
+  {
+    tools: ['select', 'move'],
+    state: 'non-canonical smart wall edit',
+    message: 'statusMessage.wallEditNonCanonical',
+  },
+  { tools: ['measure'], state: 'first point', hint: step('measureFirst') },
+  { tools: ['measure'], state: 'end point', hint: step('measureSecond') },
+  {
+    tools: ['measure'],
+    state: 'result',
+    message: 'statusMessage.measuredDistance',
+  },
+  { tools: ['zoom'], state: 'active', hint: step('zoomTool') },
+  {
+    tools: ['zoom'],
+    state: 'reverse click or drag',
+    modifier: 'Ctrl/Alt',
+    hint: step('zoomTool'),
   },
   { tools: ['line'], state: 'first point', hint: step('lineStart') },
   { tools: ['line'], state: 'next point', hint: step('lineNext') },
@@ -755,6 +821,161 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     message: 'statusMessage.trimHatchBoundary',
   },
   {
+    tools: ['dimensionAuto'],
+    state: 'first object',
+    hint: step('dimAutoFirst'),
+  },
+  {
+    tools: ['dimensionAuto'],
+    state: 'second line',
+    hint: step('dimAutoSecond'),
+  },
+  {
+    tools: ['dimensionAuto'],
+    state: 'linear or aligned placement',
+    hint: step('dimPlace'),
+  },
+  {
+    tools: ['dimensionAuto'],
+    state: 'radial placement',
+    hint: step('dimRadialPlace'),
+  },
+  {
+    tools: ['dimensionAuto'],
+    state: 'angular placement',
+    hint: step('dimAngularPlace'),
+  },
+  {
+    tools: ['dimensionLinear', 'dimensionAligned'],
+    state: 'first point',
+    hint: step('dimFirst'),
+  },
+  {
+    tools: ['dimensionLinear', 'dimensionAligned'],
+    state: 'second point',
+    hint: step('dimSecond'),
+  },
+  {
+    tools: ['dimensionLinear', 'dimensionAligned'],
+    state: 'placement',
+    hint: step('dimPlace'),
+  },
+  {
+    tools: ['dimensionRadial'],
+    state: 'target pick',
+    hint: step('dimRadial'),
+  },
+  {
+    tools: ['dimensionRadial'],
+    state: 'leader placement',
+    hint: step('dimRadialPlace'),
+  },
+  {
+    tools: ['dimensionAngular'],
+    state: 'first line',
+    hint: step('dimAngularFirst'),
+  },
+  {
+    tools: ['dimensionAngular'],
+    state: 'second line',
+    hint: step('dimAngularSecond'),
+  },
+  {
+    tools: ['dimensionAngular'],
+    state: 'placement',
+    hint: step('dimAngularPlace'),
+  },
+  {
+    tools: ['dimensionHorizontalBaseline'],
+    state: 'base point',
+    hint: step('dimHorizontalBaselineBase'),
+  },
+  {
+    tools: ['dimensionHorizontalBaseline'],
+    state: 'next target',
+    hint: step('dimHorizontalBaselineNext'),
+  },
+  {
+    tools: ['dimensionHorizontalBaseline'],
+    state: 'repeated X position',
+    message: 'statusMessage.horizontalBaselineZeroLength',
+  },
+  {
+    tools: ['dimensionVerticalBaseline'],
+    state: 'base point',
+    hint: step('dimVerticalBaselineBase'),
+  },
+  {
+    tools: ['dimensionVerticalBaseline'],
+    state: 'next target',
+    hint: step('dimVerticalBaselineNext'),
+  },
+  {
+    tools: ['dimensionVerticalBaseline'],
+    state: 'repeated Y position',
+    message: 'statusMessage.verticalBaselineZeroLength',
+  },
+  {
+    tools: ['dimensionHorizontalChain'],
+    state: 'first point',
+    hint: step('dimHorizontalChainBase'),
+  },
+  {
+    tools: ['dimensionHorizontalChain'],
+    state: 'next target',
+    hint: step('dimHorizontalChainNext'),
+  },
+  {
+    tools: ['dimensionHorizontalChain'],
+    state: 'repeated X position',
+    message: 'statusMessage.horizontalChainZeroLength',
+  },
+  {
+    tools: ['dimensionVerticalChain'],
+    state: 'first point',
+    hint: step('dimVerticalChainBase'),
+  },
+  {
+    tools: ['dimensionVerticalChain'],
+    state: 'next target',
+    hint: step('dimVerticalChainNext'),
+  },
+  {
+    tools: ['dimensionVerticalChain'],
+    state: 'repeated Y position',
+    message: 'statusMessage.verticalChainZeroLength',
+  },
+  {
+    tools: ['dimensionArcLength'],
+    state: 'first arc point',
+    hint: step('dimArcLength'),
+  },
+  {
+    tools: ['dimensionArcLength'],
+    state: 'start point picked',
+    hint: step('dimArcLengthMid'),
+  },
+  {
+    tools: ['dimensionArcLength'],
+    state: 'mid point picked',
+    hint: step('dimArcLengthEnd'),
+  },
+  {
+    tools: ['dimensionArcLength'],
+    state: 'end point picked',
+    hint: step('dimArcLengthPlace'),
+  },
+  {
+    tools: ['dimensionArcLength'],
+    state: 'off-arc end pick',
+    message: 'statusMessage.arcLengthPickOnArc',
+  },
+  {
+    tools: ['dimensionArcLength'],
+    state: 'degenerate arc picks',
+    message: 'statusMessage.arcLengthInvalidPick',
+  },
+  {
     tools: ['circle'],
     state: 'tangent object pick missed',
     message: 'statusMessage.pickTangentObject',
@@ -787,6 +1008,7 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
       'rectangle',
       'circle',
       'arc',
+      'smartWall',
       'move',
       'copy',
       'rotate',
@@ -794,6 +1016,18 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
       'stretch',
     ],
     state: 'invalid numeric input',
+    message: 'statusMessage.invalidInput',
+  },
+  {
+    tools: [
+      'dimensionAuto',
+      'dimensionLinear',
+      'dimensionAligned',
+      'dimensionRadial',
+      'dimensionAngular',
+      'dimensionArcLength',
+    ],
+    state: 'invalid distance input',
     message: 'statusMessage.invalidInput',
   },
   {

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
-import { openApp } from './helpers';
+import { helpLine, openApp } from './helpers';
 
 // Smart wall merge/trim through the real UI (mouse input, saved .snap file).
 
@@ -33,8 +33,12 @@ const xs = (drawing: SnapCadDocument) =>
 test('chained collinear walls merge into one entity', async ({ page }) => {
   const origin = await openApp(page);
   await selectSmartWall(page);
+  await expect(helpLine(page)).toContainText('choose the first point');
+  await expect(helpLine(page)).toContainText('enter thickness');
   // Three clicks on exactly the same screen row: world y is identical.
   await page.mouse.click(origin.x - 150, origin.y);
+  await expect(helpLine(page)).toContainText('choose the next point');
+  await expect(helpLine(page)).toContainText('flip wall side');
   await page.mouse.click(origin.x, origin.y);
   await page.mouse.click(origin.x + 150, origin.y);
   await page.keyboard.press('Escape');

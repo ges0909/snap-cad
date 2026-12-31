@@ -532,7 +532,7 @@
       "flipWall": "Seite wechseln",
       "pickCircle": "Kreis oder Bogen wählen",
       "pickArc": "Startpunkt auf dem Bogen wählen",
-      "pickArcMid": "Zwischenpunkt auf dem Bogen wählen",
+      "pickArcMid": "Zwischenpunkt auf dem Bogen wählen oder außen für den ganzen Bogen klicken",
       "pickArcEnd": "Gegenenden auf dem Bogen wählen",
       "placeDimensionArc": "Maßbogen platzieren",
       "firstPoint": "ersten Punkt setzen",

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
-import { openApp, type Point } from './helpers';
+import { helpLine, openApp, type Point } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -42,6 +42,8 @@ test('click zooms by factor 2 centered on the click point, Ctrl/Alt reverses', a
 }) => {
   const origin = await openApp(page);
   await activateZoom(page);
+  await expect(helpLine(page)).toContainText('zoom in');
+  await expect(helpLine(page)).toContainText('zoom to box');
   await expect(readout(page)).toHaveValue('100%');
 
   // The clicked world point (200, 0) moves to the viewport center at 200%.
