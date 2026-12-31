@@ -18,6 +18,7 @@
 
 - `npm run check` — `tsc --noEmit` for `src/**/*.ts`, `tsc -p tests` for the E2E tests and config files (Node types only there), `svelte-check` for the `.svelte` files, then `tsc -p tools/mcp/tsconfig.test.json` for the MCP server and its tests.
 - `npm run format:check` — Prettier check without writing.
+- `npm run audit:dead-code` — Knip candidates for unused files, exports and dependencies in the app and MCP workspaces. Verify dynamic and string references manually before removing anything; do not auto-fix legacy features.
 - Import rules (`core` pure, `canvas`/`adapters` on `core`, no host globals in `core`) are enforced by `src/architecture.test.ts`.
 - `npm test -- --run` — run `vitest` unit tests once.
 - `npm run test:e2e` — Playwright browser tests in `tests/e2e/` (builds the app and serves it with `vite preview` on port 4173; first run needs `npx playwright install chromium`). If Chromium fails to launch with missing shared libraries (`libnspr4`/`nss`), see the end-to-end notes in `README.md` („Getting Started") for the Homebrew `LD_LIBRARY_PATH` workaround before assuming the tests are broken.
