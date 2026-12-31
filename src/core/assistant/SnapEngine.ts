@@ -181,10 +181,45 @@ export class SnapEngine {
     const worldRadius = hitRadiusPx / zoom;
     const queryRadius = releaseRadiusPx / zoom;
     if (this.indexedEntities !== entities) {
-      this.spatialIndex.load(
-        entities.map((value) => ({ ...entityBounds(value), value })),
-      );
-      this.indexedEntities = entities;
+      const previous = this.indexedEntities;
+      // During drags the caller passes a fresh array every pointermove with
+      // only a few replaced entity objects. Diff by reference and update just
+      // the changed slots instead of reloading the whole R-Tree per move.
+      // shortcut: the caller still rebuilds its filtered array per move (O(n)
+      // per solve); upgrade path is a stable array plus an excludeIds option.
+      let changed: number[] | null = null;
+      if (previous !== null && previous.length === entities.length) {
+        changed = [];
+        for (let index = 0; index < entities.length; index++) {
+          if (previous[index] !== entities[index]) {
+            changed.push(index);
+            if (changed.length > 16) {
+              changed = null;
+              break;
+            }
+          }
+        }
+      }
+      if (changed !== null && previous !== null) {
+        if (changed.length === 0) {
+          // Same content under a new array identity: adopt it, index is current.
+          this.indexedEntities = entities;
+        } else {
+          const next = previous.slice();
+          for (const index of changed) {
+            this.spatialIndex.remove(previous[index]!);
+            const value = entities[index]!;
+            this.spatialIndex.insert({ ...entityBounds(value), value });
+            next[index] = value;
+          }
+          this.indexedEntities = next;
+        }
+      } else {
+        this.spatialIndex.load(
+          entities.map((value) => ({ ...entityBounds(value), value })),
+        );
+        this.indexedEntities = entities;
+      }
     }
     const found = this.spatialIndex.search({
       minX: cursor.x - queryRadius,
