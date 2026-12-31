@@ -111,6 +111,7 @@
     "pointsUnsupported": "Nicht unterstützte Punktauswahl — nur eine Rechteckecke oder alle vier Ecken lassen sich verschieben.",
     "wallEditAmbiguous": "Smart Wall teilt seine Quelle mit anderen Fragmenten — Bearbeitung abgelehnt.",
     "wallEditNonCanonical": "Smart-Wall-Bearbeitung würde die kanonische Wandform verlassen — Bearbeitung abgelehnt.",
+    "wallLayerChangeRejected": "Smart Walls können nicht auf eine andere Ebene verschoben werden; nichts wurde geändert.",
     "arrowheadsUnsupported": "Pfeilspitzen unterstützen nur Linien und Kreisbögen; nichts wurde geändert.",
     "arcLengthPickOnArc": "Gegenenden auf demselben Bogen wählen.",
     "arcLengthInvalidPick": "Unterschiedliche Punkte in Bogenrichtung nacheinander wählen.",

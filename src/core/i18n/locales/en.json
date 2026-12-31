@@ -111,6 +111,7 @@
     "pointsUnsupported": "Unsupported point selection — only one rectangle corner or all four can move.",
     "wallEditAmbiguous": "Smart Wall shares its source with other fragments — edit rejected.",
     "wallEditNonCanonical": "Smart Wall edit would leave the canonical wall shape — edit rejected.",
+    "wallLayerChangeRejected": "Smart Walls cannot be moved to another layer; nothing was changed.",
     "arrowheadsUnsupported": "Arrowheads support only lines and arcs; nothing was changed.",
     "arcLengthPickOnArc": "Pick the opposite end point on the same arc.",
     "arcLengthInvalidPick": "Pick distinct points in order along the arc.",

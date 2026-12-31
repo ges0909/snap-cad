@@ -1566,6 +1566,20 @@
       textIds.size === 0
     )
       return;
+    // Smart walls keep their source provenance per layer: moving a fragment to
+    // another layer would split its source's carriers and let later edits
+    // regrow duplicate walls, so the whole reassignment is rejected atomically.
+    if (
+      [...entityIds].some((id) => {
+        const entity = drawing.entities.find(
+          (candidate) => candidate.id === id,
+        );
+        return entity !== undefined && isSmartWall(entity);
+      })
+    ) {
+      setStatusMessage(tr('statusMessage.wallLayerChangeRejected'));
+      return;
+    }
     const next = reassignToLayer(
       drawing,
       entityIds,
@@ -5176,10 +5190,17 @@
   // Ctrl/Alt+click with a drawing tool duplicates the last created entity at the clicked reference point.
   function copyLastEntity(target: { x: number; y: number }) {
     if (isLocked(agentSession)) return;
-    if (!lastCreatedEntity) return;
-    const reference = entityReferencePoint(lastCreatedEntity);
+    const last = lastCreatedEntity;
+    if (!last) return;
+    // The stored entity may have been deleted or replaced since (split, trim,
+    // extend): never resurrect geometry that no longer exists.
+    if (!drawing.entities.some((entity) => entity.id === last.id)) {
+      lastCreatedEntity = null;
+      return;
+    }
+    const reference = entityReferencePoint(last);
     const copies = cloneEntities(
-      [lastCreatedEntity],
+      [last],
       { x: target.x - reference.x, y: target.y - reference.y },
       createId,
     );
