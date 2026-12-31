@@ -6,12 +6,19 @@ import type {
 import { LINE_STYLES } from '../storage/DocumentSchema';
 import { anglesCoincide } from '../storage/serialization';
 import { createDefaultLayer, dimensionLayerId } from '../layers/LayerManager';
+import { EPSILON } from '../math/Vector2';
+import { createParallelLine } from '../entities/parallelLine';
+import { MAX_POLYGON_SIDES } from '../tools/DrawingToolMachine';
 import type {
   AddArcParams,
   AddCircleParams,
   AddEllipseParams,
   AddLayerParams,
   AddLineParams,
+  AddMidpointLineParams,
+  AddParallelLineParams,
+  AddParallelogramParams,
+  AddPolygonParams,
   AddPolylineParams,
   AddRectangleParams,
   CommandFailure,
@@ -30,7 +37,7 @@ function fail(
   return { ok: false, error: { code, message, entityId }, document };
 }
 
-function resolveLayerId(
+export function resolveLayerId(
   document: SnapCadDocument,
   layerId: string | undefined,
 ): { ok: true; layerId: string } | { ok: false; error: CommandFailure } {
@@ -102,6 +109,16 @@ export function addLine(
   }
   const layerResult = resolveLayerId(document, params.layerId);
   if (!layerResult.ok) return layerResult.error;
+  if (
+    params.infiniteConstruction !== undefined &&
+    typeof params.infiniteConstruction !== 'boolean'
+  ) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'infiniteConstruction must be a boolean',
+    );
+  }
 
   const entity: GeometryEntityData = {
     id: generateId(),
@@ -109,6 +126,9 @@ export function addLine(
     layerId: layerResult.layerId,
     start: { ...params.start },
     end: { ...params.end },
+    ...(params.infiniteConstruction !== undefined
+      ? { infiniteConstruction: params.infiniteConstruction }
+      : {}),
   };
   return {
     ok: true,
@@ -415,5 +435,243 @@ export function addLayer(
     },
     changedIds: [id],
     data: { layer },
+  };
+}
+
+export function addPolygon(
+  document: SnapCadDocument,
+  params: AddPolygonParams,
+  generateId: IdGenerator = defaultIdGenerator,
+): CommandOutcome<{ entity: GeometryEntityData }> {
+  if (!isRecord(params.center)) {
+    return fail(document, 'INVALID_INPUT', 'Polygon center must be a point');
+  }
+  if (!checkFinite(params.center.x, params.center.y, params.radius)) {
+    return fail(document, 'NON_FINITE_NUMBER', 'Polygon values must be finite');
+  }
+  if (params.radius <= 0) {
+    return fail(document, 'INVALID_INPUT', 'Polygon radius must be positive');
+  }
+  if (
+    !Number.isInteger(params.sides) ||
+    params.sides < 3 ||
+    params.sides > MAX_POLYGON_SIDES
+  ) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      `Polygon sides must be an integer between 3 and ${MAX_POLYGON_SIDES}`,
+    );
+  }
+  const inscribed = params.inscribed ?? true;
+  if (typeof inscribed !== 'boolean') {
+    return fail(document, 'INVALID_INPUT', 'Inscribed must be a boolean');
+  }
+  const baseAngle = params.baseAngle ?? 0;
+  if (!checkFinite(baseAngle)) {
+    return fail(document, 'NON_FINITE_NUMBER', 'Base angle must be finite');
+  }
+  const layerResult = resolveLayerId(document, params.layerId);
+  if (!layerResult.ok) return layerResult.error;
+
+  // Same vertex construction as the drawing tool: inscribed vertices on the
+  // circle; circumscribed vertices on the circumcircle with the side midpoint
+  // facing the base angle.
+  const vertices = [];
+  const radius = inscribed
+    ? params.radius
+    : params.radius / Math.cos(Math.PI / params.sides);
+  for (let k = 0; k < params.sides; k++) {
+    const angle =
+      baseAngle +
+      (inscribed ? 0 : Math.PI / params.sides) +
+      (2 * Math.PI * k) / params.sides;
+    vertices.push({
+      x: params.center.x + radius * Math.cos(angle),
+      y: params.center.y + radius * Math.sin(angle),
+    });
+  }
+  const entity: GeometryEntityData = {
+    id: generateId(),
+    type: 'polyline',
+    layerId: layerResult.layerId,
+    vertices,
+    closed: true,
+  };
+  return {
+    ok: true,
+    document: { ...document, entities: [...document.entities, entity] },
+    changedIds: [entity.id],
+    data: { entity },
+  };
+}
+
+export function addParallelogram(
+  document: SnapCadDocument,
+  params: AddParallelogramParams,
+  generateId: IdGenerator = defaultIdGenerator,
+): CommandOutcome<{ entity: GeometryEntityData }> {
+  for (const [name, point] of [
+    ['a', params.a],
+    ['b', params.b],
+    ['c', params.c],
+  ] as const) {
+    if (!isRecord(point) || !checkFinite(point.x, point.y)) {
+      return fail(
+        document,
+        'INVALID_INPUT',
+        `Parallelogram corner ${name} must be a finite point`,
+      );
+    }
+  }
+  // Fourth corner: D = A + C - B (B is adjacent to both A and C).
+  const d = {
+    x: params.a.x + params.c.x - params.b.x,
+    y: params.a.y + params.c.y - params.b.y,
+  };
+  // No three consecutive collinear points.
+  const cross1 =
+    (params.b.x - params.a.x) * (params.c.y - params.b.y) -
+    (params.b.y - params.a.y) * (params.c.x - params.b.x);
+  const cross2 =
+    (params.c.x - params.b.x) * (d.y - params.c.y) -
+    (params.c.y - params.b.y) * (d.x - params.c.x);
+  if (Math.abs(cross1) < EPSILON || Math.abs(cross2) < EPSILON) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Parallelogram corners are collinear',
+    );
+  }
+  const layerResult = resolveLayerId(document, params.layerId);
+  if (!layerResult.ok) return layerResult.error;
+
+  const entity: GeometryEntityData = {
+    id: generateId(),
+    type: 'polyline',
+    layerId: layerResult.layerId,
+    vertices: [{ ...params.a }, { ...params.b }, { ...params.c }, d],
+    closed: true,
+  };
+  return {
+    ok: true,
+    document: { ...document, entities: [...document.entities, entity] },
+    changedIds: [entity.id],
+    data: { entity },
+  };
+}
+
+export function addMidpointLine(
+  document: SnapCadDocument,
+  params: AddMidpointLineParams,
+  generateId: IdGenerator = defaultIdGenerator,
+): CommandOutcome<{ entity: GeometryEntityData }> {
+  if (
+    !isRecord(params.center) ||
+    !isRecord(params.end) ||
+    !checkFinite(params.center.x, params.center.y, params.end.x, params.end.y)
+  ) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Midpoint line points must be finite points',
+    );
+  }
+  const dx = params.end.x - params.center.x;
+  const dy = params.end.y - params.center.y;
+  if (Math.hypot(dx, dy) <= EPSILON) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Midpoint line center and end must differ',
+    );
+  }
+  const layerResult = resolveLayerId(document, params.layerId);
+  if (!layerResult.ok) return layerResult.error;
+
+  // The line is mirrored symmetrically around the center point.
+  const entity: GeometryEntityData = {
+    id: generateId(),
+    type: 'line',
+    layerId: layerResult.layerId,
+    start: { x: params.center.x - dx, y: params.center.y - dy },
+    end: { ...params.end },
+  };
+  return {
+    ok: true,
+    document: { ...document, entities: [...document.entities, entity] },
+    changedIds: [entity.id],
+    data: { entity },
+  };
+}
+
+export function addParallelLine(
+  document: SnapCadDocument,
+  params: AddParallelLineParams,
+  generateId: IdGenerator = defaultIdGenerator,
+): CommandOutcome<{ entity: GeometryEntityData }> {
+  const source = document.entities.find((e) => e.id === params.sourceId);
+  if (!source) {
+    return fail(
+      document,
+      'ENTITY_NOT_FOUND',
+      `Source entity not found: ${params.sourceId}`,
+      params.sourceId,
+    );
+  }
+  if (source.type !== 'line') {
+    return fail(
+      document,
+      'INVALID_REFERENCE',
+      'Parallel line source must be a line',
+      params.sourceId,
+    );
+  }
+  const sourceLayer = document.layers.find((l) => l.id === source.layerId);
+  if (sourceLayer?.locked) {
+    return fail(
+      document,
+      'LAYER_LOCKED',
+      `Layer is locked: ${source.layerId}`,
+      source.id,
+    );
+  }
+  if (sourceLayer && !sourceLayer.visible) {
+    return fail(
+      document,
+      'LAYER_HIDDEN',
+      `Layer is hidden: ${source.layerId}`,
+      source.id,
+    );
+  }
+  if (!isRecord(params.point) || !checkFinite(params.point.x, params.point.y)) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Parallel line point must be finite',
+    );
+  }
+  const layerResult = resolveLayerId(document, params.layerId);
+  if (!layerResult.ok) return layerResult.error;
+
+  const line = createParallelLine(
+    source,
+    params.point,
+    layerResult.layerId,
+    generateId(),
+  );
+  if (!line) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Parallel line point lies on the source line or the source is degenerate',
+      params.sourceId,
+    );
+  }
+  return {
+    ok: true,
+    document: { ...document, entities: [...document.entities, line] },
+    changedIds: [line.id],
+    data: { entity: line },
   };
 }

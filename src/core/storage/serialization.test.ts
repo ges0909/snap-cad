@@ -98,58 +98,24 @@ describe('document serialization', () => {
     expect(parseDocument(serializeDocument(document))).toEqual(document);
   });
 
-  it('round trips layer groups', () => {
-    const document: SnapCadDocument = {
+  it('drops legacy layer groups when parsing', () => {
+    const legacy = {
       ...sample,
       layerGroups: [
         {
           id: 'group-1',
           name: 'Group 1',
-          visible: { 'layer-0': true, 'deleted-layer': false },
+          visible: { 'layer-0': true },
           workLayerId: 'layer-0',
         },
       ],
     };
-    expect(parseDocument(serializeDocument(document))).toEqual(document);
+    const parsed = parseDocument(JSON.stringify(legacy));
+    expect(parsed).toEqual(sample);
+    expect('layerGroups' in parsed).toBe(false);
   });
 
-  it('rejects invalid layer groups', () => {
-    const invalid = (layerGroups: unknown) => ({
-      ...sample,
-      layerGroups,
-    });
-    expect(() =>
-      parseDocument(
-        serializeDocument(invalid('no-array') as unknown as SnapCadDocument),
-      ),
-    ).toThrow('layer groups must be an array');
-    expect(() =>
-      parseDocument(
-        serializeDocument(
-          invalid([
-            {
-              id: 'g',
-              name: 'G',
-              visible: { 'layer-0': 'yes' },
-              workLayerId: 'layer-0',
-            },
-          ]) as unknown as SnapCadDocument,
-        ),
-      ),
-    ).toThrow('invalid layer group');
-    expect(() =>
-      parseDocument(
-        serializeDocument(
-          invalid([
-            { id: 'g', name: 'G', visible: {}, workLayerId: 'layer-0' },
-            { id: 'g', name: 'H', visible: {}, workLayerId: 'layer-0' },
-          ]) as unknown as SnapCadDocument,
-        ),
-      ),
-    ).toThrow('Duplicate layer group id');
-  });
-
-  it('rejects layer and layer group names with line breaks', () => {
+  it('rejects layer names with line breaks', () => {
     // A raw newline in a name would corrupt the line-based DXF export.
     const parseWith = (override: Record<string, unknown>) => () =>
       parseDocument(JSON.stringify({ ...sample, ...override }));
@@ -157,11 +123,6 @@ describe('document serialization', () => {
       expect(parseWith({ layers: [{ ...sample.layers[0]!, name }] })).toThrow(
         'invalid layer',
       );
-      expect(
-        parseWith({
-          layerGroups: [{ id: 'g', name, visible: {}, workLayerId: 'layer-0' }],
-        }),
-      ).toThrow('invalid layer group');
     }
   });
 
@@ -718,27 +679,6 @@ describe('document serialization', () => {
 });
 
 describe('ASCII DXF interchange', () => {
-  it('warns when exporting layer groups', () => {
-    const warnings: string[] = [];
-    exportDxf(
-      {
-        ...sample,
-        layerGroups: [
-          {
-            id: 'group-1',
-            name: 'Group 1',
-            visible: { 'layer-0': true },
-            workLayerId: 'layer-0',
-          },
-        ],
-      },
-      (message) => warnings.push(message),
-    );
-    expect(warnings.some((message) => message.includes('layer groups'))).toBe(
-      true,
-    );
-  });
-
   it('exports and imports supported geometry with layer names', () => {
     const imported = importDxf(exportDxf(sample));
     expect(imported.layers.map((layer) => layer.name)).toEqual(['Layer 0']);

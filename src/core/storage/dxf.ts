@@ -101,7 +101,6 @@ function hasDroppedOverrides(entity: {
 }
 
 export type DxfExportWarningCode =
-  | 'layerGroups'
   | 'lineWeight'
   | 'hatches'
   | 'text'
@@ -224,11 +223,6 @@ export function exportDxf(
     '70',
     String(document.layers.length),
   );
-  if (document.layerGroups?.length)
-    onWarning?.(
-      'DXF export drops layer groups: the format has no layer group concept.',
-      'layerGroups',
-    );
   for (const layer of document.layers) {
     const trueColor = colorToTrueColor(layer.color);
     const flags = (layer.visible ? 0 : 1) | (layer.locked ? 4 : 0);

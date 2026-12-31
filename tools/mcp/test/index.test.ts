@@ -2,6 +2,7 @@ import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { once } from 'node:events';
+import http from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,6 +28,7 @@ interface RunningServer {
   log: () => string;
   token: string;
   wsUrl: string;
+  httpPort: number;
   stop: () => void;
   /** Next JSON-RPC response with this id from the server's stdout. */
   reply: (id: number, timeoutMs?: number) => Promise<any>;
@@ -153,6 +155,7 @@ async function startServerOnce(): Promise<RunningServer> {
           log,
           token: tokenMatch[1]!,
           wsUrl: `ws://127.0.0.1:${wsPort}/`,
+          httpPort,
           stop: () => {
             child.kill('SIGINT');
             setTimeout(() => child.kill('SIGKILL'), 2000).unref();
@@ -543,5 +546,45 @@ test(
     current.close();
     await once(stale, 'close');
     await once(current, 'close');
+  },
+);
+
+/** GET the HTTP pairing endpoint with an explicit Host header. */
+function httpGet(
+  hostHeader: string,
+): Promise<{ status: number; body: string }> {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        host: '127.0.0.1',
+        port: srv.httpPort,
+        path: '/',
+        headers: { Host: hostHeader },
+      },
+      (res) => {
+        let body = '';
+        res.on('data', (chunk: Buffer) => (body += chunk.toString()));
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+      },
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test(
+  'HTTP pairing endpoint serves the token only to loopback Host headers',
+  TEST_TIMEOUT,
+  async () => {
+    // The endpoint response carries the token; a DNS-rebinding page must not
+    // be able to read it, so non-loopback Host headers are rejected.
+    const evil = await httpGet('evil.example.com');
+    assert.equal(evil.status, 403);
+    assert.ok(!evil.body.includes(srv.token));
+
+    const local = await httpGet(`127.0.0.1:${srv.httpPort}`);
+    assert.equal(local.status, 200);
+    assert.ok(local.body.includes(srv.token));
+    assert.ok(local.body.includes(`token=${srv.token}`));
   },
 );

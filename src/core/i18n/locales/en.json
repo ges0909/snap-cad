@@ -73,7 +73,6 @@
     "filletSmartWall": "Smart Walls cannot be filleted.",
     "filletHatchBoundary": "An object bounding a hatch cannot be filleted.",
     "degenerateTangentArc": "No tangent arc: the target coincides with the chain end or lies on the tangent line.",
-    "dxfExportLayerGroups": "DXF export: layer groups were dropped.",
     "dxfExportLineWeight": "DXF export: a layer line width was rounded to a DXF-supported value.",
     "dxfExportHatches": "DXF export: hatches were skipped.",
     "dxfExportText": "DXF export: text overrides were dropped; the labels were exported.",
@@ -331,18 +330,6 @@
       "center": "Center",
       "hidden": "Hidden"
     }
-  },
-  "layerGroups": {
-    "title": "Layer Groups",
-    "defaultName": "Group",
-    "rename": "Rename",
-    "delete": "Delete",
-    "set": "Set Group",
-    "name": "Name",
-    "workLayer": "Work layer",
-    "matches": "Matches current layer settings",
-    "empty": "No layer groups yet",
-    "maxReached": "Maximum of 255 layer groups reached"
   },
   "menu": {
     "file": "File",

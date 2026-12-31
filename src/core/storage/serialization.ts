@@ -4,7 +4,7 @@ import type {
   Point2D,
   SnapCadDocument,
 } from './DocumentSchema';
-import { ANCHOR_TYPES, LINE_STYLES } from './DocumentSchema';
+import { ANCHOR_TYPES, LINE_STYLES, UNIT_SYSTEMS } from './DocumentSchema';
 import { SNAP_PRIORITY } from '../assistant/SnapTypes';
 import { EPSILON } from '../math/Vector2';
 import { validHatchBoundaryIds } from '../entities/hatch';
@@ -158,6 +158,9 @@ export function parseDocument(contents: string): SnapCadDocument {
     throw new Error('The file is not valid JSON');
   }
   const migrated = migrateLegacyPerpendicularChains(value);
+  // Layer groups were removed as a feature: legacy files still open, the
+  // stored groups are dropped and never written back.
+  if (isRecord(migrated)) delete migrated.layerGroups;
   validateDocument(migrated);
   return migrated;
 }
@@ -172,7 +175,7 @@ export function validateDocument(
     throw new Error('Unsupported document format');
   if (document.version !== 1)
     throw new Error(`Unsupported document version: ${document.version}`);
-  if (!document.units || !['mm', 'cm', 'm', 'inch'].includes(document.units))
+  if (!document.units || !UNIT_SYSTEMS.includes(document.units))
     throw new Error('Document units must be mm, cm, m or inch');
   if (
     !Number.isInteger(document.precision) ||
@@ -209,31 +212,6 @@ export function validateDocument(
     if (layerIds.has(layer.id))
       throw new Error(`Duplicate layer id: ${layer.id}`);
     layerIds.add(layer.id);
-  }
-  if (document.layerGroups !== undefined) {
-    if (!Array.isArray(document.layerGroups))
-      throw new Error('Document layer groups must be an array');
-    const groupIds = new Set<string>();
-    for (const group of document.layerGroups) {
-      if (
-        !isRecord(group) ||
-        typeof group.id !== 'string' ||
-        group.id.length === 0 ||
-        typeof group.name !== 'string' ||
-        /[\r\n]/.test(group.name) ||
-        !isRecord(group.visible) ||
-        !Object.values(group.visible).every(
-          (visible) => typeof visible === 'boolean',
-        ) ||
-        typeof group.workLayerId !== 'string'
-      )
-        throw new Error('Document contains an invalid layer group');
-      // Layer references stay lenient: layers can be deleted after the group
-      // was defined, and missing keys mean hidden on apply.
-      if (groupIds.has(group.id))
-        throw new Error(`Duplicate layer group id: ${group.id}`);
-      groupIds.add(group.id);
-    }
   }
   if (document.drawingSettings !== undefined) {
     const settings = document.drawingSettings;

@@ -73,7 +73,6 @@
     "filletSmartWall": "Smart Walls können nicht abgerundet werden.",
     "filletHatchBoundary": "Ein Objekt mit Schraffur kann nicht abgerundet werden.",
     "degenerateTangentArc": "Kein Tangentbogen: Zielpunkt fällt mit dem Kettenende zusammen oder liegt auf der Tangente.",
-    "dxfExportLayerGroups": "DXF-Export: Layer-Gruppen wurden verworfen.",
     "dxfExportLineWeight": "DXF-Export: Eine Layer-Linienbreite wurde auf einen DXF-Wert gerundet.",
     "dxfExportHatches": "DXF-Export: Schraffuren wurden übersprungen.",
     "dxfExportText": "DXF-Export: Text-Overrides wurden verworfen; die Beschriftungen wurden exportiert.",
@@ -331,18 +330,6 @@
       "center": "Mittellinie",
       "hidden": "Verdeckt"
     }
-  },
-  "layerGroups": {
-    "title": "Layer-Gruppen",
-    "defaultName": "Gruppe",
-    "rename": "Umbenennen",
-    "delete": "Löschen",
-    "set": "Gruppe setzen",
-    "name": "Name",
-    "workLayer": "Arbeits-Layer",
-    "matches": "Entspricht den aktuellen Layer-Einstellungen",
-    "empty": "Noch keine Layer-Gruppen",
-    "maxReached": "Maximal 255 Layer-Gruppen erreicht"
   },
   "menu": {
     "file": "Datei",

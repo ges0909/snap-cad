@@ -1145,14 +1145,6 @@ describe('DXF export warnings', () => {
             height: 1,
           },
         ],
-        layerGroups: [
-          {
-            id: 'group',
-            name: 'Group',
-            visible: { [layer.id]: true },
-            workLayerId: layer.id,
-          },
-        ],
         texts: [
           {
             id: 'label',
@@ -1170,8 +1162,8 @@ describe('DXF export warnings', () => {
         codes.push(code);
       },
     );
-    expect(codes).toEqual(['layerGroups', 'text', 'rectangle']);
-    expect(messages).toHaveLength(3);
+    expect(codes).toEqual(['text', 'rectangle']);
+    expect(messages).toHaveLength(2);
   });
 
   it('exports without warnings when everything is supported', () => {

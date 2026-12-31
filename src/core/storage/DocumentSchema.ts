@@ -1,6 +1,8 @@
 import type { SnapFilter } from '../assistant/SnapTypes';
 
 export type UnitSystem = 'mm' | 'cm' | 'm' | 'inch';
+/** Runtime list of valid unit systems for input validation. */
+export const UNIT_SYSTEMS: readonly string[] = ['mm', 'cm', 'm', 'inch'];
 
 export const LINE_STYLES = ['solid', 'dashed', 'center', 'hidden'] as const;
 export type LineStyle = (typeof LINE_STYLES)[number];
@@ -21,17 +23,6 @@ export interface LayerData extends LayerStyleData {
   name: string;
   visible: boolean;
   locked: boolean;
-}
-
-/** Recorded layer settings (Graphite 13-9–13-11): per-layer visibility plus
- *  the work layer. Layers missing from `visible` are hidden when the group is
- *  applied (layers created after the group was defined). Lock state and style
- *  are not recorded. */
-export interface LayerGroupData {
-  id: string;
-  name: string;
-  visible: Record<string, boolean>;
-  workLayerId: string;
 }
 
 export interface DrawingSettings {
@@ -182,6 +173,28 @@ export type GeometryEntityData =
   | RectangleEntityData
   | PolylineEntityData
   | EllipseEntityData;
+
+/** Runtime list of the geometry entity types, mirroring the
+ * GeometryEntityData union. The MCP schema sync test compares the
+ * list_entities type enum against this list. */
+export const ENTITY_TYPES = [
+  'line',
+  'circle',
+  'arc',
+  'rectangle',
+  'polyline',
+  'ellipse',
+] as const;
+export type EntityType = (typeof ENTITY_TYPES)[number];
+
+// Compile-time guard: the runtime list and the union must not drift apart.
+type EntityTypesInSync = [
+  Exclude<GeometryEntityData['type'], EntityType>,
+  Exclude<EntityType, GeometryEntityData['type']>,
+] extends [never, never]
+  ? true
+  : never;
+const entityTypesInSync: EntityTypesInSync = true;
 
 export const ANCHOR_TYPES = [
   'endpoint_start',
@@ -369,7 +382,6 @@ export interface SnapCadDocument {
   drawingSettings?: DrawingSettings;
   activeLayerId: string;
   layers: LayerData[];
-  layerGroups?: LayerGroupData[];
   entities: GeometryEntityData[];
   dimensions: DimensionEntityData[];
   hatches?: HatchEntityData[];

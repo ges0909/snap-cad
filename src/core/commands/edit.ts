@@ -25,6 +25,7 @@ import type {
   CommandOutcome,
   CopyParams,
   DeleteParams,
+  EntityGroupParams,
   IdGenerator,
   LinearDuplicateParams,
   MirrorParams,
@@ -877,5 +878,99 @@ export function polarDuplicate(
     document: { ...document, entities: [...document.entities, ...copies] },
     changedIds: copies.map((e) => e.id),
     data: { entities: copies },
+  };
+}
+
+/** Resolves entity ids for group commands; locked entities stay groupable
+ *  (Graphite Arrange Lock/Unlock keeps them selectable and groupable). */
+function groupTargets(
+  document: SnapCadDocument,
+  entityIds: string[],
+):
+  | { ok: true; entities: GeometryEntityData[] }
+  | { ok: false; error: CommandFailure } {
+  if (!Array.isArray(entityIds) || entityIds.length === 0) {
+    return {
+      ok: false,
+      error: fail(
+        document,
+        'INVALID_INPUT',
+        'Entity ids must be a non-empty array',
+      ),
+    };
+  }
+  const entities: GeometryEntityData[] = [];
+  for (const id of entityIds) {
+    const entity = document.entities.find((candidate) => candidate.id === id);
+    if (!entity) {
+      return {
+        ok: false,
+        error: fail(
+          document,
+          'ENTITY_NOT_FOUND',
+          `Entity not found: ${id}`,
+          id,
+        ),
+      };
+    }
+    entities.push(entity);
+  }
+  return { ok: true, entities };
+}
+
+/** Groups entities under one fresh groupId, like the UI Ctrl+G command.
+ *  Requires at least two entities; always assigns a fresh id like the UI. */
+export function groupEntities(
+  document: SnapCadDocument,
+  params: EntityGroupParams,
+  generateId: IdGenerator = defaultIdGenerator,
+): CommandOutcome {
+  const resolved = groupTargets(document, params.entityIds);
+  if (!resolved.ok) return resolved.error;
+  if (resolved.entities.length < 2) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Group requires at least two entities',
+    );
+  }
+  const groupId = generateId();
+  const ids = new Set(resolved.entities.map((entity) => entity.id));
+  return {
+    ok: true,
+    document: {
+      ...document,
+      entities: document.entities.map((entity) =>
+        ids.has(entity.id) ? { ...entity, groupId } : entity,
+      ),
+    },
+    changedIds: [...ids],
+  };
+}
+
+/** Clears the groupId of the given entities, like the UI Ctrl+Shift+G
+ *  command. Entities without a group are untouched; when nothing changes
+ *  the command is a no-op. */
+export function ungroupEntities(
+  document: SnapCadDocument,
+  params: EntityGroupParams,
+): CommandOutcome {
+  const resolved = groupTargets(document, params.entityIds);
+  if (!resolved.ok) return resolved.error;
+  const ids = new Set(
+    resolved.entities
+      .filter((entity) => entity.groupId)
+      .map((entity) => entity.id),
+  );
+  if (ids.size === 0) return { ok: true, document, changedIds: [] };
+  return {
+    ok: true,
+    document: {
+      ...document,
+      entities: document.entities.map((entity) =>
+        ids.has(entity.id) ? { ...entity, groupId: undefined } : entity,
+      ),
+    },
+    changedIds: [...ids],
   };
 }

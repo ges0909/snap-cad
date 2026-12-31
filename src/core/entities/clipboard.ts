@@ -13,6 +13,7 @@ import {
   migrateLegacyPerpendicularChains,
   validateDocument,
 } from '../storage/serialization';
+import { UNIT_SYSTEMS } from '../storage/DocumentSchema';
 import { convertDocumentUnits } from '../storage/unitConversion';
 import {
   boundsOf,
@@ -62,7 +63,6 @@ interface ClipboardEnvelope {
 }
 
 const CLIPBOARD_FORMAT = 'snapcad-clipboard';
-const UNIT_SYSTEMS: readonly string[] = ['mm', 'cm', 'm', 'inch'];
 
 /** Active layer when editable, otherwise the first visible, unlocked layer. */
 export function clipboardFallbackLayer(

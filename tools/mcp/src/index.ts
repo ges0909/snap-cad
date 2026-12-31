@@ -31,9 +31,13 @@ const PROTOCOL_VERSION = 1;
 const WS_PORT = Number(process.env.SNAPCAD_AGENT_WS_PORT ?? 8765);
 const HTTP_PORT = Number(process.env.SNAPCAD_AGENT_HTTP_PORT ?? 8766);
 const HOST = '127.0.0.1';
+// Origin of the PWA used in the pairing URL. Override when the app is
+// served elsewhere (e.g. vite preview on port 4173).
+const APP_URL = process.env.SNAPCAD_AGENT_APP_URL ?? 'http://localhost:5173/';
 
 // Generate a token for this server run
 const token = randomBytes(32).toString('hex');
+const pairingUrl = `${APP_URL}?agent=ws://${HOST}:${WS_PORT}&token=${token}`;
 
 // ---------------------------------------------------------------------------
 // WebSocket connection to PWA
@@ -172,16 +176,27 @@ function sendToPwa(
       return;
     }
     const id = `req-${++requestId}`;
-    pending.set(id, { resolve, reject, method, socket });
-    socket.send(
-      JSON.stringify({ version: PROTOCOL_VERSION, id, method, params }),
-    );
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       if (pending.has(id)) {
         pending.delete(id);
         reject(new Error(`Timeout: ${method}`));
       }
     }, 30000);
+    pending.set(id, {
+      resolve: (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      reject: (error) => {
+        clearTimeout(timer);
+        reject(error);
+      },
+      method,
+      socket,
+    });
+    socket.send(
+      JSON.stringify({ version: PROTOCOL_VERSION, id, method, params }),
+    );
   });
 }
 
@@ -189,11 +204,22 @@ function sendToPwa(
 // HTTP server for pairing info
 // ---------------------------------------------------------------------------
 
-const httpServer = createServer((_req, res) => {
+const httpServer = createServer((req, res) => {
+  // The response carries the pairing token. Serve it only to requests that
+  // name the loopback host, so a DNS-rebinding page cannot read it.
+  let hostname = '';
+  try {
+    hostname = new URL(`http://${req.headers.host ?? ''}`).hostname;
+  } catch {
+    // Missing or invalid Host header.
+  }
+  if (hostname !== HOST && hostname !== 'localhost' && hostname !== '[::1]') {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Forbidden\n');
+    return;
+  }
   res.writeHead(200, { 'Content-Type': 'text/plain' });
-  res.end(
-    `SnapCAD Agent Bridge\n\nPairing URL:\n  http://localhost:5173/?agent=ws://${HOST}:${WS_PORT}&token=${token}\n`,
-  );
+  res.end(`SnapCAD Agent Bridge\n\nPairing URL:\n  ${pairingUrl}\n`);
 });
 
 // ---------------------------------------------------------------------------
@@ -279,9 +305,7 @@ async function main() {
   console.error(`HTTP:      http://${HOST}:${HTTP_PORT}`);
   console.error(``);
   console.error(`Pairing URL (open in SnapCAD PWA):`);
-  console.error(
-    `  http://localhost:5173/?agent=ws://${HOST}:${WS_PORT}&token=${token}`,
-  );
+  console.error(`  ${pairingUrl}`);
   console.error(``);
   console.error(`Token: ${token}`);
   console.error(`Tools: ${TOOLS.length} commands available`);

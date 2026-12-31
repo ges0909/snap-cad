@@ -67,7 +67,6 @@
     | 'zoomPrevious'
     | 'fit'
     | 'layers'
-    | 'layerGroups'
     | 'settings'
     | 'drawingSettings'
     | 'fileMenu'
@@ -432,10 +431,6 @@
     <path d="m12 2 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5" /><path
       d="m3 17 9 5 9-5"
     />
-  {:else if name === 'layerGroups'}
-    <rect x="2.5" y="2.5" width="19" height="19" rx="3" /><path
-      d="m12 6 6 3.5-6 3.5-6-3.5 6-3.5Z"
-    /><path d="m6 13.5 6 3.5 6-3.5" />
   {:else if name === 'settings' || name === 'drawingSettings'}
     {#if name === 'drawingSettings'}
       <!-- Cut-out so the paper sheet sits on top of the gear's lower-right quadrant. -->

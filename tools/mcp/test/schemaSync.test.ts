@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LINE_STYLES } from '../../../src/core/storage/DocumentSchema.js';
+import {
+  LINE_STYLES,
+  ENTITY_TYPES,
+} from '../../../src/core/storage/DocumentSchema.js';
 import { TOOLS } from '../src/tools.js';
 
 // The MCP package cannot import the PWA's core in production code (separate
@@ -19,7 +22,18 @@ test('layer.add lineStyle enum matches core LINE_STYLES', () => {
   assert.deepEqual([...lineStyle.enum].sort(), [...LINE_STYLES].sort());
 });
 
-test('entity.addEllipse tool schema exposes the native ellipse fields', () => {
+test('list_entities type enum matches core ENTITY_TYPES', () => {
+  const listEntities = TOOLS.find(
+    (tool) => tool.method === 'query.listEntities',
+  );
+  assert.ok(listEntities, 'query.listEntities tool definition missing');
+  const type = (listEntities.inputSchema.properties as Record<string, any>)
+    .type;
+  assert.ok(type?.enum, 'list_entities type enum missing');
+  assert.deepEqual([...type.enum].sort(), [...ENTITY_TYPES].sort());
+});
+
+test('entity addEllipse tool schema exposes the native ellipse fields', () => {
   const ellipse = TOOLS.find((tool) => tool.method === 'entity.addEllipse');
   assert.ok(ellipse, 'entity.addEllipse tool definition missing');
   assert.equal(ellipse.name, 'add_ellipse');
@@ -49,5 +63,54 @@ test('entity delete and layer schemas expose hatchIds', () => {
       { type: 'string' },
       `${method} hatchIds items`,
     );
+  }
+});
+
+test('annotation and tool commands expose their MCP tool definitions', () => {
+  const expected: Record<string, string> = {
+    set_entity_lock: 'entity.setLock',
+    add_text: 'text.add',
+    edit_text: 'text.edit',
+    create_hatch: 'hatch.create',
+    fill_hatch: 'hatch.fill',
+    divide_entities: 'entity.divide',
+    flooring_grid: 'entity.flooringGrid',
+    measure_area: 'query.areaPerimeter',
+    set_draw_order: 'entity.drawOrder',
+    copy_properties: 'entity.copyProperties',
+    add_smart_wall: 'entity.addSmartWall',
+    trim_entity: 'entity.trim',
+    split_entity: 'entity.split',
+    extend_entity: 'entity.extend',
+    corner_trim: 'entity.cornerTrim',
+    fillet_entities: 'entity.fillet',
+    chamfer_entities: 'entity.chamfer',
+    chamfer_angular: 'entity.chamferAngular',
+    add_dimension_arc_length: 'dimension.addArcLength',
+    add_dimension_center_line: 'dimension.addCenterLine',
+    add_dimension_balloon: 'dimension.addBalloon',
+    add_dimension_perpendicular_baseline: 'dimension.addPerpendicularBaseline',
+    add_dimension_perpendicular_chain: 'dimension.addPerpendicularChain',
+    add_polygon: 'entity.addPolygon',
+    add_parallelogram: 'entity.addParallelogram',
+    add_midpoint_line: 'entity.addMidpointLine',
+    add_parallel_line: 'entity.addParallelLine',
+    edit_hatch: 'hatch.edit',
+    update_layer: 'layer.update',
+    delete_layer: 'layer.delete',
+    set_active_layer: 'layer.setActive',
+    reorder_layer: 'layer.reorder',
+    edit_entities: 'entity.edit',
+    copy_to_clipboard: 'clipboard.copy',
+    paste_entities: 'clipboard.paste',
+    group_entities: 'entity.group',
+    ungroup_entities: 'entity.ungroup',
+    set_units: 'document.setUnits',
+    set_drawing_settings: 'document.setDrawingSettings',
+  };
+  for (const [name, method] of Object.entries(expected)) {
+    const tool = TOOLS.find((candidate) => candidate.name === name);
+    assert.ok(tool, `${name} tool definition missing`);
+    assert.equal(tool.method, method, `${name} method mismatch`);
   }
 });
