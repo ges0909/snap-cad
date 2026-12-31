@@ -87,6 +87,8 @@
     "divideDegenerate": "Divide needs geometry with a length or angle above zero.",
     "divideTooManyParts": "Too many parts: divide creates at most 10000 fragments per run.",
     "divideDone": "Selection divided into equal parts.",
+    "symbolPlace": "Click in the drawing to place the symbol; further clicks place copies.",
+    "symbolDone": "Symbol inserted as a grouped object.",
     "flooringDone": "Flooring grid created; the boundary and tiles are selected together.",
     "clipboardCopyFailed": "Clipboard could not resolve all dimension or hatch references; nothing was copied.",
     "clipboardCutFailed": "Cut needs all referenced geometry in the selection; nothing was cut.",
@@ -156,6 +158,7 @@
     "measure": "Measure",
     "zoom": "Zoom",
     "text": "Text",
+    "symbol": "Symbol",
     "line": "Line",
     "polyline": "Polyline",
     "midPointLine": "Mid-Point Line",
@@ -568,6 +571,7 @@
       "pickPolygonCenter": "pick polygon center",
       "pickCirclePoint": "pick point on circle",
       "placeText": "choose text position",
+      "placeSymbol": "choose symbol position",
       "editText": "edit text"
     },
     "context": {
@@ -628,6 +632,18 @@
     "sectionCommands": "Commands",
     "sectionInput": "Input fields",
     "sectionToolGestures": "Tool variants"
+  },
+  "symbolDialog": {
+    "title": "Insert symbol",
+    "kind": "Symbol type",
+    "door": "Door",
+    "windowSymbol": "Window",
+    "plant": "Plant",
+    "gardenBed": "Garden bed",
+    "diyMarker": "DIY marker",
+    "width": "Symbol width",
+    "rotation": "Symbol rotation (deg)",
+    "invalidValues": "Enter a positive width and a valid angle."
   },
   "textDialog": {
     "defaultText": "Text",

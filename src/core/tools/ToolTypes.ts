@@ -35,6 +35,7 @@ export type ActiveTool =
   | 'measure'
   | 'zoom'
   | 'text'
+  | 'symbol'
   | DrawingTool
   | 'parallelLine'
   | 'trim'

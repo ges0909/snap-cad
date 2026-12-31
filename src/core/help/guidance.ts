@@ -181,6 +181,7 @@ export type GuidanceTool =
   | 'tracer'
   | 'eyeDropper'
   | 'text'
+  | 'symbol'
   | 'smartWall'
   | 'measure'
   | 'zoom'
@@ -394,6 +395,28 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     state: 'edit dialog',
     exception:
       'TextDialog provides labeled text, height and rotation fields plus Apply/Cancel.',
+  },
+  { tools: ['symbol'], state: 'placement', hint: step('symbolStep') },
+  {
+    tools: ['symbol'],
+    state: 'ready to place',
+    message: 'statusMessage.symbolPlace',
+  },
+  {
+    tools: ['symbol'],
+    state: 'dialog',
+    exception:
+      'SymbolDialog provides five curated kinds plus labeled width and rotation fields with formula/unit input and Apply/Cancel.',
+  },
+  {
+    tools: ['symbol'],
+    state: 'invalid values',
+    message: 'symbolDialog.invalidValues',
+  },
+  {
+    tools: ['symbol'],
+    state: 'result',
+    message: 'statusMessage.symbolDone',
   },
   {
     tools: ['select'],

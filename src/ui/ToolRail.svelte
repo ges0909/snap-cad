@@ -22,6 +22,7 @@
     | 'tracer'
     | 'measure'
     | 'text'
+    | 'symbol'
     | 'zoomIn'
     | 'line'
     | 'polyline'
@@ -230,6 +231,11 @@
       id: 'text',
       label: 'tools.text',
       entries: [toolEntry('text', 'text')],
+    },
+    {
+      id: 'symbol',
+      label: 'tools.symbol',
+      entries: [toolEntry('symbol', 'symbol')],
     },
     {
       id: 'dimension',

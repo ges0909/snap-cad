@@ -87,6 +87,8 @@
     "divideDegenerate": "Gleichmäßig teilen braucht Geometrie mit Länge oder Winkel über null.",
     "divideTooManyParts": "Zu viele Teile: Gleichmäßig teilen erzeugt höchstens 10000 Fragmente pro Aufruf.",
     "divideDone": "Auswahl in gleich große Teile geteilt.",
+    "symbolPlace": "Zum Platzieren in die Zeichnung klicken; weitere Klicks erzeugen Kopien.",
+    "symbolDone": "Symbol als grupiertes Objekt eingefügt.",
     "flooringDone": "Bodenraster erstellt; Begrenzung und Fliesen sind gemeinsam ausgewählt.",
     "clipboardCopyFailed": "Die Zwischenablage konnte nicht alle Bemaßungs- oder Schraffur-Referenzen auflösen; nichts wurde kopiert.",
     "clipboardCutFailed": "Ausschneiden braucht alle referenzierten Geometrien in der Selektion; nichts wurde ausgeschnitten.",
@@ -156,6 +158,7 @@
     "measure": "Messen",
     "zoom": "Zoom",
     "text": "Text",
+    "symbol": "Symbol",
     "line": "Linie",
     "polyline": "Polylinie",
     "midPointLine": "Mittelpunkt-Linie",
@@ -568,6 +571,7 @@
       "pickPolygonCenter": "Polygonmitte wählen",
       "pickCirclePoint": "Punkt auf Kreis wählen",
       "placeText": "Textposition wählen",
+      "placeSymbol": "Symbolposition wählen",
       "editText": "Text bearbeiten"
     },
     "context": {
@@ -628,6 +632,18 @@
     "sectionCommands": "Befehle",
     "sectionInput": "Eingabefelder",
     "sectionToolGestures": "Varianten der Werkzeuge"
+  },
+  "symbolDialog": {
+    "title": "Symbol einfügen",
+    "kind": "Symboltyp",
+    "door": "Tür",
+    "windowSymbol": "Fenster",
+    "plant": "Pflanze",
+    "gardenBed": "Beet",
+    "diyMarker": "DIY-Marker",
+    "width": "Symbolbreite",
+    "rotation": "Symbol-Drehung (Grad)",
+    "invalidValues": "Positive Breite und gültigen Winkel eingeben."
   },
   "textDialog": {
     "defaultText": "Text",

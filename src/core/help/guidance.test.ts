@@ -530,6 +530,29 @@ describe('home-core situational guidance', () => {
     ).toBe(true);
   });
 
+  it('covers curated symbol placement guidance', () => {
+    expectMatrixStep('symbol', 'placement', 'symbolStep');
+    expectMatrixMessage(
+      'symbol',
+      'ready to place',
+      'statusMessage.symbolPlace',
+    );
+    expectMatrixMessage(
+      'symbol',
+      'invalid values',
+      'symbolDialog.invalidValues',
+    );
+    expectMatrixMessage('symbol', 'result', 'statusMessage.symbolDone');
+    expect(
+      HOME_CORE_GUIDANCE_MATRIX.some(
+        (row) =>
+          row.tools.includes('symbol') &&
+          row.state === 'dialog' &&
+          row.exception,
+      ),
+    ).toBe(true);
+  });
+
   it('covers flooring menu, dialog and result guidance', () => {
     expectMatrixMessage(
       'select',

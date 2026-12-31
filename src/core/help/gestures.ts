@@ -59,6 +59,7 @@ export type HelpStep =
   | 'measureFirst'
   | 'measureSecond'
   | 'textStep'
+  | 'symbolStep'
   | 'zoomTool'
   | 'lineStart'
   | 'lineNext'
@@ -341,6 +342,7 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   measureFirst: [click('help.action.setStart')],
   measureSecond: [click('help.action.endPoint')],
   textStep: [click('help.action.placeText')],
+  symbolStep: [click('help.action.placeSymbol')],
   zoomTool: [
     click('help.action.zoomIn'),
     { modifiers: [], gesture: 'drag', action: 'help.action.zoomBox' },
@@ -853,6 +855,7 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   measureFirst: 'tools.measure',
   measureSecond: 'tools.measure',
   textStep: 'tools.text',
+  symbolStep: 'tools.symbol',
   zoomTool: 'tools.zoom',
   lineStart: 'tools.line',
   lineNext: 'tools.line',

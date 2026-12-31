@@ -40,6 +40,7 @@
     selectableTextIds,
     translateText,
   } from '../core/entities/text';
+  import { createSymbolEntities } from '../core/entities/symbols';
   import {
     entitiesEnclosedByPolygon,
     entitiesIntersectingSegment,
@@ -349,6 +350,7 @@
   import ToolModesHud from './ToolModesHud.svelte';
   import RecoveryDialog from './RecoveryDialog.svelte';
   import TextDialog, { type TextDialogValues } from './TextDialog.svelte';
+  import SymbolDialog, { type SymbolDialogValues } from './SymbolDialog.svelte';
   import './App.css';
 
   import type {
@@ -442,6 +444,8 @@
   let textDialogEditId = $state<string | null>(null);
   let textDialogPosition = $state<Point2D>({ x: 0, y: 0 });
   let textDialogInitial = $state<TextDialogValues | null>(null);
+  let symbolDialogOpen = $state(false);
+  let symbolValues = $state<SymbolDialogValues | null>(null);
   let lastTextHeightMm = $state(5);
   let dimensionTextDraft = $state('#');
   let dimTolUpperDraft = $state('');
@@ -1204,6 +1208,8 @@
     selectedHatchIds = [];
     selectedTextIds = [];
     closeTextDialog();
+    symbolDialogOpen = false;
+    symbolValues = null;
     operationActive = false;
     resetBaselineChain();
     resetDimensionChain();
@@ -1767,6 +1773,61 @@
     closeTextDialog();
   }
 
+  function closeSymbolDialog(): void {
+    symbolDialogOpen = false;
+  }
+
+  function openSymbolDialog(): void {
+    if (isLocked(agentSession)) return;
+    symbolValues = null;
+    symbolDialogOpen = true;
+  }
+
+  function applySymbolDialog(values: SymbolDialogValues): void {
+    if (isLocked(agentSession)) return;
+    symbolValues = values;
+    closeSymbolDialog();
+    setStatusMessage(tr('statusMessage.symbolPlace'));
+  }
+
+  function placeSymbol(position: Point2D): void {
+    if (isLocked(agentSession)) return;
+    const values = symbolValues;
+    if (!values) {
+      openSymbolDialog();
+      return;
+    }
+    const layer = layerMap.get(drawing.activeLayerId);
+    if (!layer?.visible || layer.locked) {
+      setStatusMessage(tr('statusMessage.activeLayerUnavailable'));
+      return;
+    }
+    const entities = createSymbolEntities(
+      values.kind,
+      position,
+      values.width,
+      (values.rotationDeg * Math.PI) / 180,
+      drawing.activeLayerId,
+      createId,
+    );
+    if (!entities) {
+      setStatusMessage(tr('symbolDialog.invalidValues'));
+      openSymbolDialog();
+      return;
+    }
+    recordChange();
+    drawing.entities = [...drawing.entities, ...entities];
+    selectedEntityIds = entities.map((entity) => entity.id);
+    selectedDimensionIds = [];
+    selectedHatchIds = [];
+    selectedTextIds = [];
+    selectedPoints = [];
+    scene.setDocument(drawing);
+    scene.setSelectedIds(selectedEntityIds);
+    syncSelectionFromScene();
+    setStatusMessage(tr('statusMessage.symbolDone'));
+  }
+
   function chooseTool(tool: ActiveTool) {
     if (isLocked(agentSession) && tool !== 'select') return;
     // Graphite "Sizing an Object with the Move Tool": a points-only selection
@@ -1852,6 +1913,11 @@
         null,
         displayedGrips(),
       );
+    if (tool === 'symbol') openSymbolDialog();
+    else {
+      symbolDialogOpen = false;
+      symbolValues = null;
+    }
   }
 
   function createId() {
@@ -2677,6 +2743,7 @@
   }
 
   function activeInputFields(): readonly string[] {
+    if (activeTool === 'symbol') return [];
     if (activeTool === 'select') {
       const entity = parameterEntity();
       return entity ? entityParameterFields(entity) : [];
@@ -2812,6 +2879,7 @@
     if (activeTool === 'measure')
       return measureStart ? 'measureSecond' : 'measureFirst';
     if (activeTool === 'zoom') return 'zoomTool';
+    if (activeTool === 'symbol') return 'symbolStep';
     if (activeTool === 'text') return 'textStep';
     if (isDimensionTool(activeTool)) return dimensionHelpStep();
     if (activeTool === 'trim') return trimRelimit ? 'relimit' : 'trim';
@@ -6571,6 +6639,7 @@
         activeTool === 'chamfer' ||
         activeTool === 'chamferAngular' ||
         activeTool === 'text' ||
+        activeTool === 'symbol' ||
         isDimensionTool(activeTool);
       const activeLayer = drawing.layers.find(
         (layer) => layer.id === drawing.activeLayerId,
@@ -9025,6 +9094,8 @@
             constructionGuidesSuppressed = true;
             guideSuppressionPosition = { x: event.clientX, y: event.clientY };
           }
+        } else if (activeTool === 'symbol') {
+          if (!moved) placeSymbol(world);
         } else if (activeTool === 'text') {
           if (!moved) openTextCreation(world);
         } else if (activeTool === 'measure') {
@@ -9183,6 +9254,7 @@
           },
         ],
         [textDialogOpen, closeTextDialog],
+        [symbolDialogOpen, closeSymbolDialog],
         [operationOpen, () => (operationOpen = false)],
         [divideOpen, () => (divideOpen = false)],
         [flooringOpen, () => (flooringOpen = false)],
@@ -10265,6 +10337,13 @@
     defaultHeight={lastTextHeightMm / MM_PER_UNIT[drawing.units]}
     initial={textDialogInitial}
     onapply={applyTextDialog}
+  />
+  <SymbolDialog
+    open={symbolDialogOpen}
+    onclose={closeSymbolDialog}
+    language={locale}
+    units={drawing.units}
+    onapply={applySymbolDialog}
   />
   <HatchDialog
     open={hatchOpen}

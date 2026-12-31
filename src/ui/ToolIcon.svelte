@@ -5,6 +5,7 @@
     | 'tracer'
     | 'measure'
     | 'text'
+    | 'symbol'
     | 'line'
     | 'polyline'
     | 'midPointLine'
@@ -127,6 +128,8 @@
     />
   {:else if name === 'text'}
     <path d="M4 5h16M12 5v14M8 19h8" />
+  {:else if name === 'symbol'}
+    <path d="M4 20V4h16v16M4 20 20 4M4 4a16 16 0 0 1 16 16" />
   {:else if name === 'line'}
     <path d="m5 19 14-14" />
   {:else if name === 'polyline'}
