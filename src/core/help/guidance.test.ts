@@ -530,6 +530,47 @@ describe('home-core situational guidance', () => {
     ).toBe(true);
   });
 
+  it('covers flooring menu, dialog and result guidance', () => {
+    expectMatrixMessage(
+      'select',
+      'single rectangle context menu',
+      'menu.flooringGrid',
+    );
+    expectMatrixMessage(
+      'select',
+      'unsupported flooring selection',
+      'flooringDialog.unsupported',
+    );
+    expectMatrixMessage(
+      'select',
+      'invalid flooring values',
+      'flooringDialog.invalidValues',
+    );
+    expectMatrixMessage(
+      'select',
+      'degenerate flooring parent',
+      'flooringDialog.degenerate',
+    );
+    expectMatrixMessage(
+      'select',
+      'flooring grid too large',
+      'flooringDialog.tooManyTiles',
+    );
+    expectMatrixMessage(
+      'select',
+      'flooring result',
+      'statusMessage.flooringDone',
+    );
+    expect(
+      HOME_CORE_GUIDANCE_MATRIX.some(
+        (row) =>
+          row.tools.includes('select') &&
+          row.state === 'flooring dialog' &&
+          row.exception,
+      ),
+    ).toBe(true);
+  });
+
   it('covers Home-Core dimension steps and rejected picks', () => {
     const cases: readonly [GuidanceTool, string, HelpStep][] = [
       ['dimensionAuto', 'first object', 'dimAutoFirst'],

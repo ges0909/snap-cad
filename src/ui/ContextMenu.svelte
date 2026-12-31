@@ -23,6 +23,7 @@
     fill: () => void;
     hatch: () => void;
     divide: () => void;
+    flooringGrid: () => void;
     measureArea: () => void;
     dimensionOption: (option: DimensionOption) => void;
   };
@@ -37,6 +38,7 @@
     selectedHatchCount = 0,
     selectedTextCount = 0,
     canTransform,
+    canFlooring,
     canLock,
     canUnlock,
     hasConstructions,
@@ -65,6 +67,7 @@
     selectedHatchCount?: number;
     selectedTextCount?: number;
     canTransform: boolean;
+    canFlooring: boolean;
     canLock: boolean;
     canUnlock: boolean;
     hasConstructions: boolean;
@@ -256,6 +259,13 @@
       </button>
       <button role="menuitem" disabled={!canTransform} onclick={actions.divide}>
         <ToolIcon name="divide" /><span>{tr('menu.divide')}</span>
+      </button>
+      <button
+        role="menuitem"
+        disabled={!canFlooring}
+        onclick={actions.flooringGrid}
+      >
+        <ToolIcon name="grid" /><span>{tr('menu.flooringGrid')}</span>
       </button>
       <button
         role="menuitem"

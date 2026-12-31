@@ -80,6 +80,7 @@
     GeometryEntityData,
     LineEntityData,
     ArcEntityData,
+    RectangleEntityData,
     LayerData,
     LayerStyleData,
     Point2D,
@@ -203,6 +204,11 @@
     trimEntityAtPoint,
   } from '../core/tools/trim';
   import { applyDivide, type DivideRejection } from '../core/tools/divide';
+  import {
+    planFlooringGrid,
+    type FlooringGridValues,
+    type FlooringRejection,
+  } from '../core/tools/flooring';
   import { tangentArcFromSegment } from '../core/tools/tangentArc';
   import {
     chamferSideSegment,
@@ -337,6 +343,7 @@
     type OperationValues,
   } from './OperationDialog.svelte';
   import DivideDialog from './DivideDialog.svelte';
+  import FlooringDialog from './FlooringDialog.svelte';
   import SelectionMaskDialog from './SelectionMaskDialog.svelte';
   import DimensionTextHud from './DimensionTextHud.svelte';
   import ToolModesHud from './ToolModesHud.svelte';
@@ -642,6 +649,7 @@
   let editError = $state<TranslationKey>();
   let operationOpen = $state(false);
   let divideOpen = $state(false);
+  let flooringOpen = $state(false);
   let divideCount = $state(2);
   let divideError = $state(false);
   let hatchOpen = $state(false);
@@ -4639,6 +4647,72 @@
     // Equal parts can render pixel-identical to the original (collinear
     // fragments), so confirm the command in the message line.
     setStatusMessage(tr('statusMessage.divideDone'));
+  }
+
+  function selectedFlooringRectangle(): RectangleEntityData | null {
+    if (
+      selectedEntityIds.length !== 1 ||
+      selectedDimensionIds.length > 0 ||
+      selectedHatchIds.length > 0 ||
+      selectedTextIds.length > 0
+    )
+      return null;
+    const entity = entityMap.get(selectedEntityIds[0]!);
+    if (!entity || entity.type !== 'rectangle' || entity.locked) return null;
+    const layer = layerMap.get(entity.layerId);
+    return layer?.visible && !layer.locked ? entity : null;
+  }
+
+  function openFlooringDialog() {
+    if (isLocked(agentSession)) return;
+    if (!selectedFlooringRectangle()) {
+      setStatusMessage(tr('flooringDialog.unsupported'));
+      return;
+    }
+    contextMenu = null;
+    flooringOpen = true;
+  }
+
+  const flooringRejectionKeys: Record<FlooringRejection, TranslationKey> = {
+    invalidValues: 'flooringDialog.invalidValues',
+    degenerate: 'flooringDialog.degenerate',
+    tooManyTiles: 'flooringDialog.tooManyTiles',
+  };
+
+  function applyFlooringGrid(
+    values: FlooringGridValues,
+  ): TranslationKey | null {
+    if (isLocked(agentSession)) return 'flooringDialog.unsupported';
+    const rectangle = selectedFlooringRectangle();
+    if (!rectangle) return 'flooringDialog.unsupported';
+    const plan = planFlooringGrid(rectangle, values);
+    if (!plan.ok) return flooringRejectionKeys[plan.reason];
+    const tiles: RectangleEntityData[] = plan.tiles.map((tile) => ({
+      id: createId(),
+      type: 'rectangle',
+      layerId: rectangle.layerId,
+      color: rectangle.color,
+      lineWidth: rectangle.lineWidth,
+      lineStyle: rectangle.lineStyle,
+      origin: tile.origin,
+      width: tile.width,
+      height: tile.height,
+      rotation: tile.rotation,
+    }));
+    // The complete grid is one history entry; rejected plans change nothing.
+    recordChange();
+    drawing.entities = [...drawing.entities, ...tiles];
+    selectedEntityIds = [rectangle.id, ...tiles.map((tile) => tile.id)];
+    selectedDimensionIds = [];
+    selectedHatchIds = [];
+    selectedTextIds = [];
+    selectedPoints = [];
+    scene.setDocument(drawing);
+    scene.setSelectedIds(selectedEntityIds);
+    syncSelectionFromScene();
+    flooringOpen = false;
+    setStatusMessage(tr('statusMessage.flooringDone'));
+    return null;
   }
 
   function setLanguage(next: Locale) {
@@ -9111,6 +9185,7 @@
         [textDialogOpen, closeTextDialog],
         [operationOpen, () => (operationOpen = false)],
         [divideOpen, () => (divideOpen = false)],
+        [flooringOpen, () => (flooringOpen = false)],
         [layerGroupsOpen, () => (layerGroupsOpen = false)],
         [selectionMaskOpen, closeSelectionMaskDialog],
         [agentConnectOpen, () => (agentConnectOpen = false)],
@@ -9943,6 +10018,7 @@
       contextMenu = null;
     },
     divide: () => openDivideDialog(),
+    flooringGrid: () => openFlooringDialog(),
   };
   let contextHasConstructions = $derived(
     drawing.entities.some((entity) => entity.layerId === CONSTRUCTION_LAYER_ID),
@@ -9957,6 +10033,9 @@
           null)
       : null;
   });
+  let contextCanFlooring = $derived(
+    !isLocked(agentSession) && selectedFlooringRectangle() !== null,
+  );
   let contextCanUngroup = $derived(
     selectedEntityIds.some(
       (id) =>
@@ -10097,6 +10176,7 @@
         selectedHatchCount={selectedHatchIds.length}
         selectedTextCount={selectedTextIds.length}
         canTransform={canTransformSelection()}
+        canFlooring={contextCanFlooring}
         canLock={contextCanLock}
         canUnlock={contextCanUnlock}
         hasConstructions={contextHasConstructions}
@@ -10253,6 +10333,13 @@
     bind:count={divideCount}
     error={divideError}
     onapply={applyDivideCommand}
+  />
+  <FlooringDialog
+    open={flooringOpen}
+    onclose={() => (flooringOpen = false)}
+    language={locale}
+    units={drawing.units}
+    onapply={applyFlooringGrid}
   />
   <LayerGroupsDialog
     open={layerGroupsOpen}

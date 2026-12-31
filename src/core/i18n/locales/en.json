@@ -87,6 +87,7 @@
     "divideDegenerate": "Divide needs geometry with a length or angle above zero.",
     "divideTooManyParts": "Too many parts: divide creates at most 10000 fragments per run.",
     "divideDone": "Selection divided into equal parts.",
+    "flooringDone": "Flooring grid created; the boundary and tiles are selected together.",
     "clipboardCopyFailed": "Clipboard could not resolve all dimension or hatch references; nothing was copied.",
     "clipboardCutFailed": "Cut needs all referenced geometry in the selection; nothing was cut.",
     "clipboardPasteFailed": "Clipboard references are incomplete; nothing was pasted.",
@@ -254,6 +255,17 @@
     "ok": "OK",
     "invalidCount": "Enter a whole number of at least 2."
   },
+  "flooringDialog": {
+    "title": "Flooring grid",
+    "tileWidth": "Tile / panel width",
+    "tileHeight": "Tile / panel height",
+    "joint": "Joint width",
+    "stagger": "Alternate row offset",
+    "invalidValues": "Enter positive tile dimensions and non-negative joint and offset values.",
+    "tooManyTiles": "This grid would exceed 10000 tiles. Increase the tile dimensions.",
+    "degenerate": "The selected rectangle is degenerate.",
+    "unsupported": "Select exactly one editable rectangle first."
+  },
   "hud": {
     "length": "Length",
     "angle": "Angle",
@@ -362,6 +374,7 @@
     "fill": "Fill",
     "hatch": "Hatch…",
     "divide": "Divide into equal parts…",
+    "flooringGrid": "Flooring grid…",
     "measureArea": "Area and perimeter",
     "fit": "Zoom All"
   },

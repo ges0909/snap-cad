@@ -275,6 +275,42 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     message: 'statusMessage.areaUnsupported',
   },
   {
+    tools: ['select'],
+    state: 'single rectangle context menu',
+    message: 'menu.flooringGrid',
+  },
+  {
+    tools: ['select'],
+    state: 'flooring dialog',
+    exception:
+      'FlooringDialog provides labeled tile width, height, joint and alternate-row offset fields with formula/unit input plus Apply/Cancel.',
+  },
+  {
+    tools: ['select'],
+    state: 'unsupported flooring selection',
+    message: 'flooringDialog.unsupported',
+  },
+  {
+    tools: ['select'],
+    state: 'invalid flooring values',
+    message: 'flooringDialog.invalidValues',
+  },
+  {
+    tools: ['select'],
+    state: 'degenerate flooring parent',
+    message: 'flooringDialog.degenerate',
+  },
+  {
+    tools: ['select'],
+    state: 'flooring grid too large',
+    message: 'flooringDialog.tooManyTiles',
+  },
+  {
+    tools: ['select'],
+    state: 'flooring result',
+    message: 'statusMessage.flooringDone',
+  },
+  {
     tools: ['selectLine'],
     state: 'drag selection line',
     hint: step('selectLine'),

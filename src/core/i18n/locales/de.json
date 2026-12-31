@@ -87,6 +87,7 @@
     "divideDegenerate": "Gleichmäßig teilen braucht Geometrie mit Länge oder Winkel über null.",
     "divideTooManyParts": "Zu viele Teile: Gleichmäßig teilen erzeugt höchstens 10000 Fragmente pro Aufruf.",
     "divideDone": "Auswahl in gleich große Teile geteilt.",
+    "flooringDone": "Bodenraster erstellt; Begrenzung und Fliesen sind gemeinsam ausgewählt.",
     "clipboardCopyFailed": "Die Zwischenablage konnte nicht alle Bemaßungs- oder Schraffur-Referenzen auflösen; nichts wurde kopiert.",
     "clipboardCutFailed": "Ausschneiden braucht alle referenzierten Geometrien in der Selektion; nichts wurde ausgeschnitten.",
     "clipboardPasteFailed": "Die Referenzen in der Zwischenablage sind unvollständig; nichts wurde eingefügt.",
@@ -254,6 +255,17 @@
     "ok": "OK",
     "invalidCount": "Ganze Zahl ab 2 eingeben."
   },
+  "flooringDialog": {
+    "title": "Bodenraster",
+    "tileWidth": "Fliesen-/Paneelbreite",
+    "tileHeight": "Fliesen-/Paneelhöhe",
+    "joint": "Fugenbreite",
+    "stagger": "Versatz jeder zweiten Reihe",
+    "invalidValues": "Positive Fliesenmaße sowie nichtnegative Fugen- und Versatzwerte eingeben.",
+    "tooManyTiles": "Das Raster würde mehr als 10000 Fliesen erzeugen. Vergrößere die Fliesenmaße.",
+    "degenerate": "Das ausgewählte Rechteck ist degeneriert.",
+    "unsupported": "Zuerst genau ein editierbares Rechteck auswählen."
+  },
   "hud": {
     "length": "Länge",
     "angle": "Winkel",
@@ -362,6 +374,7 @@
     "fill": "Füllen",
     "hatch": "Schraffieren…",
     "divide": "Gleichmäßig teilen…",
+    "flooringGrid": "Bodenraster…",
     "measureArea": "Fläche und Umfang",
     "fit": "Zoom Alles"
   },
