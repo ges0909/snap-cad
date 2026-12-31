@@ -8,7 +8,7 @@ import {
   type Vector2,
 } from '../../math/Vector2';
 
-export interface PerpendicularBaselineMeasurement {
+interface PerpendicularBaselineMeasurement {
   /** Unit direction from the baseline start to its end. */
   direction: Vector2;
   /** Orthogonal projection onto the baseline's supporting line. */

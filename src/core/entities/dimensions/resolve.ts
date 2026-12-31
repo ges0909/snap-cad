@@ -216,7 +216,7 @@ export function invalidateDimensionResolveCache(): void {
   resolveCache = new WeakMap();
 }
 
-export interface ArcLengthSubArc {
+interface ArcLengthSubArc {
   startAngle: number;
   endAngle: number;
   /** Signed sweep in radians: positive counterclockwise, negative clockwise. */
@@ -795,7 +795,7 @@ function lineTerminators(a: Vector2, b: Vector2): DimensionTerminator[] {
     { point: b, direction },
   ];
 }
-export function midpoint(a: Point2D, b: Point2D): Vector2 {
+function midpoint(a: Point2D, b: Point2D): Vector2 {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 // '#' in the text override keeps the dimension associative and is replaced by the live value.

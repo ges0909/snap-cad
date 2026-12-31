@@ -7,7 +7,7 @@ import {
   type Vector2,
 } from '../../math/Vector2';
 
-export interface PerpendicularChainMeasurement {
+interface PerpendicularChainMeasurement {
   /** Unit direction from the baseline start to its end. */
   direction: Vector2;
   /** Baseline normal: direction rotated +90°. */

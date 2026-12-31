@@ -4,7 +4,6 @@ export {
   resolveAnchor,
   resolveDimension,
   selectArcLengthSubArc,
-  type ArcLengthSubArc,
   type DimensionGeometry,
   type DimensionTerminator,
 } from './resolve';
@@ -15,20 +14,13 @@ export {
   dimensionsIntersectingSegment,
   dimensionsEnclosedByPolygon,
   dimensionsInArea,
-  isOnDimensionText,
   selectableDimensionIds,
-  type DimensionTextMeasure,
 } from './hit';
 export { makeDimensionAnchor, makeLineParameterAnchor } from './anchors';
-export {
-  measurePerpendicularBaseline,
-  perpendicularBaselineOffset,
-  type PerpendicularBaselineMeasurement,
-} from './perpendicularBaseline';
+export { measurePerpendicularBaseline } from './perpendicularBaseline';
 export {
   measurePerpendicularChain,
   perpendicularChainOffset,
-  type PerpendicularChainMeasurement,
 } from './perpendicularChain';
 export {
   alignedOffsetDistance,

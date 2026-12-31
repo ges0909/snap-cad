@@ -86,7 +86,7 @@ const TEXT_CHAR_PX = 7;
 const TEXT_PAD_PX = 4;
 const TEXT_TOP_PX = 17;
 const TEXT_BOTTOM_PX = 1;
-export type DimensionTextMeasure = (text: string) => number;
+type DimensionTextMeasure = (text: string) => number;
 const estimateDimensionText =
   (fontScale: number): DimensionTextMeasure =>
   (text) =>
@@ -108,7 +108,7 @@ function dimensionTextBounds(
   };
 }
 /** Whether `point` lies on the drawn label box of `geometry`; `worldPerPixel` = 1 / zoom. */
-export function isOnDimensionText(
+function isOnDimensionText(
   geometry: DimensionGeometry,
   point: Vector2,
   worldPerPixel: number,

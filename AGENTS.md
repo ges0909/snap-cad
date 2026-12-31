@@ -48,7 +48,7 @@ snapcad/
     │   ├── commands/           # Pure headless command layer shared by UI and agent
     │   ├── math/               # Vector2, intersections, projections, formulas and units
     │   ├── entities/           # Geometry, area, duplicate/offset, hatch, selection, integrity, z-order, parameters, dimensionAuto, arrowheads, clipboard, editGeometry, ellipse, eyeDropper, parallelLine, smartWall, tangentCircle, tracer
-    │   │   └── dimensions/     # resolve, hit, anchors, build, format, perpendicularBaseline, perpendicularChain (public API in index.ts)
+    │   │   └── dimensions/     # resolve, hit, anchors, build, format, perpendicularBaseline, perpendicularChain (public API in index.ts; re-exports limited to referenced members)
     │   ├── layers/             # LayerManager, layerGroups
     │   ├── spatial/            # rbush R-Tree wrapper
     │   ├── assistant/          # SnapEngine, ConstructionLines, PermanentConstruction, tangentGesture, SnapTypes
