@@ -314,457 +314,502 @@ function computeDimensionGeometry(
   const numberFormat = dimensionNumberFormat(document);
   const fmt = (value: number) =>
     formatDimensionValue(value, document.precision, numberFormat);
-  if (dimension.type === 'dimension_linear') {
-    const first = resolveAnchor(dimension.anchor1, document.entities);
-    const second = resolveAnchor(dimension.anchor2, document.entities);
-    const horizontal = dimension.orientation === 'horizontal';
-    const dimY = first.y + dimension.offsetDistance;
-    const dimX = first.x + dimension.offsetDistance;
-    const offsetA = horizontal
-      ? { x: first.x, y: dimY }
-      : { x: dimX, y: first.y };
-    const offsetB = horizontal
-      ? { x: second.x, y: dimY }
-      : { x: dimX, y: second.y };
-    const measured = horizontal
-      ? Math.abs(second.x - first.x)
-      : Math.abs(second.y - first.y);
-    return {
-      dimensionId: dimension.id,
-      segments: [
-        [extensionStart(first, offsetA), extensionEnd(first, offsetA)],
-        [extensionStart(second, offsetB), extensionEnd(second, offsetB)],
-        [offsetA, offsetB],
-      ],
-      terminators: lineTerminators(offsetA, offsetB),
-      text: withTolerances(
-        dimensionText(dimension.textOverride, fmt(measured)),
-        dimension,
-        fmt,
-      ),
-      textPosition: midpoint(offsetA, offsetB),
-    };
+  switch (dimension.type) {
+    case 'dimension_linear':
+      return computeLinearGeometry(dimension, document, fmt);
+    case 'dimension_aligned':
+      return computeAlignedGeometry(dimension, document, fmt);
+    case 'dimension_perpendicularBaseline':
+      return computePerpendicularBaselineGeometry(dimension, document, fmt);
+    case 'dimension_perpendicularChain':
+      return computePerpendicularChainGeometry(dimension, document, fmt);
+    case 'dimension_radial':
+      return computeRadialGeometry(dimension, document, fmt);
+    case 'dimension_arcLength':
+      return computeArcLengthGeometry(dimension, document, fmt);
+    case 'dimension_balloon':
+      return computeBalloonGeometry(dimension, document);
+    case 'dimension_centerLine':
+      return computeCenterLineGeometry(dimension, document);
+    case 'dimension_angular':
+      return computeAngularGeometry(dimension, document, fmt);
   }
-  if (dimension.type === 'dimension_aligned') {
-    const first = resolveAnchor(dimension.anchor1, document.entities);
-    const second = resolveAnchor(dimension.anchor2, document.entities);
-    const direction = normalize(subtract(second, first));
-    const perpendicular = rotate(direction, Math.PI / 2);
-    const offset = {
-      x: perpendicular.x * dimension.offsetDistance,
-      y: perpendicular.y * dimension.offsetDistance,
-    };
-    const offsetA = { x: first.x + offset.x, y: first.y + offset.y };
-    const offsetB = { x: second.x + offset.x, y: second.y + offset.y };
-    return {
-      dimensionId: dimension.id,
-      segments: [
-        [extensionStart(first, offsetA), extensionEnd(first, offsetA)],
-        [extensionStart(second, offsetB), extensionEnd(second, offsetB)],
-        [offsetA, offsetB],
-      ],
-      terminators: lineTerminators(offsetA, offsetB),
-      text: withTolerances(
-        dimensionText(dimension.textOverride, fmt(distance(first, second))),
-        dimension,
-        fmt,
-      ),
-      textPosition: midpoint(offsetA, offsetB),
-    };
-  }
-  if (dimension.type === 'dimension_perpendicularBaseline') {
-    const baseline = document.entities.find(
-      (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
-        entity.id === dimension.baselineEntityId && entity.type === 'line',
-    );
-    if (!baseline) {
-      return {
-        dimensionId: dimension.id,
-        segments: [],
-        terminators: [],
-        text: dimensionText(dimension.textOverride, ''),
-        textPosition: { x: 0, y: 0 },
-      };
-    }
-    const target = resolveAnchor(dimension.anchor2, document.entities);
-    const measurement = measurePerpendicularBaseline(baseline, target);
-    if (!measurement) {
-      return {
-        dimensionId: dimension.id,
-        segments: [],
-        terminators: [],
-        text: dimensionText(dimension.textOverride, ''),
-        textPosition: { x: 0, y: 0 },
-      };
-    }
-    const offset = {
-      x: measurement.direction.x * dimension.offsetDistance,
-      y: measurement.direction.y * dimension.offsetDistance,
-    };
-    const dimensionStart = {
-      x: measurement.projection.x + offset.x,
-      y: measurement.projection.y + offset.y,
-    };
-    const dimensionEnd = { x: target.x + offset.x, y: target.y + offset.y };
-    return {
-      dimensionId: dimension.id,
-      segments: [
-        [
-          extensionStart(measurement.projection, dimensionStart),
-          extensionEnd(measurement.projection, dimensionStart),
-        ],
-        [
-          extensionStart(target, dimensionEnd),
-          extensionEnd(target, dimensionEnd),
-        ],
-        [dimensionStart, dimensionEnd],
-      ],
-      terminators: lineTerminators(dimensionStart, dimensionEnd),
-      text: withTolerances(
-        dimensionText(dimension.textOverride, fmt(measurement.distance)),
-        dimension,
-        fmt,
-      ),
-      textPosition: midpoint(dimensionStart, dimensionEnd),
-      perpendicular: {
-        target,
-        projection: measurement.projection,
-      },
-    };
-  }
-  if (dimension.type === 'dimension_perpendicularChain') {
-    const baseline = document.entities.find(
-      (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
-        entity.id === dimension.baselineEntityId && entity.type === 'line',
-    );
-    if (!baseline) {
-      return {
-        dimensionId: dimension.id,
-        segments: [],
-        terminators: [],
-        text: dimensionText(dimension.textOverride, ''),
-        textPosition: { x: 0, y: 0 },
-      };
-    }
-    const first = resolveAnchor(dimension.anchor1, document.entities);
-    const second = resolveAnchor(dimension.anchor2, document.entities);
-    const measurement = measurePerpendicularChain(baseline, first, second);
-    if (!measurement) {
-      return {
-        dimensionId: dimension.id,
-        segments: [],
-        terminators: [],
-        text: dimensionText(dimension.textOverride, ''),
-        textPosition: { x: 0, y: 0 },
-      };
-    }
-    const offset = {
-      x: measurement.direction.x * dimension.offsetDistance,
-      y: measurement.direction.y * dimension.offsetDistance,
-    };
-    const lineBase = {
-      x: measurement.projection.x + offset.x,
-      y: measurement.projection.y + offset.y,
-    };
-    // endB equals second + offset; the dimension line is perpendicular to
-    // the baseline and the extension lines run parallel to it.
-    const endA = {
-      x: lineBase.x + measurement.normal.x * measurement.hA,
-      y: lineBase.y + measurement.normal.y * measurement.hA,
-    };
-    const endB = {
-      x: lineBase.x + measurement.normal.x * measurement.hB,
-      y: lineBase.y + measurement.normal.y * measurement.hB,
-    };
-    return {
-      dimensionId: dimension.id,
-      segments: [
-        [extensionStart(first, endA), extensionEnd(first, endA)],
-        [extensionStart(second, endB), extensionEnd(second, endB)],
-        [endA, endB],
-      ],
-      terminators: lineTerminators(endA, endB),
-      text: withTolerances(
-        dimensionText(dimension.textOverride, fmt(measurement.value)),
-        dimension,
-        fmt,
-      ),
-      textPosition: midpoint(endA, endB),
-      perpendicular: {
-        target: second,
-        projection: measurement.projection,
-      },
-    };
-  }
-  if (dimension.type === 'dimension_radial') {
-    const entity = document.entities.find(
-      (candidate) => candidate.id === dimension.targetEntityId,
-    );
-    if (!entity || (entity.type !== 'circle' && entity.type !== 'arc')) {
-      // Missing target: no phantom leader geometry at the origin, mirroring the angular fallback.
-      return {
-        dimensionId: dimension.id,
-        segments: [],
-        terminators: [],
-        text: dimensionText(dimension.textOverride, ''),
-        textPosition: { x: 0, y: 0 },
-      };
-    }
-    const center = asVector(entity.center);
-    const radius = entity.radius;
-    const radial = fromAngle(dimension.leaderAngle, radius);
-    const circlePoint = { x: center.x + radial.x, y: center.y + radial.y };
-    const leaderEnd = {
-      x:
-        center.x +
-        fromAngle(dimension.leaderAngle, radius + dimension.leaderLength).x,
-      y:
-        center.y +
-        fromAngle(dimension.leaderAngle, radius + dimension.leaderLength).y,
-    };
-    const value =
-      dimension.mode === 'radius' ? `R${fmt(radius)}` : `Ø${fmt(radius * 2)}`;
-    const isDiameter = dimension.mode === 'diameter';
-    const leaderDirection = fromAngle(dimension.leaderAngle, 1);
-    const oppositePoint = {
-      x: center.x - radial.x,
-      y: center.y - radial.y,
-    };
-    const text = withTolerances(
-      dimensionText(dimension.textOverride, value),
+}
+
+type DimensionDocument = Pick<
+  SnapCadDocument,
+  'entities' | 'precision' | 'drawingSettings'
+>;
+type Fmt = (value: number) => string;
+
+function emptyGeometry(
+  dimension: DimensionEntityData,
+  text = '',
+): DimensionGeometry {
+  const override =
+    'textOverride' in dimension ? dimension.textOverride : undefined;
+  return {
+    dimensionId: dimension.id,
+    segments: [],
+    terminators: [],
+    text: dimensionText(override, text),
+    textPosition: { x: 0, y: 0 },
+  };
+}
+
+function computeLinearGeometry(
+  dimension: Extract<DimensionEntityData, { type: 'dimension_linear' }>,
+  document: DimensionDocument,
+  fmt: Fmt,
+): DimensionGeometry {
+  const first = resolveAnchor(dimension.anchor1, document.entities);
+  const second = resolveAnchor(dimension.anchor2, document.entities);
+  const horizontal = dimension.orientation === 'horizontal';
+  const dimY = first.y + dimension.offsetDistance;
+  const dimX = first.x + dimension.offsetDistance;
+  const offsetA = horizontal
+    ? { x: first.x, y: dimY }
+    : { x: dimX, y: first.y };
+  const offsetB = horizontal
+    ? { x: second.x, y: dimY }
+    : { x: dimX, y: second.y };
+  const measured = horizontal
+    ? Math.abs(second.x - first.x)
+    : Math.abs(second.y - first.y);
+  return {
+    dimensionId: dimension.id,
+    segments: [
+      [extensionStart(first, offsetA), extensionEnd(first, offsetA)],
+      [extensionStart(second, offsetB), extensionEnd(second, offsetB)],
+      [offsetA, offsetB],
+    ],
+    terminators: lineTerminators(offsetA, offsetB),
+    text: withTolerances(
+      dimensionText(dimension.textOverride, fmt(measured)),
       dimension,
       fmt,
-    );
-    if (dimension.arrowInside) {
-      // Graphite Arrow In variants: leader and text stay inside the
-      // geometry. SnapCAD keeps its 45 degree tick terminators (DIN
-      // convention) instead of Graphite's arrowheads; the ticks sit on the
-      // outline (product-fixed interpretation of the four Graphite tools).
-      return {
-        dimensionId: dimension.id,
-        terminators: isDiameter
-          ? [
-              { point: circlePoint, direction: leaderDirection },
-              { point: oppositePoint, direction: leaderDirection },
-            ]
-          : [{ point: circlePoint, direction: leaderDirection }],
-        segments: isDiameter
-          ? [[oppositePoint, circlePoint]]
-          : [[center, circlePoint]],
-        text,
-        textPosition: isDiameter
-          ? center
-          : { x: center.x + radial.x / 2, y: center.y + radial.y / 2 },
-      };
-    }
+    ),
+    textPosition: midpoint(offsetA, offsetB),
+  };
+}
+
+function computeAlignedGeometry(
+  dimension: Extract<DimensionEntityData, { type: 'dimension_aligned' }>,
+  document: DimensionDocument,
+  fmt: Fmt,
+): DimensionGeometry {
+  const first = resolveAnchor(dimension.anchor1, document.entities);
+  const second = resolveAnchor(dimension.anchor2, document.entities);
+  const direction = normalize(subtract(second, first));
+  const perpendicular = rotate(direction, Math.PI / 2);
+  const offset = {
+    x: perpendicular.x * dimension.offsetDistance,
+    y: perpendicular.y * dimension.offsetDistance,
+  };
+  const offsetA = { x: first.x + offset.x, y: first.y + offset.y };
+  const offsetB = { x: second.x + offset.x, y: second.y + offset.y };
+  return {
+    dimensionId: dimension.id,
+    segments: [
+      [extensionStart(first, offsetA), extensionEnd(first, offsetA)],
+      [extensionStart(second, offsetB), extensionEnd(second, offsetB)],
+      [offsetA, offsetB],
+    ],
+    terminators: lineTerminators(offsetA, offsetB),
+    text: withTolerances(
+      dimensionText(dimension.textOverride, fmt(distance(first, second))),
+      dimension,
+      fmt,
+    ),
+    textPosition: midpoint(offsetA, offsetB),
+  };
+}
+
+function computePerpendicularBaselineGeometry(
+  dimension: Extract<
+    DimensionEntityData,
+    { type: 'dimension_perpendicularBaseline' }
+  >,
+  document: DimensionDocument,
+  fmt: Fmt,
+): DimensionGeometry {
+  const baseline = document.entities.find(
+    (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
+      entity.id === dimension.baselineEntityId && entity.type === 'line',
+  );
+  if (!baseline) return emptyGeometry(dimension);
+  const target = resolveAnchor(dimension.anchor2, document.entities);
+  const measurement = measurePerpendicularBaseline(baseline, target);
+  if (!measurement) return emptyGeometry(dimension);
+  const offset = {
+    x: measurement.direction.x * dimension.offsetDistance,
+    y: measurement.direction.y * dimension.offsetDistance,
+  };
+  const dimensionStart = {
+    x: measurement.projection.x + offset.x,
+    y: measurement.projection.y + offset.y,
+  };
+  const dimensionEnd = { x: target.x + offset.x, y: target.y + offset.y };
+  return {
+    dimensionId: dimension.id,
+    segments: [
+      [
+        extensionStart(measurement.projection, dimensionStart),
+        extensionEnd(measurement.projection, dimensionStart),
+      ],
+      [
+        extensionStart(target, dimensionEnd),
+        extensionEnd(target, dimensionEnd),
+      ],
+      [dimensionStart, dimensionEnd],
+    ],
+    terminators: lineTerminators(dimensionStart, dimensionEnd),
+    text: withTolerances(
+      dimensionText(dimension.textOverride, fmt(measurement.distance)),
+      dimension,
+      fmt,
+    ),
+    textPosition: midpoint(dimensionStart, dimensionEnd),
+    perpendicular: {
+      target,
+      projection: measurement.projection,
+    },
+  };
+}
+
+function computePerpendicularChainGeometry(
+  dimension: Extract<
+    DimensionEntityData,
+    { type: 'dimension_perpendicularChain' }
+  >,
+  document: DimensionDocument,
+  fmt: Fmt,
+): DimensionGeometry {
+  const baseline = document.entities.find(
+    (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
+      entity.id === dimension.baselineEntityId && entity.type === 'line',
+  );
+  if (!baseline) return emptyGeometry(dimension);
+  const first = resolveAnchor(dimension.anchor1, document.entities);
+  const second = resolveAnchor(dimension.anchor2, document.entities);
+  const measurement = measurePerpendicularChain(baseline, first, second);
+  if (!measurement) return emptyGeometry(dimension);
+  const offset = {
+    x: measurement.direction.x * dimension.offsetDistance,
+    y: measurement.direction.y * dimension.offsetDistance,
+  };
+  const lineBase = {
+    x: measurement.projection.x + offset.x,
+    y: measurement.projection.y + offset.y,
+  };
+  // endB equals second + offset; the dimension line is perpendicular to
+  // the baseline and the extension lines run parallel to it.
+  const endA = {
+    x: lineBase.x + measurement.normal.x * measurement.hA,
+    y: lineBase.y + measurement.normal.y * measurement.hA,
+  };
+  const endB = {
+    x: lineBase.x + measurement.normal.x * measurement.hB,
+    y: lineBase.y + measurement.normal.y * measurement.hB,
+  };
+  return {
+    dimensionId: dimension.id,
+    segments: [
+      [extensionStart(first, endA), extensionEnd(first, endA)],
+      [extensionStart(second, endB), extensionEnd(second, endB)],
+      [endA, endB],
+    ],
+    terminators: lineTerminators(endA, endB),
+    text: withTolerances(
+      dimensionText(dimension.textOverride, fmt(measurement.value)),
+      dimension,
+      fmt,
+    ),
+    textPosition: midpoint(endA, endB),
+    perpendicular: {
+      target: second,
+      projection: measurement.projection,
+    },
+  };
+}
+
+function computeRadialGeometry(
+  dimension: Extract<DimensionEntityData, { type: 'dimension_radial' }>,
+  document: DimensionDocument,
+  fmt: Fmt,
+): DimensionGeometry {
+  const entity = document.entities.find(
+    (candidate) => candidate.id === dimension.targetEntityId,
+  );
+  if (!entity || (entity.type !== 'circle' && entity.type !== 'arc')) {
+    // Missing target: no phantom leader geometry at the origin, mirroring the angular fallback.
+    return emptyGeometry(dimension);
+  }
+  const center = asVector(entity.center);
+  const radius = entity.radius;
+  const radial = fromAngle(dimension.leaderAngle, radius);
+  const circlePoint = { x: center.x + radial.x, y: center.y + radial.y };
+  const leaderEnd = {
+    x:
+      center.x +
+      fromAngle(dimension.leaderAngle, radius + dimension.leaderLength).x,
+    y:
+      center.y +
+      fromAngle(dimension.leaderAngle, radius + dimension.leaderLength).y,
+  };
+  const value =
+    dimension.mode === 'radius' ? `R${fmt(radius)}` : `Ø${fmt(radius * 2)}`;
+  const isDiameter = dimension.mode === 'diameter';
+  const leaderDirection = fromAngle(dimension.leaderAngle, 1);
+  const oppositePoint = {
+    x: center.x - radial.x,
+    y: center.y - radial.y,
+  };
+  const text = withTolerances(
+    dimensionText(dimension.textOverride, value),
+    dimension,
+    fmt,
+  );
+  if (dimension.arrowInside) {
+    // Graphite Arrow In variants: leader and text stay inside the
+    // geometry. SnapCAD keeps its 45 degree tick terminators (DIN
+    // convention) instead of Graphite's arrowheads; the ticks sit on the
+    // outline (product-fixed interpretation of the four Graphite tools).
     return {
       dimensionId: dimension.id,
       terminators: isDiameter
         ? [
             { point: circlePoint, direction: leaderDirection },
-            {
-              point: oppositePoint,
-              direction: leaderDirection,
-            },
+            { point: oppositePoint, direction: leaderDirection },
           ]
         : [{ point: circlePoint, direction: leaderDirection }],
       segments: isDiameter
-        ? [
-            [circlePoint, leaderEnd],
-            [oppositePoint, circlePoint],
-          ]
-        : [
-            [center, circlePoint],
-            [circlePoint, leaderEnd],
-          ],
+        ? [[oppositePoint, circlePoint]]
+        : [[center, circlePoint]],
       text,
-      textPosition: leaderEnd,
+      textPosition: isDiameter
+        ? center
+        : { x: center.x + radial.x / 2, y: center.y + radial.y / 2 },
     };
   }
-  if (dimension.type === 'dimension_arcLength') {
-    const entity = document.entities.find(
-      (candidate) => candidate.id === dimension.targetEntityId,
-    );
-    if (!entity || entity.type !== 'arc') {
-      // Missing target: no phantom geometry, mirroring the radial fallback.
-      return {
-        dimensionId: dimension.id,
-        segments: [],
-        terminators: [],
-        text: dimensionText(dimension.textOverride, ''),
-        textPosition: { x: 0, y: 0 },
-      };
-    }
-    const center = asVector(entity.center);
-    const tau = Math.PI * 2;
-    const norm = (value: number) => ((value % tau) + tau) % tau;
-    // Optional three-point sub-arc: the mid angle picks one of the two arc
-    // directions between the picked start and end angles.
-    const subArc =
-      dimension.startAngle !== undefined &&
-      dimension.midAngle !== undefined &&
-      dimension.endAngle !== undefined
-        ? selectArcLengthSubArc(
-            dimension.startAngle,
-            dimension.midAngle,
-            dimension.endAngle,
-          )
-        : null;
-    // The measured sweep follows the arc direction (or the picked sub-arc);
-    // the dimension arc itself is always drawn counterclockwise from
-    // startAngle to endAngle.
-    let sweep: number;
-    let startAngle: number;
-    let endAngle: number;
-    let terminatorAngles: number[];
-    let textAngle: number;
-    if (subArc) {
-      sweep = Math.abs(subArc.sweep);
-      const counterClockwise = subArc.sweep > 0;
-      // A clockwise sub-arc covers the same points as the counterclockwise
-      // arc from the end angle to the start angle.
-      startAngle = counterClockwise ? subArc.startAngle : subArc.endAngle;
-      endAngle = startAngle + sweep;
-      terminatorAngles = [subArc.startAngle, subArc.endAngle];
-      textAngle = counterClockwise
-        ? subArc.startAngle + sweep / 2
-        : subArc.startAngle - sweep / 2;
-    } else {
-      const clockwise = entity.counterClockwise === false;
-      sweep = clockwise
-        ? norm(entity.startAngle - entity.endAngle)
-        : norm(entity.endAngle - entity.startAngle);
-      startAngle = clockwise ? entity.endAngle : entity.startAngle;
-      endAngle = clockwise ? entity.startAngle : entity.endAngle;
-      while (endAngle < startAngle) endAngle += tau;
-      terminatorAngles = [startAngle, endAngle];
-      textAngle = (startAngle + endAngle) / 2;
-    }
-    const radius = entity.radius + dimension.arcOffset;
-    const measured = entity.radius * sweep;
-    // Graphite omits radial witness lines below 180°. From 180° onward they
-    // connect the measured arc to the offset dimension arc with the usual
-    // gap and overshoot. A zero offset has no witness-line span.
-    const witnessSegments: Array<[Vector2, Vector2]> =
-      sweep >= Math.PI - EPSILON && radius > entity.radius
-        ? terminatorAngles.map((arcAngle): [Vector2, Vector2] => {
-            const origin = pointAt(center, entity.radius, arcAngle);
-            const dimensionPoint = pointAt(center, radius, arcAngle);
-            return [
-              extensionStart(origin, dimensionPoint),
-              extensionEnd(origin, dimensionPoint),
-            ];
-          })
-        : [];
-    return {
-      dimensionId: dimension.id,
-      segments: witnessSegments,
-      terminators: terminatorAngles.map((arcAngle) => ({
-        point: pointAt(center, radius, arcAngle),
-        direction: fromAngle(arcAngle + Math.PI / 2, 1),
-      })),
-      arc: { center, radius, startAngle, endAngle },
-      text: withTolerances(
-        dimensionText(dimension.textOverride, fmt(measured)),
-        dimension,
-        fmt,
-      ),
-      textPosition: pointAt(center, radius, textAngle),
-    };
-  }
-
-  if (dimension.type === 'dimension_balloon') {
-    const first = resolveAnchor(dimension.anchor, document.entities);
-    const balloon = asVector(dimension.balloonPoint);
-    const dx = balloon.x - first.x,
-      dy = balloon.y - first.y;
-    const leaderLength = Math.hypot(dx, dy);
-    const radius = dimension.width / 2;
-    if (leaderLength <= EPSILON || radius <= EPSILON) {
-      // Degenerate pick: no phantom geometry.
-      return {
-        dimensionId: dimension.id,
-        segments: [],
-        terminators: [],
-        text: '',
-        textPosition: { x: 0, y: 0 },
-      };
-    }
-    const direction = { x: dx / leaderLength, y: dy / leaderLength };
-    // Leader from the anchor to the frame edge, tick at the anchor, full
-    // circle frame around the balloon point, label centered inside it.
-    return {
-      dimensionId: dimension.id,
-      segments: [
-        [
-          first,
+  return {
+    dimensionId: dimension.id,
+    terminators: isDiameter
+      ? [
+          { point: circlePoint, direction: leaderDirection },
           {
-            x: balloon.x - direction.x * radius,
-            y: balloon.y - direction.y * radius,
+            point: oppositePoint,
+            direction: leaderDirection,
           },
+        ]
+      : [{ point: circlePoint, direction: leaderDirection }],
+    segments: isDiameter
+      ? [
+          [circlePoint, leaderEnd],
+          [oppositePoint, circlePoint],
+        ]
+      : [
+          [center, circlePoint],
+          [circlePoint, leaderEnd],
         ],
-      ],
-      terminators: [{ point: first, direction }],
-      arc: {
-        center: balloon,
-        radius,
-        startAngle: 0,
-        endAngle: Math.PI * 2,
-      },
-      text: dimension.text,
-      textPosition: balloon,
-      textBackground: false,
-    };
-  }
+    text,
+    textPosition: leaderEnd,
+  };
+}
 
-  if (dimension.type === 'dimension_centerLine') {
-    const entity = document.entities.find(
-      (candidate) => candidate.id === dimension.targetEntityId,
-    );
-    if (!entity || (entity.type !== 'circle' && entity.type !== 'arc')) {
-      // Missing target: no phantom geometry, mirroring the radial fallback.
-      return {
-        dimensionId: dimension.id,
-        segments: [],
-        terminators: [],
-        text: '',
-        textPosition: { x: 0, y: 0 },
-      };
-    }
-    const center = asVector(entity.center);
-    const reach = entity.radius + dimension.overlap;
-    // Two perpendicular center lines through the center; each arm reaches
-    // `overlap` past the target outline. No measurement text. A thread
-    // symbol adds an ISO-style 270° arc at 75% of the radius with the gap
-    // in the lower right (product-fixed ratio; the guide gives no geometry).
+function computeArcLengthGeometry(
+  dimension: Extract<DimensionEntityData, { type: 'dimension_arcLength' }>,
+  document: DimensionDocument,
+  fmt: Fmt,
+): DimensionGeometry {
+  const entity = document.entities.find(
+    (candidate) => candidate.id === dimension.targetEntityId,
+  );
+  if (!entity || entity.type !== 'arc') {
+    // Missing target: no phantom geometry, mirroring the radial fallback.
+    return emptyGeometry(dimension);
+  }
+  const center = asVector(entity.center);
+  const tau = Math.PI * 2;
+  const norm = (value: number) => ((value % tau) + tau) % tau;
+  // Optional three-point sub-arc: the mid angle picks one of the two arc
+  // directions between the picked start and end angles.
+  const subArc =
+    dimension.startAngle !== undefined &&
+    dimension.midAngle !== undefined &&
+    dimension.endAngle !== undefined
+      ? selectArcLengthSubArc(
+          dimension.startAngle,
+          dimension.midAngle,
+          dimension.endAngle,
+        )
+      : null;
+  // The measured sweep follows the arc direction (or the picked sub-arc);
+  // the dimension arc itself is always drawn counterclockwise from
+  // startAngle to endAngle.
+  let sweep: number;
+  let startAngle: number;
+  let endAngle: number;
+  let terminatorAngles: number[];
+  let textAngle: number;
+  if (subArc) {
+    sweep = Math.abs(subArc.sweep);
+    const counterClockwise = subArc.sweep > 0;
+    // A clockwise sub-arc covers the same points as the counterclockwise
+    // arc from the end angle to the start angle.
+    startAngle = counterClockwise ? subArc.startAngle : subArc.endAngle;
+    endAngle = startAngle + sweep;
+    terminatorAngles = [subArc.startAngle, subArc.endAngle];
+    textAngle = counterClockwise
+      ? subArc.startAngle + sweep / 2
+      : subArc.startAngle - sweep / 2;
+  } else {
+    const clockwise = entity.counterClockwise === false;
+    sweep = clockwise
+      ? norm(entity.startAngle - entity.endAngle)
+      : norm(entity.endAngle - entity.startAngle);
+    startAngle = clockwise ? entity.endAngle : entity.startAngle;
+    endAngle = clockwise ? entity.startAngle : entity.endAngle;
+    while (endAngle < startAngle) endAngle += tau;
+    terminatorAngles = [startAngle, endAngle];
+    textAngle = (startAngle + endAngle) / 2;
+  }
+  const radius = entity.radius + dimension.arcOffset;
+  const measured = entity.radius * sweep;
+  // Graphite omits radial witness lines below 180°. From 180° onward they
+  // connect the measured arc to the offset dimension arc with the usual
+  // gap and overshoot. A zero offset has no witness-line span.
+  const witnessSegments: Array<[Vector2, Vector2]> =
+    sweep >= Math.PI - EPSILON && radius > entity.radius
+      ? terminatorAngles.map((arcAngle): [Vector2, Vector2] => {
+          const origin = pointAt(center, entity.radius, arcAngle);
+          const dimensionPoint = pointAt(center, radius, arcAngle);
+          return [
+            extensionStart(origin, dimensionPoint),
+            extensionEnd(origin, dimensionPoint),
+          ];
+        })
+      : [];
+  return {
+    dimensionId: dimension.id,
+    segments: witnessSegments,
+    terminators: terminatorAngles.map((arcAngle) => ({
+      point: pointAt(center, radius, arcAngle),
+      direction: fromAngle(arcAngle + Math.PI / 2, 1),
+    })),
+    arc: { center, radius, startAngle, endAngle },
+    text: withTolerances(
+      dimensionText(dimension.textOverride, fmt(measured)),
+      dimension,
+      fmt,
+    ),
+    textPosition: pointAt(center, radius, textAngle),
+  };
+}
+
+function computeBalloonGeometry(
+  dimension: Extract<DimensionEntityData, { type: 'dimension_balloon' }>,
+  document: DimensionDocument,
+): DimensionGeometry {
+  const first = resolveAnchor(dimension.anchor, document.entities);
+  const balloon = asVector(dimension.balloonPoint);
+  const dx = balloon.x - first.x,
+    dy = balloon.y - first.y;
+  const leaderLength = Math.hypot(dx, dy);
+  const radius = dimension.width / 2;
+  if (leaderLength <= EPSILON || radius <= EPSILON) {
+    // Degenerate pick: no phantom geometry.
     return {
       dimensionId: dimension.id,
-      segments: [
-        [
-          { x: center.x - reach, y: center.y },
-          { x: center.x + reach, y: center.y },
-        ],
-        [
-          { x: center.x, y: center.y - reach },
-          { x: center.x, y: center.y + reach },
-        ],
-      ],
+      segments: [],
       terminators: [],
       text: '',
-      textPosition: center,
-      ...(dimension.threadSymbol && entity.type === 'circle'
-        ? {
-            arc: {
-              center,
-              radius: entity.radius * 0.75,
-              startAngle: 0,
-              endAngle: (3 * Math.PI) / 2,
-            },
-          }
-        : {}),
+      textPosition: { x: 0, y: 0 },
     };
   }
+  const direction = { x: dx / leaderLength, y: dy / leaderLength };
+  // Leader from the anchor to the frame edge, tick at the anchor, full
+  // circle frame around the balloon point, label centered inside it.
+  return {
+    dimensionId: dimension.id,
+    segments: [
+      [
+        first,
+        {
+          x: balloon.x - direction.x * radius,
+          y: balloon.y - direction.y * radius,
+        },
+      ],
+    ],
+    terminators: [{ point: first, direction }],
+    arc: {
+      center: balloon,
+      radius,
+      startAngle: 0,
+      endAngle: Math.PI * 2,
+    },
+    text: dimension.text,
+    textPosition: balloon,
+    textBackground: false,
+  };
+}
 
+function computeCenterLineGeometry(
+  dimension: Extract<DimensionEntityData, { type: 'dimension_centerLine' }>,
+  document: DimensionDocument,
+): DimensionGeometry {
+  const entity = document.entities.find(
+    (candidate) => candidate.id === dimension.targetEntityId,
+  );
+  if (!entity || (entity.type !== 'circle' && entity.type !== 'arc')) {
+    // Missing target: no phantom geometry, mirroring the radial fallback.
+    return {
+      dimensionId: dimension.id,
+      segments: [],
+      terminators: [],
+      text: '',
+      textPosition: { x: 0, y: 0 },
+    };
+  }
+  const center = asVector(entity.center);
+  const reach = entity.radius + dimension.overlap;
+  // Two perpendicular center lines through the center; each arm reaches
+  // `overlap` past the target outline. No measurement text. A thread
+  // symbol adds an ISO-style 270° arc at 75% of the radius with the gap
+  // in the lower right (product-fixed ratio; the guide gives no geometry).
+  return {
+    dimensionId: dimension.id,
+    segments: [
+      [
+        { x: center.x - reach, y: center.y },
+        { x: center.x + reach, y: center.y },
+      ],
+      [
+        { x: center.x, y: center.y - reach },
+        { x: center.x, y: center.y + reach },
+      ],
+    ],
+    terminators: [],
+    text: '',
+    textPosition: center,
+    ...(dimension.threadSymbol && entity.type === 'circle'
+      ? {
+          arc: {
+            center,
+            radius: entity.radius * 0.75,
+            startAngle: 0,
+            endAngle: (3 * Math.PI) / 2,
+          },
+        }
+      : {}),
+  };
+}
+
+function computeAngularGeometry(
+  dimension: Extract<DimensionEntityData, { type: 'dimension_angular' }>,
+  document: DimensionDocument,
+  fmt: Fmt,
+): DimensionGeometry {
   const first = document.entities.find(
     (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
       entity.id === dimension.line1EntityId && entity.type === 'line',
@@ -773,14 +818,7 @@ function computeDimensionGeometry(
     (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
       entity.id === dimension.line2EntityId && entity.type === 'line',
   );
-  if (!first || !second)
-    return {
-      dimensionId: dimension.id,
-      segments: [],
-      terminators: [],
-      text: dimensionText(dimension.textOverride, '0°'),
-      textPosition: { x: 0, y: 0 },
-    };
+  if (!first || !second) return emptyGeometry(dimension, '0°');
   const directionA = subtract(asVector(first.end), asVector(first.start));
   const directionB = subtract(asVector(second.end), asVector(second.start));
   let startAngle = angle(directionA),
