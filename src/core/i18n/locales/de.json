@@ -276,8 +276,6 @@
     "toleranceLower": "Toleranz -",
     "associative": "assoziativ",
     "factor": "Faktor",
-    "ccw": "Gegen den Uhrzeigersinn",
-    "cw": "Im Uhrzeigersinn",
     "sides": "Seiten"
   },
   "arrowheads": {
@@ -398,7 +396,6 @@
     "atomicDark": "Atomic Dark"
   },
   "settings": {
-    "title": "Einstellungen",
     "applicationTitle": "Optionen",
     "general": "Allgemein",
     "newLayer": "Neue Layer",
