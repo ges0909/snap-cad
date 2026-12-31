@@ -164,7 +164,11 @@
     type HelpStep,
     type HoverContext,
   } from '../core/help/gestures';
-  import { basicDrawingHelpStep } from '../core/help/guidance';
+  import {
+    arcHelpStep,
+    basicDrawingHelpStep,
+    circleHelpStep,
+  } from '../core/help/guidance';
   import { commandForKey, toolForKey } from '../core/help/shortcuts';
   import {
     strokeZoomKind,
@@ -3141,20 +3145,12 @@
       return first ? 'lineStart' : 'lineNext';
     if (activeTool === 'smartWall')
       return first ? 'smartWallStart' : 'smartWallNext';
-    if (activeTool === 'circle') {
-      if (circleMode === 'center')
-        return first ? 'circleCenter' : 'circleRadius';
-      if (circleMode === 'opposite')
-        return first ? 'circleOppositeFirst' : 'circleOppositeSecond';
-      if (circleMode === 'tangent')
-        return tangentSourceA ? 'circleTangentSecond' : 'circleTangentFirst';
-      // threePoint
-      return first
-        ? 'circleThreeFirst'
-        : toolPointCount === 1
-          ? 'circleThreeSecond'
-          : 'circleThreeThird';
-    }
+    if (activeTool === 'circle')
+      return circleHelpStep({
+        mode: circleMode,
+        pointCount: toolPointCount,
+        tangentSourcePicked: tangentSourceA !== null,
+      });
     if (activeTool === 'ellipse') {
       if (ellipseMode === 'center2Point')
         return first ? 'ellipseCenterFirst' : 'ellipseCenterSecond';
@@ -3184,19 +3180,7 @@
           ? 'parallelogramSecond'
           : 'parallelogramThird';
     if (activeTool !== 'arc') return 'arcCenter';
-    if (arcMode === 'threePoint')
-      return first
-        ? 'arcThreeFirst'
-        : toolPointCount === 1
-          ? 'arcThreeSecond'
-          : 'arcThreeThird';
-    if (arcMode === 'tangent')
-      return first
-        ? 'arcTangentStart'
-        : toolPointCount === 1
-          ? 'arcTangentDirection'
-          : 'arcTangentEnd';
-    return first ? 'arcCenter' : toolPointCount === 1 ? 'arcStart' : 'arcEnd';
+    return arcHelpStep({ mode: arcMode, pointCount: toolPointCount });
   }
 
   function setArcMode(mode: ArcMode) {

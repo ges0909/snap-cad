@@ -2,8 +2,14 @@ import { describe, expect, it } from 'vitest';
 import de from '../i18n/locales/de.json';
 import en from '../i18n/locales/en.json';
 import type { TranslationKey } from '../i18n';
-import { formatHint } from './gestures';
-import { HOME_CORE_GUIDANCE_MATRIX, basicDrawingHelpStep } from './guidance';
+import { formatHint, stepHint, type HelpStep } from './gestures';
+import {
+  HOME_CORE_GUIDANCE_MATRIX,
+  arcHelpStep,
+  basicDrawingHelpStep,
+  circleHelpStep,
+  type GuidanceTool,
+} from './guidance';
 
 const dictionaries = { en, de };
 
@@ -15,6 +21,21 @@ function translator(dictionary: unknown) {
     if (typeof value !== 'string') throw new Error(`Missing text: ${key}`);
     return value;
   };
+}
+
+function expectMappedStep(
+  tool: GuidanceTool,
+  state: string,
+  actual: HelpStep,
+  expected: HelpStep,
+) {
+  expect(actual).toBe(expected);
+  const row = HOME_CORE_GUIDANCE_MATRIX.find(
+    (candidate) => candidate.tools.includes(tool) && candidate.state === state,
+  );
+  expect(row?.hint, `${tool}/${state}`).toEqual(
+    stepHint(expected, { hasLastEntity: false }),
+  );
 }
 
 describe('home-core situational guidance', () => {
@@ -53,6 +74,94 @@ describe('home-core situational guidance', () => {
     );
   });
 
+  it('maps every circle mode and pick count to a covered matrix row', () => {
+    const cases = [
+      [
+        { mode: 'center', pointCount: 0, tangentSourcePicked: false },
+        'center mode first point',
+        'circleCenter',
+      ],
+      [
+        { mode: 'center', pointCount: 1, tangentSourcePicked: false },
+        'center mode radius',
+        'circleRadius',
+      ],
+      [
+        { mode: 'opposite', pointCount: 0, tangentSourcePicked: false },
+        'opposite mode first point',
+        'circleOppositeFirst',
+      ],
+      [
+        { mode: 'opposite', pointCount: 1, tangentSourcePicked: false },
+        'opposite mode second point',
+        'circleOppositeSecond',
+      ],
+      [
+        { mode: 'threePoint', pointCount: 0, tangentSourcePicked: false },
+        'three-point mode first point',
+        'circleThreeFirst',
+      ],
+      [
+        { mode: 'threePoint', pointCount: 1, tangentSourcePicked: false },
+        'three-point mode second point',
+        'circleThreeSecond',
+      ],
+      [
+        { mode: 'threePoint', pointCount: 2, tangentSourcePicked: false },
+        'three-point mode third point',
+        'circleThreeThird',
+      ],
+      [
+        { mode: 'tangent', pointCount: 0, tangentSourcePicked: false },
+        'tangent mode first object',
+        'circleTangentFirst',
+      ],
+      [
+        { mode: 'tangent', pointCount: 0, tangentSourcePicked: true },
+        'tangent mode second object',
+        'circleTangentSecond',
+      ],
+    ] as const;
+    for (const [input, state, expected] of cases)
+      expectMappedStep('circle', state, circleHelpStep(input), expected);
+  });
+
+  it('maps every arc mode and pick count to a covered matrix row', () => {
+    const cases = [
+      [{ mode: 'center', pointCount: 0 }, 'center mode center', 'arcCenter'],
+      [{ mode: 'center', pointCount: 1 }, 'center mode start', 'arcStart'],
+      [{ mode: 'center', pointCount: 2 }, 'center mode end', 'arcEnd'],
+      [
+        { mode: 'threePoint', pointCount: 0 },
+        'three-point mode first point',
+        'arcThreeFirst',
+      ],
+      [
+        { mode: 'threePoint', pointCount: 1 },
+        'three-point mode second point',
+        'arcThreeSecond',
+      ],
+      [
+        { mode: 'threePoint', pointCount: 2 },
+        'three-point mode third point',
+        'arcThreeThird',
+      ],
+      [
+        { mode: 'tangent', pointCount: 0 },
+        'tangent mode start',
+        'arcTangentStart',
+      ],
+      [
+        { mode: 'tangent', pointCount: 1 },
+        'tangent mode direction',
+        'arcTangentDirection',
+      ],
+      [{ mode: 'tangent', pointCount: 2 }, 'tangent mode end', 'arcTangentEnd'],
+    ] as const;
+    for (const [input, state, expected] of cases)
+      expectMappedStep('arc', state, arcHelpStep(input), expected);
+  });
+
   it('gives every matrix row one hint, message or documented exception', () => {
     for (const row of HOME_CORE_GUIDANCE_MATRIX) {
       const coverage = [row.hint, row.message, row.exception].filter(
@@ -64,7 +173,7 @@ describe('home-core situational guidance', () => {
     }
   });
 
-  it('keeps matrix state keys unique and covers the first Home-Core slice', () => {
+  it('keeps matrix state keys unique and covers the mapped Home-Core tools', () => {
     const keys = HOME_CORE_GUIDANCE_MATRIX.map((row) =>
       [row.tools.join(','), row.state, row.pointer, row.modifier].join('|'),
     );
@@ -74,6 +183,8 @@ describe('home-core situational guidance', () => {
       'line',
       'polyline',
       'rectangle',
+      'circle',
+      'arc',
       'stretch',
     ] as const)
       expect(

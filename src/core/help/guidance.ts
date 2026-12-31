@@ -1,4 +1,5 @@
 import type { TranslationKey } from '../i18n';
+import type { ArcMode, CircleMode } from '../tools/DrawingToolMachine';
 import {
   hintFor,
   stepHint,
@@ -27,7 +28,59 @@ export function basicDrawingHelpStep({
   return copyModifier && pointCount >= 2 ? 'polylineTangent' : 'polylineNext';
 }
 
-export type GuidanceTool = 'select' | BasicDrawingTool | 'stretch';
+export interface CircleGuidanceState {
+  mode: CircleMode;
+  pointCount: number;
+  tangentSourcePicked: boolean;
+}
+
+/** Maps the circle mode and pick progress to the next message-line step. */
+export function circleHelpStep({
+  mode,
+  pointCount,
+  tangentSourcePicked,
+}: CircleGuidanceState): HelpStep {
+  if (mode === 'center')
+    return pointCount === 0 ? 'circleCenter' : 'circleRadius';
+  if (mode === 'opposite')
+    return pointCount === 0 ? 'circleOppositeFirst' : 'circleOppositeSecond';
+  if (mode === 'tangent')
+    return tangentSourcePicked ? 'circleTangentSecond' : 'circleTangentFirst';
+  return pointCount === 0
+    ? 'circleThreeFirst'
+    : pointCount === 1
+      ? 'circleThreeSecond'
+      : 'circleThreeThird';
+}
+
+export interface ArcGuidanceState {
+  mode: ArcMode;
+  pointCount: number;
+}
+
+/** Maps the arc mode and pick progress to the next message-line step. */
+export function arcHelpStep({ mode, pointCount }: ArcGuidanceState): HelpStep {
+  if (mode === 'threePoint')
+    return pointCount === 0
+      ? 'arcThreeFirst'
+      : pointCount === 1
+        ? 'arcThreeSecond'
+        : 'arcThreeThird';
+  if (mode === 'tangent')
+    return pointCount === 0
+      ? 'arcTangentStart'
+      : pointCount === 1
+        ? 'arcTangentDirection'
+        : 'arcTangentEnd';
+  return pointCount === 0
+    ? 'arcCenter'
+    : pointCount === 1
+      ? 'arcStart'
+      : 'arcEnd';
+}
+
+export type GuidanceTool =
+  'select' | BasicDrawingTool | 'circle' | 'arc' | 'stretch';
 
 /** One tool/state/pointer/modifier row in the situational-guidance matrix. */
 export interface GuidanceRow {
@@ -47,8 +100,8 @@ const context = (name: HoverContext, editable = false): readonly HelpItem[] =>
   hintFor(name, { editable });
 
 /**
- * Initial Home-Core coverage slice. Rows reference the live gesture lists, so
- * changing a hint updates both the UI and this matrix. Further tools and error
+ * Home-Core coverage matrix. Rows reference the live gesture lists, so changing
+ * a hint updates both the UI and this matrix. Further tools and error
  * states remain backlog work until they have a row here or an exception.
  */
 export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
@@ -122,6 +175,96 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     modifier: 'Ctrl/Alt',
     hint: step('rectStart', true),
   },
+  {
+    tools: ['circle'],
+    state: 'center mode first point',
+    hint: step('circleCenter'),
+  },
+  {
+    tools: ['circle'],
+    state: 'center mode radius',
+    hint: step('circleRadius'),
+  },
+  {
+    tools: ['circle'],
+    state: 'opposite mode first point',
+    hint: step('circleOppositeFirst'),
+  },
+  {
+    tools: ['circle'],
+    state: 'opposite mode second point',
+    hint: step('circleOppositeSecond'),
+  },
+  {
+    tools: ['circle'],
+    state: 'three-point mode first point',
+    hint: step('circleThreeFirst'),
+  },
+  {
+    tools: ['circle'],
+    state: 'three-point mode second point',
+    hint: step('circleThreeSecond'),
+  },
+  {
+    tools: ['circle'],
+    state: 'three-point mode third point',
+    hint: step('circleThreeThird'),
+  },
+  {
+    tools: ['circle'],
+    state: 'tangent mode first object',
+    hint: step('circleTangentFirst'),
+  },
+  {
+    tools: ['circle'],
+    state: 'tangent mode second object',
+    hint: step('circleTangentSecond'),
+  },
+  {
+    tools: ['circle'],
+    state: 'center mode first point with last object',
+    modifier: 'Ctrl/Alt',
+    hint: step('circleCenter', true),
+  },
+  { tools: ['arc'], state: 'center mode center', hint: step('arcCenter') },
+  { tools: ['arc'], state: 'center mode start', hint: step('arcStart') },
+  { tools: ['arc'], state: 'center mode end', hint: step('arcEnd') },
+  {
+    tools: ['arc'],
+    state: 'three-point mode first point',
+    hint: step('arcThreeFirst'),
+  },
+  {
+    tools: ['arc'],
+    state: 'three-point mode second point',
+    hint: step('arcThreeSecond'),
+  },
+  {
+    tools: ['arc'],
+    state: 'three-point mode third point',
+    hint: step('arcThreeThird'),
+  },
+  {
+    tools: ['arc'],
+    state: 'tangent mode start',
+    hint: step('arcTangentStart'),
+  },
+  {
+    tools: ['arc'],
+    state: 'tangent mode direction',
+    hint: step('arcTangentDirection'),
+  },
+  {
+    tools: ['arc'],
+    state: 'tangent mode end',
+    hint: step('arcTangentEnd'),
+  },
+  {
+    tools: ['arc'],
+    state: 'center mode center with last object',
+    modifier: 'Ctrl/Alt',
+    hint: step('arcCenter', true),
+  },
   { tools: ['stretch'], state: 'fixed point', hint: step('stretchBase') },
   {
     tools: ['stretch'],
@@ -140,7 +283,30 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     hint: step('stretchRefEnd'),
   },
   {
-    tools: ['select', 'line', 'polyline', 'rectangle', 'stretch'],
+    tools: ['circle'],
+    state: 'tangent object pick missed',
+    message: 'statusMessage.pickTangentObject',
+  },
+  {
+    tools: ['circle'],
+    state: 'tangent circle has no solution',
+    message: 'statusMessage.noTangentCircle',
+  },
+  {
+    tools: ['polyline'],
+    state: 'degenerate tangent arc pick',
+    message: 'statusMessage.degenerateTangentArc',
+  },
+  {
+    tools: [
+      'select',
+      'line',
+      'polyline',
+      'rectangle',
+      'circle',
+      'arc',
+      'stretch',
+    ],
     state: 'invalid numeric input',
     message: 'statusMessage.invalidInput',
   },
@@ -150,7 +316,15 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     message: 'statusMessage.entityLocked',
   },
   {
-    tools: ['select', 'line', 'polyline', 'rectangle', 'stretch'],
+    tools: [
+      'select',
+      'line',
+      'polyline',
+      'rectangle',
+      'circle',
+      'arc',
+      'stretch',
+    ],
     state: 'recovery offer',
     exception:
       'RecoveryDialog intentionally provides modal Restore/Discard guidance instead of a canvas hint.',

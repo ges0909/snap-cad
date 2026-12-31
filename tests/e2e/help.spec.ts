@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { drawAndSelectRectangle, helpLine, openApp } from './helpers';
+import {
+  drawAndSelectRectangle,
+  helpLine,
+  openApp,
+  selectRailTool,
+} from './helpers';
 
 test.describe('message line and pointer shape in the select tool', () => {
   test('names what the pointer can do under the cursor', async ({ page }) => {
@@ -80,6 +85,33 @@ test.describe('message line and pointer shape in the select tool', () => {
       'copy last object',
     );
     await page.keyboard.up('Alt');
+  });
+
+  test('shows the next step for circle and arc modes', async ({ page }) => {
+    const origin = await openApp(page);
+    await page.keyboard.press('c');
+    await expect(helpLine(page)).toContainText('set center');
+    await page.mouse.click(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText('set radius point');
+    await expect(helpLine(page)).toContainText('enter radius / diameter');
+
+    await selectRailTool(page, 'circle', 'circle-threePoint');
+    await expect(helpLine(page)).toContainText('set first point');
+    await page.mouse.click(origin.x - 40, origin.y);
+    await expect(helpLine(page)).toContainText('set second point');
+
+    await selectRailTool(page, 'arc', 'arc-center');
+    await expect(helpLine(page)).toContainText('set center');
+    await page.mouse.click(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText('choose the first point');
+    await page.mouse.click(origin.x + 40, origin.y);
+    await expect(helpLine(page)).toContainText('set end point');
+    await expect(helpLine(page)).toContainText('enter radius / angle');
+
+    await selectRailTool(page, 'arc', 'arc-tangent');
+    await expect(helpLine(page)).toContainText('choose the first point');
+    await page.mouse.click(origin.x - 40, origin.y + 40);
+    await expect(helpLine(page)).toContainText('set direction');
   });
 
   test('marks the tool shortcuts in the tool rail tooltips', async ({
