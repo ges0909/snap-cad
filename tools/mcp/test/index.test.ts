@@ -467,3 +467,81 @@ test(
     await once(current, 'close');
   },
 );
+
+test(
+  'rejects a wrong token of the correct length with close code 4001',
+  TEST_TIMEOUT,
+  async () => {
+    // S5: equal-length wrong token exercises the timingSafeEqual path, not
+    // just the length guard.
+    const wrong = (srv.token[0] === '0' ? '1' : '0') + srv.token.slice(1);
+    const ws = new WebSocket(`${srv.wsUrl}?token=${wrong}`);
+    assert.equal(await closeCode(ws), 4001);
+  },
+);
+
+test(
+  'a response from the wrong socket does not resolve a pending request (F18)',
+  TEST_TIMEOUT,
+  async () => {
+    // Two paired tabs hold the same token; the second is the current
+    // pwaSocket. An agent command goes out on it with a sequential id. The
+    // stale tab must not be able to answer that request; only the socket the
+    // request was sent on may resolve it.
+    await mcpInitialize();
+    const stale = new WebSocket(`${srv.wsUrl}?token=${srv.token}`);
+    await expectReady(stale);
+    const current = new WebSocket(`${srv.wsUrl}?token=${srv.token}`);
+    await expectReady(current);
+    const currentMessages = recordMessages(current);
+
+    const callPromise = callTool('get_document_info');
+    await waitFor(
+      () => currentMessages.some((message) => message.method),
+      'request relayed to the current socket',
+      srv.log,
+    );
+    const request = currentMessages.find((message) => message.method)!;
+
+    // Stale tab forges a response with the same id first.
+    stale.send(
+      JSON.stringify({
+        version: 1,
+        id: request.id,
+        result: { ok: true, marker: 'forged-by-stale' },
+      }),
+    );
+    // Give the server ample time to (wrongly) resolve it; the MCP reply must
+    // not arrive from the forged response.
+    const outcome = await Promise.race([
+      callPromise.then(() => 'resolved'),
+      sleep(500).then(() => 'pending'),
+    ]);
+    assert.equal(
+      outcome,
+      'pending',
+      `forged response from the wrong socket resolved the request\n${srv.log()}`,
+    );
+
+    // The genuine answer from the socket the request was sent on resolves it.
+    current.send(
+      JSON.stringify({
+        version: 1,
+        id: request.id,
+        result: { ok: true, marker: 'answered-by-current' },
+      }),
+    );
+    const response = await callPromise;
+    assert.notEqual(
+      response.result?.isError,
+      true,
+      `expected a successful relay, got ${JSON.stringify(response)}\n${srv.log()}`,
+    );
+    assert.match(response.result.content[0].text, /answered-by-current/);
+
+    stale.close();
+    current.close();
+    await once(stale, 'close');
+    await once(current, 'close');
+  },
+);

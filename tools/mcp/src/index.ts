@@ -14,7 +14,7 @@
  * 4. Relays tool calls to the PWA and returns results
  */
 
-import { randomBytes } from 'node:crypto';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -77,7 +77,13 @@ wss.on('connection', (ws: WebSocket, req) => {
   const url = new URL(req.url ?? '/', `ws://${HOST}:${WS_PORT}`);
   const providedToken = url.searchParams.get('token');
 
-  if (providedToken !== token) {
+  // S5: timing-safe comparison; the length guard comes first because
+  // timingSafeEqual throws on buffers of different lengths.
+  if (
+    providedToken === null ||
+    providedToken.length !== token.length ||
+    !timingSafeEqual(Buffer.from(providedToken), Buffer.from(token))
+  ) {
     ws.close(4001, 'Invalid token');
     return;
   }
@@ -85,7 +91,7 @@ wss.on('connection', (ws: WebSocket, req) => {
   pwaSocket = ws;
 
   ws.on('message', (data: Buffer) => {
-    handlePwaMessage(data.toString());
+    handlePwaMessage(ws, data.toString());
   });
 
   ws.on('close', () => {
@@ -118,7 +124,7 @@ wss.on('connection', (ws: WebSocket, req) => {
   console.error(`[bridge] PWA connected`);
 });
 
-function handlePwaMessage(data: string): void {
+function handlePwaMessage(ws: WebSocket, data: string): void {
   let message: {
     version: number;
     id?: string;
@@ -136,7 +142,9 @@ function handlePwaMessage(data: string): void {
 
   if (message.id && (message.result !== undefined || message.error)) {
     const req = pending.get(message.id);
-    if (!req) return;
+    // F18: only the socket the request was sent on may resolve it. Sequential
+    // ids are forgeable, so a stale tab must not answer another tab's request.
+    if (!req || req.socket !== ws) return;
     pending.delete(message.id);
     if (message.error) {
       req.reject(new Error(message.error.message));
