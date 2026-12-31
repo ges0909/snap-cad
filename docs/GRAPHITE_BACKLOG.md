@@ -1,6 +1,6 @@
 # SnapCAD Home-Use Backlog with Graphite Reference
 
-Code baseline: `98b7de5` (`fix: skip partial DXF elliptical arcs`).
+Code baseline: `bcaeb0d` (`feat: measure curved closed loops`).
 
 **Product focus:** Active: 2D-only CAD for laypeople at home. Target drawings are floor plans for houses and rooms, garden bed layouts, flooring panel and tile layouts, and technical drawings for small DIY projects. Graphite is an interaction and terminology reference, not a feature-parity target.
 
