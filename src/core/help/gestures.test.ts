@@ -128,6 +128,23 @@ describe('help gestures', () => {
     expect(actions(false)).not.toContain('help.action.duplicateLast');
   });
 
+  it('keeps additional copy-last hints out of the full reference dialog', () => {
+    for (const step of [
+      'ellipseCenterFirst',
+      'ellipseCornerFirst',
+      'ellipseCenter3First',
+      'ellipseCorner3First',
+      'polygonInscribedFirst',
+      'polygonCircumscribedFirst',
+      'parallelogramFirst',
+    ] as const) {
+      const item = stepHint(step).find(
+        (candidate) => candidate.action === 'help.action.duplicateLast',
+      );
+      expect(item?.contextual, step).toBe(true);
+    }
+  });
+
   it('lists spacebar pan once as a global gesture', () => {
     const items = globalHelpItems();
     expect(items).toHaveLength(1);

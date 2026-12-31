@@ -539,14 +539,13 @@
       "duplicateLast": "hier kopieren",
       "enterDiameter": "Durchmesser eingeben",
       "pickTangentObject": "Tangentialobjekt wählen",
-      "pickEllipseCenter": "Ellipsenmittelpunkt wählen",
+      "pickEllipseCenter": "Mittelpunkt wählen",
       "pickEllipseCorner": "Ellipsenecke wählen",
       "pickOppositeCorner": "Gegenüberliegende Ecke wählen",
       "pickSideMidpoint": "Seitenmitte wählen",
       "pickThirdCorner": "Dritte Ecke wählen",
-      "pickPolygonCenter": "Polygonmittelpunkt wählen",
-      "pickCirclePoint": "Punkt auf Kreis wählen",
-      "pickFourthCorner": "Vierte Ecke wählen"
+      "pickPolygonCenter": "Polygonmitte wählen",
+      "pickCirclePoint": "Punkt auf Kreis wählen"
     },
     "context": {
       "empty": "Leere Fläche",

@@ -168,6 +168,8 @@
     arcHelpStep,
     basicDrawingHelpStep,
     circleHelpStep,
+    ellipseHelpStep,
+    polygonHelpStep,
     selectPolygonHelpStep,
   } from '../core/help/guidance';
   import { commandForKey, toolForKey } from '../core/help/shortcuts';
@@ -3155,34 +3157,14 @@
         pointCount: toolPointCount,
         tangentSourcePicked: tangentSourceA !== null,
       });
-    if (activeTool === 'ellipse') {
-      if (ellipseMode === 'center2Point')
-        return first ? 'ellipseCenterFirst' : 'ellipseCenterSecond';
-      if (ellipseMode === 'oppositeCorner')
-        return first ? 'ellipseCornerFirst' : 'ellipseCornerSecond';
-      if (ellipseMode === 'center3Point')
-        return first
-          ? 'ellipseCenter3First'
-          : toolPointCount === 1
-            ? 'ellipseCenter3Second'
-            : 'ellipseCenter3Third';
-      // corner3Point
-      return first
-        ? 'ellipseCorner3First'
-        : toolPointCount === 1
-          ? 'ellipseCorner3Second'
-          : 'ellipseCorner3Third';
-    }
-    if (activeTool === 'polygonInscribed')
-      return first ? 'polygonInscribedFirst' : 'polygonInscribedSecond';
-    if (activeTool === 'polygonCircumscribed')
-      return first ? 'polygonCircumscribedFirst' : 'polygonCircumscribedSecond';
-    if (activeTool === 'parallelogram')
-      return first
-        ? 'parallelogramFirst'
-        : toolPointCount === 1
-          ? 'parallelogramSecond'
-          : 'parallelogramThird';
+    if (activeTool === 'ellipse')
+      return ellipseHelpStep({ mode: ellipseMode, pointCount: toolPointCount });
+    if (
+      activeTool === 'polygonInscribed' ||
+      activeTool === 'polygonCircumscribed' ||
+      activeTool === 'parallelogram'
+    )
+      return polygonHelpStep(activeTool, toolPointCount);
     if (activeTool !== 'arc') return 'arcCenter';
     return arcHelpStep({ mode: arcMode, pointCount: toolPointCount });
   }

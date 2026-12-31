@@ -8,8 +8,11 @@ import {
   arcHelpStep,
   basicDrawingHelpStep,
   circleHelpStep,
+  ellipseHelpStep,
+  polygonHelpStep,
   selectPolygonHelpStep,
   type GuidanceTool,
+  type PolygonGuidanceTool,
 } from './guidance';
 
 const dictionaries = { en, de };
@@ -45,6 +48,22 @@ function expectMappedStep(
 ) {
   expect(actual).toBe(expected);
   expectMatrixStep(tool, state, expected);
+}
+
+function expectMatrixCopyStep(
+  tool: GuidanceTool,
+  state: string,
+  expected: HelpStep,
+) {
+  const row = HOME_CORE_GUIDANCE_MATRIX.find(
+    (candidate) =>
+      candidate.tools.includes(tool) &&
+      candidate.state === state &&
+      candidate.modifier === 'Ctrl/Alt',
+  );
+  expect(row?.hint, `${tool}/${state}/Ctrl/Alt`).toEqual(
+    stepHint(expected, { hasLastEntity: true }),
+  );
 }
 
 describe('home-core situational guidance', () => {
@@ -169,6 +188,104 @@ describe('home-core situational guidance', () => {
     ] as const;
     for (const [input, state, expected] of cases)
       expectMappedStep('arc', state, arcHelpStep(input), expected);
+  });
+
+  it('maps every ellipse mode and pick count to a covered matrix row', () => {
+    const cases = [
+      [
+        { mode: 'center2Point', pointCount: 0 },
+        'center mode first point',
+        'ellipseCenterFirst',
+      ],
+      [
+        { mode: 'center2Point', pointCount: 1 },
+        'center mode corner',
+        'ellipseCenterSecond',
+      ],
+      [
+        { mode: 'oppositeCorner', pointCount: 0 },
+        'opposite-corner mode first point',
+        'ellipseCornerFirst',
+      ],
+      [
+        { mode: 'oppositeCorner', pointCount: 1 },
+        'opposite-corner mode second point',
+        'ellipseCornerSecond',
+      ],
+      [
+        { mode: 'center3Point', pointCount: 0 },
+        'center three-point mode center',
+        'ellipseCenter3First',
+      ],
+      [
+        { mode: 'center3Point', pointCount: 1 },
+        'center three-point mode side midpoint',
+        'ellipseCenter3Second',
+      ],
+      [
+        { mode: 'center3Point', pointCount: 2 },
+        'center three-point mode corner',
+        'ellipseCenter3Third',
+      ],
+      [
+        { mode: 'corner3Point', pointCount: 0 },
+        'corner three-point mode first corner',
+        'ellipseCorner3First',
+      ],
+      [
+        { mode: 'corner3Point', pointCount: 1 },
+        'corner three-point mode second corner',
+        'ellipseCorner3Second',
+      ],
+      [
+        { mode: 'corner3Point', pointCount: 2 },
+        'corner three-point mode third corner',
+        'ellipseCorner3Third',
+      ],
+    ] as const;
+    for (const [input, state, expected] of cases)
+      expectMappedStep('ellipse', state, ellipseHelpStep(input), expected);
+    for (const [state, expected] of [
+      ['center mode first point', 'ellipseCenterFirst'],
+      ['opposite-corner mode first point', 'ellipseCornerFirst'],
+      ['center three-point mode center', 'ellipseCenter3First'],
+      ['corner three-point mode first corner', 'ellipseCorner3First'],
+    ] as const)
+      expectMatrixCopyStep('ellipse', state, expected);
+  });
+
+  it('maps polygon tools and their copy-last states to matrix rows', () => {
+    const cases: readonly [PolygonGuidanceTool, number, string, HelpStep][] = [
+      ['polygonInscribed', 0, 'center', 'polygonInscribedFirst'],
+      ['polygonInscribed', 1, 'circumference point', 'polygonInscribedSecond'],
+      ['polygonCircumscribed', 0, 'center', 'polygonCircumscribedFirst'],
+      [
+        'polygonCircumscribed',
+        1,
+        'side midpoint',
+        'polygonCircumscribedSecond',
+      ],
+      ['parallelogram', 0, 'first corner', 'parallelogramFirst'],
+      ['parallelogram', 1, 'second corner', 'parallelogramSecond'],
+      ['parallelogram', 2, 'third corner', 'parallelogramThird'],
+    ];
+    for (const [tool, pointCount, state, expected] of cases)
+      expectMappedStep(
+        tool,
+        state,
+        polygonHelpStep(tool, pointCount),
+        expected,
+      );
+    for (const [tool, expected] of [
+      ['polygonInscribed', 'polygonInscribedFirst'],
+      ['polygonCircumscribed', 'polygonCircumscribedFirst'],
+      ['parallelogram', 'parallelogramFirst'],
+    ] as const)
+      expectMatrixCopyStep(
+        tool,
+        tool === 'parallelogram' ? 'first corner' : 'center',
+        expected,
+      );
   });
 
   it('covers line and polygon selection states', () => {
@@ -296,6 +413,10 @@ describe('home-core situational guidance', () => {
       'rectangle',
       'circle',
       'arc',
+      'ellipse',
+      'polygonInscribed',
+      'polygonCircumscribed',
+      'parallelogram',
       'move',
       'copy',
       'rotate',

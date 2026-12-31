@@ -1,5 +1,9 @@
 import type { TranslationKey } from '../i18n';
-import type { ArcMode, CircleMode } from '../tools/DrawingToolMachine';
+import type {
+  ArcMode,
+  CircleMode,
+  EllipseMode,
+} from '../tools/DrawingToolMachine';
 import {
   hintFor,
   stepHint,
@@ -79,6 +83,54 @@ export function arcHelpStep({ mode, pointCount }: ArcGuidanceState): HelpStep {
       : 'arcEnd';
 }
 
+export interface EllipseGuidanceState {
+  mode: EllipseMode;
+  pointCount: number;
+}
+
+/** Maps the ellipse mode and pick progress to the next message-line step. */
+export function ellipseHelpStep({
+  mode,
+  pointCount,
+}: EllipseGuidanceState): HelpStep {
+  const first = pointCount === 0;
+  if (mode === 'center2Point')
+    return first ? 'ellipseCenterFirst' : 'ellipseCenterSecond';
+  if (mode === 'oppositeCorner')
+    return first ? 'ellipseCornerFirst' : 'ellipseCornerSecond';
+  if (mode === 'center3Point')
+    return first
+      ? 'ellipseCenter3First'
+      : pointCount === 1
+        ? 'ellipseCenter3Second'
+        : 'ellipseCenter3Third';
+  return first
+    ? 'ellipseCorner3First'
+    : pointCount === 1
+      ? 'ellipseCorner3Second'
+      : 'ellipseCorner3Third';
+}
+
+export type PolygonGuidanceTool =
+  'polygonInscribed' | 'polygonCircumscribed' | 'parallelogram';
+
+/** Maps polygon tools and their pick progress to the next message-line step. */
+export function polygonHelpStep(
+  tool: PolygonGuidanceTool,
+  pointCount: number,
+): HelpStep {
+  const first = pointCount === 0;
+  if (tool === 'parallelogram')
+    return first
+      ? 'parallelogramFirst'
+      : pointCount === 1
+        ? 'parallelogramSecond'
+        : 'parallelogramThird';
+  if (tool === 'polygonInscribed')
+    return first ? 'polygonInscribedFirst' : 'polygonInscribedSecond';
+  return first ? 'polygonCircumscribedFirst' : 'polygonCircumscribedSecond';
+}
+
 /** Maps polygon vertex count and the additive modifier to the next hint. */
 export function selectPolygonHelpStep(
   pointCount: number,
@@ -95,6 +147,8 @@ export type GuidanceTool =
   | BasicDrawingTool
   | 'circle'
   | 'arc'
+  | 'ellipse'
+  | PolygonGuidanceTool
   | 'move'
   | 'copy'
   | 'rotate'
@@ -322,6 +376,133 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     state: 'center mode center with last object',
     modifier: 'Ctrl/Alt',
     hint: step('arcCenter', true),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'center mode first point',
+    hint: step('ellipseCenterFirst'),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'center mode first point',
+    modifier: 'Ctrl/Alt',
+    hint: step('ellipseCenterFirst', true),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'center mode corner',
+    hint: step('ellipseCenterSecond'),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'opposite-corner mode first point',
+    hint: step('ellipseCornerFirst'),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'opposite-corner mode first point',
+    modifier: 'Ctrl/Alt',
+    hint: step('ellipseCornerFirst', true),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'opposite-corner mode second point',
+    hint: step('ellipseCornerSecond'),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'center three-point mode center',
+    hint: step('ellipseCenter3First'),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'center three-point mode center',
+    modifier: 'Ctrl/Alt',
+    hint: step('ellipseCenter3First', true),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'center three-point mode side midpoint',
+    hint: step('ellipseCenter3Second'),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'center three-point mode corner',
+    hint: step('ellipseCenter3Third'),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'corner three-point mode first corner',
+    hint: step('ellipseCorner3First'),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'corner three-point mode first corner',
+    modifier: 'Ctrl/Alt',
+    hint: step('ellipseCorner3First', true),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'corner three-point mode second corner',
+    hint: step('ellipseCorner3Second'),
+  },
+  {
+    tools: ['ellipse'],
+    state: 'corner three-point mode third corner',
+    hint: step('ellipseCorner3Third'),
+  },
+  {
+    tools: ['polygonInscribed'],
+    state: 'center',
+    hint: step('polygonInscribedFirst'),
+  },
+  {
+    tools: ['polygonInscribed'],
+    state: 'center',
+    modifier: 'Ctrl/Alt',
+    hint: step('polygonInscribedFirst', true),
+  },
+  {
+    tools: ['polygonInscribed'],
+    state: 'circumference point',
+    hint: step('polygonInscribedSecond'),
+  },
+  {
+    tools: ['polygonCircumscribed'],
+    state: 'center',
+    hint: step('polygonCircumscribedFirst'),
+  },
+  {
+    tools: ['polygonCircumscribed'],
+    state: 'center',
+    modifier: 'Ctrl/Alt',
+    hint: step('polygonCircumscribedFirst', true),
+  },
+  {
+    tools: ['polygonCircumscribed'],
+    state: 'side midpoint',
+    hint: step('polygonCircumscribedSecond'),
+  },
+  {
+    tools: ['parallelogram'],
+    state: 'first corner',
+    hint: step('parallelogramFirst'),
+  },
+  {
+    tools: ['parallelogram'],
+    state: 'first corner',
+    modifier: 'Ctrl/Alt',
+    hint: step('parallelogramFirst', true),
+  },
+  {
+    tools: ['parallelogram'],
+    state: 'second corner',
+    hint: step('parallelogramSecond'),
+  },
+  {
+    tools: ['parallelogram'],
+    state: 'third corner',
+    hint: step('parallelogramThird'),
   },
   { tools: ['move'], state: 'base point', hint: step('moveBase') },
   {

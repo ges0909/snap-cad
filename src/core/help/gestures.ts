@@ -240,6 +240,11 @@ const duplicateLast: HelpItem = {
   action: 'help.action.duplicateLast',
   needsLastEntity: true,
 };
+// Live only: the German reference dialog already fills 1280×720.
+const duplicateLastContextual: HelpItem = {
+  ...duplicateLast,
+  contextual: true,
+};
 const copyClick = (action: TranslationKey = 'help.action.copy'): HelpItem => ({
   modifiers: ['copy'],
   gesture: 'click',
@@ -354,28 +359,33 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   ellipseCenterFirst: [
     click('help.action.pickEllipseCenter'),
     type('help.action.enterXY'),
+    duplicateLastContextual,
   ],
   ellipseCenterSecond: [click('help.action.pickEllipseCorner')],
   ellipseCornerFirst: [
     click('help.action.firstPoint'),
     type('help.action.enterXY'),
+    duplicateLastContextual,
   ],
   ellipseCornerSecond: [click('help.action.pickOppositeCorner')],
   ellipseCenter3First: [
     click('help.action.pickEllipseCenter'),
     type('help.action.enterXY'),
+    duplicateLastContextual,
   ],
   ellipseCenter3Second: [click('help.action.pickSideMidpoint')],
   ellipseCenter3Third: [click('help.action.pickEllipseCorner')],
   ellipseCorner3First: [
     click('help.action.firstPoint'),
     type('help.action.enterXY'),
+    duplicateLastContextual,
   ],
   ellipseCorner3Second: [click('help.action.secondPoint')],
   ellipseCorner3Third: [click('help.action.pickThirdCorner')],
   polygonInscribedFirst: [
     click('help.action.pickPolygonCenter'),
     type('help.action.enterXY'),
+    duplicateLastContextual,
   ],
   polygonInscribedSecond: [
     click('help.action.pickCirclePoint'),
@@ -384,6 +394,7 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   polygonCircumscribedFirst: [
     click('help.action.pickPolygonCenter'),
     type('help.action.enterXY'),
+    duplicateLastContextual,
   ],
   polygonCircumscribedSecond: [
     click('help.action.pickSideMidpoint'),
@@ -392,9 +403,10 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   parallelogramFirst: [
     click('help.action.firstPoint'),
     type('help.action.enterXY'),
+    duplicateLastContextual,
   ],
   parallelogramSecond: [click('help.action.secondPoint')],
-  parallelogramThird: [click('help.action.pickFourthCorner')],
+  parallelogramThird: [click('help.action.pickThirdCorner')],
   arcCenter: [
     click('help.action.centerPoint'),
     type('help.action.enterXY'),

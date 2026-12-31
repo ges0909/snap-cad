@@ -545,8 +545,7 @@
       "pickSideMidpoint": "pick side midpoint",
       "pickThirdCorner": "pick third corner",
       "pickPolygonCenter": "pick polygon center",
-      "pickCirclePoint": "pick point on circle",
-      "pickFourthCorner": "pick fourth corner"
+      "pickCirclePoint": "pick point on circle"
     },
     "context": {
       "empty": "Empty area",

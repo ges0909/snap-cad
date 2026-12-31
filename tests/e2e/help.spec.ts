@@ -159,6 +159,81 @@ test.describe('message line and pointer shape in the select tool', () => {
     await expect(helpLine(page)).toContainText('set direction');
   });
 
+  test('shows every ellipse mode and offers copy-last at the first pick', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin);
+
+    await selectRailTool(page, 'ellipse', 'ellipse-center2Point');
+    await expect(helpLine(page)).toContainText('pick ellipse center');
+    await expect(helpLine(page)).toContainText('copy last object');
+    await page.mouse.click(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText('pick ellipse corner');
+    await page.mouse.click(origin.x + 40, origin.y + 20);
+
+    await selectRailTool(page, 'ellipse', 'ellipse-oppositeCorner');
+    await expect(helpLine(page)).toContainText('set first point');
+    await expect(helpLine(page)).toContainText('copy last object');
+    await page.mouse.click(origin.x - 60, origin.y + 40);
+    await expect(helpLine(page)).toContainText('pick opposite corner');
+    await page.mouse.click(origin.x + 60, origin.y - 40);
+
+    await selectRailTool(page, 'ellipse', 'ellipse-center3Point');
+    await expect(helpLine(page)).toContainText('pick ellipse center');
+    await expect(helpLine(page)).toContainText('copy last object');
+    await page.mouse.click(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText('pick side midpoint');
+    await page.mouse.click(origin.x + 50, origin.y);
+    await expect(helpLine(page)).toContainText('pick ellipse corner');
+    await page.mouse.click(origin.x + 30, origin.y + 30);
+
+    await selectRailTool(page, 'ellipse', 'ellipse-corner3Point');
+    await expect(helpLine(page)).toContainText('set first point');
+    await expect(helpLine(page)).toContainText('copy last object');
+    await page.mouse.click(origin.x - 60, origin.y + 40);
+    await expect(helpLine(page)).toContainText('set second point');
+    await page.mouse.click(origin.x + 60, origin.y + 40);
+    await expect(helpLine(page)).toContainText('pick third corner');
+    await page.mouse.click(origin.x + 60, origin.y - 40);
+    await expect(helpLine(page)).toContainText('set first point');
+    await expect(helpLine(page)).toContainText('copy last object');
+  });
+
+  test('shows polygon steps and names the third parallelogram corner', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin);
+
+    await selectRailTool(page, 'polygon', 'polygonInscribed');
+    await expect(helpLine(page)).toContainText('pick polygon center');
+    await expect(helpLine(page)).toContainText('copy last object');
+    await page.mouse.click(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText('pick point on circle');
+    await expect(helpLine(page)).toContainText('enter diameter');
+    await page.mouse.click(origin.x + 60, origin.y);
+
+    await selectRailTool(page, 'polygon', 'polygonCircumscribed');
+    await expect(helpLine(page)).toContainText('pick polygon center');
+    await expect(helpLine(page)).toContainText('copy last object');
+    await page.mouse.click(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText('pick side midpoint');
+    await page.mouse.click(origin.x + 60, origin.y);
+
+    await selectRailTool(page, 'polygon', 'parallelogram');
+    await expect(helpLine(page)).toContainText('set first point');
+    await expect(helpLine(page)).toContainText('copy last object');
+    await page.mouse.click(origin.x - 120, origin.y + 80);
+    await expect(helpLine(page)).toContainText('set second point');
+    await page.mouse.click(origin.x + 120, origin.y + 80);
+    await expect(helpLine(page)).toContainText('pick third corner');
+    await expect(helpLine(page)).not.toContainText('pick fourth corner');
+    await page.mouse.click(origin.x + 120, origin.y - 80);
+    await expect(helpLine(page)).toContainText('set first point');
+    await expect(helpLine(page)).toContainText('copy last object');
+  });
+
   test('marks the tool shortcuts in the tool rail tooltips', async ({
     page,
   }) => {
