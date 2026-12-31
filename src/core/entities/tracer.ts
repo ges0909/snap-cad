@@ -7,7 +7,7 @@ import type {
   LayerData,
   Point2D,
 } from '../storage/DocumentSchema';
-import { segmentIntersection, type Vector2 } from '../math/Vector2';
+import { EPSILON, segmentIntersection, type Vector2 } from '../math/Vector2';
 import { rectangleCorners } from './geometry';
 import { isSelectableEntity } from './selection';
 
@@ -111,6 +111,18 @@ export function traceBoundaryLoop(
   const network = entities.filter((entity) =>
     isSelectableEntity(entity, layers, predicate),
   );
+  const hitEntity = network.find((entity) => entity.id === hitEntityId);
+  // Closed curves have no graph endpoints. They are useful whole-object
+  // boundaries for round rooms and garden beds; partial curved faces remain
+  // outside this straight-network tracer.
+  if (hitEntity?.type === 'circle' && hitEntity.radius > EPSILON)
+    return [hitEntity.id];
+  if (
+    hitEntity?.type === 'ellipse' &&
+    hitEntity.radiusX > EPSILON &&
+    hitEntity.radiusY > EPSILON
+  )
+    return [hitEntity.id];
   const subEdges = splitSegments(flattenSegments(network));
   if (subEdges.length === 0) return null;
 

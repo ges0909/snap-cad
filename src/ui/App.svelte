@@ -31,6 +31,7 @@
     hatchesIntersectingSegment,
     isHatchSelectable,
     selectableHatchIds,
+    validHatchBoundaryIds,
     HATCH_PATTERNS,
   } from '../core/entities/hatch';
   import { traceBoundaryLoop } from '../core/entities/tracer';
@@ -43,6 +44,7 @@
     entitiesEnclosedByPolygon,
     entitiesIntersectingSegment,
     hatchesEnclosedByPolygon,
+    isSelectableEntity,
     isSelectionPolygonUsable,
     pointsInArea,
     selectedLayerId,
@@ -7034,24 +7036,27 @@
       scene.setDocument(drawing);
       return dimension;
     };
-    const applyEntitySelection = (
-      hits: Set<string>,
-      additive: boolean,
-      hatchHits: readonly string[] | null = null,
-      dimensionHits: readonly string[] | null = null,
-    ) => {
+    const expandedEntitySelection = (hits: Set<string>): string[] => {
       const groupIds = new Set(
         drawing.entities.flatMap((entity) =>
           hits.has(entity.id) && entity.groupId ? [entity.groupId] : [],
         ),
       );
-      const ids = drawing.entities
+      return drawing.entities
         .filter(
           (entity) =>
             hits.has(entity.id) ||
             (entity.groupId !== undefined && groupIds.has(entity.groupId)),
         )
         .map((entity) => entity.id);
+    };
+    const applyEntitySelection = (
+      hits: Set<string>,
+      additive: boolean,
+      hatchHits: readonly string[] | null = null,
+      dimensionHits: readonly string[] | null = null,
+    ) => {
+      const ids = expandedEntitySelection(hits);
       scene.setSelectedIds(additive ? [...selectedEntityIds, ...ids] : ids);
       selectedEntityIds = scene.getSelectedIds();
       if (!additive) {
@@ -7226,22 +7231,46 @@
     const tracerClick = (event: PointerEvent, screen: ScreenPoint) => {
       const hit = scene.hitAt(screen);
       if (!hit) {
-        if (!event.shiftKey) applyEntitySelection(new Set(), false, null, null);
+        setStatusMessage(tr('statusMessage.tracerPickBoundary'));
         return;
       }
       const raw = scene.camera.screenToWorld(screen);
+      const predicate = selectionMaskPredicate();
       const ids = traceBoundaryLoop(
         drawing.entities,
         drawing.layers,
         hit.id,
         raw,
-        selectionMaskPredicate(),
+        predicate,
       );
       if (!ids) {
         setStatusMessage(tr('statusMessage.tracerNoLoop'));
         return;
       }
+      const addedIds = expandedEntitySelection(new Set(ids));
+      const combinedIds = [
+        ...new Set(
+          event.shiftKey ? [...selectedEntityIds, ...addedIds] : addedIds,
+        ),
+      ];
+      const entitiesById = new Map(
+        drawing.entities.map((entity) => [entity.id, entity]),
+      );
+      const selectableIds = combinedIds.filter((id) => {
+        const entity = entitiesById.get(id);
+        return (
+          !!entity && isSelectableEntity(entity, drawing.layers, predicate)
+        );
+      });
+      // A traced face can run along only part of an entity. Select it only
+      // when the resulting whole objects really assemble into closed loops;
+      // otherwise Fill/Hatch would silently fall back to a different subset.
+      if (!validHatchBoundaryIds(selectableIds, drawing.entities)) {
+        setStatusMessage(tr('statusMessage.tracerInvalidBoundary'));
+        return;
+      }
       applyEntitySelection(new Set(ids), event.shiftKey, null, null);
+      setStatusMessage(tr('statusMessage.tracerLoopSelected'));
     };
     const addSelectPolygonPoint = (world: Vector2) => {
       const last = polygonPoints[polygonPoints.length - 1];

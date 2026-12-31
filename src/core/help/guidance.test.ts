@@ -373,6 +373,27 @@ describe('home-core situational guidance', () => {
     ).toBe(true);
   });
 
+  it('covers guided closed-boundary picks and failures', () => {
+    expectMatrixStep('tracer', 'boundary edge pick', 'tracer');
+    expectMatrixStep('tracer', 'additive boundary pick', 'tracer');
+    expectMatrixMessage(
+      'tracer',
+      'empty click',
+      'statusMessage.tracerPickBoundary',
+    );
+    expectMatrixMessage('tracer', 'open network', 'statusMessage.tracerNoLoop');
+    expectMatrixMessage(
+      'tracer',
+      'whole objects do not close',
+      'statusMessage.tracerInvalidBoundary',
+    );
+    expectMatrixMessage(
+      'tracer',
+      'closed loop selected',
+      'statusMessage.tracerLoopSelected',
+    );
+  });
+
   it('maps eye dropper picks and rejected targets to matrix rows', () => {
     expectMappedStep(
       'eyeDropper',
@@ -615,6 +636,7 @@ describe('home-core situational guidance', () => {
       'select',
       'selectLine',
       'selectPolygon',
+      'tracer',
       'eyeDropper',
       'line',
       'polyline',

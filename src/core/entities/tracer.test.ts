@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GeometryEntityData, LayerData } from '../storage/DocumentSchema';
+import { validHatchBoundaryIds } from './hatch';
 import { traceBoundaryLoop } from './tracer';
 
 const layers: LayerData[] = [
@@ -70,6 +71,18 @@ describe('traceBoundaryLoop', () => {
     expect(outer!.length).toBeGreaterThan(inner!.length);
   });
 
+  it('returns whole entity ids when the face uses only part of a line', () => {
+    const entities = [
+      line('bottom', -5, 0, 10, 0),
+      line('right', 10, 0, 10, 10),
+      line('top', 10, 10, 0, 10),
+      line('left', 0, 10, 0, 0),
+    ];
+    const result = trace(entities, 'bottom', { x: 5, y: 1 });
+    expect(result?.sort()).toEqual(['bottom', 'left', 'right', 'top'].sort());
+    expect(validHatchBoundaryIds(result!, entities)).toBe(false);
+  });
+
   it('returns null for an open chain', () => {
     const entities = [
       line('l1', 0, 0, 10, 0),
@@ -105,6 +118,33 @@ describe('traceBoundaryLoop', () => {
       ],
     };
     expect(trace([polyline], 'poly', { x: 5, y: 1 })).toEqual(['poly']);
+  });
+
+  it('accepts whole circles and ellipses as closed boundaries', () => {
+    const circle: GeometryEntityData = {
+      id: 'circle',
+      type: 'circle',
+      layerId: 'layer-0',
+      center: { x: 0, y: 0 },
+      radius: 10,
+    };
+    const ellipse: GeometryEntityData = {
+      id: 'ellipse',
+      type: 'ellipse',
+      layerId: 'layer-0',
+      center: { x: 20, y: 0 },
+      radiusX: 10,
+      radiusY: 5,
+      rotation: 0,
+    };
+    expect(trace([circle], 'circle', { x: 10, y: 0 })).toEqual(['circle']);
+    expect(trace([ellipse], 'ellipse', { x: 30, y: 0 })).toEqual(['ellipse']);
+    expect(
+      trace([{ ...circle, radius: 0 }], 'circle', { x: 0, y: 0 }),
+    ).toBeNull();
+    expect(
+      trace([{ ...ellipse, radiusY: 0 }], 'ellipse', { x: 20, y: 0 }),
+    ).toBeNull();
   });
 
   it('ignores dangling tails when the loop closes first', () => {

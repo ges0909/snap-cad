@@ -313,7 +313,7 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
     },
   ],
   tracer: [
-    { modifiers: [], gesture: 'click', action: 'help.action.pickObject' },
+    { modifiers: [], gesture: 'click', action: 'help.action.pickBoundaryEdge' },
     {
       modifiers: ['shift'],
       gesture: 'click',

@@ -178,6 +178,7 @@ export type GuidanceTool =
   | 'select'
   | 'selectLine'
   | 'selectPolygon'
+  | 'tracer'
   | 'eyeDropper'
   | 'text'
   | 'smartWall'
@@ -304,6 +305,37 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     tools: ['selectPolygon'],
     state: 'degenerate polygon',
     message: 'statusMessage.selectionPolygonDegenerate',
+  },
+  {
+    tools: ['tracer'],
+    state: 'boundary edge pick',
+    hint: step('tracer'),
+  },
+  {
+    tools: ['tracer'],
+    state: 'additive boundary pick',
+    modifier: 'Shift',
+    hint: step('tracer'),
+  },
+  {
+    tools: ['tracer'],
+    state: 'empty click',
+    message: 'statusMessage.tracerPickBoundary',
+  },
+  {
+    tools: ['tracer'],
+    state: 'open network',
+    message: 'statusMessage.tracerNoLoop',
+  },
+  {
+    tools: ['tracer'],
+    state: 'whole objects do not close',
+    message: 'statusMessage.tracerInvalidBoundary',
+  },
+  {
+    tools: ['tracer'],
+    state: 'closed loop selected',
+    message: 'statusMessage.tracerLoopSelected',
   },
   {
     tools: ['eyeDropper'],
