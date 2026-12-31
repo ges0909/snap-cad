@@ -137,6 +137,8 @@ describe('help gestures', () => {
       'polygonInscribedFirst',
       'polygonCircumscribedFirst',
       'parallelogramFirst',
+      'midPointCenter',
+      'parallelFirst',
     ] as const) {
       const item = stepHint(step).find(
         (candidate) => candidate.action === 'help.action.duplicateLast',

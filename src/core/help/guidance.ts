@@ -32,6 +32,23 @@ export function basicDrawingHelpStep({
   return copyModifier && pointCount >= 2 ? 'polylineTangent' : 'polylineNext';
 }
 
+export type LineVariantGuidanceTool = 'midPointLine' | 'constructionLine';
+
+/** Maps line variants and their pick progress to the next message-line step. */
+export function lineVariantHelpStep(
+  tool: LineVariantGuidanceTool,
+  pointCount: number,
+): HelpStep {
+  const first = pointCount === 0;
+  if (tool === 'midPointLine') return first ? 'midPointCenter' : 'midPointEnd';
+  return first ? 'lineStart' : 'lineNext';
+}
+
+/** Maps the parallel-line source pick to the next message-line step. */
+export function parallelLineHelpStep(sourcePicked: boolean): HelpStep {
+  return sourcePicked ? 'parallelSecond' : 'parallelFirst';
+}
+
 export interface CircleGuidanceState {
   mode: CircleMode;
   pointCount: number;
@@ -145,6 +162,8 @@ export type GuidanceTool =
   | 'selectLine'
   | 'selectPolygon'
   | BasicDrawingTool
+  | LineVariantGuidanceTool
+  | 'parallelLine'
   | 'circle'
   | 'arc'
   | 'ellipse'
@@ -286,6 +305,54 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     state: 'first corner with last object',
     modifier: 'Ctrl/Alt',
     hint: step('rectStart', true),
+  },
+  {
+    tools: ['midPointLine'],
+    state: 'center',
+    hint: step('midPointCenter'),
+  },
+  {
+    tools: ['midPointLine'],
+    state: 'center',
+    modifier: 'Ctrl/Alt',
+    hint: step('midPointCenter', true),
+  },
+  {
+    tools: ['midPointLine'],
+    state: 'end point',
+    hint: step('midPointEnd'),
+  },
+  {
+    tools: ['constructionLine'],
+    state: 'first point',
+    hint: step('lineStart'),
+  },
+  {
+    tools: ['constructionLine'],
+    state: 'first point',
+    modifier: 'Ctrl/Alt',
+    hint: step('lineStart', true),
+  },
+  {
+    tools: ['constructionLine'],
+    state: 'next point',
+    hint: step('lineNext'),
+  },
+  {
+    tools: ['parallelLine'],
+    state: 'source line',
+    hint: step('parallelFirst'),
+  },
+  {
+    tools: ['parallelLine'],
+    state: 'source line',
+    modifier: 'Ctrl/Alt',
+    hint: step('parallelFirst', true),
+  },
+  {
+    tools: ['parallelLine'],
+    state: 'parallel position',
+    hint: step('parallelSecond'),
   },
   {
     tools: ['circle'],

@@ -159,6 +159,56 @@ test.describe('message line and pointer shape in the select tool', () => {
     await expect(helpLine(page)).toContainText('set direction');
   });
 
+  test('shows mid-point and construction line steps with copy-last', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await drawAndSelectRectangle(page, origin);
+
+    await selectRailTool(page, 'line', 'midPointLine');
+    await expect(helpLine(page)).toContainText('set center');
+    await expect(helpLine(page)).toContainText('copy last object');
+    await page.mouse.click(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText('set end point');
+    await expect(helpLine(page)).toContainText('type length and angle');
+    await page.mouse.click(origin.x + 80, origin.y + 20);
+    await expect(helpLine(page)).toContainText('set center');
+    await expect(helpLine(page)).toContainText('copy last object');
+
+    await selectRailTool(page, 'line', 'constructionLine');
+    await expect(helpLine(page)).toContainText('choose the first point');
+    await expect(helpLine(page)).toContainText('copy last object');
+    await page.mouse.click(origin.x - 80, origin.y + 60);
+    await expect(helpLine(page)).toContainText('choose the next point');
+    await expect(helpLine(page)).toContainText('type length and angle');
+    await page.mouse.click(origin.x + 80, origin.y + 60);
+    await expect(helpLine(page)).toContainText('choose the first point');
+    await expect(helpLine(page)).toContainText('copy last object');
+  });
+
+  test('shows parallel source and position steps without a misleading copy hint', async ({
+    page,
+  }) => {
+    const origin = await openApp(page);
+    await page.keyboard.press('l');
+    await page.mouse.click(origin.x - 100, origin.y);
+    await page.mouse.click(origin.x + 100, origin.y);
+
+    await selectRailTool(page, 'line', 'parallelLine');
+    await expect(helpLine(page)).toContainText('click a line to duplicate');
+    await expect(helpLine(page)).toContainText('copy last object');
+    await page.mouse.click(origin.x, origin.y);
+    await expect(helpLine(page)).toContainText(
+      'click to set parallel position',
+    );
+    await expect(helpLine(page)).not.toContainText('copy last object');
+    await page.keyboard.down('Control');
+    await page.mouse.click(origin.x, origin.y + 40);
+    await page.keyboard.up('Control');
+    await expect(helpLine(page)).toContainText('click a line to duplicate');
+    await expect(helpLine(page)).toContainText('copy last object');
+  });
+
   test('shows every ellipse mode and offers copy-last at the first pick', async ({
     page,
   }) => {

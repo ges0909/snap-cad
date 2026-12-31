@@ -763,11 +763,15 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
   dimAngularFirst: [click('help.action.pickFirstLine')],
   dimAngularSecond: [click('help.action.pickSecondLine')],
   dimAngularPlace: [click('help.action.placeArc')],
-  parallelFirst: [click('help.action.pickLineToDuplicate')],
+  parallelFirst: [
+    click('help.action.pickLineToDuplicate'),
+    duplicateLastContextual,
+  ],
   parallelSecond: [click('help.action.setParallelPosition')],
   midPointCenter: [
     click('help.action.centerPoint'),
     type('help.action.enterXY'),
+    duplicateLastContextual,
   ],
   midPointEnd: [
     click('help.action.endPoint'),

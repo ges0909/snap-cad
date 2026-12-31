@@ -169,6 +169,8 @@
     basicDrawingHelpStep,
     circleHelpStep,
     ellipseHelpStep,
+    lineVariantHelpStep,
+    parallelLineHelpStep,
     polygonHelpStep,
     selectPolygonHelpStep,
   } from '../core/help/guidance';
@@ -2615,7 +2617,7 @@
         ? 'angularChamferSecond'
         : 'angularChamferFirst';
     if (activeTool === 'parallelLine')
-      return parallelSourceLine === null ? 'parallelFirst' : 'parallelSecond';
+      return parallelLineHelpStep(parallelSourceLine !== null);
     if (isDrawingTool(activeTool)) return drawingHelpStep();
     if (activeTool === 'move' && pointSizingActive())
       return transformBasePoint ? 'movePointTarget' : 'movePointDelta';
@@ -3145,10 +3147,8 @@
         pointCount: toolPointCount,
         copyModifier: heldCtrl || heldAlt,
       });
-    if (activeTool === 'midPointLine')
-      return first ? 'midPointCenter' : 'midPointEnd';
-    if (activeTool === 'constructionLine')
-      return first ? 'lineStart' : 'lineNext';
+    if (activeTool === 'midPointLine' || activeTool === 'constructionLine')
+      return lineVariantHelpStep(activeTool, toolPointCount);
     if (activeTool === 'smartWall')
       return first ? 'smartWallStart' : 'smartWallNext';
     if (activeTool === 'circle')
@@ -6366,7 +6366,8 @@
         drawingTool &&
         !operationActive &&
         (event.ctrlKey || event.altKey) &&
-        lastCreatedEntity
+        lastCreatedEntity &&
+        (activeTool !== 'parallelLine' || parallelSourceLine === null)
       ) {
         copyLastEntity(pointerStartWorld);
       } else if (event.button === 0 && drawingTool && !operationActive) {

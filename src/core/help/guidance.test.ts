@@ -9,9 +9,12 @@ import {
   basicDrawingHelpStep,
   circleHelpStep,
   ellipseHelpStep,
+  lineVariantHelpStep,
+  parallelLineHelpStep,
   polygonHelpStep,
   selectPolygonHelpStep,
   type GuidanceTool,
+  type LineVariantGuidanceTool,
   type PolygonGuidanceTool,
 } from './guidance';
 
@@ -100,6 +103,42 @@ describe('home-core situational guidance', () => {
     expect(basicDrawingHelpStep({ tool: 'polyline', pointCount: 2 })).toBe(
       'polylineNext',
     );
+  });
+
+  it('maps line variants and parallel picks to covered matrix rows', () => {
+    const cases: readonly [
+      LineVariantGuidanceTool,
+      number,
+      string,
+      HelpStep,
+    ][] = [
+      ['midPointLine', 0, 'center', 'midPointCenter'],
+      ['midPointLine', 1, 'end point', 'midPointEnd'],
+      ['constructionLine', 0, 'first point', 'lineStart'],
+      ['constructionLine', 1, 'next point', 'lineNext'],
+    ];
+    for (const [tool, pointCount, state, expected] of cases)
+      expectMappedStep(
+        tool,
+        state,
+        lineVariantHelpStep(tool, pointCount),
+        expected,
+      );
+    expectMappedStep(
+      'parallelLine',
+      'source line',
+      parallelLineHelpStep(false),
+      'parallelFirst',
+    );
+    expectMappedStep(
+      'parallelLine',
+      'parallel position',
+      parallelLineHelpStep(true),
+      'parallelSecond',
+    );
+    expectMatrixCopyStep('midPointLine', 'center', 'midPointCenter');
+    expectMatrixCopyStep('constructionLine', 'first point', 'lineStart');
+    expectMatrixCopyStep('parallelLine', 'source line', 'parallelFirst');
   });
 
   it('maps every circle mode and pick count to a covered matrix row', () => {
@@ -411,6 +450,9 @@ describe('home-core situational guidance', () => {
       'line',
       'polyline',
       'rectangle',
+      'midPointLine',
+      'constructionLine',
+      'parallelLine',
       'circle',
       'arc',
       'ellipse',
