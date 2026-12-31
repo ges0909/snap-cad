@@ -79,8 +79,19 @@ export function arcHelpStep({ mode, pointCount }: ArcGuidanceState): HelpStep {
       : 'arcEnd';
 }
 
+/** Maps polygon vertex count and the additive modifier to the next hint. */
+export function selectPolygonHelpStep(
+  pointCount: number,
+  additive: boolean,
+): HelpStep {
+  if (pointCount < 3) return 'selectPolygon';
+  return additive ? 'selectPolygonAdditive' : 'selectPolygonReady';
+}
+
 export type GuidanceTool =
   | 'select'
+  | 'selectLine'
+  | 'selectPolygon'
   | BasicDrawingTool
   | 'circle'
   | 'arc'
@@ -160,6 +171,38 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     tools: ['select'],
     state: 'unsupported area measurement',
     message: 'statusMessage.areaUnsupported',
+  },
+  {
+    tools: ['selectLine'],
+    state: 'drag selection line',
+    hint: step('selectLine'),
+  },
+  {
+    tools: ['selectLine'],
+    state: 'additive drag selection line',
+    modifier: 'Shift',
+    hint: step('selectLine'),
+  },
+  {
+    tools: ['selectPolygon'],
+    state: 'fewer than three vertices',
+    hint: step('selectPolygon'),
+  },
+  {
+    tools: ['selectPolygon'],
+    state: 'ready to apply',
+    hint: step('selectPolygonReady'),
+  },
+  {
+    tools: ['selectPolygon'],
+    state: 'additive apply',
+    modifier: 'Shift',
+    hint: step('selectPolygonAdditive'),
+  },
+  {
+    tools: ['selectPolygon'],
+    state: 'degenerate polygon',
+    message: 'statusMessage.selectionPolygonDegenerate',
   },
   { tools: ['line'], state: 'first point', hint: step('lineStart') },
   { tools: ['line'], state: 'next point', hint: step('lineNext') },
@@ -487,6 +530,8 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
   {
     tools: [
       'select',
+      'selectLine',
+      'selectPolygon',
       'line',
       'polyline',
       'rectangle',

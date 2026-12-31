@@ -8,6 +8,7 @@ import {
   arcHelpStep,
   basicDrawingHelpStep,
   circleHelpStep,
+  selectPolygonHelpStep,
   type GuidanceTool,
 } from './guidance';
 
@@ -170,6 +171,40 @@ describe('home-core situational guidance', () => {
       expectMappedStep('arc', state, arcHelpStep(input), expected);
   });
 
+  it('covers line and polygon selection states', () => {
+    expectMatrixStep('selectLine', 'drag selection line', 'selectLine');
+    expectMatrixStep(
+      'selectLine',
+      'additive drag selection line',
+      'selectLine',
+    );
+    expectMappedStep(
+      'selectPolygon',
+      'fewer than three vertices',
+      selectPolygonHelpStep(2, false),
+      'selectPolygon',
+    );
+    expectMappedStep(
+      'selectPolygon',
+      'ready to apply',
+      selectPolygonHelpStep(3, false),
+      'selectPolygonReady',
+    );
+    expectMappedStep(
+      'selectPolygon',
+      'additive apply',
+      selectPolygonHelpStep(3, true),
+      'selectPolygonAdditive',
+    );
+    expect(
+      HOME_CORE_GUIDANCE_MATRIX.some(
+        (row) =>
+          row.tools.includes('selectPolygon') &&
+          row.message === 'statusMessage.selectionPolygonDegenerate',
+      ),
+    ).toBe(true);
+  });
+
   it('covers transform base, target, reference and copy states', () => {
     const cases: readonly [GuidanceTool, string, HelpStep][] = [
       ['rotate', 'base point', 'rotateBase'],
@@ -254,6 +289,8 @@ describe('home-core situational guidance', () => {
     expect(new Set(keys).size).toBe(keys.length);
     for (const tool of [
       'select',
+      'selectLine',
+      'selectPolygon',
       'line',
       'polyline',
       'rectangle',

@@ -168,6 +168,7 @@
     arcHelpStep,
     basicDrawingHelpStep,
     circleHelpStep,
+    selectPolygonHelpStep,
   } from '../core/help/guidance';
   import { commandForKey, toolForKey } from '../core/help/shortcuts';
   import {
@@ -2589,7 +2590,8 @@
   function helpStep(): HelpStep | null {
     if (activeTool === 'selectLine') return 'selectLine';
     if (activeTool === 'tracer') return 'tracer';
-    if (activeTool === 'selectPolygon') return 'selectPolygon';
+    if (activeTool === 'selectPolygon')
+      return selectPolygonHelpStep(polygonPoints.length, heldShift);
     if (activeTool === 'eyeDropper')
       return eyeDropperSource ? 'eyeDropperTarget' : 'eyeDropperSource';
     if (activeTool === 'measure')

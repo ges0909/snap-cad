@@ -46,6 +46,8 @@ export type HelpStep =
   | 'selectLine'
   | 'tracer'
   | 'selectPolygon'
+  | 'selectPolygonReady'
+  | 'selectPolygonAdditive'
   | 'eyeDropperSource'
   | 'eyeDropperTarget'
   | 'measureFirst'
@@ -264,16 +266,19 @@ const STEP_ITEMS: Record<HelpStep, readonly HelpItem[]> = {
       action: 'help.action.addToSelection',
     },
   ],
-  selectPolygon: [
+  selectPolygon: [click('help.action.addPolygonVertex')],
+  selectPolygonReady: [
     click('help.action.addPolygonVertex'),
     {
       modifiers: [],
       gesture: 'dblClick',
       action: 'help.action.applyPolygonSelection',
     },
+  ],
+  selectPolygonAdditive: [
     {
       modifiers: ['shift'],
-      gesture: 'click',
+      gesture: 'dblClick',
       action: 'help.action.addToSelection',
     },
   ],
@@ -775,6 +780,8 @@ export const STEP_TOOL: Record<HelpStep, TranslationKey> = {
   selectLine: 'tools.selectLine',
   tracer: 'tools.tracer',
   selectPolygon: 'tools.selectPolygon',
+  selectPolygonReady: 'tools.selectPolygon',
+  selectPolygonAdditive: 'tools.selectPolygon',
   eyeDropperSource: 'tools.eyeDropper',
   eyeDropperTarget: 'tools.eyeDropper',
   measureFirst: 'tools.measure',

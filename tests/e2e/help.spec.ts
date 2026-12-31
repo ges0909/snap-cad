@@ -87,6 +87,33 @@ test.describe('message line and pointer shape in the select tool', () => {
     await page.keyboard.up('Alt');
   });
 
+  test('shows selection gestures and polygon readiness', async ({ page }) => {
+    const origin = await openApp(page);
+    await selectRailTool(page, 'select', 'selectLine');
+    await expect(helpLine(page)).toContainText('draw line across objects');
+    await page.keyboard.down('Shift');
+    await expect(helpLine(page).locator('.help-item.active')).toContainText(
+      'add to selection',
+    );
+    await page.keyboard.up('Shift');
+
+    await selectRailTool(page, 'select', 'selectPolygon');
+    await expect(helpLine(page)).toContainText('add vertex');
+    await expect(helpLine(page)).not.toContainText('apply selection');
+    await page.mouse.click(origin.x - 60, origin.y - 40);
+    await page.mouse.click(origin.x + 60, origin.y - 40);
+    await expect(helpLine(page)).not.toContainText('apply selection');
+    await page.mouse.click(origin.x + 60, origin.y + 40);
+    await expect(helpLine(page)).toContainText('apply selection');
+    await page.keyboard.down('Shift');
+    await expect(helpLine(page).locator('.help-item.active')).toContainText(
+      'add to selection',
+    );
+    await expect(helpLine(page)).not.toContainText('apply selection');
+    await page.keyboard.up('Shift');
+    await expect(helpLine(page)).toContainText('apply selection');
+  });
+
   test('shows move and copy base and target steps', async ({ page }) => {
     const origin = await openApp(page);
     await drawAndSelectRectangle(page, origin);
