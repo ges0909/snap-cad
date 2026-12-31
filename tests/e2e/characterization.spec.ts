@@ -182,7 +182,7 @@ test.describe('replacing the drawing resets the running operation', () => {
   });
 });
 
-test('DXF import adds geometry and associative dimensions', async ({
+test('DXF import adds geometry, associative dimensions and text', async ({
   page,
 }) => {
   await openApp(page);
@@ -193,6 +193,22 @@ test('DXF import adds geometry and associative dimensions', async ({
     ...['0', 'CIRCLE', '8', 'walls', '10', '20', '20', '20', '40', '5'],
     ...['0', 'DIMENSION', '8', 'walls', '70', '4'],
     ...['10', '20', '20', '20', '15', '25', '25', '20', '40', '3', '1', ''],
+    ...[
+      '0',
+      'TEXT',
+      '8',
+      'walls',
+      '10',
+      '1',
+      '20',
+      '2',
+      '40',
+      '3',
+      '1',
+      'Room',
+      '50',
+      '90',
+    ],
     ...['0', 'ENDSEC', '0', 'EOF'],
   ].join('\n');
   await openFile(page, 'Import DXF...', 'plan.dxf', dxf);
@@ -206,12 +222,22 @@ test('DXF import adds geometry and associative dimensions', async ({
     mode: 'radius',
     targetEntityId: drawing.entities[1]!.id,
   });
+  expect(drawing.texts).toHaveLength(1);
+  expect(drawing.texts![0]).toMatchObject({
+    type: 'text',
+    text: 'Room',
+    height: 3,
+    position: { x: 1, y: 2 },
+    layerId: drawing.layers.find((layer) => layer.name === 'walls')!.id,
+  });
+  expect(drawing.texts![0]!.rotation).toBeCloseTo(Math.PI / 2);
 
   // The import is one undo step.
   await page.keyboard.press('Control+z');
   const undone = await savedDrawing(page);
   expect(undone.entities).toEqual([]);
   expect(undone.dimensions).toEqual([]);
+  expect(undone.texts ?? []).toEqual([]);
 });
 
 test.describe('draw ordering', () => {

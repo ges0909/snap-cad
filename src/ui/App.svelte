@@ -5678,6 +5678,8 @@
       drawing.layers = [...drawing.layers, ...merged.layers];
       drawing.entities = [...drawing.entities, ...merged.entities];
       drawing.dimensions = [...drawing.dimensions, ...merged.dimensions];
+      if (merged.texts)
+        drawing.texts = [...(drawing.texts ?? []), ...merged.texts];
       scene.setDocument(drawing);
       scene.fitToContent();
       syncViewportReadout();

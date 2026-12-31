@@ -3,17 +3,19 @@ import type {
   GeometryEntityData,
   LayerData,
   SnapCadDocument,
+  TextEntityData,
 } from './DocumentSchema';
 
 interface ImportMergeResult {
   layers: LayerData[];
   entities: GeometryEntityData[];
   dimensions: DimensionEntityData[];
+  texts?: TextEntityData[];
 }
 
 /**
  * Remaps the IDs of an imported document into a target document.
- * Every imported layer/entity/dimension gets a fresh ID; layer references
+ * Every imported layer/entity/dimension/text gets a fresh ID; layer references
  * are remapped via the layer ID map, dimension entity references via the
  * entity ID map, and group IDs via the group ID map so imported groups can
  * never collide with groups of the target document. References that cannot
@@ -168,5 +170,19 @@ export function mergeImportedDocument(
     };
   });
 
-  return { layers, entities, dimensions };
+  const texts = imported.texts?.map((text) => ({
+    ...text,
+    id: createId(),
+    layerId: layerMap.get(text.layerId) ?? target.activeLayerId,
+    ...(text.groupId === undefined
+      ? {}
+      : { groupId: remapGroupId(text.groupId) }),
+  }));
+
+  return {
+    layers,
+    entities,
+    dimensions,
+    ...(texts ? { texts } : {}),
+  };
 }

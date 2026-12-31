@@ -449,4 +449,45 @@ describe('mergeImportedDocument', () => {
       second!.id,
     ]);
   });
+
+  it('remaps imported text IDs, layers and groups', () => {
+    const target = makeDocument({});
+    const imported = makeDocument({
+      activeLayerId: 'imported-layer',
+      layers: [
+        {
+          id: 'imported-layer',
+          name: 'Imported',
+          color: '#123456',
+          lineWidth: 1,
+          lineStyle: 'solid',
+          visible: true,
+          locked: false,
+        },
+      ],
+      texts: [
+        {
+          id: 'label',
+          type: 'text',
+          layerId: 'imported-layer',
+          position: { x: 1, y: 2 },
+          text: 'Room',
+          height: 5,
+          groupId: 'imported-group',
+        },
+      ],
+    });
+    const result = mergeImportedDocument(
+      target,
+      imported,
+      makeIdFactory('new'),
+    );
+    expect(result.texts).toHaveLength(1);
+    expect(result.texts![0]).toMatchObject({
+      text: 'Room',
+      layerId: result.layers[0]!.id,
+    });
+    expect(result.texts![0]!.id).not.toBe('label');
+    expect(result.texts![0]!.groupId).not.toBe('imported-group');
+  });
 });

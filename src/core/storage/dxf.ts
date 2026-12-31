@@ -5,6 +5,7 @@ import type {
   LayerData,
   Point2D,
   SnapCadDocument,
+  TextEntityData,
   UnitSystem,
 } from './DocumentSchema';
 import { createDefaultLayer } from '../layers/LayerManager';
@@ -83,7 +84,13 @@ function fromDxfLineStyle(value: string): LayerData['lineStyle'] {
 }
 
 /** Per-entity style/group/lock data the DXF exporter cannot represent. */
-function hasDroppedOverrides(entity: GeometryEntityData): boolean {
+function hasDroppedOverrides(entity: {
+  color?: string;
+  lineWidth?: number;
+  lineStyle?: LayerData['lineStyle'];
+  groupId?: string;
+  locked?: boolean;
+}): boolean {
   return (
     entity.color !== undefined ||
     entity.lineWidth !== undefined ||
@@ -246,10 +253,37 @@ export function exportDxf(
           : ''),
     );
   }
-  if (document.texts && document.texts.length > 0)
-    onWarning?.(
-      `DXF export skips ${document.texts.length} text annotation(s): text annotations are not supported by the DXF exporter.`,
+  for (const text of document.texts ?? []) {
+    const layer =
+      document.layers.find((candidate) => candidate.id === text.layerId)
+        ?.name ?? '0';
+    if (hasDroppedOverrides(text))
+      onWarning?.(
+        `DXF export drops per-entity overrides on text ${text.id}: color, lineWidth, lineStyle, groupId and locked are not supported by the DXF exporter.`,
+      );
+    lines.push(
+      '0',
+      'TEXT',
+      '8',
+      layer,
+      '10',
+      String(text.position.x),
+      '20',
+      String(text.position.y),
+      '30',
+      '0',
+      '40',
+      String(text.height),
+      '1',
+      text.text,
+      '50',
+      String(((text.rotation ?? 0) * 180) / Math.PI),
+      '72',
+      '0',
+      '73',
+      '0',
     );
+  }
   for (const entity of document.entities) {
     const layer =
       document.layers.find((candidate) => candidate.id === entity.layerId)
@@ -594,6 +628,7 @@ export function importDxf(
   );
   const entities: GeometryEntityData[] = [];
   const dimensions: DimensionEntityData[] = [];
+  const texts: TextEntityData[] = [];
   // Radial and angular dimensions reference entities that may follow them in the file.
   const pending: Array<
     (entities: GeometryEntityData[]) => DimensionEntityData | null
@@ -615,9 +650,15 @@ export function importDxf(
       continue;
     }
     if (
-      !['LINE', 'CIRCLE', 'ARC', 'LWPOLYLINE', 'ELLIPSE', 'DIMENSION'].includes(
-        type,
-      )
+      ![
+        'LINE',
+        'CIRCLE',
+        'ARC',
+        'LWPOLYLINE',
+        'ELLIPSE',
+        'TEXT',
+        'DIMENSION',
+      ].includes(type)
     ) {
       if (inEntitiesSection) onWarning?.();
       continue;
@@ -794,7 +835,27 @@ export function importDxf(
         }
         continue;
       }
-      if (type === 'LINE') {
+      if (type === 'TEXT') {
+        requireGroups(group, [10, 20, 40, 1]);
+        // Only left-baseline TEXT maps unambiguously to SnapCAD's native text.
+        if (number(72, 0) !== 0 || number(73, 0) !== 0) {
+          onWarning?.();
+          continue;
+        }
+        const content = value(1, '');
+        const height = number(40);
+        if (!content.trim() || /[\r\n]/.test(content) || height <= 0)
+          throw new Error('Invalid DXF text content or height');
+        texts.push({
+          id: id('dxf-text', texts.length + 1),
+          type: 'text',
+          layerId: layer.id,
+          position: { x: number(10), y: number(20) },
+          text: content,
+          height,
+          rotation: (number(50, 0) * Math.PI) / 180,
+        });
+      } else if (type === 'LINE') {
         requireGroups(group, [10, 20, 11, 21]);
         entities.push({
           id: entityId,
@@ -922,6 +983,7 @@ export function importDxf(
     layers,
     entities,
     dimensions,
+    ...(texts.length > 0 ? { texts } : {}),
   };
   validateDocument(document);
   return document;

@@ -566,7 +566,7 @@ describe('DXF import warnings', () => {
     const imported = importDxf(
       entitiesDxf([
         '0',
-        'TEXT',
+        'MTEXT',
         '1',
         'Hello',
         '10',
@@ -591,6 +591,33 @@ describe('DXF import warnings', () => {
       },
     );
     expect(imported.entities.map((entity) => entity.type)).toEqual(['line']);
+    expect(warnings).toBe(1);
+  });
+
+  it('warns and skips TEXT with non-left alignment', () => {
+    let warnings = 0;
+    const imported = importDxf(
+      entitiesDxf([
+        '0',
+        'TEXT',
+        '8',
+        '0',
+        '10',
+        '0',
+        '20',
+        '0',
+        '40',
+        '5',
+        '1',
+        'Centered',
+        '72',
+        '1',
+      ]),
+      () => {
+        warnings += 1;
+      },
+    );
+    expect(imported.texts ?? []).toEqual([]);
     expect(warnings).toBe(1);
   });
 
@@ -1793,7 +1820,41 @@ describe('DXF export dropped entity data warnings', () => {
     );
   });
 
-  it('warns and skips native text annotations', () => {
+  it('round trips native single-line text annotations without warnings', () => {
+    const warnings: string[] = [];
+    const dxf = exportDxf(
+      {
+        ...linearDocument([]),
+        texts: [
+          {
+            id: 'label',
+            type: 'text',
+            layerId: layer.id,
+            position: { x: 1, y: 2 },
+            text: 'Room Süd',
+            height: 5,
+            rotation: Math.PI / 6,
+          },
+        ],
+      },
+      (message) => warnings.push(message),
+    );
+    expect(warnings).toEqual([]);
+    expect(dxf).toContain('\n0\nTEXT\n');
+    expect(dxf).toContain('\n1\nRoom Süd\n');
+    const imported = importDxf(dxf);
+    expect(imported.texts).toHaveLength(1);
+    expect(imported.texts![0]).toMatchObject({
+      type: 'text',
+      layerId: imported.layers[0]!.id,
+      position: { x: 1, y: 2 },
+      text: 'Room Süd',
+      height: 5,
+    });
+    expect(imported.texts![0]!.rotation).toBeCloseTo(Math.PI / 6);
+  });
+
+  it('warns about dropped text overrides while exporting the label', () => {
     const warnings: string[] = [];
     const dxf = exportDxf(
       {
@@ -1806,15 +1867,16 @@ describe('DXF export dropped entity data warnings', () => {
             position: { x: 1, y: 2 },
             text: 'Room',
             height: 5,
+            groupId: 'group-1',
+            locked: true,
           },
         ],
       },
       (message) => warnings.push(message),
     );
-    expect(warnings).toEqual([
-      'DXF export skips 1 text annotation(s): text annotations are not supported by the DXF exporter.',
-    ]);
-    expect(dxf).not.toContain('Room');
-    expect(importDxf(dxf).texts ?? []).toEqual([]);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('text label');
+    expect(warnings[0]).toContain('overrides');
+    expect(dxf).toContain('\n1\nRoom\n');
   });
 });
