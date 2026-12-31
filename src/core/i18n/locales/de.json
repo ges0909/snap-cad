@@ -278,6 +278,8 @@
     "invalidValues": "Positive Fliesenmaße sowie nichtnegative Fugen- und Versatzwerte eingeben.",
     "tooManyTiles": "Das Raster würde mehr als 10000 Fliesen erzeugen. Vergrößere die Fliesenmaße.",
     "degenerate": "Das ausgewählte Rechteck ist degeneriert.",
+    "scope": "Ein editierbares Rechteck pro Raster. Bei L-förmigen Räumen jeden rechteckigen Teil separat belegen.",
+    "oneShot": "Fliesen sind unabhängig. Nach einer Änderung der Begrenzung alten Boden löschen und das Raster neu erstellen.",
     "unsupported": "Zuerst genau ein editierbares Rechteck auswählen."
   },
   "hud": {

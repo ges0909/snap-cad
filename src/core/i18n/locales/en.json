@@ -278,6 +278,8 @@
     "invalidValues": "Enter positive tile dimensions and non-negative joint and offset values.",
     "tooManyTiles": "This grid would exceed 10000 tiles. Increase the tile dimensions.",
     "degenerate": "The selected rectangle is degenerate.",
+    "scope": "One editable rectangle per grid. For L-shaped rooms, floor each rectangular part separately.",
+    "oneShot": "Tiles are independent. After changing the boundary, delete the old grid and create it again.",
     "unsupported": "Select exactly one editable rectangle first."
   },
   "hud": {

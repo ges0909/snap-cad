@@ -394,6 +394,17 @@ body {
 .dialog-body {
   min-width: 0;
 }
+.flooring-notes {
+  margin-bottom: var(--sl-space-8);
+  color: var(--sl-text-muted);
+  font-size: var(--sl-dialog-font-size);
+}
+.flooring-notes p {
+  margin: 0 0 var(--sl-space-4);
+}
+.flooring-notes p:last-child {
+  margin-bottom: 0;
+}
 .shortcut-grid,
 .dialog-form-grid {
   display: grid;

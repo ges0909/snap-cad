@@ -71,6 +71,10 @@
   onenter={apply}
   error={validationError ? tr(validationError) : undefined}
 >
+  <div class="flooring-notes">
+    <p>{tr('flooringDialog.scope')}</p>
+    <p>{tr('flooringDialog.oneShot')}</p>
+  </div>
   <div class="dialog-form-grid">
     <span>{tr('flooringDialog.tileWidth')}</span>
     <!-- svelte-ignore a11y_autofocus -->

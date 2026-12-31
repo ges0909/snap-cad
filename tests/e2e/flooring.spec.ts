@@ -35,6 +35,12 @@ test('rectangle -> Flooring grid creates clipped, jointed and staggered tiles in
     x: origin.x,
     y: corners.bl.y,
   });
+  await expect(dialog).toContainText(
+    'One editable rectangle per grid. For L-shaped rooms, floor each rectangular part separately.',
+  );
+  await expect(dialog).toContainText(
+    'Tiles are independent. After changing the boundary, delete the old grid and create it again.',
+  );
   await dialog.getByLabel('Tile / panel width').fill('50mm');
   await dialog.getByLabel('Tile / panel height').fill('25mm');
   await dialog.getByLabel('Joint width').fill('2mm');

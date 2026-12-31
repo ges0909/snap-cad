@@ -284,7 +284,7 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
     tools: ['select'],
     state: 'flooring dialog',
     exception:
-      'FlooringDialog provides labeled tile width, height, joint and alternate-row offset fields with formula/unit input plus Apply/Cancel.',
+      'FlooringDialog provides labeled tile width, height, joint and alternate-row offset fields with formula/unit input plus Apply/Cancel, and explains the rectangle-only/L-shaped workaround and independent one-shot tiles.',
   },
   {
     tools: ['select'],
