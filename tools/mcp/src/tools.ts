@@ -1,5 +1,5 @@
 /**
- * MCP tool definitions for SnapCAD commands.
+ * MCP tool definitions for ScattoCAD commands.
  * Each tool maps to a command method that is relayed to the PWA.
  */
 
@@ -1582,7 +1582,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     name: 'copy_to_clipboard',
     description:
-      'Copy a selection into the snapcad-clipboard JSON envelope (returned as data). Referenced geometry travels with dimensions and hatches. Read-only; paste it back with paste_entities, also across documents.',
+      'Copy a selection into the scattocad-clipboard JSON envelope (returned as data). Referenced geometry travels with dimensions and hatches. Read-only; paste it back with paste_entities, also across documents.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1613,13 +1613,13 @@ export const TOOLS: ToolDefinition[] = [
   {
     name: 'paste_entities',
     description:
-      'Paste a snapcad-clipboard JSON envelope (from copy_to_clipboard) centered on a world point. Fresh ids, group remap, source-unit conversion and layer fallback like the UI Paste command.',
+      'Paste a scattocad-clipboard JSON envelope (from copy_to_clipboard) centered on a world point. Fresh ids, group remap, source-unit conversion and layer fallback like the UI Paste command.',
     inputSchema: {
       type: 'object',
       properties: {
         data: {
           type: 'string',
-          description: 'Serialized snapcad-clipboard envelope JSON',
+          description: 'Serialized scattocad-clipboard envelope JSON',
         },
         center: {
           ...pointSchema,

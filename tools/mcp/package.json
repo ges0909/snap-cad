@@ -1,11 +1,11 @@
 {
-  "name": "snapcad-agent-bridge",
+  "name": "scattocad-agent-bridge",
   "version": "0.1.0",
-  "description": "MCP server bridge for SnapCAD agent drawing",
+  "description": "MCP server bridge for ScattoCAD agent drawing",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
-    "snapcad-agent": "dist/index.js"
+    "scattocad-agent": "dist/index.js"
   },
   "scripts": {
     "build": "tsc",

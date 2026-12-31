@@ -4,7 +4,7 @@ import type {
   GeometryEntityData,
   LayerData,
   PolylineEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../storage/DocumentSchema';
 import { normalize, subtract } from '../../math/Vector2';
 import { buildActiveDimension, obliqueChainOffset, resolveDimension } from '.';
@@ -51,8 +51,8 @@ const chain = polyline('oblique-chain', [
 ]);
 const entities: GeometryEntityData[] = [chain];
 
-const document: SnapCadDocument = {
-  format: 'snapcad',
+const document: ScattoCadDocument = {
+  format: 'scattocad',
   version: 1,
   units: 'mm',
   precision: 2,

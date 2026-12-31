@@ -1,12 +1,12 @@
 {
   "app": {
-    "name": "SnapCAD",
+    "name": "ScattoCAD",
     "untitled": "Untitled Drawing",
     "description": "A direct, precise 2D drafting workspace."
   },
   "files": {
-    "untitledSnap": "untitled.snap",
-    "snapDrawing": "SnapCAD Drawing",
+    "untitledScatto": "untitled.scatto",
+    "scattoDrawing": "ScattoCAD Drawing",
     "dxfDrawing": "DXF drawing",
     "drawingDxf": "drawing.dxf"
   },
@@ -100,9 +100,9 @@
     "clipboardCutFailed": "Cut needs all referenced geometry in the selection; nothing was cut.",
     "clipboardPasteFailed": "Clipboard references are incomplete; nothing was pasted.",
     "clipboardNoLayer": "Paste needs a visible, unlocked layer; nothing was pasted.",
-    "clipboardSystemWriteFailed": "System clipboard could not be written; the SnapCAD clipboard is still available.",
-    "clipboardSystemReadFailed": "No valid SnapCAD data was readable from the system clipboard; nothing was pasted.",
-    "clipboardSystemFallback": "System clipboard was unavailable or invalid; pasted from SnapCAD's local clipboard instead.",
+    "clipboardSystemWriteFailed": "System clipboard could not be written; the ScattoCAD clipboard is still available.",
+    "clipboardSystemReadFailed": "No valid ScattoCAD data was readable from the system clipboard; nothing was pasted.",
+    "clipboardSystemFallback": "System clipboard was unavailable or invalid; pasted from ScattoCAD's local clipboard instead.",
     "duplicateLimitExceeded": "Too many copies: duplicate creates at most 10000 copies per run.",
     "trimHatchBoundary": "An object bounding a hatch cannot be trimmed, split or extended.",
     "selectionPolygonDegenerate": "Selection polygon has no usable area; nothing was selected.",

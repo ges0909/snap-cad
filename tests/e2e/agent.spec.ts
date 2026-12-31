@@ -577,7 +577,7 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
 
         const replacement = replacementDocument();
         await chooser.setFiles({
-          name: action === 'Open...' ? 'replacement.snap' : 'replacement.dxf',
+          name: action === 'Open...' ? 'replacement.scatto' : 'replacement.dxf',
           mimeType: 'application/octet-stream',
           buffer: Buffer.from(
             action === 'Open...'

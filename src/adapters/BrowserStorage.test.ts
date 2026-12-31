@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BrowserStorage } from './BrowserStorage';
 
 const filters = [
-  { name: 'SnapCAD Drawing', extensions: ['snap', 'json'] },
+  { name: 'ScattoCAD Drawing', extensions: ['scatto', 'json'] },
   { name: 'DXF drawing', extensions: ['dxf'] },
 ];
 
@@ -24,8 +24,8 @@ describe('BrowserStorage', () => {
       }),
       createWritable: vi.fn().mockResolvedValue({ write, close }),
     });
-    const openedHandle = handle('opened.snap');
-    const savedAsHandle = handle('copy.snap');
+    const openedHandle = handle('opened.scatto');
+    const savedAsHandle = handle('copy.scatto');
     const showOpenFilePicker = vi.fn().mockResolvedValue([openedHandle]);
     const showSaveFilePicker = vi.fn().mockResolvedValue(savedAsHandle);
     vi.stubGlobal('window', {
@@ -37,28 +37,28 @@ describe('BrowserStorage', () => {
     const opened = await storage.openFile(filters);
     expect(opened).toMatchObject({
       path: 'browser:1',
-      name: 'opened.snap',
+      name: 'opened.scatto',
       content: 'drawing',
     });
 
     const overwritten = await storage.saveFile(
       'updated',
-      'untitled.snap',
+      'untitled.scatto',
       filters,
       opened?.path,
     );
     expect(overwritten).toMatchObject({
       path: 'browser:1',
-      name: 'opened.snap',
+      name: 'opened.scatto',
       confirmed: true,
     });
     expect(write).toHaveBeenCalledWith('updated');
     expect(showSaveFilePicker).not.toHaveBeenCalled();
 
-    const savedAs = await storage.saveFile('copy', 'copy.snap', filters);
+    const savedAs = await storage.saveFile('copy', 'copy.scatto', filters);
     expect(savedAs).toMatchObject({
       path: 'browser:2',
-      name: 'copy.snap',
+      name: 'copy.scatto',
       confirmed: true,
     });
     expect(showSaveFilePicker).toHaveBeenCalledOnce();
@@ -105,7 +105,7 @@ describe('BrowserStorage', () => {
       name: 'import.dxf',
       content: 'dxf data',
     });
-    expect(input.accept).toBe('.snap,.json,.dxf');
+    expect(input.accept).toBe('.scatto,.json,.dxf');
     expect(input.remove).toHaveBeenCalledOnce();
 
     const downloaded = await storage.saveFile('dxf data', 'drawing.dxf', [
@@ -286,9 +286,9 @@ describe('BrowserStorage', () => {
 
   it('uses the normal picker when a recent handle is unavailable', async () => {
     const handle = {
-      name: 'picked.snap',
+      name: 'picked.scatto',
       getFile: vi.fn().mockResolvedValue({
-        name: 'picked.snap',
+        name: 'picked.scatto',
         text: vi.fn().mockResolvedValue('drawing'),
       }),
       createWritable: vi.fn(),
@@ -300,7 +300,7 @@ describe('BrowserStorage', () => {
 
     await expect(
       storage.openRecentFile('missing', filters),
-    ).resolves.toMatchObject({ name: 'picked.snap', content: 'drawing' });
+    ).resolves.toMatchObject({ name: 'picked.scatto', content: 'drawing' });
     expect(showOpenFilePicker).toHaveBeenCalledOnce();
   });
 
@@ -332,7 +332,7 @@ describe('BrowserStorage', () => {
       },
     );
     const file = (size: number, lastModified: number) => ({
-      name: 'plan.snap',
+      name: 'plan.scatto',
       content: 'drawing',
       size,
       lastModified,
@@ -350,9 +350,9 @@ describe('BrowserStorage', () => {
 
   it('reopens a stored handle after checking read permission', async () => {
     const handle = {
-      name: 'room.snap',
+      name: 'room.scatto',
       getFile: vi.fn().mockResolvedValue({
-        name: 'room.snap',
+        name: 'room.scatto',
         text: vi.fn().mockResolvedValue('room drawing'),
       }),
       createWritable: vi.fn(),
@@ -366,7 +366,7 @@ describe('BrowserStorage', () => {
       writeRecentRecord: (record: unknown) => Promise<void>;
     };
     vi.spyOn(internals, 'readRecentRecords').mockResolvedValue([
-      { id: 'recent-1', name: 'room.snap', handle, lastUsed: 1 },
+      { id: 'recent-1', name: 'room.scatto', handle, lastUsed: 1 },
     ]);
     const write = vi
       .spyOn(internals, 'writeRecentRecord')
@@ -375,7 +375,7 @@ describe('BrowserStorage', () => {
     const result = await storage.openRecentFile('recent-1', filters);
     expect(result).toMatchObject({
       path: 'browser:1',
-      name: 'room.snap',
+      name: 'room.scatto',
       content: 'room drawing',
     });
     expect(handle.requestPermission).toHaveBeenCalledWith({ mode: 'read' });

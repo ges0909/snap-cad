@@ -2,7 +2,7 @@ import type {
   GeometryEntityData,
   Point2D,
   PolylineEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
   WallSource,
 } from '../storage/DocumentSchema';
 import { translateEntity } from '../entities/geometry';
@@ -56,7 +56,7 @@ type SmartWallEdit =
     };
 
 type SmartWallEditOutcome =
-  | { ok: true; document: SnapCadDocument; changedIds: string[] }
+  | { ok: true; document: ScattoCadDocument; changedIds: string[] }
   | {
       ok: false;
       error: { code: CommandErrorCode; message: string; entityId?: string };
@@ -157,7 +157,7 @@ function transformSource(
 }
 
 export function applySmartWallEdit(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   edit: SmartWallEdit,
   createId: IdGenerator = defaultIdGenerator,
   touchTolerance: number = DEFAULT_WALL_TOUCH_TOLERANCE,
@@ -540,7 +540,7 @@ export function applySmartWallEdit(
  * Pure TypeScript: no DOM, no host globals.
  */
 export function applySmartWallInsert(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   entities: GeometryEntityData[],
   createId: IdGenerator = defaultIdGenerator,
   touchTolerance: number = DEFAULT_WALL_TOUCH_TOLERANCE,

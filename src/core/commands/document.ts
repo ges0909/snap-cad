@@ -1,4 +1,4 @@
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import { UNIT_SYSTEMS } from '../storage/DocumentSchema';
 import { normalizeDrawingSettings } from '../layers/LayerManager';
 import { convertDocumentUnits } from '../storage/unitConversion';
@@ -11,7 +11,7 @@ import type {
 } from './types';
 
 function fail(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   code: CommandFailure['error']['code'],
   message: string,
 ): CommandFailure {
@@ -30,7 +30,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * document comparison like every no-op check.
  */
 export function setDocumentUnits(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: SetUnitsParams,
 ): CommandOutcome {
   if (
@@ -68,7 +68,7 @@ export function setDocumentUnits(
  * values are a no-op. changedIds stays empty (document-level change).
  */
 export function setDocumentDrawingSettings(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: SetDrawingSettingsParams,
 ): CommandOutcome {
   if (params.settings !== undefined && !isRecord(params.settings)) {
@@ -91,7 +91,7 @@ export function setDocumentDrawingSettings(
     }
     precision = params.precision;
   }
-  const candidate: SnapCadDocument = {
+  const candidate: ScattoCadDocument = {
     ...document,
     drawingSettings: merged,
     precision,

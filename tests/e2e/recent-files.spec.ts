@@ -30,7 +30,7 @@ async function installSavePicker(page: Page): Promise<void> {
     target.savePickerCalls = 0;
     target.showSaveFilePicker = async () => {
       target.savePickerCalls += 1;
-      const name = `save-${target.savePickerCalls}.snap`;
+      const name = `save-${target.savePickerCalls}.scatto`;
       return {
         name,
         createWritable: async () => ({
@@ -95,12 +95,12 @@ test('persists native recent files and explains the save state', async ({
   await expect(page.getByText('Recent files', { exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');
 
-  await chooseFile(page, 'Open...', 'room.snap', content);
-  await expect(page.locator('.drawing-name-text')).toHaveText('room.snap');
+  await chooseFile(page, 'Open...', 'room.scatto', content);
+  await expect(page.locator('.drawing-name-text')).toHaveText('room.scatto');
   await expect(page.locator('.save-state')).toHaveText('Saved');
   await fileMenu(page);
   await expect(
-    page.getByRole('menuitem', { name: 'room.snap', exact: true }),
+    page.getByRole('menuitem', { name: 'room.scatto', exact: true }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
 
@@ -109,10 +109,10 @@ test('persists native recent files and explains the save state', async ({
   await fileMenu(page);
   const [chooser] = await Promise.all([
     page.waitForEvent('filechooser'),
-    page.getByRole('menuitem', { name: 'room.snap', exact: true }).click(),
+    page.getByRole('menuitem', { name: 'room.scatto', exact: true }).click(),
   ]);
   await chooser.setFiles({
-    name: 'room.snap',
+    name: 'room.scatto',
     mimeType: 'application/json',
     buffer: Buffer.from(content),
   });
@@ -133,7 +133,7 @@ test('keeps only the eight most recently opened native files', async ({
   await openApp(page);
   const content = await downloadedContent(page);
   for (let index = 0; index < 9; index += 1) {
-    const name = `plan-${index}.snap`;
+    const name = `plan-${index}.scatto`;
     await chooseFile(page, 'Open...', name, content);
     await expect(page.locator('.drawing-name-text')).toHaveText(name);
   }
@@ -142,16 +142,16 @@ test('keeps only the eight most recently opened native files', async ({
   const names = page.locator('.file-menu .recent-file-name');
   await expect(names).toHaveCount(8);
   expect((await names.allTextContents()).map((name) => name.trim())).toEqual(
-    Array.from({ length: 8 }, (_, index) => `plan-${8 - index}.snap`),
+    Array.from({ length: 8 }, (_, index) => `plan-${8 - index}.scatto`),
   );
   await expect(
-    page.getByRole('menuitem', { name: 'plan-0.snap', exact: true }),
+    page.getByRole('menuitem', { name: 'plan-0.scatto', exact: true }),
   ).toHaveCount(0);
 });
 
 test('does not record broken or cancelled opens', async ({ page }) => {
   const origin = await openApp(page);
-  await chooseFile(page, 'Open...', 'broken.snap', '{broken json');
+  await chooseFile(page, 'Open...', 'broken.scatto', '{broken json');
   await expect(page.locator('.status-message')).toHaveText(
     'Could not access the file.',
   );
@@ -165,13 +165,13 @@ test('does not record broken or cancelled opens', async ({ page }) => {
     discardPromptSeen = true;
     void dialog.dismiss();
   });
-  await chooseFile(page, 'Open...', 'cancelled.snap', content);
+  await chooseFile(page, 'Open...', 'cancelled.scatto', content);
   await expect.poll(() => discardPromptSeen).toBe(true);
 
   await fileMenu(page);
   await expect(page.getByText('Recent files', { exact: true })).toHaveCount(0);
   await expect(
-    page.getByRole('menuitem', { name: 'cancelled.snap', exact: true }),
+    page.getByRole('menuitem', { name: 'cancelled.scatto', exact: true }),
   ).toHaveCount(0);
 });
 
@@ -198,7 +198,7 @@ test('does not add DXF imports to the native recent-file list', async ({
 test('keeps the German save state inside a narrow header', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem(
-      'snapcad.preferences',
+      'scattocad.preferences',
       JSON.stringify({ language: 'de' }),
     );
   });
@@ -227,7 +227,7 @@ test('does not reuse the old handle after an unconfirmed Save As', async ({
   await installSavePicker(page);
   await page.keyboard.press('Control+s');
   await expect(page.locator('.save-state')).toHaveText('Saved');
-  await expect(page.locator('.drawing-name-text')).toHaveText('save-1.snap');
+  await expect(page.locator('.drawing-name-text')).toHaveText('save-1.scatto');
 
   await page.evaluate(() => {
     delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker;
@@ -255,11 +255,13 @@ test('reopens a persisted real file handle without a picker', async ({
 }) => {
   await openApp(page);
   const content = await downloadedContent(page);
-  await installOpfsPicker(page, 'opfs-room.snap', content);
+  await installOpfsPicker(page, 'opfs-room.scatto', content);
   await fileMenu(page);
   await page.getByRole('menuitem', { name: 'Open...', exact: true }).click();
   await expect(page.locator('.status-message')).toHaveText('Drawing opened');
-  await expect(page.locator('.drawing-name-text')).toHaveText('opfs-room.snap');
+  await expect(page.locator('.drawing-name-text')).toHaveText(
+    'opfs-room.scatto',
+  );
 
   await page.reload();
   await expect(page.locator('canvas.scene')).toBeVisible();
@@ -269,10 +271,12 @@ test('reopens a persisted real file handle without a picker', async ({
   });
   await fileMenu(page);
   await page
-    .getByRole('menuitem', { name: 'opfs-room.snap', exact: true })
+    .getByRole('menuitem', { name: 'opfs-room.scatto', exact: true })
     .click();
   await expect(page.locator('.status-message')).toHaveText('Drawing opened');
-  await expect(page.locator('.drawing-name-text')).toHaveText('opfs-room.snap');
+  await expect(page.locator('.drawing-name-text')).toHaveText(
+    'opfs-room.scatto',
+  );
   expect(fileChooserSeen).toBe(false);
 
   await fileMenu(page);

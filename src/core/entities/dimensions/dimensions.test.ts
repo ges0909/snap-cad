@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { SnapResult } from '../../assistant/SnapTypes';
 import type {
   GeometryEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../storage/DocumentSchema';
 import {
   alignedOffsetDistance,
@@ -18,8 +18,8 @@ import {
   selectableDimensionIds,
 } from '.';
 
-const document: SnapCadDocument = {
-  format: 'snapcad',
+const document: ScattoCadDocument = {
+  format: 'scattocad',
   version: 1,
   units: 'mm',
   precision: 2,
@@ -1309,7 +1309,7 @@ describe('dimension multi-selection', () => {
       fallbackPoint: { x: 3, y: 4 },
     },
   };
-  const withDimension: SnapCadDocument = {
+  const withDimension: ScattoCadDocument = {
     ...document,
     dimensions: [dimension],
   };
@@ -1324,7 +1324,7 @@ describe('dimension multi-selection', () => {
   });
 
   it('skips dimensions on locked or hidden layers', () => {
-    const locked: SnapCadDocument = {
+    const locked: ScattoCadDocument = {
       ...withDimension,
       layers: [{ ...document.layers[0]!, locked: true }],
     };
@@ -1354,7 +1354,7 @@ describe('dimension label hits', () => {
       fallbackPoint: { x: 3, y: 4 },
     },
   };
-  const doc: SnapCadDocument = { ...document, dimensions: [dimension] };
+  const doc: ScattoCadDocument = { ...document, dimensions: [dimension] };
   // Label "3.00" is anchored at (1.5, 3); at zoom 10 one pixel is 0.1 world units.
   const wpp = 0.1;
 
@@ -1387,7 +1387,7 @@ describe('dimension label hits', () => {
   });
 
   it('skips locked layers', () => {
-    const locked: SnapCadDocument = {
+    const locked: ScattoCadDocument = {
       ...doc,
       layers: [{ ...document.layers[0]!, locked: true }],
     };

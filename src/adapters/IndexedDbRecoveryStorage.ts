@@ -1,6 +1,6 @@
 import type { RecoveryStorage } from '../core/storage/recovery';
 
-const DB_NAME = 'snapcad';
+const DB_NAME = 'scattocad';
 const DB_VERSION = 1;
 const STORE_NAME = 'recovery';
 const RECOVERY_KEY = 'current';
@@ -8,7 +8,7 @@ const RECOVERY_KEY = 'current';
 /**
  * Recovery copy in native IndexedDB. Drawing JSON can exceed the localStorage
  * quota and synchronous localStorage writes block the UI thread, so the
- * recovery copy does not live in snapcad.preferences. No dependency.
+ * recovery copy does not live in scattocad.preferences. No dependency.
  */
 export class IndexedDbRecoveryStorage implements RecoveryStorage {
   private dbPromise: Promise<IDBDatabase> | null = null;

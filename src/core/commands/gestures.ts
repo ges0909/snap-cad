@@ -1,7 +1,7 @@
 import type {
   GeometryEntityData,
   LineEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 import {
   cornerTrimLinePair,
@@ -46,7 +46,7 @@ import { getEditableEntity } from './tools';
 import { resolveLayerId } from './create';
 
 function fail(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   code: CommandFailure['error']['code'],
   message: string,
   entityId?: string,
@@ -72,7 +72,7 @@ function pickTolerance(value: number | undefined): number | null {
 
 /** Cutter set like the UI trimCandidates(): visible, unlocked, non-hidden layers. */
 function trimCandidates(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   allowLockedLayers: boolean,
 ): GeometryEntityData[] {
   return document.entities.filter((entity) => {
@@ -85,7 +85,7 @@ function trimCandidates(
 
 /** Resolves boundary ids to existing entities on selectable layers. */
 function resolveBoundaries(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   boundaryIds: string[],
 ):
   | { ok: true; boundaries: GeometryEntityData[] }
@@ -134,7 +134,7 @@ function resolveBoundaries(
 
 /** Applies fragments replacing a target, remaps dimensions and prunes orphans. */
 function applyFragmentReplacement(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   target: GeometryEntityData,
   fragments: GeometryEntityData[],
   remap: boolean,
@@ -164,7 +164,7 @@ function applyFragmentReplacement(
 }
 
 export function trimEntity(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: TrimEntityParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ fragmentIds: string[] }> {
@@ -236,7 +236,7 @@ export function trimEntity(
 }
 
 export function splitEntity(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: SplitEntityParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ fragmentIds: string[] }> {
@@ -321,7 +321,7 @@ export function splitEntity(
 }
 
 export function extendEntity(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: ExtendEntityParams,
 ): CommandOutcome {
   if (!isRecord(params.point) || !checkFinitePoint(params.point)) {
@@ -422,7 +422,7 @@ export function extendEntity(
 }
 
 export function cornerTrim(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: CornerTrimParams,
 ): CommandOutcome {
   if (
@@ -494,7 +494,7 @@ type GestureTarget = FilletTarget | ChamferTarget;
 
 /** Resolves a fillet/chamfer pick target: line, rectangle edge or polyline segment. */
 function resolveGestureTarget(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   entityId: string,
   pick: { x: number; y: number },
   tolerance: number,
@@ -607,7 +607,7 @@ const CHAMFER_REJECTION_MESSAGES: Record<string, string> = {
 
 /** Shared apply path for fillet/chamfer 'lines' plans (UI commit semantics). */
 function applyLinesPlan(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   plan: {
     updated: LineEntityData[];
     dissolved: { rectangle: GeometryEntityData; edges: LineEntityData[] }[];
@@ -670,7 +670,7 @@ function applyLinesPlan(
 }
 
 export function fillet(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: FilletParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
@@ -760,7 +760,7 @@ export function fillet(
 }
 
 export function chamfer(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: ChamferParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
@@ -854,7 +854,7 @@ export function chamfer(
 }
 
 export function chamferAngular(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AngularChamferParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {

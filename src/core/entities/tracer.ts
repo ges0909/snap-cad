@@ -1,5 +1,5 @@
 // Traces a closed boundary loop through a network of straight segments
-// (Graphite 9-4 "Tracer Tool", adapted: SnapCAD selects the entities forming
+// (Graphite 9-4 "Tracer Tool", adapted: ScattoCAD selects the entities forming
 // the traced loop instead of creating temporary geometry, so the selection
 // can feed Fill/Hatch directly).
 import type {

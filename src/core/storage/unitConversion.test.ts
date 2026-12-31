@@ -3,9 +3,9 @@ import { convertDocumentUnits } from './unitConversion';
 import { serializeDocument } from './serialization';
 import { normalizeDrawingSettings } from '../layers/LayerManager';
 import { MM_PER_UNIT } from '../math/units';
-import type { Point2D, SnapCadDocument } from './DocumentSchema';
+import type { Point2D, ScattoCadDocument } from './DocumentSchema';
 
-const layer: SnapCadDocument['layers'][number] = {
+const layer: ScattoCadDocument['layers'][number] = {
   id: 'layer',
   name: 'Layer',
   color: '#000000',
@@ -16,10 +16,10 @@ const layer: SnapCadDocument['layers'][number] = {
 };
 
 function createDocument(
-  units: SnapCadDocument['units'] = 'mm',
-): SnapCadDocument {
+  units: ScattoCadDocument['units'] = 'mm',
+): ScattoCadDocument {
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units,
     precision: 2,
@@ -302,7 +302,7 @@ describe('convertDocumentUnits', () => {
   });
 
   it('keeps smart-wall source offsets valid after unit conversion', () => {
-    const source: SnapCadDocument = {
+    const source: ScattoCadDocument = {
       ...createDocument('mm'),
       entities: [
         {

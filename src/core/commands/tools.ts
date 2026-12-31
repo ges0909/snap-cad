@@ -1,7 +1,7 @@
 import type {
   GeometryEntityData,
   RectangleEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 import { EPSILON } from '../math/Vector2';
 import { applyDivide } from '../tools/divide';
@@ -32,7 +32,7 @@ import { defaultIdGenerator } from './types';
 import { resolveLayerId } from './create';
 
 function fail(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   code: CommandFailure['error']['code'],
   message: string,
   entityId?: string,
@@ -50,7 +50,7 @@ function checkFinitePoint(p: { x: number; y: number }): boolean {
 
 /** Existence + layer guard for an entity the command will modify. */
 export function getEditableEntity(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   id: string,
 ):
   | { ok: true; entity: GeometryEntityData }
@@ -126,7 +126,7 @@ const DIVIDE_REJECTION_CODES: Record<
 };
 
 export function divideEntities(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: DivideEntitiesParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ fragmentIds: string[] }> {
@@ -178,7 +178,7 @@ const FLOORING_REJECTION_CODES: Record<
 };
 
 export function flooringGrid(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: FlooringGridParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ tileIds: string[] }> {
@@ -230,7 +230,7 @@ export function flooringGrid(
 
 /** Read-only area/perimeter measurement over the given entities. */
 export function areaPerimeter(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AreaPerimeterParams,
 ): CommandOutcome<AreaPerimeter> {
   if (!Array.isArray(params.entityIds) || params.entityIds.length === 0) {
@@ -267,7 +267,7 @@ const DRAW_ORDER_FUNCTIONS = {
 } as const;
 
 export function setDrawOrder(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: DrawOrderParams,
 ): CommandOutcome {
   const operation = params.operation;
@@ -367,7 +367,7 @@ const REF_KIND_CODES = {
 } as const;
 
 function resolvePropertyRef(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   ref: { kind: string; id: string },
 ):
   | { ok: true; item: { id: string; layerId: string; locked?: boolean } }
@@ -407,7 +407,7 @@ function resolvePropertyRef(
 }
 
 export function copyProperties(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: CopyPropertiesParams,
 ): CommandOutcome {
   if (!isRecord(params.source) || !Array.isArray(params.targets)) {
@@ -487,7 +487,7 @@ export function copyProperties(
 }
 
 export function addSmartWall(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddSmartWallParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ wallId: string; absorbed: boolean }> {

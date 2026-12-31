@@ -1014,7 +1014,7 @@ export function globalHelpItems(): readonly HelpItem[] {
   return [{ modifiers: ['space'], gesture: 'drag', action: 'help.action.pan' }];
 }
 
-/** Stroke zoom (Graphite 13-3; SnapCAD macOS deviation): Shift+Ctrl on Windows, Shift+Cmd on macOS; help shows Ctrl/Cmd. */
+/** Stroke zoom (Graphite 13-3; ScattoCAD macOS deviation): Shift+Ctrl on Windows, Shift+Cmd on macOS; help shows Ctrl/Cmd. */
 export function strokeZoomHelpItems(): readonly HelpItem[] {
   return [
     {

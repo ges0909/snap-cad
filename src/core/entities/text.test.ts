@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type {
   LayerData,
-  SnapCadDocument,
+  ScattoCadDocument,
   TextEntityData,
 } from '../storage/DocumentSchema';
 import {
@@ -26,9 +26,9 @@ const layer: LayerData = {
 function documentWith(
   texts: TextEntityData[],
   layerOverride: Partial<LayerData> = {},
-): SnapCadDocument {
+): ScattoCadDocument {
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,

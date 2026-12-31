@@ -2,7 +2,7 @@ import type {
   DimensionAnchorRef,
   GeometryEntityData,
   Point2D,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from './DocumentSchema';
 import { ANCHOR_TYPES, LINE_STYLES, UNIT_SYSTEMS } from './DocumentSchema';
 import { SNAP_PRIORITY } from '../assistant/SnapTypes';
@@ -145,12 +145,12 @@ export function migrateLegacyPerpendicularChains(value: unknown): unknown {
   };
 }
 
-export function serializeDocument(document: SnapCadDocument): string {
+export function serializeDocument(document: ScattoCadDocument): string {
   validateDocument(document);
   return `${JSON.stringify(document, null, 2)}\n`;
 }
 
-export function parseDocument(contents: string): SnapCadDocument {
+export function parseDocument(contents: string): ScattoCadDocument {
   let value: unknown;
   try {
     value = JSON.parse(contents);
@@ -167,11 +167,11 @@ export function parseDocument(contents: string): SnapCadDocument {
 
 export function validateDocument(
   value: unknown,
-): asserts value is SnapCadDocument {
+): asserts value is ScattoCadDocument {
   if (!value || typeof value !== 'object')
     throw new Error('Document must be a JSON object');
-  const document = value as Partial<SnapCadDocument>;
-  if (document.format !== 'snapcad')
+  const document = value as Partial<ScattoCadDocument>;
+  if (document.format !== 'scattocad')
     throw new Error('Unsupported document format');
   if (document.version !== 1)
     throw new Error(`Unsupported document version: ${document.version}`);

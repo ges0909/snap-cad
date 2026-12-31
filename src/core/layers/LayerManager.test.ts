@@ -9,7 +9,7 @@ import {
   reassignToLayer,
   reorderLayer,
 } from './LayerManager';
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 
 describe('default layers and document helpers', () => {
   const names = { geometry: 'Drawing', dimensions: 'Dimensions' };
@@ -77,7 +77,7 @@ describe('default layers and document helpers', () => {
 
   it('protects the geometry layer and reassigns orphans on removal', () => {
     const document = createEmptyDocument(names);
-    const withContent: SnapCadDocument = {
+    const withContent: ScattoCadDocument = {
       ...document,
       activeLayerId: DIMENSIONS_LAYER_ID,
       entities: [
@@ -145,7 +145,7 @@ describe('default layers and document helpers', () => {
       geometry: 'Drawing',
       dimensions: 'Dimensions',
     });
-    const withCustom: SnapCadDocument = {
+    const withCustom: ScattoCadDocument = {
       ...document,
       layers: [
         ...document.layers,
@@ -172,7 +172,7 @@ describe('default layers and document helpers', () => {
 
   it('reassigns selected entities and dimensions to another layer', () => {
     const document = createEmptyDocument(names);
-    const withContent: SnapCadDocument = {
+    const withContent: ScattoCadDocument = {
       ...document,
       entities: [
         {
@@ -204,7 +204,7 @@ describe('default layers and document helpers', () => {
   });
 
   it('reassignToLayer moves hatches and keeps documents without hatches unchanged in shape', () => {
-    const withLine: SnapCadDocument = {
+    const withLine: ScattoCadDocument = {
       ...createEmptyDocument(names),
       entities: [
         {
@@ -216,7 +216,7 @@ describe('default layers and document helpers', () => {
         },
       ],
     };
-    const withHatch: SnapCadDocument = {
+    const withHatch: ScattoCadDocument = {
       ...withLine,
       hatches: [
         {
@@ -252,7 +252,7 @@ describe('default layers and document helpers', () => {
   });
 
   it('reassigns texts without adding a texts key to older documents', () => {
-    const withText: SnapCadDocument = {
+    const withText: ScattoCadDocument = {
       ...createEmptyDocument(names),
       texts: [
         {

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
+import type { ScattoCadDocument } from '../../src/core/storage/DocumentSchema';
 import {
   drawAndSelectRectangle,
   fileMenu,
@@ -10,7 +10,7 @@ import {
 } from './helpers';
 
 // Characterization tests: they pin today's observable behaviour of App.svelte
-// (via the saved .snap file) before it is split up.
+// (via the saved .scatto file) before it is split up.
 
 test.beforeEach(async ({ page }) => {
   // Without the File System Access API, saving falls back to a download and
@@ -21,7 +21,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),
@@ -62,7 +62,7 @@ async function selectArcMode(
   await page.locator(`[data-tool="arc-${mode}"]`).click();
 }
 
-const types = (drawing: SnapCadDocument) =>
+const types = (drawing: ScattoCadDocument) =>
   drawing.entities.map((entity) => entity.type);
 
 test('undo and redo step through the drawing history', async ({ page }) => {
@@ -97,7 +97,7 @@ test('a saved drawing opens again unchanged', async ({ page }) => {
   await page.keyboard.press('Escape');
   await drawCircle(page, { x: origin.x + 200, y: origin.y }, 30);
   const saved = await savedDrawing(page);
-  expect(saved).toMatchObject({ format: 'snapcad', version: 1, units: 'mm' });
+  expect(saved).toMatchObject({ format: 'scattocad', version: 1, units: 'mm' });
 
   // A download is not a confirmed save: New still asks before discarding.
   const confirms: string[] = [];
@@ -109,7 +109,7 @@ test('a saved drawing opens again unchanged', async ({ page }) => {
   expect(confirms).toEqual(['confirm']);
   expect(types(await savedDrawing(page))).toEqual([]);
 
-  await openFile(page, 'Open...', 'drawing.snap', JSON.stringify(saved));
+  await openFile(page, 'Open...', 'drawing.scatto', JSON.stringify(saved));
   const reopened = await savedDrawing(page);
   expect(reopened.entities).toEqual(saved.entities);
   expect(reopened.layers).toEqual(saved.layers);
@@ -462,7 +462,7 @@ test.describe('operations on a selected rectangle', () => {
     await page.getByRole('menuitem', { name: /Copy/ }).click();
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toContain('snapcad-clipboard');
+      .toContain('scattocad-clipboard');
 
     page.on('dialog', (dialog) => void dialog.accept());
     await page.reload();
@@ -495,7 +495,7 @@ test.describe('operations on a selected rectangle', () => {
     await page.keyboard.press('Control+c');
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toContain('snapcad-clipboard');
+      .toContain('scattocad-clipboard');
 
     await drawAndSelectRectangle(
       page,
@@ -606,7 +606,7 @@ test.describe('operations on a selected rectangle', () => {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+v');
     await expect(page.locator('.statusbar')).toContainText(
-      'pasted from SnapCAD',
+      'pasted from ScattoCAD',
     );
 
     const drawing = await savedDrawing(page);
@@ -631,7 +631,7 @@ test.describe('operations on a selected rectangle', () => {
     await page.keyboard.press('Control+c');
     await expect
       .poll(() => page.evaluate(() => navigator.clipboard.readText()))
-      .toContain('snapcad-clipboard');
+      .toContain('scattocad-clipboard');
     const systemText = await page.evaluate(() =>
       navigator.clipboard.readText(),
     );
@@ -1340,7 +1340,7 @@ test.describe('split and extend tools', () => {
       { x: origin.x + 50, y: origin.y + 30 },
     );
     const before = await savedDrawing(page);
-    const horizontal = (drawing: SnapCadDocument) => {
+    const horizontal = (drawing: ScattoCadDocument) => {
       const line = drawing.entities.find(
         (entity) => entity.type === 'line' && entity.start.y === entity.end.y,
       );

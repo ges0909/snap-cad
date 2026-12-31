@@ -4,7 +4,7 @@ import type {
   GeometryEntityData,
   LayerData,
   Point2D,
-  SnapCadDocument,
+  ScattoCadDocument,
   TextEntityData,
   UnitSystem,
 } from './DocumentSchema';
@@ -112,7 +112,7 @@ export type DxfExportWarningCode =
   | 'dimension';
 
 export function exportDxf(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   onWarning?: (message: string, code: DxfExportWarningCode) => void,
 ): string {
   const lines: string[] = [
@@ -669,7 +669,7 @@ function expandBulgeSegment(
 export function importDxf(
   contents: string,
   onWarning?: () => void,
-): SnapCadDocument {
+): ScattoCadDocument {
   const raw = contents.replace(/\r/g, '').split('\n');
   const pairs: Pair[] = [];
   for (let index = 0; index + 1 < raw.length; index += 2) {
@@ -921,7 +921,7 @@ export function importDxf(
       }
       if (type === 'TEXT') {
         requireGroups(group, [10, 20, 40, 1]);
-        // Only left-baseline TEXT maps unambiguously to SnapCAD's native text.
+        // Only left-baseline TEXT maps unambiguously to ScattoCAD's native text.
         if (number(72, 0) !== 0 || number(73, 0) !== 0) {
           onWarning?.();
           continue;
@@ -989,7 +989,7 @@ export function importDxf(
         });
       } else if (type === 'ELLIPSE') {
         requireGroups(group, [10, 20, 11, 21, 40]);
-        // Groups 41/42 turn a DXF ellipse into an elliptical arc. SnapCAD has
+        // Groups 41/42 turn a DXF ellipse into an elliptical arc. ScattoCAD has
         // no elliptical-arc entity, so only a complete 2π sweep is safe here.
         if (group.some((pair) => pair.code === 41 || pair.code === 42)) {
           const startParameter = number(41, 0);
@@ -1089,8 +1089,8 @@ export function importDxf(
       });
   }
   const fallbackLayer = layers[0] ?? createDefaultLayer();
-  const document: SnapCadDocument = {
-    format: 'snapcad',
+  const document: ScattoCadDocument = {
+    format: 'scattocad',
     version: 1,
     units,
     precision: 2,
@@ -1243,7 +1243,7 @@ function parseLayers(
         if (!Number.isFinite(hundredthsMm) || hundredthsMm < 0) {
           onWarning?.();
         } else if (hundredthsMm === 0) {
-          // SnapCAD requires a positive width; use the smallest positive enum.
+          // ScattoCAD requires a positive width; use the smallest positive enum.
           lineWidth = DXF_LINE_WEIGHTS[0]! / 100 / MM_PER_UNIT[units];
           onWarning?.();
         } else {
@@ -1252,7 +1252,7 @@ function parseLayers(
         }
       }
       // Group 420 is the R2004 truecolor; group 42 is accepted as a legacy
-      // fallback from older SnapCAD exports. A valid 420 always wins.
+      // fallback from older ScattoCAD exports. A valid 420 always wins.
       else if (pair.code === 420)
         trueColor = parseTrueColor(pair.value) ?? trueColor;
       else if (pair.code === 42)

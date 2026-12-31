@@ -1,7 +1,7 @@
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import type { ValidateResult, ValidationIssue } from './types';
 
-export function validate(document: SnapCadDocument): ValidateResult {
+export function validate(document: ScattoCadDocument): ValidateResult {
   const issues: ValidationIssue[] = [];
   const entityIds = new Set<string>();
   const layerMap = new Map(document.layers.map((l) => [l.id, l]));

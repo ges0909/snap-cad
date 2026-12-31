@@ -1,4 +1,4 @@
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import {
   clipboardFallbackLayer,
   copyToClipboard,
@@ -16,7 +16,7 @@ import type {
 import { defaultIdGenerator } from './types';
 
 function fail(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   code: CommandFailure['error']['code'],
   message: string,
   entityId?: string,
@@ -36,11 +36,11 @@ function checkFinite(...values: number[]): boolean {
  * Copies a selection into the self-contained clipboard envelope, like the UI
  * Copy command: geometry referenced by dimensions and hatches travels along.
  * Read-only: the document is returned unchanged with empty changedIds. The
- * serialized `snapcad-clipboard` JSON is returned as data for paste commands
+ * serialized `scattocad-clipboard` JSON is returned as data for paste commands
  * (also across documents and sessions).
  */
 export function copyClipboard(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: ClipboardCopyParams,
 ): CommandOutcome<{ data: string }> {
   const selection = {
@@ -93,7 +93,7 @@ export function copyClipboard(
  * unlocked layer. Aborts when the data is invalid or no editable layer exists.
  */
 export function pasteClipboard(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: ClipboardPasteParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{

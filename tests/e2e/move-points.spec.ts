@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
+import type { ScattoCadDocument } from '../../src/core/storage/DocumentSchema';
 import { helpLine, openApp, type Point } from './helpers';
 
 test.beforeEach(async ({ page }) => {
@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),
@@ -34,7 +34,7 @@ async function fence(page: Page, from: Point, to: Point): Promise<void> {
   await page.mouse.up();
 }
 
-const onlyRectangle = (drawing: SnapCadDocument) => {
+const onlyRectangle = (drawing: ScattoCadDocument) => {
   const rectangle = drawing.entities.find(
     (entity) => entity.type === 'rectangle',
   );
@@ -43,7 +43,7 @@ const onlyRectangle = (drawing: SnapCadDocument) => {
   return rectangle;
 };
 
-const onlyLine = (drawing: SnapCadDocument) => {
+const onlyLine = (drawing: ScattoCadDocument) => {
   const line = drawing.entities.find((entity) => entity.type === 'line');
   if (!line || line.type !== 'line') throw new Error('expected line');
   return line;

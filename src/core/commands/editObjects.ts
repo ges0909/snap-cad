@@ -1,6 +1,6 @@
 import type {
   GeometryEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 import { LINE_STYLES } from '../storage/DocumentSchema';
 import {
@@ -19,7 +19,7 @@ import type {
 } from './types';
 
 function fail(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   code: CommandFailure['error']['code'],
   message: string,
   entityId?: string,
@@ -97,7 +97,7 @@ function geometryDrafts(
  * a single entity is explicitly unlocked in the same apply.
  */
 export function editEntities(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: EditEntitiesParams,
 ): CommandOutcome {
   if (!Array.isArray(params.entityIds) || params.entityIds.length === 0) {

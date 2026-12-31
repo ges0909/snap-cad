@@ -16,7 +16,7 @@ import type {
 } from '../core/commands/AgentPort';
 import { PROTOCOL_VERSION } from '../core/commands/AgentPort';
 
-export const AGENT_STORAGE_KEY = 'snapcad.agent';
+export const AGENT_STORAGE_KEY = 'scattocad.agent';
 
 /** Error `code` carried by rejections from AgentBridge.connect() when the URL
  * itself is unusable (unparseable or non-localhost). Distinguishable from

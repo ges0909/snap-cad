@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 import { addCircle, addLine, addRectangle } from './create';
 import { editEntities } from './editObjects';
@@ -9,7 +9,7 @@ function testId(): string {
   return `test-${++idCounter}`;
 }
 
-function makeDocument(): SnapCadDocument {
+function makeDocument(): ScattoCadDocument {
   idCounter = 0;
   return createEmptyDocument({
     geometry: 'Layer 1',
@@ -17,7 +17,7 @@ function makeDocument(): SnapCadDocument {
   });
 }
 
-function docWithLine(): { doc: SnapCadDocument; lineId: string } {
+function docWithLine(): { doc: ScattoCadDocument; lineId: string } {
   const doc = makeDocument();
   const result = addLine(
     doc,
@@ -149,7 +149,7 @@ describe('editEntities command', () => {
 
   it('rejects locked entities unless explicitly unlocked in the same apply', () => {
     const { doc, lineId } = docWithLine();
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...doc,
       entities: doc.entities.map((e) => ({ ...e, locked: true })),
     };
@@ -197,7 +197,7 @@ describe('editEntities command', () => {
 
   it('rejects smart walls', () => {
     const { doc, lineId } = docWithLine();
-    const wallDoc: SnapCadDocument = {
+    const wallDoc: ScattoCadDocument = {
       ...doc,
       entities: doc.entities.map((e) =>
         e.id === lineId && e.type === 'line'

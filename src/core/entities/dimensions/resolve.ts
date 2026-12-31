@@ -4,7 +4,7 @@ import type {
   DimensionEntityData,
   GeometryEntityData,
   Point2D,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../storage/DocumentSchema';
 import { rectangleCorners } from '../geometry';
 import {
@@ -328,7 +328,10 @@ export function selectArcLengthSubArc(
 
 export function resolveDimension(
   dimension: DimensionEntityData,
-  document: Pick<SnapCadDocument, 'entities' | 'precision' | 'drawingSettings'>,
+  document: Pick<
+    ScattoCadDocument,
+    'entities' | 'precision' | 'drawingSettings'
+  >,
 ): DimensionGeometry {
   const format = dimensionNumberFormat(document);
   const formatKey = `${format.leadingZeros}|${format.trailingZeros}|${format.fractionDenominator}`;
@@ -353,7 +356,10 @@ export function resolveDimension(
 
 function computeDimensionGeometry(
   dimension: DimensionEntityData,
-  document: Pick<SnapCadDocument, 'entities' | 'precision' | 'drawingSettings'>,
+  document: Pick<
+    ScattoCadDocument,
+    'entities' | 'precision' | 'drawingSettings'
+  >,
 ): DimensionGeometry {
   const numberFormat = dimensionNumberFormat(document);
   const fmt = (value: number) =>
@@ -381,7 +387,7 @@ function computeDimensionGeometry(
 }
 
 type DimensionDocument = Pick<
-  SnapCadDocument,
+  ScattoCadDocument,
   'entities' | 'precision' | 'drawingSettings'
 >;
 type Fmt = (value: number) => string;
@@ -616,7 +622,7 @@ function computeRadialGeometry(
   );
   if (dimension.arrowInside) {
     // Graphite Arrow In variants: leader and text stay inside the
-    // geometry. SnapCAD keeps its 45 degree tick terminators (DIN
+    // geometry. ScattoCAD keeps its 45 degree tick terminators (DIN
     // convention) instead of Graphite's arrowheads; the ticks sit on the
     // outline (product-fixed interpretation of the four Graphite tools).
     return {

@@ -29,7 +29,7 @@
     return t(key);
   }
 
-  const name = $derived(recovery?.currentName ?? tr('files.untitledSnap'));
+  const name = $derived(recovery?.currentName ?? tr('files.untitledScatto'));
   const savedAt = $derived(
     recovery ? new Date(recovery.savedAt).toLocaleString(language) : '',
   );

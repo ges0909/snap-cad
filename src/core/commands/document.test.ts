@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 import { addLine } from './create';
 import { groupEntities, ungroupEntities } from './edit';
@@ -10,7 +10,7 @@ function testId(): string {
   return `test-${++idCounter}`;
 }
 
-function makeDocument(): SnapCadDocument {
+function makeDocument(): ScattoCadDocument {
   idCounter = 0;
   return createEmptyDocument({
     geometry: 'Layer 1',
@@ -18,7 +18,7 @@ function makeDocument(): SnapCadDocument {
   });
 }
 
-function docWithTwoLines(): { doc: SnapCadDocument; ids: string[] } {
+function docWithTwoLines(): { doc: ScattoCadDocument; ids: string[] } {
   const doc = makeDocument();
   const first = addLine(
     doc,

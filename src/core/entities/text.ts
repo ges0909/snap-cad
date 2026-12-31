@@ -1,6 +1,6 @@
 import type {
   Point2D,
-  SnapCadDocument,
+  ScattoCadDocument,
   TextEntityData,
 } from '../storage/DocumentSchema';
 import { marqueeMatches, type Bounds } from './geometry';
@@ -17,7 +17,7 @@ export const estimateTextWidth: TextWidthMeasure = (text) =>
 
 export function isTextSelectable(
   text: TextEntityData,
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
 ): boolean {
   const layer = document.layers.find(
     (candidate) => candidate.id === text.layerId,
@@ -31,7 +31,7 @@ export function isTextSelectable(
 
 export function selectableTextIds(
   texts: readonly TextEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
 ): string[] {
   return texts
     .filter((text) => isTextSelectable(text, document))
@@ -62,7 +62,7 @@ export function textBounds(
 
 export function textHitAt(
   texts: readonly TextEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   point: Point2D,
   tolerance: number,
   measureWidth: TextWidthMeasure = estimateTextWidth,
@@ -90,7 +90,7 @@ export function textHitAt(
 
 export function textsInArea(
   texts: readonly TextEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   area: Bounds,
   crossing: boolean,
   measureWidth: TextWidthMeasure = estimateTextWidth,

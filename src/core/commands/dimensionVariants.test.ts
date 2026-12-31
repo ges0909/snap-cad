@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 import { addArc, addCircle, addLine } from './create';
 import {
@@ -15,7 +15,7 @@ function testId(): string {
   return `test-${++idCounter}`;
 }
 
-function makeDocument(): SnapCadDocument {
+function makeDocument(): ScattoCadDocument {
   idCounter = 0;
   return createEmptyDocument({
     geometry: 'Layer 1',
@@ -199,7 +199,7 @@ describe('balloon dimension command', () => {
 });
 
 describe('perpendicular baseline dimension command', () => {
-  function docWithBaseline(): SnapCadDocument {
+  function docWithBaseline(): ScattoCadDocument {
     const doc = makeDocument();
     const line = addLine(
       doc,
@@ -411,7 +411,7 @@ describe('perpendicular chain dimension command', () => {
 });
 
 describe('arc length sub-arc command', () => {
-  function docWithArc(): { doc: SnapCadDocument; arcId: string } {
+  function docWithArc(): { doc: ScattoCadDocument; arcId: string } {
     const doc = makeDocument();
     const arc = addArc(
       doc,

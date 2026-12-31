@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 import { addLine, addRectangle } from './create';
 import { createHatch } from './annotations';
@@ -17,7 +17,7 @@ function testId(): string {
   return `test-${++idCounter}`;
 }
 
-function makeDocument(): SnapCadDocument {
+function makeDocument(): ScattoCadDocument {
   idCounter = 0;
   return createEmptyDocument({
     geometry: 'Layer 1',
@@ -25,7 +25,7 @@ function makeDocument(): SnapCadDocument {
   });
 }
 
-function docWithLine(): SnapCadDocument {
+function docWithLine(): ScattoCadDocument {
   const doc = makeDocument();
   const result = addLine(
     doc,
@@ -71,7 +71,7 @@ describe('divide command', () => {
     expect(badCount.ok).toBe(false);
     if (!badCount.ok) expect(badCount.error.code).toBe('INVALID_INPUT');
 
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...doc,
       entities: doc.entities.map((e) => ({ ...e, locked: true })),
     };
@@ -209,7 +209,7 @@ describe('area perimeter query', () => {
 });
 
 describe('draw order command', () => {
-  function docWithThreeLines(): SnapCadDocument {
+  function docWithThreeLines(): ScattoCadDocument {
     let doc = makeDocument();
     for (let i = 0; i < 3; i++) {
       const result = addLine(
@@ -267,7 +267,7 @@ describe('draw order command', () => {
   it('setDrawOrder rejects locked entities and invalid operations', () => {
     const doc = docWithThreeLines();
     const firstId = doc.entities[0]!.id;
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...doc,
       entities: doc.entities.map((e, i) =>
         i === 0 ? { ...e, locked: true } : e,
@@ -290,7 +290,7 @@ describe('draw order command', () => {
 });
 
 describe('copy properties command', () => {
-  function docWithStyledLines(): SnapCadDocument {
+  function docWithStyledLines(): ScattoCadDocument {
     const doc = docWithLine();
     const second = addLine(
       doc,
@@ -324,7 +324,7 @@ describe('copy properties command', () => {
   it('copyProperties rejects locked targets and no-ops on equal values', () => {
     const doc = docWithStyledLines();
     const [sourceId, targetId] = doc.entities.map((e) => e.id);
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...doc,
       entities: doc.entities.map((e, i) =>
         i === 1 ? { ...e, locked: true } : e,
@@ -339,7 +339,7 @@ describe('copy properties command', () => {
 
     // Source copies onto itself is filtered; a target with identical effective
     // values keeps its inheritance and creates no change.
-    const sameDoc: SnapCadDocument = {
+    const sameDoc: ScattoCadDocument = {
       ...doc,
       entities: doc.entities.map((e) => ({ ...e, color: '#ff0000' })),
     };

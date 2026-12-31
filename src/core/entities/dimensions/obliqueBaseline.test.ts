@@ -4,7 +4,7 @@ import type {
   GeometryEntityData,
   LayerData,
   PolylineEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../storage/DocumentSchema';
 import {
   buildActiveDimension,
@@ -68,8 +68,8 @@ const vertexAnchor = (
   fallbackPoint,
 });
 
-const document: SnapCadDocument = {
-  format: 'snapcad',
+const document: ScattoCadDocument = {
+  format: 'scattocad',
   version: 1,
   units: 'mm',
   precision: 2,
@@ -225,7 +225,7 @@ describe('oblique baseline dimensions', () => {
       { x: 0, y: 0 },
       { x: 0, y: 10 },
     ]);
-    const diagonalDocument: SnapCadDocument = {
+    const diagonalDocument: ScattoCadDocument = {
       ...document,
       entities: [diagonal],
     };

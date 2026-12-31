@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 import { addLine, addRectangle } from './create';
 import { addText, createHatch, editText, fillHatch } from './annotations';
@@ -9,7 +9,7 @@ function testId(): string {
   return `test-${++idCounter}`;
 }
 
-function makeDocument(): SnapCadDocument {
+function makeDocument(): ScattoCadDocument {
   idCounter = 0;
   return createEmptyDocument({
     geometry: 'Layer 1',
@@ -17,7 +17,7 @@ function makeDocument(): SnapCadDocument {
   });
 }
 
-function docWithRectangle(): SnapCadDocument {
+function docWithRectangle(): ScattoCadDocument {
   const doc = makeDocument();
   const result = addRectangle(
     doc,
@@ -112,7 +112,7 @@ describe('text commands', () => {
     );
     if (!added.ok) throw new Error('Failed to add text');
     const textId = added.document.texts![0]!.id;
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...added.document,
       texts: added.document.texts!.map((t) => ({ ...t, locked: true })),
     };
@@ -213,7 +213,7 @@ describe('hatch commands', () => {
     const created = createHatch(doc, { boundaryIds: [boundaryId] }, testId);
     if (!created.ok) throw new Error('Failed to create hatch');
     const hatchId = created.document.hatches![0]!.id;
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...created.document,
       hatches: created.document.hatches!.map((h) => ({ ...h, locked: true })),
     };

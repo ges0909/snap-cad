@@ -4,9 +4,9 @@ import { parseDocument } from './serialization';
  * Browser recovery copy ("AutoSave"). Graphite writes a .SAV file next to the
  * drawing; a browser cannot do that without user interaction, so the recovery
  * copy lives in browser-owned storage (IndexedDB) behind this port. The
- * original .snap file is never touched by AutoSave.
+ * original .scatto file is never touched by AutoSave.
  */
-export const RECOVERY_FORMAT = 'snapcad-recovery';
+export const RECOVERY_FORMAT = 'scattocad-recovery';
 export const RECOVERY_VERSION = 1;
 
 export interface RecoveryEnvelope {

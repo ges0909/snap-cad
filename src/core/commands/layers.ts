@@ -1,4 +1,4 @@
-import type { LayerData, SnapCadDocument } from '../storage/DocumentSchema';
+import type { LayerData, ScattoCadDocument } from '../storage/DocumentSchema';
 import { LINE_STYLES } from '../storage/DocumentSchema';
 import {
   GEOMETRY_LAYER_ID,
@@ -19,7 +19,7 @@ import type {
 } from './types';
 
 function fail(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   code: CommandFailure['error']['code'],
   message: string,
   entityId?: string,
@@ -28,7 +28,7 @@ function fail(
 }
 
 export function updateLayer(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: UpdateLayerParams,
 ): CommandOutcome {
   const layer = document.layers.find((l) => l.id === params.layerId);
@@ -110,7 +110,7 @@ export function updateLayer(
 }
 
 export function deleteLayer(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: DeleteLayerParams,
 ): CommandOutcome {
   const layer = document.layers.find((l) => l.id === params.layerId);
@@ -184,7 +184,7 @@ export function deleteLayer(
 }
 
 export function setActiveLayer(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: SetActiveLayerParams,
 ): CommandOutcome {
   const layer = document.layers.find((l) => l.id === params.layerId);
@@ -223,7 +223,7 @@ export function setActiveLayer(
 }
 
 export function reorderLayer(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: ReorderLayerParams,
 ): CommandOutcome {
   if (!Number.isInteger(params.offset) || params.offset === 0) {

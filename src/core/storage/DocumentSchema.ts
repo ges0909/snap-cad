@@ -374,8 +374,8 @@ export interface TextEntityData extends LockableEntityBaseData {
   rotation?: number;
 }
 
-export interface SnapCadDocument {
-  format: 'snapcad';
+export interface ScattoCadDocument {
+  format: 'scattocad';
   version: 1;
   units: UnitSystem;
   precision: number;

@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
+import type { ScattoCadDocument } from '../../src/core/storage/DocumentSchema';
 import { fileMenu, openApp } from './helpers';
 
 const area = (page: Page) => page.locator('.drawing-area');
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),
@@ -131,7 +131,7 @@ test('persists subdivisions through save, open, undo, redo and unit conversion',
   await openDrawingSettings(page);
   await setGridSubdivisions(page, 9);
   page.once('dialog', (dialog) => void dialog.accept());
-  await openFile(page, 'drawing.snap', JSON.stringify(saved));
+  await openFile(page, 'drawing.scatto', JSON.stringify(saved));
   expect((await savedDrawing(page)).drawingSettings?.gridSubdivisions).toBe(4);
 
   await openDrawingSettings(page);
@@ -148,7 +148,7 @@ test('opens legacy files with one subdivision and snaps only to major grid point
 }) => {
   await page.addInitScript(() => {
     localStorage.setItem(
-      'snapcad.preferences',
+      'scattocad.preferences',
       JSON.stringify({
         snapFilter: {
           intersection: false,
@@ -171,7 +171,7 @@ test('opens legacy files with one subdivision and snaps only to major grid point
   const origin = await openApp(page);
   const initial = await savedDrawing(page);
   delete initial.drawingSettings?.gridSubdivisions;
-  await openFile(page, 'legacy.snap', JSON.stringify(initial));
+  await openFile(page, 'legacy.scatto', JSON.stringify(initial));
   expect((await savedDrawing(page)).drawingSettings?.gridSubdivisions).toBe(1);
 
   await openDrawingSettings(page);
@@ -253,7 +253,7 @@ test('persists an explicit grid color through save, open, undo and redo', async 
   await chooseGridColor(page, '#0000ff');
   await page.keyboard.press('Escape');
   page.once('dialog', (dialog) => void dialog.accept());
-  await openFile(page, 'drawing.snap', JSON.stringify(saved));
+  await openFile(page, 'drawing.scatto', JSON.stringify(saved));
   expect((await savedDrawing(page)).drawingSettings?.gridColor).toBe('#ff0000');
 
   await openDrawingSettings(page);

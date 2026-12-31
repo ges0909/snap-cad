@@ -4,7 +4,7 @@ import type {
   GeometryEntityData,
   LayerData,
   LinearDimensionData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../storage/DocumentSchema';
 import {
   dimensionsEnclosedByPolygon,
@@ -27,9 +27,9 @@ function documentWith(
   dimensions: DimensionEntityData[],
   entities: GeometryEntityData[] = [],
   layers: LayerData[] = [layer],
-): SnapCadDocument {
+): ScattoCadDocument {
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,
@@ -88,7 +88,7 @@ function balloonDimension(): DimensionEntityData {
 }
 
 function hits(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   start: { x: number; y: number },
   end: { x: number; y: number },
   worldPerPixel = 0.001,
@@ -167,7 +167,7 @@ describe('dimensionsIntersectingSegment', () => {
 
   it('uses rendered text metrics at zoom and font scales', () => {
     const labelHit = (
-      document: SnapCadDocument,
+      document: ScattoCadDocument,
       offset: number,
       worldPerPixel: number,
       fontScale: number,
@@ -261,7 +261,7 @@ describe('dimensionHitAt', () => {
 
 describe('dimensionsEnclosedByPolygon', () => {
   const enclosed = (
-    document: SnapCadDocument,
+    document: ScattoCadDocument,
     polygon: { x: number; y: number }[],
     worldPerPixel = 0.001,
   ): string[] =>

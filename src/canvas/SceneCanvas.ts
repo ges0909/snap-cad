@@ -4,7 +4,7 @@ import type {
   LayerData,
   LineStyle,
   Point2D,
-  SnapCadDocument,
+  ScattoCadDocument,
   TextEntityData,
 } from '../core/storage/DocumentSchema';
 import { arcContainsAngle, rectangleCorners } from '../core/entities/geometry';
@@ -67,7 +67,7 @@ export class SceneCanvas {
   private selectedHatches: ReadonlySet<string> = new Set();
   private selectedTexts: ReadonlySet<string> = new Set();
   private context: CanvasRenderingContext2D | null;
-  private document: SnapCadDocument | null = null;
+  private document: ScattoCadDocument | null = null;
   private readonly selected = new Set<string>();
   private readonly index = new SpatialIndex<GeometryEntityData>();
   private readonly entityOrder = new Map<string, number>();
@@ -91,7 +91,7 @@ export class SceneCanvas {
     this.resize();
   }
 
-  setDocument(document: SnapCadDocument): void {
+  setDocument(document: ScattoCadDocument): void {
     this.document = document;
     // In-place edits since the last setDocument are invisible to the
     // identity-based hatch memo.
@@ -897,7 +897,7 @@ export class SceneCanvas {
    *  checks. The returned entry is shared between frames: treat it as
    *  read-only. */
   private hatchGeometry(
-    document: SnapCadDocument,
+    document: ScattoCadDocument,
     hatch: HatchEntityData,
   ): HatchGeometryCacheEntry {
     const cached = this.hatchGeometryCache.get(hatch);

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type {
   LineEntityData,
   LinearDimensionData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../storage/DocumentSchema';
 import { invalidateDimensionResolveCache, resolveDimension } from './resolve';
 
@@ -36,9 +36,9 @@ function createDimension(id = 'dim-1'): LinearDimensionData {
   };
 }
 
-function createDocument(line: LineEntityData): SnapCadDocument {
+function createDocument(line: LineEntityData): ScattoCadDocument {
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,
@@ -100,7 +100,7 @@ describe('resolveDimension memo', () => {
       drawingSettings: {
         ...document.drawingSettings,
         dimensionTrailingZeros: false,
-      } as SnapCadDocument['drawingSettings'],
+      } as ScattoCadDocument['drawingSettings'],
     });
     expect(noTrailing.text).toBe('0.5');
     const neither = resolveDimension(dimension, {
@@ -109,7 +109,7 @@ describe('resolveDimension memo', () => {
         ...document.drawingSettings,
         dimensionLeadingZeros: false,
         dimensionTrailingZeros: false,
-      } as SnapCadDocument['drawingSettings'],
+      } as ScattoCadDocument['drawingSettings'],
     });
     expect(neither.text).toBe('.5');
     // The memoized geometry is invalidated by the format change.
@@ -126,7 +126,7 @@ describe('resolveDimension memo', () => {
       drawingSettings: {
         ...document.drawingSettings,
         dimensionFractionDenominator: 16,
-      } as SnapCadDocument['drawingSettings'],
+      } as ScattoCadDocument['drawingSettings'],
     });
     expect(fractional.text).toBe('1/2');
     // The memoized geometry is invalidated by the format change.
@@ -176,7 +176,7 @@ describe('center line dimensions', () => {
     overlap: 3,
     lineStyle: 'center' as const,
   };
-  const documentWith = (entities: SnapCadDocument['entities']) => ({
+  const documentWith = (entities: ScattoCadDocument['entities']) => ({
     ...createDocument(createLine('line-a')),
     entities,
   });
@@ -275,7 +275,7 @@ describe('balloon dimensions', () => {
     text: '7',
     width: 10,
   };
-  const documentWith = (entities: SnapCadDocument['entities']) => ({
+  const documentWith = (entities: ScattoCadDocument['entities']) => ({
     ...createDocument(line),
     entities,
   });

@@ -41,7 +41,7 @@ interface RecentFileRecord extends RecentFileEntry {
   lastModified?: number;
 }
 
-const RECENT_DB_NAME = 'snapcad-recent';
+const RECENT_DB_NAME = 'scattocad-recent';
 const RECENT_DB_VERSION = 1;
 const RECENT_STORE = 'files';
 const MAX_RECENT_FILES = 8;
@@ -286,7 +286,7 @@ export class BrowserStorage implements FileStorageProvider {
     filters: FileFilter[],
     metadata: Pick<FileResult, 'size' | 'lastModified'> = {},
   ): Promise<void> {
-    if (!filters.some((filter) => filter.extensions.includes('snap'))) return;
+    if (!filters.some((filter) => filter.extensions.includes('scatto'))) return;
     try {
       const records = await this.readRecentRecords();
       let existing = path

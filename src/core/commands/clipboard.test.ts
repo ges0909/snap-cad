@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 import { addLine } from './create';
 import { copyClipboard, pasteClipboard } from './clipboard';
@@ -9,7 +9,7 @@ function testId(): string {
   return `test-${++idCounter}`;
 }
 
-function makeDocument(): SnapCadDocument {
+function makeDocument(): ScattoCadDocument {
   idCounter = 0;
   return createEmptyDocument({
     geometry: 'Layer 1',
@@ -17,7 +17,7 @@ function makeDocument(): SnapCadDocument {
   });
 }
 
-function docWithLine(): { doc: SnapCadDocument; lineId: string } {
+function docWithLine(): { doc: ScattoCadDocument; lineId: string } {
   const doc = makeDocument();
   const result = addLine(
     doc,
@@ -40,7 +40,7 @@ describe('clipboard copy command', () => {
         format: string;
         entities: { id: string }[];
       };
-      expect(envelope.format).toBe('snapcad-clipboard');
+      expect(envelope.format).toBe('scattocad-clipboard');
       expect(envelope.entities).toHaveLength(1);
       expect(envelope.entities[0]!.id).toBe(lineId);
     }
@@ -119,7 +119,7 @@ describe('clipboard paste command', () => {
     const { doc, lineId } = docWithLine();
     const copied = copyClipboard(doc, { entityIds: [lineId] });
     if (!copied.ok) throw new Error('Failed to copy');
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...doc,
       layers: doc.layers.map((layer) => ({ ...layer, locked: true })),
     };
@@ -138,7 +138,7 @@ describe('clipboard paste command', () => {
     if (!copied.ok) throw new Error('Failed to copy');
     const geometryLayerId = doc.entities[0]!.layerId;
     // Lock the source layer in the target; the dimensions layer stays editable.
-    const target: SnapCadDocument = {
+    const target: ScattoCadDocument = {
       ...doc,
       layers: doc.layers.map((layer) =>
         layer.id === geometryLayerId ? { ...layer, locked: true } : layer,

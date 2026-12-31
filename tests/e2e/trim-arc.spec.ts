@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type {
   ArcEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../src/core/storage/DocumentSchema';
 import { openApp, selectRailTool, type Point } from './helpers';
 
@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),
@@ -43,7 +43,7 @@ async function drawCutter(
   await page.keyboard.press('v');
 }
 
-const arcsOf = (drawing: SnapCadDocument): ArcEntityData[] =>
+const arcsOf = (drawing: ScattoCadDocument): ArcEntityData[] =>
   drawing.entities.flatMap((entity) => (entity.type === 'arc' ? [entity] : []));
 
 /** Draws the semicircle plus two cutters at world x = -50 and +50. */

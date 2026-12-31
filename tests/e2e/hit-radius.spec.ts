@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
+import type { ScattoCadDocument } from '../../src/core/storage/DocumentSchema';
 import {
   drawAndSelectRectangle,
   fileMenu,
@@ -28,7 +28,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),
@@ -67,7 +67,7 @@ async function setHitRadius(page: Page, value: number): Promise<void> {
 async function useEndpointOnlySnaps(page: Page): Promise<void> {
   await page.addInitScript(() => {
     localStorage.setItem(
-      'snapcad.preferences',
+      'scattocad.preferences',
       JSON.stringify({
         gridEnabled: false,
         snapFilter: {
@@ -196,7 +196,7 @@ test('persists the value through save, open, undo and redo', async ({
   await openDrawingSettings(page);
   await setHitRadius(page, 9);
   page.once('dialog', (dialog) => void dialog.accept());
-  await openFile(page, 'drawing.snap', JSON.stringify(saved));
+  await openFile(page, 'drawing.scatto', JSON.stringify(saved));
   expect((await savedDrawing(page)).drawingSettings?.hitRadiusPx).toBe(4);
 });
 

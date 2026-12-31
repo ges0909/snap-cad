@@ -48,7 +48,7 @@ describe('UserPreferences', () => {
       mouseScrollInvert: true,
     });
     store.set(
-      'snapcad.preferences',
+      'scattocad.preferences',
       JSON.stringify({ showOrigin: 'no', mouseScrollInvert: 'yes' }),
     );
     expect(loadUserPreferences()).toEqual({});
@@ -57,14 +57,14 @@ describe('UserPreferences', () => {
   it('returns empty preferences when nothing is stored or JSON is invalid', () => {
     stubLocalStorage();
     expect(loadUserPreferences()).toEqual({});
-    store.set('snapcad.preferences', '{invalid');
+    store.set('scattocad.preferences', '{invalid');
     expect(loadUserPreferences()).toEqual({});
   });
 
   it('drops invalid theme and language values', () => {
     stubLocalStorage();
     store.set(
-      'snapcad.preferences',
+      'scattocad.preferences',
       JSON.stringify({ themeId: 42, language: 'fr' }),
     );
     expect(loadUserPreferences()).toEqual({});
@@ -92,7 +92,7 @@ describe('UserPreferences', () => {
   it('drops invalid grid, snap and angle values', () => {
     stubLocalStorage();
     store.set(
-      'snapcad.preferences',
+      'scattocad.preferences',
       JSON.stringify({
         gridEnabled: 'yes',
         snapEnabled: 1,
@@ -108,11 +108,11 @@ describe('UserPreferences', () => {
     );
     expect(loadUserPreferences()).toEqual({ snapFilter: { grid: false } });
     for (const gridSubdivisions of [1.5, '4', null]) {
-      store.set('snapcad.preferences', JSON.stringify({ gridSubdivisions }));
+      store.set('scattocad.preferences', JSON.stringify({ gridSubdivisions }));
       expect(loadUserPreferences()).toEqual({});
     }
     for (const gridColor of ['red', '#fff', 42, null]) {
-      store.set('snapcad.preferences', JSON.stringify({ gridColor }));
+      store.set('scattocad.preferences', JSON.stringify({ gridColor }));
       expect(loadUserPreferences()).toEqual({});
     }
   });
@@ -121,7 +121,10 @@ describe('UserPreferences', () => {
     stubLocalStorage();
     saveUserPreferences({ layerSidebarWidth: 360 });
     expect(loadUserPreferences()).toEqual({ layerSidebarWidth: 360 });
-    store.set('snapcad.preferences', JSON.stringify({ layerSidebarWidth: -1 }));
+    store.set(
+      'scattocad.preferences',
+      JSON.stringify({ layerSidebarWidth: -1 }),
+    );
     expect(loadUserPreferences()).toEqual({});
   });
 
@@ -138,7 +141,7 @@ describe('UserPreferences', () => {
     expect(loadUserPreferences()).toEqual(preferences);
 
     store.set(
-      'snapcad.preferences',
+      'scattocad.preferences',
       JSON.stringify({
         defaultLayerStyle: {
           color: 'red',
@@ -158,7 +161,7 @@ describe('UserPreferences', () => {
       autoSaveIntervalMinutes: 5,
     });
     store.set(
-      'snapcad.preferences',
+      'scattocad.preferences',
       JSON.stringify({
         autoSaveEnabled: 'yes',
         autoSaveIntervalMinutes: 0,
@@ -167,14 +170,14 @@ describe('UserPreferences', () => {
     expect(loadUserPreferences()).toEqual({});
     for (const interval of [0, -1, 61, 2.5, '15', null]) {
       store.set(
-        'snapcad.preferences',
+        'scattocad.preferences',
         JSON.stringify({ autoSaveIntervalMinutes: interval }),
       );
       expect(loadUserPreferences()).toEqual({});
     }
     for (const interval of [1, 15, 60]) {
       store.set(
-        'snapcad.preferences',
+        'scattocad.preferences',
         JSON.stringify({ autoSaveIntervalMinutes: interval }),
       );
       expect(loadUserPreferences()).toEqual({

@@ -4,7 +4,7 @@ import { BrowserStorage } from './BrowserStorage';
 // Characterization tests for the error paths of saving and opening: a failed
 // write must never pass silently, and cancelling a picker is not an error.
 
-const filters = [{ name: 'SnapCAD Drawing', extensions: ['snap'] }];
+const filters = [{ name: 'ScattoCAD Drawing', extensions: ['scatto'] }];
 const abortError = () => new DOMException('cancelled', 'AbortError');
 
 function handle(name: string, writable: Record<string, unknown> = {}) {
@@ -49,7 +49,7 @@ describe('BrowserStorage error paths', () => {
     } as unknown as Window);
     const storage = new BrowserStorage();
     expect(await storage.openFile(filters)).toBeNull();
-    expect(await storage.saveFile('x', 'a.snap', filters)).toBeNull();
+    expect(await storage.saveFile('x', 'a.scatto', filters)).toBeNull();
   });
 
   it('returns null when the open picker yields no file', async () => {
@@ -70,19 +70,19 @@ describe('BrowserStorage error paths', () => {
 
   it('aborts the write and reports the error when writing fails', async () => {
     const abort = vi.fn().mockResolvedValue(undefined);
-    const target = handle('a.snap', {
+    const target = handle('a.scatto', {
       write: vi.fn().mockRejectedValue(new Error('disk full')),
       abort,
     });
     const { storage, path } = await openWith(target);
     await expect(
-      storage.saveFile('x', 'a.snap', filters, path),
+      storage.saveFile('x', 'a.scatto', filters, path),
     ).rejects.toThrow('disk full');
     expect(abort).toHaveBeenCalledOnce();
   });
 
   it('asks again for permission and saves when it is granted', async () => {
-    const target = handle('a.snap');
+    const target = handle('a.scatto');
     target.createWritable
       .mockRejectedValueOnce(new DOMException('denied', 'NotAllowedError'))
       .mockResolvedValue({
@@ -92,35 +92,35 @@ describe('BrowserStorage error paths', () => {
       });
     target.requestPermission.mockResolvedValue('granted');
     const { storage, path, showSaveFilePicker } = await openWith(target);
-    expect(await storage.saveFile('x', 'a.snap', filters, path)).toEqual({
+    expect(await storage.saveFile('x', 'a.scatto', filters, path)).toEqual({
       path,
-      name: 'a.snap',
+      name: 'a.scatto',
       confirmed: true,
     });
     expect(showSaveFilePicker).not.toHaveBeenCalled();
   });
 
   it('falls back to the save picker when permission stays denied', async () => {
-    const target = handle('a.snap');
+    const target = handle('a.scatto');
     target.createWritable.mockRejectedValue(
       new DOMException('denied', 'NotAllowedError'),
     );
     target.requestPermission.mockResolvedValue('denied');
     const { storage, path, showSaveFilePicker } = await openWith(target);
-    showSaveFilePicker.mockResolvedValue(handle('b.snap'));
-    const saved = await storage.saveFile('x', 'a.snap', filters, path);
+    showSaveFilePicker.mockResolvedValue(handle('b.scatto'));
+    const saved = await storage.saveFile('x', 'a.scatto', filters, path);
     expect(showSaveFilePicker).toHaveBeenCalledWith(
-      expect.objectContaining({ suggestedName: 'a.snap' }),
+      expect.objectContaining({ suggestedName: 'a.scatto' }),
     );
-    expect(saved).toMatchObject({ name: 'b.snap', confirmed: true });
+    expect(saved).toMatchObject({ name: 'b.scatto', confirmed: true });
   });
 
   it('passes on other errors when overwriting', async () => {
-    const target = handle('a.snap');
+    const target = handle('a.scatto');
     target.createWritable.mockRejectedValue(new Error('locked'));
     const { storage, path } = await openWith(target);
     await expect(
-      storage.saveFile('x', 'a.snap', filters, path),
+      storage.saveFile('x', 'a.scatto', filters, path),
     ).rejects.toThrow('locked');
   });
 
@@ -130,7 +130,7 @@ describe('BrowserStorage error paths', () => {
       accept: '',
       style: {} as Record<string, string>,
       files: [
-        { name: 'a.snap', text: vi.fn().mockRejectedValue(new Error('io')) },
+        { name: 'a.scatto', text: vi.fn().mockRejectedValue(new Error('io')) },
       ],
       onchange: null as (() => void) | null,
       oncancel: null as (() => void) | null,
@@ -152,12 +152,12 @@ describe('BrowserStorage error paths', () => {
 
   it('forgets the oldest file handle after 50 opened files', async () => {
     const handles = Array.from({ length: 51 }, (_, index) =>
-      handle(`f${index}.snap`),
+      handle(`f${index}.scatto`),
     );
     const showOpenFilePicker = vi.fn();
     for (const item of handles)
       showOpenFilePicker.mockResolvedValueOnce([item]);
-    const showSaveFilePicker = vi.fn().mockResolvedValue(handle('new.snap'));
+    const showSaveFilePicker = vi.fn().mockResolvedValue(handle('new.scatto'));
     vi.stubGlobal('window', {
       showOpenFilePicker,
       showSaveFilePicker,
@@ -168,10 +168,10 @@ describe('BrowserStorage error paths', () => {
       paths.push((await storage.openFile(filters))!.path!);
 
     // The newest file still overwrites in place ...
-    await storage.saveFile('x', 'f50.snap', filters, paths[50]);
+    await storage.saveFile('x', 'f50.scatto', filters, paths[50]);
     expect(showSaveFilePicker).not.toHaveBeenCalled();
     // ... the oldest one needs the picker again.
-    await storage.saveFile('x', 'f0.snap', filters, paths[0]);
+    await storage.saveFile('x', 'f0.scatto', filters, paths[0]);
     expect(showSaveFilePicker).toHaveBeenCalledOnce();
   });
 

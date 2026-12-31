@@ -67,7 +67,7 @@
     TextEntityData,
   } from '../core/storage/DocumentSchema';
   import type {
-    SnapCadDocument,
+    ScattoCadDocument,
     DimensionAnchorRef,
     DimensionEntityData,
     DrawingSettings,
@@ -677,7 +677,7 @@
   };
   type ContextMenuInput = Omit<ContextMenuState, 'x' | 'y'>;
   let contextMenu = $state<ContextMenuState | null>(null);
-  let drawing = $state<SnapCadDocument>(
+  let drawing = $state<ScattoCadDocument>(
     createEmptyDocument(
       {
         geometry: tr('layers.drawingName'),
@@ -825,7 +825,7 @@
   }
   // ---------------------------------------------------------------------------
   // AutoSave & recovery (Graphite 15-4 adapted to the browser: the recovery
-  // copy lives in IndexedDB, the original .snap file is never touched)
+  // copy lives in IndexedDB, the original .scatto file is never touched)
   // ---------------------------------------------------------------------------
   const initialAutoSave = autoSaveSettings(initialPreferences);
   let autoSaveEnabled = $state(initialAutoSave.enabled);
@@ -900,7 +900,7 @@
   function restoreRecovery(): void {
     const envelope = pendingRecovery;
     if (!envelope) return;
-    let restored: SnapCadDocument;
+    let restored: ScattoCadDocument;
     try {
       restored = parseDocument(envelope.content);
     } catch {
@@ -1102,7 +1102,7 @@
     // Create commands.
     const createMap: Record<
       string,
-      (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>
+      (doc: ScattoCadDocument, p: never) => commands.CommandOutcome<unknown>
     > = {
       'entity.addLine': commands.addLine,
       'entity.addPolyline': commands.addPolyline,
@@ -1134,7 +1134,7 @@
     // Edit commands
     const editMap: Record<
       string,
-      (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>
+      (doc: ScattoCadDocument, p: never) => commands.CommandOutcome<unknown>
     > = {
       'entity.move': commands.move,
       'entity.copy': commands.copy,
@@ -1184,7 +1184,7 @@
     // Dimension commands
     const dimMap: Record<
       string,
-      (doc: SnapCadDocument, p: never) => commands.CommandOutcome<unknown>
+      (doc: ScattoCadDocument, p: never) => commands.CommandOutcome<unknown>
     > = {
       'dimension.addLinear': commands.addDimensionLinear,
       'dimension.addAligned': commands.addDimensionAligned,
@@ -1354,7 +1354,7 @@
     });
   }
   /** Shows another document and resets all transient tool, HUD and pointer state. */
-  function applyDocument(next: SnapCadDocument, resetZoomHistory = false) {
+  function applyDocument(next: ScattoCadDocument, resetZoomHistory = false) {
     documentRevision += 1;
     const settings = normalizeDrawingSettings(
       next.drawingSettings ?? applicationDrawingSettings(),
@@ -1370,7 +1370,7 @@
     overlay.resetAssistant();
     assistant.reset();
   }
-  function replaceDrawing(next: SnapCadDocument, resetHistory = false) {
+  function replaceDrawing(next: ScattoCadDocument, resetHistory = false) {
     applyDocument(next, resetHistory);
     if (resetHistory) {
       documentHistory.clear();
@@ -5294,8 +5294,8 @@
       const content = serializeDocument(drawing);
       const result = await storage.saveFile(
         content,
-        currentName ?? tr('files.untitledSnap'),
-        [{ name: tr('files.snapDrawing'), extensions: ['snap'] }],
+        currentName ?? tr('files.untitledScatto'),
+        [{ name: tr('files.scattoDrawing'), extensions: ['scatto'] }],
         saveAs ? undefined : currentPath,
       );
       if (result) {
@@ -5336,7 +5336,7 @@
     return runFileAction(async () => {
       if (isLocked(agentSession)) return;
       const result = await storage.openFile([
-        { name: tr('files.snapDrawing'), extensions: ['snap', 'json'] },
+        { name: tr('files.scattoDrawing'), extensions: ['scatto', 'json'] },
       ]);
       await finishOpenDrawing(result);
     });
@@ -5346,7 +5346,7 @@
     return runFileAction(async () => {
       if (isLocked(agentSession)) return;
       const result = await storage.openRecentFile(id, [
-        { name: tr('files.snapDrawing'), extensions: ['snap', 'json'] },
+        { name: tr('files.scattoDrawing'), extensions: ['scatto', 'json'] },
       ]);
       await finishOpenDrawing(result);
     });
@@ -5366,7 +5366,7 @@
     scene.fitToContent();
     syncViewportReadout();
     await storage.rememberRecentFile(result, [
-      { name: tr('files.snapDrawing'), extensions: ['snap', 'json'] },
+      { name: tr('files.scattoDrawing'), extensions: ['scatto', 'json'] },
     ]);
     await refreshRecentFiles();
     setStatusMessage(tr('statusMessage.opened'));
@@ -5596,10 +5596,10 @@
     }
   }
 
-  let cachedSnapSource: SnapCadDocument['entities'] | null = null;
+  let cachedSnapSource: ScattoCadDocument['entities'] | null = null;
   let cachedLayerVisibility = '';
   let cachedSnapMaskKey = '';
-  let cachedSnapEntities: SnapCadDocument['entities'] = [];
+  let cachedSnapEntities: ScattoCadDocument['entities'] = [];
   function visibleSnapEntities() {
     const visibility = drawing.layers
       .map((layer) => `${layer.id}:${layer.visible}:${layer.color}`)
@@ -5689,7 +5689,7 @@
     let lastY = 0;
     let moved = false;
     let panGesture = false;
-    // Stroke zoom: Shift+Ctrl on Windows, Shift+Cmd on macOS (SnapCAD deviation from Graphite 13-3).
+    // Stroke zoom: Shift+Ctrl on Windows, Shift+Cmd on macOS (ScattoCAD deviation from Graphite 13-3).
     let strokeZoomStart: ScreenPoint | null = null;
     // Zoom tool (Graphite 13-2): click or drag a box, Ctrl/Alt zooms out.
     let zoomGestureStart: ScreenPoint | null = null;
@@ -6379,7 +6379,7 @@
       }
       if (event.button === 0 && isTransformTool(activeTool)) {
         // Graphite 10-5: Shift+click selects more objects instead of
-        // starting the operation (Move/Rotate 10-6, Expand/Shrink 10-7, Mirror 10-8). Copy is SnapCAD's separate tool.
+        // starting the operation (Move/Rotate 10-6, Expand/Shrink 10-7, Mirror 10-8). Copy is ScattoCAD's separate tool.
         if (
           (activeTool === 'move' ||
             activeTool === 'rotate' ||
@@ -7259,7 +7259,7 @@
     // Ctrl/Option = Current pen (Graphite Segment tool): the fragments get
     // what a newly drawn entity gets - the active layer and no per-entity
     // style overrides (product-fixed interpretation; Graphite's pen is
-    // independent of layers, SnapCAD couples pen characteristics to layers).
+    // independent of layers, ScattoCAD couples pen characteristics to layers).
     const applyCurrentPen = (
       fragments: GeometryEntityData[],
     ): GeometryEntityData[] =>

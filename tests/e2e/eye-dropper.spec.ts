@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type {
   LinearDimensionData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../src/core/storage/DocumentSchema';
 import {
   drawAndSelectRectangle,
@@ -19,7 +19,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),

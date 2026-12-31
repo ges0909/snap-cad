@@ -65,7 +65,7 @@ const drafts = (partial: Partial<GeometryEditDrafts>): GeometryEditDrafts => ({
  * are not editable in Edit Objects) and smart walls (edits need wall
  * re-resolution) are excluded. Arc angles and the ellipse rotation are
  * displayed in degrees; the guide lists absolute start/end point coordinates
- * per object type, and SnapCAD edits the angles that define them, consistent
+ * per object type, and ScattoCAD edits the angles that define them, consistent
  * with the arc HUD (product-fixed interpretation).
  */
 export function geometryDraftsFor(

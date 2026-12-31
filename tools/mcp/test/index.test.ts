@@ -107,8 +107,8 @@ async function startServerOnce(): Promise<RunningServer> {
       stdio: ['pipe', 'pipe', 'pipe'],
       env: {
         ...process.env,
-        SNAPCAD_AGENT_WS_PORT: String(wsPort),
-        SNAPCAD_AGENT_HTTP_PORT: String(httpPort),
+        SCATTOCAD_AGENT_WS_PORT: String(wsPort),
+        SCATTOCAD_AGENT_HTTP_PORT: String(httpPort),
       },
     },
   );

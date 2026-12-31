@@ -7,7 +7,7 @@ import type {
   Point2D,
   PolylineEntityData,
   RectangleEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 import {
   dimensionsWithTargets,
@@ -390,7 +390,7 @@ export function planDivide(
 }
 
 export type DivideOutcome =
-  | { ok: true; document: SnapCadDocument; fragmentIds: string[] }
+  | { ok: true; document: ScattoCadDocument; fragmentIds: string[] }
   | { ok: false; reason: DivideRejection };
 
 /**
@@ -401,7 +401,7 @@ export type DivideOutcome =
  * unchanged. The caller records exactly one history step for the outcome.
  */
 export function applyDivide(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   entityIds: readonly string[],
   count: number,
   createId: () => string,
@@ -433,7 +433,7 @@ export function applyDivide(
     );
   }
   dimensions = dimensionsWithTargets(dimensions, entities, entitiesBefore);
-  const next: SnapCadDocument = { ...document, entities, dimensions };
+  const next: ScattoCadDocument = { ...document, entities, dimensions };
   if (document.hatches) {
     next.hatches = hatchesWithBoundaries(document.hatches, entities);
   }

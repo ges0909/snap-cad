@@ -1,6 +1,6 @@
 import type {
   GeometryEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 import { entityBounds, unionBounds } from '../entities/geometry';
 import { resolveAnchor } from '../entities/dimensions/resolve';
@@ -18,7 +18,7 @@ import type {
 } from './types';
 
 export function listEntities(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: ListEntitiesParams = {},
 ): GeometryEntityData[] {
   return document.entities.filter((e) => {
@@ -30,14 +30,14 @@ export function listEntities(
 }
 
 export function getEntity(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   entityId: string,
 ): GeometryEntityData | undefined {
   return document.entities.find((e) => e.id === entityId);
 }
 
 export function getBounds(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: GetBoundsParams = {},
 ): BoundsResult | null {
   const ids = params.entityIds ? new Set(params.entityIds) : null;
@@ -57,7 +57,7 @@ export function getBounds(
 }
 
 export function getAnchors(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   entityId: string,
 ): Array<{ anchorType: string; point: { x: number; y: number } }> {
   const entity = document.entities.find((e) => e.id === entityId);
@@ -94,7 +94,7 @@ export function getAnchors(
 }
 
 export function measure(
-  _document: SnapCadDocument,
+  _document: ScattoCadDocument,
   params: MeasureParams,
 ): MeasureResult {
   const dx = params.point2.x - params.point1.x;
@@ -106,7 +106,7 @@ export function measure(
 }
 
 export function intersections(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: IntersectionsParams = {},
 ): IntersectionResult[] {
   const ids = params.entityIds ? new Set(params.entityIds) : null;
@@ -154,7 +154,7 @@ function lineIntersection(
 }
 
 export function snapPoints(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: SnapPointsParams,
 ): SnapPointResult[] {
   const results: SnapPointResult[] = [];
@@ -240,7 +240,7 @@ export function snapPoints(
 }
 
 export function getDocumentInfo(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
 ): GetDocumentInfoResult {
   const layerCounts: Record<string, number> = {};
   for (const e of document.entities) {

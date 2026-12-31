@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
+import type { ScattoCadDocument } from '../../src/core/storage/DocumentSchema';
 import {
   drawAndSelectRectangle,
   drawSelectionPolygon,
@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),
@@ -39,7 +39,7 @@ async function createHatch(page: Page, center: Point): Promise<void> {
 async function createTwoHatches(
   page: Page,
   origin: Point,
-): Promise<{ first: Point; second: Point; before: SnapCadDocument }> {
+): Promise<{ first: Point; second: Point; before: ScattoCadDocument }> {
   const first = { x: origin.x - 180, y: origin.y };
   const second = { x: origin.x + 180, y: origin.y };
   for (const center of [first, second]) {
@@ -82,7 +82,7 @@ async function applyPolygonAndDelete(
   await page.keyboard.press('Delete');
 }
 
-const hatchIds = (drawing: SnapCadDocument) =>
+const hatchIds = (drawing: ScattoCadDocument) =>
   (drawing.hatches ?? []).map((hatch) => hatch.id);
 
 test('Select by Polygon selects an enclosed hatch even when its boundary type is masked', async ({

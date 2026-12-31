@@ -1,6 +1,6 @@
-# SnapCAD Agent Bridge (MCP Server)
+# ScattoCAD Agent Bridge (MCP Server)
 
-MCP server that exposes SnapCAD commands as MCP tools via stdio and
+MCP server that exposes ScattoCAD commands as MCP tools via stdio and
 relays them to the running PWA over a WebSocket connection on localhost.
 
 ## Setup
@@ -26,10 +26,10 @@ dev server on port 5173:
 http://localhost:5173/?agent=ws://127.0.0.1:8765&token=<token>
 ```
 
-Open this URL in the SnapCAD PWA. The PWA connects to the bridge
+Open this URL in the ScattoCAD PWA. The PWA connects to the bridge
 and removes the params from the address bar. If the PWA is served elsewhere
 (e.g. `npm run preview` on port 4173), override the origin:
-`SNAPCAD_AGENT_APP_URL=http://localhost:4173/ npm start`.
+`SCATTOCAD_AGENT_APP_URL=http://localhost:4173/ npm start`.
 For an already open PWA, click "Agent" in the header and enter
 `ws://127.0.0.1:8765` and the token manually.
 
@@ -45,9 +45,9 @@ Then configure your MCP client to run:
 ```json
 {
   "mcpServers": {
-    "snapcad": {
+    "scattocad": {
       "command": "node",
-      "args": ["/path/to/snap-cad/tools/mcp/dist/index.js"]
+      "args": ["/path/to/scatto-cad/tools/mcp/dist/index.js"]
     }
   }
 }
@@ -60,10 +60,10 @@ project-local `.vibe/config.toml` (loaded only for trusted folders):
 
 ```toml
 [[mcp_servers]]
-name = "snapcad"
+name = "scattocad"
 transport = "stdio"
 command = "node"
-args = ["/absolute/path/to/snap-cad/tools/mcp/dist/index.js"]
+args = ["/absolute/path/to/scatto-cad/tools/mcp/dist/index.js"]
 ```
 
 Use the absolute path to your `node` binary if `node` is not on Vibe's
@@ -72,7 +72,7 @@ Use the absolute path to your `node` binary if `node` is not on Vibe's
 ## Pairing and security
 
 `127.0.0.1` is the loopback interface of your own computer. Port 8766
-belongs to the running SnapCAD Agent Bridge process; it is not an external
+belongs to the running ScattoCAD Agent Bridge process; it is not an external
 service and does not listen on the local network.
 
 The HTTP endpoint returns the current pairing URL and token only to
@@ -140,7 +140,7 @@ single undo step.
 
 ### Clipboard
 
-- `copy_to_clipboard` — selection to `snapcad-clipboard` JSON envelope
+- `copy_to_clipboard` — selection to `scattocad-clipboard` JSON envelope
   (read-only; referenced geometry travels with dimensions and hatches)
 - `paste_entities` — paste an envelope centered on a world point (fresh ids,
   source-unit conversion, layer fallback like the UI Paste command)
@@ -188,7 +188,7 @@ offsets — no separate tools needed.
 ## Architecture
 
 ```
-MCP Client  <--stdio/MCP-->  This server  <--WebSocket-->  SnapCAD PWA
+MCP Client  <--stdio/MCP-->  This server  <--WebSocket-->  ScattoCAD PWA
 ```
 
 The server:

@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * SnapCAD Agent Bridge MCP Server
+ * ScattoCAD Agent Bridge MCP Server
  *
- * Exposes SnapCAD commands as MCP tools via stdio, and relays them
+ * Exposes ScattoCAD commands as MCP tools via stdio, and relays them
  * to the running PWA over a WebSocket connection on localhost.
  *
- * Usage: snapcad-agent
+ * Usage: scattocad-agent
  *
  * The server:
  * 1. Starts a WebSocket server on localhost:8765
  * 2. Generates a token and prints a pairing URL to stderr
- * 3. Exposes SnapCAD commands as MCP tools via stdio
+ * 3. Exposes ScattoCAD commands as MCP tools via stdio
  * 4. Relays tool calls to the PWA and returns results
  */
 
@@ -28,12 +28,12 @@ import { TOOLS } from './tools.js';
 const PROTOCOL_VERSION = 1;
 // Ports can be overridden so tests can run an isolated instance alongside a
 // live bridge (test/index.test.ts).
-const WS_PORT = Number(process.env.SNAPCAD_AGENT_WS_PORT ?? 8765);
-const HTTP_PORT = Number(process.env.SNAPCAD_AGENT_HTTP_PORT ?? 8766);
+const WS_PORT = Number(process.env.SCATTOCAD_AGENT_WS_PORT ?? 8765);
+const HTTP_PORT = Number(process.env.SCATTOCAD_AGENT_HTTP_PORT ?? 8766);
 const HOST = '127.0.0.1';
 // Origin of the PWA used in the pairing URL. Override when the app is
 // served elsewhere (e.g. vite preview on port 4173).
-const APP_URL = process.env.SNAPCAD_AGENT_APP_URL ?? 'http://localhost:5173/';
+const APP_URL = process.env.SCATTOCAD_AGENT_APP_URL ?? 'http://localhost:5173/';
 
 // Generate a token for this server run
 const token = randomBytes(32).toString('hex');
@@ -219,7 +219,7 @@ const httpServer = createServer((req, res) => {
     return;
   }
   res.writeHead(200, { 'Content-Type': 'text/plain' });
-  res.end(`SnapCAD Agent Bridge\n\nPairing URL:\n  ${pairingUrl}\n`);
+  res.end(`ScattoCAD Agent Bridge\n\nPairing URL:\n  ${pairingUrl}\n`);
 });
 
 // ---------------------------------------------------------------------------
@@ -227,7 +227,7 @@ const httpServer = createServer((req, res) => {
 // ---------------------------------------------------------------------------
 
 const server = new Server(
-  { name: 'snapcad-agent-bridge', version: '0.1.0' },
+  { name: 'scattocad-agent-bridge', version: '0.1.0' },
   { capabilities: { tools: {} } },
 );
 
@@ -300,11 +300,11 @@ async function main() {
   const transport = new StdioServerTransport();
   await server.connect(transport);
 
-  console.error(`SnapCAD Agent Bridge MCP Server`);
+  console.error(`ScattoCAD Agent Bridge MCP Server`);
   console.error(`WebSocket: ws://${HOST}:${WS_PORT}`);
   console.error(`HTTP:      http://${HOST}:${HTTP_PORT}`);
   console.error(``);
-  console.error(`Pairing URL (open in SnapCAD PWA):`);
+  console.error(`Pairing URL (open in ScattoCAD PWA):`);
   console.error(`  ${pairingUrl}`);
   console.error(``);
   console.error(`Token: ${token}`);

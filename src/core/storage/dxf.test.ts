@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { exportDxf, importDxf, type DxfExportWarningCode } from './dxf';
 import { resolveDimension } from '../entities/dimensions';
-import type { AlignedDimensionData, SnapCadDocument } from './DocumentSchema';
+import type { AlignedDimensionData, ScattoCadDocument } from './DocumentSchema';
 
 function dimensionDxf(groups: Array<[number, string]>): string {
   return [
@@ -114,7 +114,7 @@ function layerDxf(layerLines: string[]): string {
   ].join('\n');
 }
 
-const layer: SnapCadDocument['layers'][number] = {
+const layer: ScattoCadDocument['layers'][number] = {
   id: 'layer-0',
   name: 'Layer 0',
   color: '#123456',
@@ -125,10 +125,10 @@ const layer: SnapCadDocument['layers'][number] = {
 };
 
 function linearDocument(
-  dimensions: SnapCadDocument['dimensions'],
-): SnapCadDocument {
+  dimensions: ScattoCadDocument['dimensions'],
+): ScattoCadDocument {
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,
@@ -140,7 +140,7 @@ function linearDocument(
 }
 
 function asAligned(
-  dimension: SnapCadDocument['dimensions'][number],
+  dimension: ScattoCadDocument['dimensions'][number],
 ): AlignedDimensionData {
   if (dimension.type !== 'dimension_aligned')
     throw new Error(`expected aligned dimension, got ${dimension.type}`);
@@ -437,7 +437,7 @@ describe('DXF dimension roundtrip', () => {
   });
 
   it('round trips text overrides containing #, < and > losslessly', () => {
-    const overrideDocument = (textOverride: string): SnapCadDocument =>
+    const overrideDocument = (textOverride: string): ScattoCadDocument =>
       linearDocument([
         {
           id: 'dim',
@@ -1097,7 +1097,7 @@ describe('DXF import warnings', () => {
 describe('DXF export warnings', () => {
   it('warns about hatches and unsupported dimensions instead of dropping them silently', () => {
     const warnings: string[] = [];
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...linearDocument([
         {
           id: 'dim-r',
@@ -1174,7 +1174,7 @@ describe('DXF export warnings', () => {
 
   it('warns and skips arc length dimensions', () => {
     const warnings: string[] = [];
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...linearDocument([
         {
           id: 'dim-al',
@@ -1205,7 +1205,7 @@ describe('DXF export warnings', () => {
 
   it('warns about dropped arrowheads while still exporting the geometry', () => {
     const warnings: string[] = [];
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...linearDocument([]),
       entities: [
         {
@@ -1342,7 +1342,7 @@ describe('DXF truecolor', () => {
     });
   });
 
-  it('imports legacy group 42 truecolor from older SnapCAD files', () => {
+  it('imports legacy group 42 truecolor from older ScattoCAD files', () => {
     const imported = importDxf(
       layerDxf([
         '0',
@@ -1442,7 +1442,7 @@ describe('DXF truecolor', () => {
 
 describe('DXF layer state and line weight', () => {
   it('round trips visibility, lock and line width', () => {
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...linearDocument([]),
       layers: [
         layer,
@@ -1474,7 +1474,7 @@ describe('DXF layer state and line weight', () => {
   });
 
   it('defines and round trips every layer linetype', () => {
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...linearDocument([]),
       layers: [
         layer,
@@ -1513,7 +1513,7 @@ describe('DXF layer state and line weight', () => {
   });
 
   it('converts line weight between document units and DXF millimeters', () => {
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...linearDocument([]),
       units: 'inch',
       layers: [{ ...layer, lineWidth: 1.2 / 25.4 }],
@@ -1527,7 +1527,7 @@ describe('DXF layer state and line weight', () => {
 
   it('quantizes non-enum export widths with a warning', () => {
     const warnings: string[] = [];
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...linearDocument([]),
       layers: [
         { ...layer, lineWidth: 5 },
@@ -1590,8 +1590,8 @@ describe('DXF layer state and line weight', () => {
 
 describe('DXF radial and angular dimensions', () => {
   const geometryDocument = (
-    dimensions: SnapCadDocument['dimensions'],
-  ): SnapCadDocument => ({
+    dimensions: ScattoCadDocument['dimensions'],
+  ): ScattoCadDocument => ({
     ...linearDocument(dimensions),
     entities: [
       {
@@ -1724,7 +1724,7 @@ describe('DXF radial and angular dimensions', () => {
 describe('DXF export loss warnings', () => {
   it('warns when a rectangle is flattened into a closed polyline', () => {
     const warnings: string[] = [];
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...linearDocument([]),
       entities: [
         {
@@ -1745,7 +1745,7 @@ describe('DXF export loss warnings', () => {
 
   it('warns when a smart-wall polyline loses wall data and overrides, but not for a plain polyline', () => {
     const warnings: string[] = [];
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...linearDocument([]),
       entities: [
         {
@@ -1827,7 +1827,7 @@ describe('DXF export loss warnings', () => {
 describe('DXF ellipse axes', () => {
   it('normalizes radiusY > radiusX on export so the ratio stays <= 1 and the ellipse survives the round-trip', () => {
     const warnings: string[] = [];
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...linearDocument([]),
       entities: [
         {
@@ -1885,8 +1885,8 @@ describe('DXF ellipse axes', () => {
 
 describe('DXF export dropped entity data warnings', () => {
   const entityDocument = (
-    entities: SnapCadDocument['entities'],
-  ): SnapCadDocument => ({ ...linearDocument([]), entities });
+    entities: ScattoCadDocument['entities'],
+  ): ScattoCadDocument => ({ ...linearDocument([]), entities });
 
   it('warns for per-entity overrides on line/circle/arc/ellipse; plain entities stay silent', () => {
     const warnings: string[] = [];

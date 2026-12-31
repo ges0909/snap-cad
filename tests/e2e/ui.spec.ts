@@ -75,7 +75,7 @@ test.describe('toolbar and status bar', () => {
       .poll(() =>
         page.evaluate(
           () =>
-            JSON.parse(localStorage.getItem('snapcad.preferences') ?? '{}')
+            JSON.parse(localStorage.getItem('scattocad.preferences') ?? '{}')
               .mouseScrollInvert,
         ),
       )
@@ -289,7 +289,7 @@ test('selection context menu keeps object commands without transform duplicates'
 test('context menu stays inside a tall drawing area', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 1000 });
   await page.addInitScript(() => {
-    const key = 'snapcad.preferences';
+    const key = 'scattocad.preferences';
     const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
     localStorage.setItem(key, JSON.stringify({ ...stored, fontSize: 'large' }));
   });
@@ -672,7 +672,7 @@ test.describe('language', () => {
     }) => {
       await page.addInitScript(() =>
         localStorage.setItem(
-          'snapcad.preferences',
+          'scattocad.preferences',
           JSON.stringify({ language: 'en' }),
         ),
       );
@@ -838,7 +838,7 @@ test.describe('shortcuts dialog', () => {
         await page.addInitScript(
           (value) =>
             localStorage.setItem(
-              'snapcad.preferences',
+              'scattocad.preferences',
               JSON.stringify({ language: value }),
             ),
           language,

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import type {
   ArcEntityData,
   PolylineEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../src/core/storage/DocumentSchema';
 import { openApp, type Point } from './helpers';
 
@@ -15,7 +15,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),

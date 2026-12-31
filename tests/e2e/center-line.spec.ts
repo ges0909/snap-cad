@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
+import type { ScattoCadDocument } from '../../src/core/storage/DocumentSchema';
 import { resolveDimension } from '../../src/core/entities/dimensions';
 import { openApp, selectRailTool, type Point } from './helpers';
 
@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),
@@ -28,7 +28,7 @@ async function drawCircle(page: Page, origin: Point): Promise<void> {
   await page.keyboard.press('v');
 }
 
-const onlyCenterLine = (drawing: SnapCadDocument) => {
+const onlyCenterLine = (drawing: ScattoCadDocument) => {
   const dimension = drawing.dimensions[0];
   if (!dimension || dimension.type !== 'dimension_centerLine')
     throw new Error('expected center line dimension');

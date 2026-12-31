@@ -8,7 +8,7 @@ import {
 } from './helpers';
 
 // E2E for AutoSave and crash recovery. The recovery copy lives in IndexedDB
-// (database "snapcad", store "recovery", key "current"); these tests read and
+// (database "scattocad", store "recovery", key "current"); these tests read and
 // write it directly. Time is controlled with page.clock so no real minutes
 // are waited. The agent bridge is only used to read the document state
 // (entityCount) inside the running app.
@@ -26,7 +26,7 @@ interface RecoveryEnvelopeJson {
 async function readRecoveryRaw(page: Page): Promise<string | null> {
   return page.evaluate(() => {
     return new Promise<string | null>((resolve, reject) => {
-      const request = indexedDB.open('snapcad', 1);
+      const request = indexedDB.open('scattocad', 1);
       request.onupgradeneeded = () =>
         request.result.createObjectStore('recovery');
       request.onsuccess = () => {
@@ -52,7 +52,7 @@ async function readRecoveryRaw(page: Page): Promise<string | null> {
 async function writeRecoveryRaw(page: Page, raw: string): Promise<void> {
   return page.evaluate((value) => {
     return new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open('snapcad', 1);
+      const request = indexedDB.open('scattocad', 1);
       request.onupgradeneeded = () =>
         request.result.createObjectStore('recovery');
       request.onsuccess = () => {
@@ -103,7 +103,7 @@ async function openApp(
   await page.clock.install();
   await page.addInitScript((prefs) => {
     // Merge so a reload keeps the preferences the app persisted meanwhile.
-    const key = 'snapcad.preferences';
+    const key = 'scattocad.preferences';
     const stored = JSON.parse(localStorage.getItem(key) ?? '{}');
     localStorage.setItem(key, JSON.stringify({ ...prefs, ...stored }));
   }, preferences);
@@ -150,7 +150,7 @@ test.describe('AutoSave and crash recovery', () => {
       await expect.poll(() => readRecoveryRaw(page)).not.toBeNull();
       const raw = await readRecoveryRaw(page);
       const envelope = parseEnvelope(raw!);
-      expect(envelope.format).toBe('snapcad-recovery');
+      expect(envelope.format).toBe('scattocad-recovery');
       expect(envelope.version).toBe(1);
       expect(typeof envelope.savedAt).toBe('number');
       const saved = JSON.parse(envelope.content) as {
@@ -167,7 +167,7 @@ test.describe('AutoSave and crash recovery', () => {
 
       // The recovery dialog offers the copy with its display name.
       await expect(recoveryDialog(page)).toBeVisible();
-      await expect(recoveryDialog(page)).toContainText('untitled.snap');
+      await expect(recoveryDialog(page)).toContainText('untitled.scatto');
 
       // Restore: geometry is back, history is empty, document is dirty.
       await recoveryDialog(page)
@@ -519,7 +519,7 @@ test.describe('AutoSave and crash recovery', () => {
         (
           window as unknown as { showSaveFilePicker: unknown }
         ).showSaveFilePicker = async () => ({
-          name: 'e2e.snap',
+          name: 'e2e.scatto',
           createWritable: async () => ({
             write: async () => {},
             close: async () => {},
@@ -543,7 +543,7 @@ test.describe('AutoSave and crash recovery', () => {
       // damaged copy: discarding it requires explicit confirmation.
       await page.keyboard.press('Control+s');
       await expect(page.locator('.status-message')).toHaveText('Drawing saved');
-      await expect(page.locator('.drawing-name-text')).toHaveText('e2e.snap');
+      await expect(page.locator('.drawing-name-text')).toHaveText('e2e.scatto');
       // Let a hypothetical fire-and-forget delete settle, then verify.
       await page.clock.fastForward('00:05');
       expect(await readRecoveryRaw(page)).toBe('{broken json');

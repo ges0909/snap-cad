@@ -2,7 +2,7 @@ import type {
   DimensionEntityData,
   GeometryEntityData,
   HatchEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
   TextEntityData,
 } from '../storage/DocumentSchema';
 import {
@@ -40,7 +40,7 @@ import type {
 import { defaultIdGenerator } from './types';
 
 function fail(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   code: CommandFailure['error']['code'],
   message: string,
   entityId?: string,
@@ -49,7 +49,7 @@ function fail(
 }
 
 function getEntities(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   entityIds: string[],
   allowLocked = false,
 ):
@@ -152,7 +152,7 @@ export function duplicateWorkPoints(
 }
 
 export function move(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: MoveParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
@@ -192,7 +192,7 @@ export function move(
 }
 
 export function copy(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: CopyParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entities: GeometryEntityData[] }> {
@@ -224,7 +224,7 @@ export function copy(
 }
 
 export function rotate(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: RotateParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
@@ -273,7 +273,7 @@ export function rotate(
 }
 
 export function mirror(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: MirrorParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
@@ -315,7 +315,7 @@ export function mirror(
 }
 
 export function scale(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: ScaleParams,
 ): CommandOutcome {
   if (!isRecord(params.anchorPoint)) {
@@ -363,7 +363,7 @@ export function scale(
 }
 
 export function offset(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: OffsetParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entities: GeometryEntityData[] }> {
@@ -398,7 +398,7 @@ export function offset(
 }
 
 export function remove(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: DeleteParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
@@ -497,7 +497,7 @@ export function remove(
 }
 
 export function setEntityLock(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: SetEntityLockParams,
 ): CommandOutcome {
   if (
@@ -610,7 +610,7 @@ export function setEntityLock(
 }
 
 export function setLayer(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: SetLayerParams,
 ): CommandOutcome {
   if (
@@ -740,7 +740,7 @@ export function setLayer(
 }
 
 export function linearDuplicate(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: LinearDuplicateParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entities: GeometryEntityData[] }> {
@@ -814,7 +814,7 @@ export function linearDuplicate(
 }
 
 export function polarDuplicate(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: PolarDuplicateParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entities: GeometryEntityData[] }> {
@@ -884,7 +884,7 @@ export function polarDuplicate(
 /** Resolves entity ids for group commands; locked entities stay groupable
  *  (Graphite Arrange Lock/Unlock keeps them selectable and groupable). */
 function groupTargets(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   entityIds: string[],
 ):
   | { ok: true; entities: GeometryEntityData[] }
@@ -921,7 +921,7 @@ function groupTargets(
 /** Groups entities under one fresh groupId, like the UI Ctrl+G command.
  *  Requires at least two entities; always assigns a fresh id like the UI. */
 export function groupEntities(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: EntityGroupParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome {
@@ -952,7 +952,7 @@ export function groupEntities(
  *  command. Entities without a group are untouched; when nothing changes
  *  the command is a no-op. */
 export function ungroupEntities(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: EntityGroupParams,
 ): CommandOutcome {
   const resolved = groupTargets(document, params.entityIds);

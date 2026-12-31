@@ -3,7 +3,7 @@ import type {
   LayerData,
   LineEntityData,
   PerpendicularChainDimensionData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from './DocumentSchema';
 import {
   parseDocument,
@@ -99,9 +99,9 @@ const firstSegment: PerpendicularChainDimensionData = {
   },
 };
 
-function document(): SnapCadDocument {
+function document(): ScattoCadDocument {
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,

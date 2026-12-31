@@ -7,7 +7,7 @@ import type {
   HatchEntityData,
   LayerData,
   Point2D,
-  SnapCadDocument,
+  ScattoCadDocument,
   TextEntityData,
 } from '../storage/DocumentSchema';
 import {
@@ -472,7 +472,7 @@ export function entitiesEnclosedByPolygon(
  */
 export function hatchesEnclosedByPolygon(
   hatches: readonly HatchEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   polygon: readonly Point2D[],
   predicate: ((hatch: HatchEntityData) => boolean) | null = null,
 ): string[] {

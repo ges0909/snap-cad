@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 import {
   addLine,
@@ -16,7 +16,7 @@ function testId(): string {
   return `test-${++idCounter}`;
 }
 
-function makeDocument(): SnapCadDocument {
+function makeDocument(): ScattoCadDocument {
   idCounter = 0;
   return createEmptyDocument({
     geometry: 'Layer 1',
@@ -215,7 +215,7 @@ describe('parallel line command', () => {
 describe('hatch edit command', () => {
   function docWithHatch(
     kind: 'pattern' | 'solid' = 'pattern',
-  ): SnapCadDocument {
+  ): ScattoCadDocument {
     const doc = makeDocument();
     const rect = addRectangle(
       doc,

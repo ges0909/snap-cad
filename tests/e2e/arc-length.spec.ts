@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
+import type { ScattoCadDocument } from '../../src/core/storage/DocumentSchema';
 import { resolveDimension } from '../../src/core/entities/dimensions';
 import { helpLine, openApp, selectRailTool, type Point } from './helpers';
 
@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),
@@ -32,13 +32,13 @@ async function drawSemicircleArc(page: Page, origin: Point): Promise<void> {
   await page.keyboard.press('v');
 }
 
-const onlyArc = (drawing: SnapCadDocument) => {
+const onlyArc = (drawing: ScattoCadDocument) => {
   const arc = drawing.entities.find((entity) => entity.type === 'arc');
   if (!arc || arc.type !== 'arc') throw new Error('expected arc');
   return arc;
 };
 
-function expectSemicircleWitnessLines(drawing: SnapCadDocument): void {
+function expectSemicircleWitnessLines(drawing: ScattoCadDocument): void {
   const arc = onlyArc(drawing);
   const dimension = drawing.dimensions[0]!;
   if (dimension.type !== 'dimension_arcLength')

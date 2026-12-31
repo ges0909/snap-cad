@@ -6,7 +6,7 @@ import type {
   LayerData,
   LineStyle,
   Point2D,
-  SnapCadDocument,
+  ScattoCadDocument,
   UnitSystem,
 } from '../storage/DocumentSchema';
 
@@ -35,7 +35,7 @@ interface CommandError {
 
 export interface CommandResult<T = undefined> {
   ok: true;
-  document: SnapCadDocument;
+  document: ScattoCadDocument;
   /** IDs of created or changed entities/dimensions/layers. */
   changedIds: string[];
   data?: T;
@@ -45,7 +45,7 @@ export interface CommandFailure {
   ok: false;
   error: CommandError;
   /** The original document, unchanged. */
-  document: SnapCadDocument;
+  document: ScattoCadDocument;
 }
 
 export type CommandOutcome<T = undefined> = CommandResult<T> | CommandFailure;
@@ -455,7 +455,7 @@ export interface ClipboardCopyParams {
 }
 
 export interface ClipboardPasteParams {
-  /** Serialized `snapcad-clipboard` envelope JSON (from clipboard copy). */
+  /** Serialized `scattocad-clipboard` envelope JSON (from clipboard copy). */
   data: string;
   /** World point the pasted bounds are centered on. */
   center: Point2D;

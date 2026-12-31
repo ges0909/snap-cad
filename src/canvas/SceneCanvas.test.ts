@@ -7,7 +7,7 @@ import type {
   LinearDimensionData,
   LineEntityData,
   RectangleEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
   TextEntityData,
 } from '../core/storage/DocumentSchema';
 import { hatchLoops, hatchSegments } from '../core/entities/hatch';
@@ -83,9 +83,9 @@ function createLayer(overrides: Partial<LayerData> = {}): LayerData {
 function createDocument(
   entities: GeometryEntityData[],
   layers: LayerData[] = [createLayer()],
-): SnapCadDocument {
+): ScattoCadDocument {
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,
@@ -403,7 +403,7 @@ describe('SceneCanvas', () => {
   /** Rectangle boundary far from the origin, on an invisible layer so entity
    * bounds alone would not cover it; referenced by a hatch on a visible layer. */
   function hatchFixture(hatchOverrides: Partial<HatchEntityData> = {}): {
-    document: SnapCadDocument;
+    document: ScattoCadDocument;
     corners: { x: number; y: number }[];
   } {
     const rect: RectangleEntityData = {

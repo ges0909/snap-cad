@@ -3,7 +3,7 @@ import type {
   DimensionEntityData,
   GeometryEntityData,
   LineEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 import { resolveAnchor } from './dimensions';
 import {
@@ -74,9 +74,9 @@ const linear = (id: string, entityId = 'l'): DimensionEntityData => ({
 
 const document = (
   entities: GeometryEntityData[],
-  extra: Partial<SnapCadDocument> = {},
-): SnapCadDocument => ({
-  format: 'snapcad',
+  extra: Partial<ScattoCadDocument> = {},
+): ScattoCadDocument => ({
+  format: 'scattocad',
   version: 1,
   units: 'mm',
   precision: 2,
@@ -541,7 +541,7 @@ describe('clipboard exchange format', () => {
     const clipboard = exchangeClipboard();
     const text = serializeClipboard(clipboard, 'mm')!;
     const envelope = JSON.parse(text);
-    expect(envelope.format).toBe('snapcad-clipboard');
+    expect(envelope.format).toBe('scattocad-clipboard');
     expect(envelope.version).toBe(1);
     expect(envelope.units).toBe('mm');
     expect(envelope.bounds).toBeUndefined();
@@ -593,7 +593,10 @@ describe('clipboard exchange format', () => {
 
     const envelope = JSON.parse(serializeClipboard(exchangeClipboard(), 'mm')!);
     expect(
-      parseClipboard(JSON.stringify({ ...envelope, format: 'snapcad' }), 'mm'),
+      parseClipboard(
+        JSON.stringify({ ...envelope, format: 'scattocad' }),
+        'mm',
+      ),
     ).toBeNull();
     expect(
       parseClipboard(JSON.stringify({ ...envelope, version: 2 }), 'mm'),
@@ -673,7 +676,7 @@ describe('clipboard exchange format', () => {
     expect(
       parseClipboard(
         JSON.stringify({
-          format: 'snapcad-clipboard',
+          format: 'scattocad-clipboard',
           version: 1,
           units: 'mm',
           entities: [],

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 import {
   addArc,
@@ -48,7 +48,7 @@ function testId(): string {
   return `test-${++idCounter}`;
 }
 
-function makeDocument(): SnapCadDocument {
+function makeDocument(): ScattoCadDocument {
   idCounter = 0;
   return createEmptyDocument({
     geometry: 'Layer 1',
@@ -426,7 +426,7 @@ describe('create commands', () => {
 });
 
 describe('edit commands', () => {
-  function docWithLine(): SnapCadDocument {
+  function docWithLine(): ScattoCadDocument {
     const doc = makeDocument();
     const result = addLine(
       doc,
@@ -437,7 +437,7 @@ describe('edit commands', () => {
     return result.document;
   }
 
-  function docWithHatchedRectangle(): SnapCadDocument {
+  function docWithHatchedRectangle(): ScattoCadDocument {
     const doc = makeDocument();
     const result = addRectangle(
       doc,
@@ -614,7 +614,7 @@ describe('edit commands', () => {
   it('rejects edits to locked entities but allows copy operations', () => {
     const doc = docWithLine();
     const lineId = doc.entities[0]!.id;
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...doc,
       entities: doc.entities.map((entity) => ({ ...entity, locked: true })),
     };
@@ -729,7 +729,7 @@ describe('edit commands', () => {
 
   it('rejects individual locks on smart walls', () => {
     const doc = docWithLine();
-    const wallDoc: SnapCadDocument = {
+    const wallDoc: ScattoCadDocument = {
       ...doc,
       entities: [
         {
@@ -756,7 +756,7 @@ describe('edit commands', () => {
     expect(result.document).toBe(wallDoc);
   });
 
-  function docWithDimensionAndHatch(): SnapCadDocument {
+  function docWithDimensionAndHatch(): ScattoCadDocument {
     const doc = docWithHatchedRectangle();
     const rectId = doc.entities[0]!.id;
     const dimResult = addDimensionLinear(
@@ -849,7 +849,7 @@ describe('edit commands', () => {
   });
 
   it('setEntityLock locks text annotations and rejects missing texts atomically', () => {
-    const doc: SnapCadDocument = {
+    const doc: ScattoCadDocument = {
       ...docWithDimensionAndHatch(),
       texts: [
         {
@@ -885,7 +885,7 @@ describe('edit commands', () => {
     const lineId = doc.entities[0]!.id;
     const dimensionId = doc.dimensions[0]!.id;
     const hatchId = doc.hatches![0]!.id;
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...doc,
       dimensions: doc.dimensions.map((dimension) => ({
         ...dimension,
@@ -920,7 +920,7 @@ describe('edit commands', () => {
     if (!layerResult.ok) throw new Error('Failed to add layer');
     doc = layerResult.document;
     const targetLayerId = doc.layers[doc.layers.length - 1]!.id;
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...doc,
       dimensions: doc.dimensions.map((dimension) => ({
         ...dimension,
@@ -951,7 +951,7 @@ describe('edit commands', () => {
   it('setDimensionText and setDimensionTolerance reject locked dimensions', () => {
     const doc = docWithDimensionAndHatch();
     const dimensionId = doc.dimensions[0]!.id;
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...doc,
       dimensions: doc.dimensions.map((dimension) => ({
         ...dimension,
@@ -1028,7 +1028,7 @@ describe('edit commands', () => {
     expect(missing.ok).toBe(false);
     if (!missing.ok) expect(missing.error.code).toBe('HATCH_NOT_FOUND');
 
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...doc,
       layers: doc.layers.map((layer, index) =>
         index === 0 ? { ...layer, locked: true } : layer,
@@ -1176,7 +1176,7 @@ describe('edit commands', () => {
     if (result.ok) expect(result.data?.entities).toHaveLength(10000);
   });
 
-  function docWithTwoLines(): SnapCadDocument {
+  function docWithTwoLines(): ScattoCadDocument {
     let doc = docWithLine();
     const second = addLine(
       doc,
@@ -1372,7 +1372,7 @@ describe('edit commands', () => {
     if (!empty.ok) expect(empty.error.code).toBe('LIMIT_EXCEEDED');
   });
 
-  function docWithPolyline(vertexCount: number): SnapCadDocument {
+  function docWithPolyline(vertexCount: number): ScattoCadDocument {
     const doc = makeDocument();
     const vertices = Array.from({ length: vertexCount }, (_, i) => ({
       x: i,
@@ -1538,7 +1538,7 @@ describe('edit commands', () => {
     doc = layerResult.document;
     const targetLayerId = doc.layers[doc.layers.length - 1]!.id;
     const lineId = doc.entities[0]!.id;
-    const wallDoc: SnapCadDocument = {
+    const wallDoc: ScattoCadDocument = {
       ...doc,
       entities: [
         ...doc.entities,
@@ -1600,7 +1600,7 @@ describe('edit commands', () => {
 });
 
 describe('dimension commands', () => {
-  function docWithLine(): SnapCadDocument {
+  function docWithLine(): ScattoCadDocument {
     const doc = makeDocument();
     const result = addLine(
       doc,
@@ -2164,7 +2164,7 @@ describe('dimension commands', () => {
 });
 
 describe('query commands', () => {
-  function docWithEntities(): SnapCadDocument {
+  function docWithEntities(): ScattoCadDocument {
     let doc = makeDocument();
     const lineResult = addLine(
       doc,

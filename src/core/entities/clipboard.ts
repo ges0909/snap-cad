@@ -5,7 +5,7 @@ import type {
   HatchEntityData,
   LayerData,
   Point2D,
-  SnapCadDocument,
+  ScattoCadDocument,
   TextEntityData,
   UnitSystem,
 } from '../storage/DocumentSchema';
@@ -43,7 +43,7 @@ export interface ClipboardData {
 }
 
 export interface ClipboardPaste {
-  document: SnapCadDocument;
+  document: ScattoCadDocument;
   entityIds: string[];
   dimensionIds: string[];
   hatchIds: string[];
@@ -53,7 +53,7 @@ export interface ClipboardPaste {
 /** System-clipboard exchange envelope. Bounds are never serialized; the
  *  parser recomputes them from the geometry. */
 interface ClipboardEnvelope {
-  format: 'snapcad-clipboard';
+  format: 'scattocad-clipboard';
   version: 1;
   units: UnitSystem;
   entities: GeometryEntityData[];
@@ -62,7 +62,7 @@ interface ClipboardEnvelope {
   texts?: TextEntityData[];
 }
 
-const CLIPBOARD_FORMAT = 'snapcad-clipboard';
+const CLIPBOARD_FORMAT = 'scattocad-clipboard';
 
 /** Active layer when editable, otherwise the first visible, unlocked layer. */
 export function clipboardFallbackLayer(
@@ -103,7 +103,7 @@ function dimensionReferences(dimension: DimensionEntityData): string[] {
 }
 
 function clipboardBounds(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   entities: readonly GeometryEntityData[],
   dimensions: readonly DimensionEntityData[],
   hatches: readonly HatchEntityData[],
@@ -133,7 +133,7 @@ function clipboardBounds(
  * this keeps Cut from silently duplicating dependency geometry on a later paste.
  */
 export function copyToClipboard(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   selection: ClipboardSelection,
   requireExplicitDependencies = false,
 ): ClipboardData | null {
@@ -216,7 +216,7 @@ function referencesAreInternal(
 
 /** Pastes a self-contained clipboard with fresh ids and remapped references. */
 export function pasteFromClipboard(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   clipboard: ClipboardData,
   delta: Point2D,
   createId: () => string,
@@ -355,7 +355,7 @@ function syntheticDocument(
   dimensions: DimensionEntityData[],
   hatches: HatchEntityData[],
   texts: TextEntityData[],
-): SnapCadDocument {
+): ScattoCadDocument {
   const layerIds = [
     ...new Set(
       [...entities, ...dimensions, ...hatches, ...texts]
@@ -373,7 +373,7 @@ function syntheticDocument(
     lineStyle: 'solid',
   }));
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units,
     precision: 2,
@@ -394,7 +394,7 @@ function validateExchange(
   dimensions: DimensionEntityData[],
   hatches: HatchEntityData[],
   texts: TextEntityData[],
-): SnapCadDocument | null {
+): ScattoCadDocument | null {
   try {
     if (
       entities.length + dimensions.length + hatches.length + texts.length ===

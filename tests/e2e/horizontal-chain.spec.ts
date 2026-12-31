@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type {
   LinearDimensionData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../src/core/storage/DocumentSchema';
 import { openApp, overlayInk, selectRailTool, type Point } from './helpers';
 
@@ -13,7 +13,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),
@@ -21,7 +21,7 @@ async function savedDrawing(page: Page): Promise<SnapCadDocument> {
   return JSON.parse(readFileSync((await download.path())!, 'utf8'));
 }
 
-function linearDimensions(drawing: SnapCadDocument): LinearDimensionData[] {
+function linearDimensions(drawing: ScattoCadDocument): LinearDimensionData[] {
   return drawing.dimensions.filter(
     (dimension): dimension is LinearDimensionData =>
       dimension.type === 'dimension_linear',

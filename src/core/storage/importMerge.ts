@@ -2,7 +2,7 @@ import type {
   DimensionEntityData,
   GeometryEntityData,
   LayerData,
-  SnapCadDocument,
+  ScattoCadDocument,
   TextEntityData,
 } from './DocumentSchema';
 
@@ -24,8 +24,8 @@ interface ImportMergeResult {
  * Pure: no DOM APIs, ID generation is injected.
  */
 export function mergeImportedDocument(
-  target: SnapCadDocument,
-  imported: SnapCadDocument,
+  target: ScattoCadDocument,
+  imported: ScattoCadDocument,
   createId: () => string,
 ): ImportMergeResult {
   const layerMap = new Map<string, string>();

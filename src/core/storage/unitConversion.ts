@@ -2,7 +2,7 @@ import type {
   DimensionAnchorRef,
   GeometryEntityData,
   Point2D,
-  SnapCadDocument,
+  ScattoCadDocument,
   UnitSystem,
 } from './DocumentSchema';
 import { MM_PER_UNIT } from '../math/units';
@@ -12,9 +12,9 @@ import { MM_PER_UNIT } from '../math/units';
  * sizes stay constant. Angles, rotations and entity references stay unchanged.
  */
 export function convertDocumentUnits(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   target: UnitSystem,
-): SnapCadDocument {
+): ScattoCadDocument {
   const source = document.units;
   if (source === target) return document;
   const factor = MM_PER_UNIT[source] / MM_PER_UNIT[target];

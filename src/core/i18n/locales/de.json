@@ -1,12 +1,12 @@
 {
   "app": {
-    "name": "SnapCAD",
+    "name": "ScattoCAD",
     "untitled": "Unbenannte Zeichnung",
     "description": "Ein direkter, präziser 2D-Zeichenarbeitsplatz."
   },
   "files": {
-    "untitledSnap": "unbenannt.snap",
-    "snapDrawing": "SnapCAD Zeichnung",
+    "untitledScatto": "unbenannt.scatto",
+    "scattoDrawing": "ScattoCAD Zeichnung",
     "dxfDrawing": "DXF-Zeichnung",
     "drawingDxf": "zeichnung.dxf"
   },
@@ -100,9 +100,9 @@
     "clipboardCutFailed": "Ausschneiden braucht alle referenzierten Geometrien in der Selektion; nichts wurde ausgeschnitten.",
     "clipboardPasteFailed": "Die Referenzen in der Zwischenablage sind unvollständig; nichts wurde eingefügt.",
     "clipboardNoLayer": "Einfügen braucht einen sichtbaren, entsperrten Layer; nichts wurde eingefügt.",
-    "clipboardSystemWriteFailed": "Die System-Zwischenablage konnte nicht geschrieben werden; die SnapCAD-Zwischenablage bleibt verfügbar.",
-    "clipboardSystemReadFailed": "Aus der System-Zwischenablage waren keine gültigen SnapCAD-Daten lesbar; nichts wurde eingefügt.",
-    "clipboardSystemFallback": "Die System-Zwischenablage war nicht verfügbar oder ungültig; stattdessen wurde aus der SnapCAD-Zwischenablage eingefügt.",
+    "clipboardSystemWriteFailed": "Die System-Zwischenablage konnte nicht geschrieben werden; die ScattoCAD-Zwischenablage bleibt verfügbar.",
+    "clipboardSystemReadFailed": "Aus der System-Zwischenablage waren keine gültigen ScattoCAD-Daten lesbar; nichts wurde eingefügt.",
+    "clipboardSystemFallback": "Die System-Zwischenablage war nicht verfügbar oder ungültig; stattdessen wurde aus der ScattoCAD-Zwischenablage eingefügt.",
     "duplicateLimitExceeded": "Zu viele Kopien: Duplizieren erzeugt höchstens 10000 Kopien pro Aufruf.",
     "trimHatchBoundary": "Ein Objekt mit Schraffur kann nicht getrimmt, geteilt oder verlängert werden.",
     "selectionPolygonDegenerate": "Das Auswahl-Polygon hat keine nutzbare Fläche; nichts wurde ausgewählt.",

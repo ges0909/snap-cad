@@ -1,6 +1,6 @@
 import type {
   HatchEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
   TextEntityData,
 } from '../storage/DocumentSchema';
 import {
@@ -22,7 +22,7 @@ import { defaultIdGenerator } from './types';
 import { resolveLayerId } from './create';
 
 function fail(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   code: CommandFailure['error']['code'],
   message: string,
   entityId?: string,
@@ -40,7 +40,7 @@ function checkFinite(...values: number[]): boolean {
 
 /** Layer guard for an existing annotation (text or hatch). */
 function checkAnnotationLayer(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   id: string,
   layerId: string,
 ): CommandFailure | null {
@@ -55,7 +55,7 @@ function checkAnnotationLayer(
 }
 
 export function addText(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddTextParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ text: TextEntityData }> {
@@ -99,7 +99,7 @@ export function addText(
 }
 
 export function editText(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: EditTextParams,
 ): CommandOutcome<{ text: TextEntityData }> {
   const existing = (document.texts ?? []).find((t) => t.id === params.textId);
@@ -171,7 +171,7 @@ export function editText(
 }
 
 export function createHatch(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: CreateHatchParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ hatch: HatchEntityData }> {
@@ -246,7 +246,7 @@ export function createHatch(
 }
 
 export function fillHatch(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: FillHatchParams,
 ): CommandOutcome<{ hatch: HatchEntityData }> {
   const existing = (document.hatches ?? []).find(
@@ -293,7 +293,7 @@ export function fillHatch(
 }
 
 export function editHatch(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: EditHatchParams,
 ): CommandOutcome<{ hatch: HatchEntityData }> {
   const existing = (document.hatches ?? []).find(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 import { addLine, addRectangle } from './create';
 import {
@@ -17,7 +17,7 @@ function testId(): string {
   return `test-${++idCounter}`;
 }
 
-function makeDocument(): SnapCadDocument {
+function makeDocument(): ScattoCadDocument {
   idCounter = 0;
   return createEmptyDocument({
     geometry: 'Layer 1',
@@ -26,10 +26,10 @@ function makeDocument(): SnapCadDocument {
 }
 
 function addTestLine(
-  doc: SnapCadDocument,
+  doc: ScattoCadDocument,
   start: { x: number; y: number },
   end: { x: number; y: number },
-): SnapCadDocument {
+): ScattoCadDocument {
   const result = addLine(doc, { start, end }, testId);
   if (!result.ok) throw new Error('Failed to create test line');
   return result.document;
@@ -91,7 +91,7 @@ describe('trim command', () => {
     expect(noCut.ok).toBe(false);
     if (!noCut.ok) expect(noCut.error.code).toBe('INVALID_INPUT');
 
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...doc,
       entities: doc.entities.map((e) => ({ ...e, locked: true })),
     };
@@ -280,7 +280,7 @@ describe('fillet command', () => {
     expect(tooLarge.ok).toBe(false);
     if (!tooLarge.ok) expect(tooLarge.error.code).toBe('INVALID_INPUT');
 
-    const lockedDoc: SnapCadDocument = {
+    const lockedDoc: ScattoCadDocument = {
       ...doc,
       entities: doc.entities.map((e, i) =>
         i === 0 ? { ...e, locked: true } : e,

@@ -6,7 +6,7 @@ import type {
   LayerData,
   LineEntityData,
   PerpendicularChainDimensionData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../storage/DocumentSchema';
 import { translateEntity } from '../geometry';
 import { dimensionsWithTargets, remapDimensionsForSplit } from '../integrity';
@@ -88,9 +88,9 @@ const baseAnchor = makeLineParameterAnchor(A, baseline)!;
 
 function document(
   currentEntities: readonly GeometryEntityData[] = entities,
-): SnapCadDocument {
+): ScattoCadDocument {
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,

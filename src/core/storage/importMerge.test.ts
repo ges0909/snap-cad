@@ -3,11 +3,13 @@ import { mergeImportedDocument } from './importMerge';
 import { importDxf } from './dxf';
 import { convertDocumentUnits } from './unitConversion';
 import { makeIdFactory } from '../testHelpers';
-import type { SnapCadDocument } from './DocumentSchema';
+import type { ScattoCadDocument } from './DocumentSchema';
 
-function makeDocument(overrides: Partial<SnapCadDocument>): SnapCadDocument {
+function makeDocument(
+  overrides: Partial<ScattoCadDocument>,
+): ScattoCadDocument {
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,
@@ -388,7 +390,7 @@ describe('mergeImportedDocument', () => {
     const makeLayer = (
       id: string,
       name: string,
-    ): SnapCadDocument['layers'][number] => ({
+    ): ScattoCadDocument['layers'][number] => ({
       id,
       name,
       color: '#123456',

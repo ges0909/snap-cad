@@ -166,7 +166,7 @@ describe('help gestures', () => {
     }
   });
 
-  it('uses the SnapCAD stroke-zoom modifier', () => {
+  it('uses the ScattoCAD stroke-zoom modifier', () => {
     const items = strokeZoomHelpItems();
     expect(items).toHaveLength(1);
     expect(items[0]!.modifiers).toEqual(['shift', 'ctrl']);

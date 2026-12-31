@@ -2,7 +2,7 @@
 import type {
   DimensionEntityData,
   Point2D,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../storage/DocumentSchema';
 import {
   arcContainsAngle,
@@ -36,7 +36,7 @@ function isFullCircleArc(startAngle: number, endAngle: number): boolean {
 /** Hidden-style and invisible or locked layers keep a dimension out of every selection. */
 function isDimensionSelectable(
   dimension: DimensionEntityData,
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
 ): boolean {
   const layer = document.layers.find(
     (candidate) => candidate.id === dimension.layerId,
@@ -50,7 +50,7 @@ function isDimensionSelectable(
 /** Ids of all dimensions that can currently be selected. */
 export function selectableDimensionIds(
   dimensions: readonly DimensionEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
 ): string[] {
   return dimensions
     .filter((dimension) => isDimensionSelectable(dimension, document))
@@ -79,7 +79,7 @@ export function dimensionBounds(geometry: DimensionGeometry): Bounds | null {
 /** Selectable dimensions inside (window) or touching (crossing) the area. */
 export function dimensionsInArea(
   dimensions: readonly DimensionEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   area: Bounds,
   crossing: boolean,
 ): string[] {
@@ -210,7 +210,7 @@ function dimensionIntersectsSegment(
 /** Ids of selectable dimensions whose drawn geometry intersects the finite segment, in document order. */
 export function dimensionsIntersectingSegment(
   dimensions: readonly DimensionEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   start: Vector2,
   end: Vector2,
   worldPerPixel: number,
@@ -239,7 +239,7 @@ export function dimensionsIntersectingSegment(
  */
 export function dimensionsEnclosedByPolygon(
   dimensions: readonly DimensionEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   polygon: readonly Point2D[],
   worldPerPixel: number,
   fontScale = 1,
@@ -297,7 +297,7 @@ export function dimensionsEnclosedByPolygon(
 /** Id of the topmost selectable dimension whose label is under `point`, or null. */
 export function dimensionTextHitAt(
   dimensions: readonly DimensionEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   point: Vector2,
   worldPerPixel: number,
   fontScale = 1,
@@ -318,7 +318,7 @@ export function dimensionTextHitAt(
 /** Id of the dimension nearest to `point` within `tolerance`, or null. Hidden and locked layers are skipped. */
 export function dimensionHitAt(
   dimensions: readonly DimensionEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   point: Vector2,
   tolerance: number,
 ): string | null {

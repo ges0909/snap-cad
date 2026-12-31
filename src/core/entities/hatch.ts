@@ -2,7 +2,7 @@ import type {
   GeometryEntityData,
   HatchEntityData,
   Point2D,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 import { EPSILON, equals, segmentsIntersect } from '../math/Vector2';
 import { rectangleCorners, usablePolygon } from './geometry';
@@ -295,7 +295,7 @@ export function validHatchBoundaryIds(
 
 /** Resolves the current boundary loops of a hatch from its referenced entities. */
 export function hatchLoops(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   hatch: HatchEntityData,
 ): Point2D[][] {
   const byId = new Map(document.entities.map((entity) => [entity.id, entity]));
@@ -331,7 +331,7 @@ export function pointInLoop(loop: readonly Point2D[], point: Point2D): boolean {
 /** Mirrors entity selectability: visible, unlocked, not hidden-styled layer. */
 export function isHatchSelectable(
   hatch: HatchEntityData,
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
 ): boolean {
   const layer = document.layers.find(
     (candidate) => candidate.id === hatch.layerId,
@@ -346,7 +346,7 @@ export function isHatchSelectable(
 /** Ids of all selectable hatches, in document order. */
 export function selectableHatchIds(
   hatches: readonly HatchEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
 ): string[] {
   return hatches
     .filter((hatch) => isHatchSelectable(hatch, document))
@@ -355,7 +355,7 @@ export function selectableHatchIds(
 
 export function hatchHitAt(
   hatches: readonly HatchEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   point: Point2D,
 ): string | null {
   for (let index = hatches.length - 1; index >= 0; index--) {
@@ -378,7 +378,7 @@ export function hatchHitAt(
  */
 export function hatchesIntersectingSegment(
   hatches: readonly HatchEntityData[],
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   start: Point2D,
   end: Point2D,
   predicate: ((hatch: HatchEntityData) => boolean) | null = null,

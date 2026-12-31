@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { SnapCadDocument } from '../storage/DocumentSchema';
+import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import {
   createDefaultLayer,
   createEmptyDocument,
@@ -17,7 +17,7 @@ function testId(): string {
   return `test-${++idCounter}`;
 }
 
-function makeDocument(): SnapCadDocument {
+function makeDocument(): ScattoCadDocument {
   idCounter = 0;
   return createEmptyDocument({
     geometry: 'Layer 1',
@@ -26,7 +26,7 @@ function makeDocument(): SnapCadDocument {
 }
 
 /** Adds a third layer so reorder/delete have room to work. */
-function withExtraLayer(doc: SnapCadDocument): SnapCadDocument {
+function withExtraLayer(doc: ScattoCadDocument): ScattoCadDocument {
   const extra = { ...createDefaultLayer('layer-extra'), name: 'Extra' };
   return { ...doc, layers: [...doc.layers, extra] };
 }
@@ -133,7 +133,7 @@ describe('deleteLayer command', () => {
     expect(geometry.ok).toBe(false);
     if (!geometry.ok) expect(geometry.error.code).toBe('INVALID_INPUT');
 
-    const single: SnapCadDocument = { ...doc, layers: [doc.layers[0]!] };
+    const single: ScattoCadDocument = { ...doc, layers: [doc.layers[0]!] };
     const last = deleteLayer(single, { layerId: doc.layers[0]!.id });
     expect(last.ok).toBe(false);
   });

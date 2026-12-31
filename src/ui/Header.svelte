@@ -207,7 +207,7 @@
         stroke-width="3"
       />
       <circle cx="32" cy="32" r="5" fill="#38BDF8" />
-    </svg><strong>SnapCAD</strong>
+    </svg><strong>ScattoCAD</strong>
   </div>
   <div class="file-menu-wrap">
     <button

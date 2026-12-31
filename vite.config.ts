@@ -10,8 +10,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
       manifest: {
-        name: 'SnapCAD',
-        short_name: 'SnapCAD',
+        name: 'ScattoCAD',
+        short_name: 'ScattoCAD',
         description: 'A direct, precise 2D drafting workspace.',
         theme_color: '#0b0e13',
         background_color: '#0b0e13',

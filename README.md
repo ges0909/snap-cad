@@ -1,6 +1,6 @@
-# SnapCAD (`snapcad`)
+# ScattoCAD (`scattocad`)
 
-**SnapCAD** is a fast, intuitive, zero-friction 2D CAD drafting application whose interaction model follows the [Graphite product guide](docs/guides/Graphite_v13SE_UG.md). Built with **TypeScript**, **Svelte 5**, **HTML5 Canvas**, and **Vite PWA**, it combines predictive snapping (**Drafting Assistant**) with context-sensitive precision input, multi-layer organization, and associative dimensioning.
+**ScattoCAD** is a fast, intuitive, zero-friction 2D CAD drafting application whose interaction model follows the [Graphite product guide](docs/guides/Graphite_v13SE_UG.md). Built with **TypeScript**, **Svelte 5**, **HTML5 Canvas**, and **Vite PWA**, it combines predictive snapping (**Drafting Assistant**) with context-sensitive precision input, multi-layer organization, and associative dimensioning.
 
 ---
 
@@ -13,7 +13,7 @@
 - **Selection Editing:** Move or copy selected geometry with snapping and exact X/Y delta input.
 - **Associative Dimensioning:** Linear, aligned, radial/diameter, and angular dimensions that stay linked to your geometry and update automatically when entities move.
 - **Open & Portable File Formats:**
-  - **Native Format (`.snap`):** Human-readable, Git-friendly JSON format preserving full layer states, custom settings, and dimension associativity.
+  - **Native Format (`.scatto`):** Human-readable, Git-friendly JSON format preserving full layer states, custom settings, and dimension associativity.
   - **CAD Interchange (`.dxf`):** Import and export ASCII DXF for lines, circles, arcs, polylines, ellipses, and linear, aligned, radial and angular dimensions. Imported radial and angular dimensions attach to the matching circle, arc or lines.
 - **Multi-Language Support (i18n):** Full localization in **English (`en`)** and **German (`de`)**, including all UI controls and live cursor snap tooltips.
 - **Portable Web App:** Runs in modern browsers and can be installed as a standalone PWA; storage uses the File System Access API where available and browser-based file pickers/downloads elsewhere.
@@ -94,7 +94,7 @@ The service worker precaches the app assets for offline use. Chrome and Edge off
 ## 📂 Project Architecture
 
 ```text
-snapcad/
+scattocad/
 ├── docs/guides/                # Graphite_v13SE_UG.md (product reference); DBP* denylisted
 ├── public/                     # PWA icons and static assets
 ├── src/
@@ -119,7 +119,7 @@ snapcad/
 
 ## 🤖 AI Agent Integration
 
-SnapCAD's pure TypeScript core (`src/core/`) and Git-friendly `.snap` format
+ScattoCAD's pure TypeScript core (`src/core/`) and Git-friendly `.scatto` format
 enable collaborative drafting with coding agents. The agent creates and edits
 drawings **live** in the running PWA, including associative dimensions.
 Agent commands apply directly: each command outside an explicit session is
@@ -142,7 +142,7 @@ its own undo step, while an explicit session forms one collective undo step.
 - **Schema Validation & Auto-Repair (partially implemented):** The
   `validate_document` command reports open contours, duplicates and
   dangling references; automatic repair is planned.
-- **Dedicated Agent Skill (planned):** A `.agents/skills/snapcad-drafting/`
+- **Dedicated Agent Skill (planned):** A `.agents/skills/scattocad-drafting/`
   guide instructing coding agents on layer conventions, associative
   dimensioning rules, and coordinate best practices.
 
@@ -150,7 +150,7 @@ its own undo step, while an explicit session forms one collective undo step.
 
 1. Build the MCP server: `cd tools/mcp && npm install && npm run build`
 2. Start the PWA: `npm run dev` (or `npm run build && npm run preview`)
-3. Restart Vibe to load the `snapcad` MCP configuration from
+3. Restart Vibe to load the `scattocad` MCP configuration from
    `.vibe/config.toml`
 4. Fetch a fresh pairing URL — the token rotates on every server start:
    `curl -s http://127.0.0.1:8766/`

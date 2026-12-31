@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { parseDocument, serializeDocument } from './serialization';
-import type { SnapCadDocument } from './DocumentSchema';
+import type { ScattoCadDocument } from './DocumentSchema';
 
-// Characterization tests for the .snap contract: what a saved drawing may contain
+// Characterization tests for the .scatto contract: what a saved drawing may contain
 // and which damaged files are refused, with the message the user sees.
 
 const layer = {
@@ -22,8 +22,8 @@ const anchor = (entityId: string, x: number, y: number) => ({
 });
 
 /** A drawing that uses every entity, dimension and optional field. */
-const full: SnapCadDocument = {
-  format: 'snapcad',
+const full: ScattoCadDocument = {
+  format: 'scattocad',
   version: 1,
   units: 'cm',
   precision: 3,
@@ -188,7 +188,7 @@ function damaged(change: (doc: Record<string, any>) => void): string {
   return JSON.stringify(copy);
 }
 
-describe('.snap contract', () => {
+describe('.scatto contract', () => {
   it('keeps every entity, dimension, hatch and optional field on save and load', () => {
     expect(parseDocument(serializeDocument(full))).toEqual(full);
   });
@@ -212,7 +212,7 @@ describe('.snap contract', () => {
     );
   });
 
-  it('refuses a file that is not a snapcad object', () => {
+  it('refuses a file that is not a scattocad object', () => {
     expect(() => parseDocument('null')).toThrow('must be a JSON object');
     expect(() => parseDocument('[]')).toThrow('Unsupported document format');
     expect(() => parseDocument(damaged((d) => (d.version = 2)))).toThrow(

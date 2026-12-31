@@ -3,7 +3,7 @@ import type {
   DrawingSettings,
   LayerData,
   LayerStyleData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 
 const DEFAULT_LAYER_STYLE: LayerStyleData = {
@@ -102,9 +102,9 @@ export function createEmptyDocument(
     dimensions: string;
   },
   drawingSettings: Partial<DrawingSettings> = {},
-): SnapCadDocument {
+): ScattoCadDocument {
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,
@@ -129,9 +129,9 @@ export function dimensionLayerId(
 
 /** Removes a layer and reassigns its content to the geometry layer (or first remaining). */
 export function removeLayer(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   id: string,
-): SnapCadDocument | null {
+): ScattoCadDocument | null {
   if (
     id === GEOMETRY_LAYER_ID ||
     document.layers.length <= 1 ||
@@ -172,13 +172,13 @@ export function removeLayer(
 }
 
 export function reassignToLayer(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   entityIds: ReadonlySet<string>,
   dimensionIds: ReadonlySet<string>,
   hatchIds: ReadonlySet<string>,
   layerId: string,
   textIds: ReadonlySet<string> = new Set(),
-): SnapCadDocument {
+): ScattoCadDocument {
   if (!document.layers.some((layer) => layer.id === layerId)) return document;
   return {
     ...document,
@@ -207,10 +207,10 @@ export function reassignToLayer(
 
 /** Moves a layer by `offset` positions; returns null for no-ops, out-of-range targets or unknown ids. */
 export function reorderLayer(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   id: string,
   offset: number,
-): SnapCadDocument | null {
+): ScattoCadDocument | null {
   const index = document.layers.findIndex((layer) => layer.id === id);
   const target = index + offset;
   if (

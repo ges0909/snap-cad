@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import type {
   AlignedDimensionData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../../src/core/storage/DocumentSchema';
 import { resolveDimension } from '../../src/core/entities/dimensions';
 import { openApp, overlayInk, selectRailTool, type Point } from './helpers';
@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),
@@ -22,7 +22,7 @@ async function savedDrawing(page: Page): Promise<SnapCadDocument> {
   return JSON.parse(readFileSync((await download.path())!, 'utf8'));
 }
 
-function alignedDimensions(drawing: SnapCadDocument): AlignedDimensionData[] {
+function alignedDimensions(drawing: ScattoCadDocument): AlignedDimensionData[] {
   return drawing.dimensions.filter(
     (dimension): dimension is AlignedDimensionData =>
       dimension.type === 'dimension_aligned',
@@ -54,7 +54,7 @@ function diagonalPoints(origin: Point): Point[] {
  * axis: cross(axis, dimensionLineMidpoint - firstVertex). Equal signs prove
  * one geometric side, a sign flip proves the reversed chain's other side.
  */
-function dimensionLineSides(drawing: SnapCadDocument): number[] {
+function dimensionLineSides(drawing: ScattoCadDocument): number[] {
   const polyline = drawing.entities[0]!;
   if (polyline.type !== 'polyline') throw new Error('polyline expected');
   const first = polyline.vertices[0]!;

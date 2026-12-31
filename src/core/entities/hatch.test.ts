@@ -14,7 +14,7 @@ import {
 import type {
   HatchEntityData,
   LayerData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 
 const square = (id: string, min: number, max: number) => ({
@@ -73,8 +73,8 @@ describe('hatchSegments', () => {
 
 describe('hatchLoops and patterns', () => {
   it('resolves loops from boundary entities and skips missing ones', () => {
-    const document: SnapCadDocument = {
-      format: 'snapcad',
+    const document: ScattoCadDocument = {
+      format: 'scattocad',
       version: 1,
       units: 'mm',
       precision: 2,
@@ -189,8 +189,8 @@ describe('hatchHitAt and selectability', () => {
   const document = (
     hatches: HatchEntityData[],
     layers: LayerData[] = [layer],
-  ): SnapCadDocument => ({
-    format: 'snapcad',
+  ): ScattoCadDocument => ({
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,
@@ -434,10 +434,10 @@ describe('validHatchBoundaryIds', () => {
 describe('hatchesIntersectingSegment', () => {
   const documentWithHatch = (
     boundaries: string[],
-    entities: SnapCadDocument['entities'],
+    entities: ScattoCadDocument['entities'],
     layers?: LayerData[],
-  ): SnapCadDocument => ({
-    format: 'snapcad',
+  ): ScattoCadDocument => ({
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,
@@ -471,7 +471,7 @@ describe('hatchesIntersectingSegment', () => {
 
   const squareEntities = [square('sq', 0, 10)];
   const crossing = (
-    document: SnapCadDocument,
+    document: ScattoCadDocument,
     a = { x: -5, y: 5 },
     b = { x: 15, y: 5 },
   ) => hatchesIntersectingSegment(document.hatches ?? [], document, a, b);

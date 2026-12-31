@@ -1,7 +1,7 @@
 import type {
   GeometryEntityData,
   LayerData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 import { LINE_STYLES } from '../storage/DocumentSchema';
 import { anglesCoincide } from '../storage/serialization';
@@ -29,7 +29,7 @@ import type {
 import { defaultIdGenerator } from './types';
 
 function fail(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   code: CommandFailure['error']['code'],
   message: string,
   entityId?: string,
@@ -38,7 +38,7 @@ function fail(
 }
 
 export function resolveLayerId(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   layerId: string | undefined,
 ): { ok: true; layerId: string } | { ok: false; error: CommandFailure } {
   const target = layerId ?? document.activeLayerId;
@@ -91,7 +91,7 @@ function isRecord(value: unknown): boolean {
 const MAX_POLYLINE_VERTICES = 10000;
 
 export function addLine(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddLineParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
@@ -139,7 +139,7 @@ export function addLine(
 }
 
 export function addPolyline(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddPolylineParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
@@ -194,7 +194,7 @@ export function addPolyline(
 }
 
 export function addRectangle(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddRectangleParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
@@ -241,7 +241,7 @@ export function addRectangle(
 }
 
 export function addCircle(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddCircleParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
@@ -273,7 +273,7 @@ export function addCircle(
 }
 
 export function addEllipse(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddEllipseParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
@@ -317,7 +317,7 @@ export function addEllipse(
 }
 
 export function addArc(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddArcParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
@@ -380,7 +380,7 @@ export function addArc(
 }
 
 export function addLayer(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddLayerParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ layer: LayerData }> {
@@ -439,7 +439,7 @@ export function addLayer(
 }
 
 export function addPolygon(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddPolygonParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
@@ -507,7 +507,7 @@ export function addPolygon(
 }
 
 export function addParallelogram(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddParallelogramParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
@@ -562,7 +562,7 @@ export function addParallelogram(
 }
 
 export function addMidpointLine(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddMidpointLineParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {
@@ -606,7 +606,7 @@ export function addMidpointLine(
 }
 
 export function addParallelLine(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddParallelLineParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ entity: GeometryEntityData }> {

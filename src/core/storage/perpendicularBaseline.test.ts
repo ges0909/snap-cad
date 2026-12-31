@@ -3,7 +3,7 @@ import type {
   LayerData,
   LineEntityData,
   PerpendicularBaselineDimensionData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from './DocumentSchema';
 import {
   parseDocument,
@@ -74,9 +74,9 @@ const dimension: PerpendicularBaselineDimensionData = {
   offsetDistance: 10,
 };
 
-function document(): SnapCadDocument {
+function document(): ScattoCadDocument {
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,

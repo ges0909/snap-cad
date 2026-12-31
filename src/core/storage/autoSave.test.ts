@@ -50,7 +50,7 @@ function makeHost() {
   const host = {
     dirty: true,
     content: CONTENT_A,
-    name: 'plan.snap' as string | undefined,
+    name: 'plan.scatto' as string | undefined,
     written: 0,
     errors: 0,
   };
@@ -94,7 +94,7 @@ describe('AutoSaveController', () => {
     const envelope = parseRecoveryEnvelope(storage.written[0]!);
     expect(envelope.content).toBe(CONTENT_A);
     expect(envelope.savedAt).toBe(1000);
-    expect(envelope.currentName).toBe('plan.snap');
+    expect(envelope.currentName).toBe('plan.scatto');
     expect(host.written).toBe(1);
     expect(host.errors).toBe(0);
   });

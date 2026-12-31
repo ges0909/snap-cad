@@ -4,8 +4,8 @@ import type { LayerStyleData } from '../core/storage/DocumentSchema';
 import { LINE_STYLES } from '../core/storage/DocumentSchema';
 
 // Application preferences and defaults for new drawings live in localStorage.
-// Current drawing settings are stored separately in .snap files.
-/** The browser language when SnapCAD has a dictionary for it, otherwise English. */
+// Current drawing settings are stored separately in .scatto files.
+/** The browser language when ScattoCAD has a dictionary for it, otherwise English. */
 export function browserLocale(): Locale {
   if (typeof navigator === 'undefined') return 'en';
   const base = navigator.language.toLowerCase().split('-')[0];
@@ -43,7 +43,7 @@ export interface UserPreferences {
   autoSaveIntervalMinutes?: number;
 }
 
-const STORAGE_KEY = 'snapcad.preferences';
+const STORAGE_KEY = 'scattocad.preferences';
 
 const SNAP_TYPES: readonly SnapType[] = [
   'intersection',

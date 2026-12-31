@@ -1,4 +1,4 @@
-// Headless command layer for SnapCAD.
+// Headless command layer for ScattoCAD.
 // UI and agent call the same functions. Pure TypeScript: no DOM, no host globals.
 
 export * from './types';

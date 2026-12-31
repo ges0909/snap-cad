@@ -5,7 +5,7 @@ import type {
   HatchEntityData,
   LayerData,
   LineStyle,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 import {
   arcEnclosedByPolygon,
@@ -865,8 +865,8 @@ describe('hatchesEnclosedByPolygon', () => {
     entities: GeometryEntityData[],
     hatches: HatchEntityData[],
     layers: LayerData[] = [layer('layer-1')],
-  ): SnapCadDocument => ({
-    format: 'snapcad',
+  ): ScattoCadDocument => ({
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,
@@ -877,7 +877,7 @@ describe('hatchesEnclosedByPolygon', () => {
     hatches,
   });
   const select = (
-    document: SnapCadDocument,
+    document: ScattoCadDocument,
     fence = polygon,
     predicate: ((hatch: HatchEntityData) => boolean) | null = null,
   ) =>

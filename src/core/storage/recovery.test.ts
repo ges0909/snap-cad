@@ -21,7 +21,7 @@ describe('recovery envelope', () => {
     const envelope = createRecoveryEnvelope(
       content,
       1700000000000,
-      'plan.snap',
+      'plan.scatto',
     );
     const parsed = parseRecoveryEnvelope(serializeRecoveryEnvelope(envelope));
     expect(parsed).toEqual({
@@ -29,7 +29,7 @@ describe('recovery envelope', () => {
       version: RECOVERY_VERSION,
       savedAt: 1700000000000,
       content,
-      currentName: 'plan.snap',
+      currentName: 'plan.scatto',
     });
   });
 
@@ -81,12 +81,12 @@ describe('recovery envelope', () => {
   });
 
   it('rejects content that is not a valid document', () => {
-    const envelope = createRecoveryEnvelope('{"format":"snapcad"}', 1);
+    const envelope = createRecoveryEnvelope('{"format":"scattocad"}', 1);
     expect(() =>
       parseRecoveryEnvelope(serializeRecoveryEnvelope(envelope)),
     ).toThrow();
     const wrongVersion = createRecoveryEnvelope(
-      JSON.stringify({ format: 'snapcad', version: 99 }),
+      JSON.stringify({ format: 'scattocad', version: 99 }),
       1,
     );
     expect(() =>

@@ -4,7 +4,7 @@ import type {
   DimensionEntityData,
   GeometryEntityData,
   PolylineEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 import { resolveAnchor } from '../entities/dimensions';
 import { applySmartWall } from '../entities/smartWall';
@@ -53,7 +53,7 @@ function wall(
   };
 }
 
-function makeDoc(entities: GeometryEntityData[]): SnapCadDocument {
+function makeDoc(entities: GeometryEntityData[]): ScattoCadDocument {
   const layer = (
     id: string,
     extra: { locked?: boolean; visible?: boolean } = {},
@@ -67,7 +67,7 @@ function makeDoc(entities: GeometryEntityData[]): SnapCadDocument {
     locked: extra.locked ?? false,
   });
   return {
-    format: 'snapcad',
+    format: 'scattocad',
     version: 1,
     units: 'mm',
     precision: 2,
@@ -85,9 +85,9 @@ function makeDoc(entities: GeometryEntityData[]): SnapCadDocument {
 
 /** Applies a draw commit like finishEntity does. */
 function drawWall(
-  doc: SnapCadDocument,
+  doc: ScattoCadDocument,
   newWall: PolylineEntityData,
-): SnapCadDocument {
+): ScattoCadDocument {
   const update = applySmartWall(doc.entities, newWall, createId)!;
   const replacements = new Map(
     update.replacements.map((replacement) => [replacement.id, replacement]),
@@ -99,7 +99,7 @@ function drawWall(
   return { ...doc, entities };
 }
 
-const walls = (doc: SnapCadDocument) =>
+const walls = (doc: ScattoCadDocument) =>
   doc.entities.filter(
     (entity): entity is PolylineEntityData => entity.type === 'polyline',
   );
@@ -112,7 +112,7 @@ const spanX = (entity: PolylineEntityData): [number, number] => [
 ];
 
 /** Ids of walls carrying the source with the given id. */
-function carrierIds(doc: SnapCadDocument, sourceId: string): string[] {
+function carrierIds(doc: ScattoCadDocument, sourceId: string): string[] {
   return walls(doc)
     .filter((entity) =>
       (entity.wallSources ?? []).some((source) => source.id === sourceId),
@@ -121,7 +121,7 @@ function carrierIds(doc: SnapCadDocument, sourceId: string): string[] {
 }
 
 function translate(
-  doc: SnapCadDocument,
+  doc: ScattoCadDocument,
   entityIds: string[],
   delta: { x: number; y: number },
   touchTolerance?: number,
@@ -136,7 +136,7 @@ function translate(
   return outcome.document;
 }
 
-function removeEntities(doc: SnapCadDocument, entityIds: string[]) {
+function removeEntities(doc: ScattoCadDocument, entityIds: string[]) {
   const outcome = applySmartWallEdit(
     doc,
     { kind: 'delete', entityIds },
@@ -147,7 +147,7 @@ function removeEntities(doc: SnapCadDocument, entityIds: string[]) {
 }
 
 function transformEntities(
-  doc: SnapCadDocument,
+  doc: ScattoCadDocument,
   entityIds: string[],
   transform: (entity: GeometryEntityData) => GeometryEntityData,
   touchTolerance?: number,
@@ -202,7 +202,7 @@ describe('applySmartWallEdit translate', () => {
     committed = drawWall(committed, wall('a', 0, 0, 20, 0));
     committed = drawWall(committed, wall('b', 9, -5, 9, 15));
 
-    const geometry = (d: SnapCadDocument) =>
+    const geometry = (d: ScattoCadDocument) =>
       walls(d)
         .map((entity) => ({
           xs: spanX(entity).map((v) => Math.round(v * 1e6) / 1e6),
@@ -235,7 +235,7 @@ describe('applySmartWallEdit translate', () => {
     let doc = makeDoc([]);
     doc = drawWall(doc, wall('a', 0, 0, 100, 0, 10));
     doc = drawWall(doc, wall('b', 150, 0, 250, 0, 10));
-    const docWithRefs: SnapCadDocument = {
+    const docWithRefs: ScattoCadDocument = {
       ...doc,
       dimensions: [
         {
@@ -325,12 +325,12 @@ describe('applySmartWallEdit translate', () => {
     doc = drawWall(doc, wall('c', 100, -5, 100, 15));
     const ids = ['a', 'b', 'c'];
     const first = translate(doc, ids, { x: 5, y: 5 });
-    const reversed: SnapCadDocument = {
+    const reversed: ScattoCadDocument = {
       ...doc,
       entities: [...doc.entities].reverse(),
     };
     const second = translate(reversed, ids, { x: 5, y: 5 });
-    const geometry = (d: SnapCadDocument) =>
+    const geometry = (d: ScattoCadDocument) =>
       walls(d)
         .map((entity) => [
           ...spanX(entity),
@@ -471,7 +471,7 @@ describe('applySmartWallEdit translate', () => {
     doc = drawWall(doc, wall('a', 0, 0, 20, 0));
     doc = drawWall(doc, wall('b', 10, -5, 10, 15));
     // Simulate a legacy file: strip all provenance.
-    const legacy: SnapCadDocument = {
+    const legacy: ScattoCadDocument = {
       ...doc,
       entities: doc.entities.map((entity) => ({
         ...entity,
@@ -607,7 +607,7 @@ describe('applySmartWallEdit delete', () => {
     doc = drawWall(doc, wall('a', 0, 0, 20, 0));
     doc = drawWall(doc, wall('b', 10, -5, 10, 15));
     const aPiece = walls(doc).find((entity) => entity.id === 'a')!;
-    const docWithRefs: SnapCadDocument = {
+    const docWithRefs: ScattoCadDocument = {
       ...doc,
       dimensions: [
         {
@@ -754,7 +754,7 @@ describe('applySmartWallEdit replace (grip edit)', () => {
 });
 
 describe('applySmartWallEdit transform (rotate/mirror)', () => {
-  const geometry = (d: SnapCadDocument) =>
+  const geometry = (d: ScattoCadDocument) =>
     walls(d)
       .map((entity) => ({
         xs: spanX(entity).map((v) => Math.round(v * 1e6) / 1e6),
@@ -924,7 +924,7 @@ describe('applySmartWallEdit transform (rotate/mirror)', () => {
   it('keeps dimensions and hatches consistent through a transform', () => {
     let doc = makeDoc([]);
     doc = drawWall(doc, wall('a', 0, 0, 20, 0));
-    const withRefs: SnapCadDocument = {
+    const withRefs: ScattoCadDocument = {
       ...doc,
       dimensions: [
         {
@@ -1177,7 +1177,7 @@ describe('smart wall copy commands', () => {
 });
 
 describe('provenance through storage and transforms', () => {
-  it('round-trips wallSources through .snap serialization', () => {
+  it('round-trips wallSources through .scatto serialization', () => {
     let doc = makeDoc([]);
     doc = drawWall(doc, wall('a', 0, 0, 20, 0));
     doc = drawWall(doc, wall('b', 10, -5, 10, 15));
@@ -1262,7 +1262,7 @@ describe('provenance through storage and transforms', () => {
       expect(clone.wallSources?.[0]!.id).toBe(clone.id);
     }
     // Clone sources are independent: moving a clone regrows only itself.
-    const withClones: SnapCadDocument = {
+    const withClones: ScattoCadDocument = {
       ...doc,
       entities: [...doc.entities, ...clones],
     };

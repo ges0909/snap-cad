@@ -6,7 +6,7 @@ import type {
   LineEntityData,
   PolylineEntityData,
   RectangleEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 import { resolveAnchor } from '../entities/dimensions';
 import { arcContainsAngle, rectangleCorners } from '../entities/geometry';
@@ -145,9 +145,9 @@ const fragmentEnds = (
 
 const document = (
   entities: GeometryEntityData[],
-  extra: Partial<SnapCadDocument> = {},
-): SnapCadDocument => ({
-  format: 'snapcad',
+  extra: Partial<ScattoCadDocument> = {},
+): ScattoCadDocument => ({
+  format: 'scattocad',
   version: 1,
   units: 'mm',
   precision: 2,

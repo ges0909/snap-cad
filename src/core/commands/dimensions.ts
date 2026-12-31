@@ -3,7 +3,7 @@ import type {
   DimensionAnchorRef,
   DimensionEntityData,
   GeometryEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
 } from '../storage/DocumentSchema';
 import { ANCHOR_TYPES } from '../storage/DocumentSchema';
 import { dimensionLayerId } from '../layers/LayerManager';
@@ -39,7 +39,7 @@ import type {
 import { defaultIdGenerator } from './types';
 
 function fail(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   code: CommandFailure['error']['code'],
   message: string,
   entityId?: string,
@@ -48,7 +48,7 @@ function fail(
 }
 
 function resolveAnchorRef(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   anchor: {
     entityId: string;
     anchorType: DimensionAnchorRef['anchorType'];
@@ -160,7 +160,7 @@ function resolveAnchorRef(
 }
 
 function resolveDimensionLayer(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   layerId: string | undefined,
 ): { ok: true; layerId: string } | { ok: false; error: CommandFailure } {
   const target =
@@ -226,7 +226,7 @@ function checkIndex(value: number | undefined, max: number): boolean {
 }
 
 export function addDimensionLinear(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddDimensionLinearParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
@@ -272,7 +272,7 @@ export function addDimensionLinear(
 }
 
 export function addDimensionAligned(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddDimensionAlignedParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
@@ -307,7 +307,7 @@ export function addDimensionAligned(
 }
 
 export function addDimensionRadial(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddDimensionRadialParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
@@ -364,7 +364,7 @@ export function addDimensionRadial(
 }
 
 export function addDimensionAngular(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddDimensionAngularParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
@@ -412,7 +412,7 @@ export function addDimensionAngular(
 }
 
 export function addDimensionAuto(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddDimensionAutoParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
@@ -505,7 +505,7 @@ export function addDimensionAuto(
 }
 
 export function setDimensionText(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: SetDimensionTextParams,
 ): CommandOutcome {
   if (
@@ -584,7 +584,7 @@ export function setDimensionText(
 }
 
 export function setDimensionTolerance(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: SetDimensionToleranceParams,
 ): CommandOutcome {
   const index = document.dimensions.findIndex(
@@ -653,7 +653,7 @@ export function setDimensionTolerance(
 }
 
 export function addDimensionArcLength(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddDimensionArcLengthParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
@@ -760,7 +760,7 @@ export function addDimensionArcLength(
 }
 
 export function addDimensionCenterLine(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddDimensionCenterLineParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
@@ -828,7 +828,7 @@ export function addDimensionCenterLine(
 }
 
 export function addDimensionBalloon(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddDimensionBalloonParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
@@ -882,7 +882,7 @@ export function addDimensionBalloon(
 }
 
 export function addDimensionPerpendicularBaseline(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddDimensionPerpendicularBaselineParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {
@@ -990,7 +990,7 @@ export function addDimensionPerpendicularBaseline(
 }
 
 export function addDimensionPerpendicularChain(
-  document: SnapCadDocument,
+  document: ScattoCadDocument,
   params: AddDimensionPerpendicularChainParams,
   generateId: IdGenerator = defaultIdGenerator,
 ): CommandOutcome<{ dimension: DimensionEntityData }> {

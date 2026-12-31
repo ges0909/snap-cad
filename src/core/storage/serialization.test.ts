@@ -5,13 +5,13 @@ import type {
   ArcEntityData,
   HatchEntityData,
   LineEntityData,
-  SnapCadDocument,
+  ScattoCadDocument,
   TextEntityData,
 } from './DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 
-const sample: SnapCadDocument = {
-  format: 'snapcad',
+const sample: ScattoCadDocument = {
+  format: 'scattocad',
   version: 1,
   units: 'mm',
   precision: 2,
@@ -127,7 +127,7 @@ describe('document serialization', () => {
   });
 
   it('round trips drawing settings and rejects invalid values', () => {
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...sample,
       drawingSettings: {
         gridSpacing: 5,
@@ -163,7 +163,7 @@ describe('document serialization', () => {
             ...document.drawingSettings!,
             dimensionFractionDenominator,
           },
-        } as unknown as SnapCadDocument),
+        } as unknown as ScattoCadDocument),
       ).toThrow('invalid drawing settings');
     }
     for (const key of [
@@ -174,7 +174,7 @@ describe('document serialization', () => {
         serializeDocument({
           ...document,
           drawingSettings: { ...document.drawingSettings!, [key]: 'yes' },
-        } as unknown as SnapCadDocument),
+        } as unknown as ScattoCadDocument),
       ).toThrow('invalid drawing settings');
     }
     for (const hitRadiusPx of [0, 100]) {
@@ -205,7 +205,7 @@ describe('document serialization', () => {
           ...document.drawingSettings!,
           hitRadiusPx: '12',
         },
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('invalid drawing settings');
     for (const gridSubdivisions of [
       0,
@@ -222,7 +222,7 @@ describe('document serialization', () => {
             ...document.drawingSettings!,
             gridSubdivisions,
           },
-        } as unknown as SnapCadDocument),
+        } as unknown as ScattoCadDocument),
       ).toThrow('invalid drawing settings');
     }
     for (const gridColor of ['red', '#fff', 42, null]) {
@@ -233,7 +233,7 @@ describe('document serialization', () => {
             ...document.drawingSettings!,
             gridColor,
           },
-        } as unknown as SnapCadDocument),
+        } as unknown as ScattoCadDocument),
       ).toThrow('invalid drawing settings');
     }
     const legacy = {
@@ -250,12 +250,12 @@ describe('document serialization', () => {
           ...document.drawingSettings!,
           snapFilter: { bogus: true },
         },
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('invalid snap filter');
   });
 
   it('round trips hatch entities', () => {
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...sample,
       hatches: [
         {
@@ -288,7 +288,7 @@ describe('document serialization', () => {
       rotation: 0.25,
       color: '#ff0000',
     };
-    const document: SnapCadDocument = { ...sample, texts: [text] };
+    const document: ScattoCadDocument = { ...sample, texts: [text] };
     expect(parseDocument(serializeDocument(document))).toEqual(document);
     expect(parseDocument(serializeDocument(sample)).texts).toBeUndefined();
 
@@ -355,7 +355,7 @@ describe('document serialization', () => {
       layerId: 'layer-0',
       boundaries: ['a', 'b', 'c', 'd'],
     };
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...sample,
       entities: lines,
       hatches: [hatch],
@@ -405,14 +405,14 @@ describe('document serialization', () => {
 
   it('accepts all document units and rejects unknown ones', () => {
     for (const units of ['mm', 'cm', 'm', 'inch'] as const) {
-      const document: SnapCadDocument = { ...sample, units };
+      const document: ScattoCadDocument = { ...sample, units };
       expect(parseDocument(serializeDocument(document)).units).toBe(units);
     }
     expect(() =>
       serializeDocument({
         ...sample,
         units: 'yd',
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('Document units');
   });
 
@@ -422,7 +422,7 @@ describe('document serialization', () => {
       serializeDocument({
         ...sample,
         format: 'other',
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('Unsupported document format');
     expect(() =>
       serializeDocument({ ...sample, activeLayerId: 'missing' }),
@@ -432,12 +432,12 @@ describe('document serialization', () => {
       entities: [{ id: 'bad-line', type: 'line', layerId: 'layer-0' }],
     };
     expect(() =>
-      serializeDocument(malformed as unknown as SnapCadDocument),
+      serializeDocument(malformed as unknown as ScattoCadDocument),
     ).toThrow('invalid geometry');
   });
 
   it('round trips entity locks and rejects invalid lock values', () => {
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...sample,
       entities: sample.entities.map((entity, index) =>
         index === 0 ? { ...entity, locked: true } : entity,
@@ -448,12 +448,12 @@ describe('document serialization', () => {
       serializeDocument({
         ...sample,
         entities: [{ ...sample.entities[0]!, locked: 'yes' }],
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('invalid entity styling');
   });
 
   it('round trips dimension and hatch locks and rejects invalid lock values', () => {
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...sample,
       dimensions: sample.dimensions.map((dimension) => ({
         ...dimension,
@@ -478,7 +478,7 @@ describe('document serialization', () => {
       serializeDocument({
         ...sample,
         dimensions: [{ ...sample.dimensions[0]!, locked: 'yes' }],
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('invalid dimension or layer reference');
     expect(() =>
       serializeDocument({
@@ -496,7 +496,7 @@ describe('document serialization', () => {
             locked: 1,
           },
         ],
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('invalid hatch or layer reference');
   });
 
@@ -509,13 +509,13 @@ describe('document serialization', () => {
       end: { x: 3, y: 4 },
       infiniteConstruction: true,
     };
-    const document: SnapCadDocument = { ...sample, entities: [line] };
+    const document: ScattoCadDocument = { ...sample, entities: [line] };
     expect(parseDocument(serializeDocument(document))).toEqual(document);
     expect(() =>
       serializeDocument({
         ...sample,
         entities: [{ ...line, infiniteConstruction: 'yes' }],
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('invalid geometry');
   });
 
@@ -541,31 +541,31 @@ describe('document serialization', () => {
       arrowEnd: true,
       arrowWidth: 2,
     };
-    const document: SnapCadDocument = { ...sample, entities: [line, arc] };
+    const document: ScattoCadDocument = { ...sample, entities: [line, arc] };
     expect(parseDocument(serializeDocument(document))).toEqual(document);
     expect(() =>
       serializeDocument({
         ...sample,
         entities: [{ ...line, arrowStart: 'yes' }],
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('invalid geometry');
     expect(() =>
       serializeDocument({
         ...sample,
         entities: [{ ...arc, arrowEnd: 1 }],
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('invalid geometry');
     expect(() =>
       serializeDocument({
         ...sample,
         entities: [{ ...line, arrowWidth: 0 }],
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('invalid geometry');
     expect(() =>
       serializeDocument({
         ...sample,
         entities: [{ ...line, arrowWidth: -2 }],
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('invalid geometry');
   });
 
@@ -589,7 +589,7 @@ describe('document serialization', () => {
         },
       ],
     };
-    expect(() => serializeDocument(document as SnapCadDocument)).toThrow(
+    expect(() => serializeDocument(document as ScattoCadDocument)).toThrow(
       'invalid geometry',
     );
   });
@@ -615,8 +615,8 @@ describe('document serialization', () => {
           offset: { x: 0, y: 2 },
         },
       ],
-    } satisfies SnapCadDocument['entities'][number];
-    const document: SnapCadDocument = { ...sample, entities: [wall] };
+    } satisfies ScattoCadDocument['entities'][number];
+    const document: ScattoCadDocument = { ...sample, entities: [wall] };
     expect(parseDocument(serializeDocument(document))).toEqual(document);
     expect(() =>
       serializeDocument({
@@ -633,7 +633,7 @@ describe('document serialization', () => {
 
   it('rejects unsupported hatch boundary references', () => {
     for (const boundary of ['line', 'polyline', 'arc', 'missing']) {
-      const document: SnapCadDocument = {
+      const document: ScattoCadDocument = {
         ...sample,
         hatches: [
           {
@@ -669,7 +669,7 @@ describe('document serialization', () => {
             endAngle,
           },
         ],
-      } as unknown as SnapCadDocument);
+      } as unknown as ScattoCadDocument);
     expect(() => degenerate(0)).toThrow('invalid geometry');
     expect(() => degenerate(2 * Math.PI)).toThrow('invalid geometry');
     expect(() => degenerate(-2 * Math.PI)).toThrow('invalid geometry');
@@ -706,7 +706,7 @@ describe('ASCII DXF interchange', () => {
   });
 
   it('round trips layer color and line style via DXF', () => {
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...sample,
       layers: [
         {
@@ -749,7 +749,7 @@ describe('ASCII DXF interchange', () => {
   });
 
   it('preserves the path of clockwise arcs by reversing DXF start and end angles', () => {
-    const clockwise: SnapCadDocument = {
+    const clockwise: ScattoCadDocument = {
       ...sample,
       entities: [
         {
@@ -814,7 +814,7 @@ describe('center line dimension serialization', () => {
   } as const;
 
   it('round trips and rejects invalid overlap or target refs', () => {
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...sample,
       dimensions: [...sample.dimensions, centerLine],
     };
@@ -835,12 +835,12 @@ describe('center line dimension serialization', () => {
       serializeDocument({
         ...document,
         dimensions: [{ ...centerLine, threadSymbol: 'yes' }],
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('invalid geometry');
   });
 
   it('round trips the thread symbol flag', () => {
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...sample,
       dimensions: [{ ...centerLine, threadSymbol: true }],
     };
@@ -860,7 +860,7 @@ describe('radial dimension serialization', () => {
   } as const;
 
   it('round trips the arrow-inside flag and rejects invalid values', () => {
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...sample,
       dimensions: [{ ...radial, arrowInside: true }],
     };
@@ -869,7 +869,7 @@ describe('radial dimension serialization', () => {
       serializeDocument({
         ...document,
         dimensions: [{ ...radial, arrowInside: 'yes' }],
-      } as unknown as SnapCadDocument),
+      } as unknown as ScattoCadDocument),
     ).toThrow('invalid geometry');
   });
 });
@@ -890,7 +890,7 @@ describe('balloon dimension serialization', () => {
   } as const;
 
   it('round trips and rejects invalid width or anchor', () => {
-    const document: SnapCadDocument = {
+    const document: ScattoCadDocument = {
       ...sample,
       dimensions: [...sample.dimensions, balloon],
     };

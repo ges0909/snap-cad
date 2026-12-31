@@ -1,9 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import type { SnapCadDocument } from '../../src/core/storage/DocumentSchema';
+import type { ScattoCadDocument } from '../../src/core/storage/DocumentSchema';
 import { helpLine, openApp } from './helpers';
 
-// Smart wall merge/trim through the real UI (mouse input, saved .snap file).
+// Smart wall merge/trim through the real UI (mouse input, saved .scatto file).
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-async function savedDrawing(page: Page): Promise<SnapCadDocument> {
+async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page.keyboard.press('Control+s'),
@@ -25,7 +25,7 @@ async function selectSmartWall(page: Page) {
   await page.locator('[data-tool="smartWall"]').click();
 }
 
-const xs = (drawing: SnapCadDocument) =>
+const xs = (drawing: ScattoCadDocument) =>
   drawing.entities.flatMap((e) =>
     e.type === 'polyline' ? e.vertices.map((v) => v.x) : [],
   );
@@ -107,7 +107,7 @@ async function disableSnap(page: Page) {
     await snapToggle.click();
 }
 
-const wallSpans = (drawing: SnapCadDocument) =>
+const wallSpans = (drawing: ScattoCadDocument) =>
   drawing.entities
     .filter((e) => e.type === 'polyline')
     .map((e) => ({
