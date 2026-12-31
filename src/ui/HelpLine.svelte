@@ -30,7 +30,7 @@
   {#each items as item, index (index)}
     {#if index > 0}<span class="help-separator" aria-hidden="true">·</span>{/if}
     <span class={['help-item', states[index]]}>
-      {#each modifierKeys(item) as key}<kbd>
+      {#each modifierKeys(item) as key (key)}<kbd>
           {key}
         </kbd>+{/each}{#if isKeyGesture(item.gesture)}<kbd>
           {tr(`help.gesture.${item.gesture}` as TranslationKey)}

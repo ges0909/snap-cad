@@ -371,8 +371,8 @@
       r="6.5"
     /><path d="m12 9 3 3-3 3-3-3 3-3Z" />
   {:else if name === 'grid'}
-    {#each [6, 12, 18] as y}
-      {#each [6, 12, 18] as x}
+    {#each [6, 12, 18] as y (y)}
+      {#each [6, 12, 18] as x (x)}
         <circle cx={x} cy={y} r="1.6" fill="currentColor" stroke="none" />
       {/each}
     {/each}

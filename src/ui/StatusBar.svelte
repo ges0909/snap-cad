@@ -93,7 +93,7 @@
       role="group"
       aria-label={tr(`tools.${activeTool}` as 'tools.line')}
     >
-      {#each items as item, index}
+      {#each items as item, index (item.field)}
         <label class={['hud-field', index === 0 && 'primary']}>
           <span>{tr(`hud.${item.field}` as 'hud.length')}</span><input
             type="text"

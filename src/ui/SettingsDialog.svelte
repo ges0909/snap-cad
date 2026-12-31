@@ -176,7 +176,7 @@
             lineStyle: event.currentTarget.value as LineStyle,
           })}
       >
-        {#each LINE_STYLES as style}<option value={style}>
+        {#each LINE_STYLES as style (style)}<option value={style}>
             {tr(`layers.styles.${style}` as TranslationKey)}
           </option>{/each}
       </select>

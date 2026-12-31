@@ -46,7 +46,7 @@
   <div class="dialog-form-grid">
     <span>{tr('shortcuts.maskTypes')}</span>
     <div class="dialog-check-group">
-      {#each ['line', 'polyline', 'rectangle', 'circle', 'arc', 'hatch'] as type}
+      {#each ['line', 'polyline', 'rectangle', 'circle', 'arc', 'hatch'] as type (type)}
         <label class="dialog-check">
           <input
             type="checkbox"

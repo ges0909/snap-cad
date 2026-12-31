@@ -264,7 +264,7 @@
     <div class="drawing-settings-snap-filter">
       <span>{tr('drawingSettings.snapFilter')}</span>
       <div class="drawing-settings-snap-options">
-        {#each snapTypes as snapType}
+        {#each snapTypes as snapType (snapType)}
           <label>
             <input
               type="checkbox"
@@ -332,7 +332,7 @@
             },
           })}
       >
-        {#each LINE_STYLES as style}<option value={style}>
+        {#each LINE_STYLES as style (style)}<option value={style}>
             {tr(`layers.styles.${style}` as TranslationKey)}
           </option>{/each}
       </select>

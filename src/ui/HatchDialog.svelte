@@ -63,7 +63,7 @@
   <div class="dialog-form-grid">
     <span>{tr('hatch.pattern')}</span>
     <select bind:value={hatchPatternId} aria-label={tr('hatch.pattern')}>
-      {#each HATCH_PATTERNS as pattern}<option value={pattern.id}>
+      {#each HATCH_PATTERNS as pattern (pattern.id)}<option value={pattern.id}>
           {pattern.name}
         </option>{/each}
     </select>
