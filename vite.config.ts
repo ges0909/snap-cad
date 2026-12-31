@@ -28,6 +28,7 @@ export default defineConfig({
       },
     }),
   ],
+  resolve: process.env.VITEST ? { conditions: ['browser'] } : undefined,
   test: {
     exclude: [
       ...configDefaults.exclude,
