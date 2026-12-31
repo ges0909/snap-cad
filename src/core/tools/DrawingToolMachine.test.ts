@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DrawingToolMachine } from './DrawingToolMachine';
+import { DrawingToolMachine, MAX_POLYGON_SIDES } from './DrawingToolMachine';
 
 describe('DrawingToolMachine', () => {
   it('creates independent line entities from successive clicks', () => {
@@ -820,6 +820,21 @@ describe('Graphite arc modes', () => {
     if (result?.type === 'polyline') {
       expect(result.vertices.length).toBe(4);
     }
+  });
+
+  it('caps the polygon side count at MAX_POLYGON_SIDES', () => {
+    const machine = new DrawingToolMachine();
+    expect(machine.setSidesCount(MAX_POLYGON_SIDES)).toBe(true);
+    expect(machine.sidesCountValue).toBe(MAX_POLYGON_SIDES);
+    expect(machine.setSidesCount(MAX_POLYGON_SIDES + 1)).toBe(false);
+    expect(machine.setSidesCount(1e9)).toBe(false);
+    // Rejected counts leave the previous value untouched.
+    expect(machine.sidesCountValue).toBe(MAX_POLYGON_SIDES);
+    expect(machine.setSidesCount(3)).toBe(true);
+    expect(machine.setSidesCount(2)).toBe(false);
+    expect(machine.setSidesCount(Number.NaN)).toBe(false);
+    expect(machine.setSidesCount(Number.POSITIVE_INFINITY)).toBe(false);
+    expect(machine.sidesCountValue).toBe(3);
   });
 
   it('commits exact diameter and sides for polygon', () => {

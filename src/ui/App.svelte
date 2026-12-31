@@ -150,6 +150,7 @@
   } from '../core/entities/dimensionAuto';
   import {
     DrawingToolMachine,
+    MAX_POLYGON_SIDES,
     type ArcMode,
     type CircleMode,
     type EllipseMode,
@@ -5057,7 +5058,10 @@
         rejectHudField(field);
         return;
       }
-      if (field === 'sides' && (value < 3 || !Number.isInteger(value))) {
+      if (
+        field === 'sides' &&
+        (value < 3 || !Number.isInteger(value) || value > MAX_POLYGON_SIDES)
+      ) {
         rejectHudField(field);
         return;
       }

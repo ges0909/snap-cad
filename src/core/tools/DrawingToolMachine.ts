@@ -50,6 +50,9 @@ const toPoint = (value: Vector2): Point2D => ({ x: value.x, y: value.y });
 // startAngle and render an invisible entity, so clamp just below it.
 const MAX_ARC_SWEEP = 2 * Math.PI - 1e-6;
 
+/** Upper bound for polygon side counts; unbounded counts freeze the tab. */
+export const MAX_POLYGON_SIDES = 1000;
+
 export class DrawingToolMachine {
   private activeTool: DrawingTool = 'line';
   private points: Vector2[] = [];
@@ -136,7 +139,7 @@ export class DrawingToolMachine {
     this.cancel();
   }
   setSidesCount(count: number): boolean {
-    if (count >= 3 && Number.isFinite(count)) {
+    if (count >= 3 && Number.isFinite(count) && count <= MAX_POLYGON_SIDES) {
       this.sidesCount = Math.round(count);
       return true;
     }
