@@ -301,6 +301,11 @@ describe('.scatto contract', () => {
       'Dimension aligned has invalid text',
     ],
     [
+      'multiline text override',
+      (d) => (d.dimensions[0].textOverride = '12\n34'),
+      'Dimension aligned has invalid text',
+    ],
+    [
       'infinite tolerance',
       (d) => (d.dimensions[0].toleranceLower = null),
       'Dimension aligned has invalid tolerances',

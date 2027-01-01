@@ -113,7 +113,8 @@ const DIVIDE_REJECTION_CODES: Record<
   smartWall: { code: 'INVALID_INPUT', message: 'Divide rejects smart walls' },
   unsupported: {
     code: 'INVALID_INPUT',
-    message: 'Divide supports line, polyline, arc, rectangle and circle only',
+    message:
+      'Divide rejects infinite construction lines and unsupported geometry',
   },
   degenerate: {
     code: 'INVALID_INPUT',
@@ -464,16 +465,27 @@ export function copyProperties(
   ) {
     return { ok: true, document, changedIds: [] };
   }
-  const targetIds = new Set(
-    params.targets
-      .filter(
-        (target) =>
-          !(
-            target.kind === params.source.kind && target.id === params.source.id
-          ),
-      )
-      .map((target) => target.id),
-  );
+  const before = {
+    entity: document.entities,
+    dimension: document.dimensions,
+    hatch: hatches,
+  } as const;
+  const after = {
+    entity: result.entities,
+    dimension: result.dimensions,
+    hatch: result.hatches,
+  } as const;
+  const changedIds: string[] = [];
+  const seen = new Set<string>();
+  for (const target of params.targets) {
+    const key = `${target.kind}:${target.id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (key === `${params.source.kind}:${params.source.id}`) continue;
+    const original = before[target.kind].find((item) => item.id === target.id);
+    const updated = after[target.kind].find((item) => item.id === target.id);
+    if (original !== updated) changedIds.push(target.id);
+  }
   return {
     ok: true,
     document: {
@@ -482,7 +494,7 @@ export function copyProperties(
       dimensions: result.dimensions,
       ...(document.hatches ? { hatches: result.hatches } : {}),
     },
-    changedIds: [...targetIds],
+    changedIds,
   };
 }
 

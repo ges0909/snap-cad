@@ -18,6 +18,7 @@ import {
   subtract,
   type Vector2,
 } from '../../math/Vector2';
+import { MM_PER_UNIT } from '../../math/units';
 import { dimensionNumberFormat, formatDimensionValue } from './format';
 import { measurePerpendicularBaseline } from './perpendicularBaseline';
 import { measurePerpendicularChain } from './perpendicularChain';
@@ -277,6 +278,7 @@ export function resolveAnchor(
 interface ResolveCacheEntry {
   entities: readonly GeometryEntityData[];
   precision: number;
+  units: ScattoCadDocument['units'];
   formatKey: string;
   geometry: DimensionGeometry;
 }
@@ -330,7 +332,7 @@ export function resolveDimension(
   dimension: DimensionEntityData,
   document: Pick<
     ScattoCadDocument,
-    'entities' | 'precision' | 'drawingSettings'
+    'entities' | 'precision' | 'drawingSettings' | 'units'
   >,
 ): DimensionGeometry {
   const format = dimensionNumberFormat(document);
@@ -340,6 +342,7 @@ export function resolveDimension(
     cached &&
     cached.entities === document.entities &&
     cached.precision === document.precision &&
+    cached.units === document.units &&
     cached.formatKey === formatKey
   ) {
     return cached.geometry;
@@ -348,6 +351,7 @@ export function resolveDimension(
   resolveCache.set(dimension, {
     entities: document.entities,
     precision: document.precision,
+    units: document.units,
     formatKey,
     geometry,
   });
@@ -358,7 +362,7 @@ function computeDimensionGeometry(
   dimension: DimensionEntityData,
   document: Pick<
     ScattoCadDocument,
-    'entities' | 'precision' | 'drawingSettings'
+    'entities' | 'precision' | 'drawingSettings' | 'units'
   >,
 ): DimensionGeometry {
   const numberFormat = dimensionNumberFormat(document);
@@ -388,7 +392,7 @@ function computeDimensionGeometry(
 
 type DimensionDocument = Pick<
   ScattoCadDocument,
-  'entities' | 'precision' | 'drawingSettings'
+  'entities' | 'precision' | 'drawingSettings' | 'units'
 >;
 type Fmt = (value: number) => string;
 
@@ -426,11 +430,15 @@ function computeLinearGeometry(
   const measured = horizontal
     ? Math.abs(second.x - first.x)
     : Math.abs(second.y - first.y);
+  const gap = extensionGap(document);
   return {
     dimensionId: dimension.id,
     segments: [
-      [extensionStart(first, offsetA), extensionEnd(first, offsetA)],
-      [extensionStart(second, offsetB), extensionEnd(second, offsetB)],
+      [extensionStart(first, offsetA, gap), extensionEnd(first, offsetA, gap)],
+      [
+        extensionStart(second, offsetB, gap),
+        extensionEnd(second, offsetB, gap),
+      ],
       [offsetA, offsetB],
     ],
     terminators: lineTerminators(offsetA, offsetB),
@@ -458,11 +466,15 @@ function computeAlignedGeometry(
   };
   const offsetA = { x: first.x + offset.x, y: first.y + offset.y };
   const offsetB = { x: second.x + offset.x, y: second.y + offset.y };
+  const gap = extensionGap(document);
   return {
     dimensionId: dimension.id,
     segments: [
-      [extensionStart(first, offsetA), extensionEnd(first, offsetA)],
-      [extensionStart(second, offsetB), extensionEnd(second, offsetB)],
+      [extensionStart(first, offsetA, gap), extensionEnd(first, offsetA, gap)],
+      [
+        extensionStart(second, offsetB, gap),
+        extensionEnd(second, offsetB, gap),
+      ],
       [offsetA, offsetB],
     ],
     terminators: lineTerminators(offsetA, offsetB),
@@ -500,16 +512,17 @@ function computePerpendicularBaselineGeometry(
     y: measurement.projection.y + offset.y,
   };
   const dimensionEnd = { x: target.x + offset.x, y: target.y + offset.y };
+  const gap = extensionGap(document);
   return {
     dimensionId: dimension.id,
     segments: [
       [
-        extensionStart(measurement.projection, dimensionStart),
-        extensionEnd(measurement.projection, dimensionStart),
+        extensionStart(measurement.projection, dimensionStart, gap),
+        extensionEnd(measurement.projection, dimensionStart, gap),
       ],
       [
-        extensionStart(target, dimensionEnd),
-        extensionEnd(target, dimensionEnd),
+        extensionStart(target, dimensionEnd, gap),
+        extensionEnd(target, dimensionEnd, gap),
       ],
       [dimensionStart, dimensionEnd],
     ],
@@ -562,11 +575,12 @@ function computePerpendicularChainGeometry(
     x: lineBase.x + measurement.normal.x * measurement.hB,
     y: lineBase.y + measurement.normal.y * measurement.hB,
   };
+  const gap = extensionGap(document);
   return {
     dimensionId: dimension.id,
     segments: [
-      [extensionStart(first, endA), extensionEnd(first, endA)],
-      [extensionStart(second, endB), extensionEnd(second, endB)],
+      [extensionStart(first, endA, gap), extensionEnd(first, endA, gap)],
+      [extensionStart(second, endB, gap), extensionEnd(second, endB, gap)],
       [endA, endB],
     ],
     terminators: lineTerminators(endA, endB),
@@ -734,9 +748,10 @@ function computeArcLengthGeometry(
       ? terminatorAngles.map((arcAngle): [Vector2, Vector2] => {
           const origin = pointAt(center, entity.radius, arcAngle);
           const dimensionPoint = pointAt(center, radius, arcAngle);
+          const gap = extensionGap(document);
           return [
-            extensionStart(origin, dimensionPoint),
-            extensionEnd(origin, dimensionPoint),
+            extensionStart(origin, dimensionPoint, gap),
+            extensionEnd(origin, dimensionPoint, gap),
           ];
         })
       : [];
@@ -990,15 +1005,27 @@ export function pointAt(
     y: center.y + radius * Math.sin(radians),
   };
 }
-function extensionStart(origin: Vector2, dimensionPoint: Vector2): Vector2 {
-  const direction = normalize(subtract(dimensionPoint, origin));
-  return { x: origin.x + direction.x * 2, y: origin.y + direction.y * 2 };
+/** Extension-line gap and overshoot: a constant real-world 2 mm, in document units. */
+function extensionGap(document: DimensionDocument): number {
+  return 2 / MM_PER_UNIT[document.units];
 }
-function extensionEnd(origin: Vector2, dimensionPoint: Vector2): Vector2 {
+function extensionStart(
+  origin: Vector2,
+  dimensionPoint: Vector2,
+  gap: number,
+): Vector2 {
+  const direction = normalize(subtract(dimensionPoint, origin));
+  return { x: origin.x + direction.x * gap, y: origin.y + direction.y * gap };
+}
+function extensionEnd(
+  origin: Vector2,
+  dimensionPoint: Vector2,
+  gap: number,
+): Vector2 {
   const direction = normalize(subtract(dimensionPoint, origin));
   return {
-    x: dimensionPoint.x + direction.x * 2,
-    y: dimensionPoint.y + direction.y * 2,
+    x: dimensionPoint.x + direction.x * gap,
+    y: dimensionPoint.y + direction.y * gap,
   };
 }
 export function lineIntersection(

@@ -24,6 +24,13 @@ export const AGENT_STORAGE_KEY = 'scattocad.agent';
  * pairing. */
 export const INVALID_BRIDGE_URL_CODE = 'INVALID_BRIDGE_URL';
 
+/** Handshake deadline: a server that never sends `ready` must not leave
+ * connect() pending forever. */
+const HANDSHAKE_TIMEOUT_MS = 10_000;
+/** Reconnect backoff: 2s, doubling per consecutive failure, capped at 30s. */
+const INITIAL_RECONNECT_DELAY_MS = 2_000;
+const MAX_RECONNECT_DELAY_MS = 30_000;
+
 function invalidBridgeUrlError(message: string): Error {
   return Object.assign(new Error(message), { code: INVALID_BRIDGE_URL_CODE });
 }
@@ -36,11 +43,20 @@ export class AgentBridge implements AgentPort {
   >();
   private connectionError: AgentConnectionError | undefined;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private handshakeTimer: ReturnType<typeof setTimeout> | null = null;
+  private reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
   private url = '';
   private token = '';
   private commandHandler: CommandHandler | null = null;
   /** Cache of processed command results for request-ID idempotency (last 100). */
   private processedCommands = new Map<string, unknown>();
+  /** Reject of the latest connect() promise that has not settled yet. */
+  private pendingConnectReject: ((error: Error) => void) | null = null;
+  /** Last state pushed to handlers; identical notifications are dropped. */
+  private lastNotified: {
+    connected: boolean;
+    error?: AgentConnectionError;
+  } | null = null;
 
   get connected(): boolean {
     return this.isConnected;
@@ -67,6 +83,10 @@ export class AgentBridge implements AgentPort {
     ) {
       throw invalidBridgeUrlError(`Agent bridge URL must be localhost: ${url}`);
     }
+    // A manual connect resets the backoff and starts a new notification epoch:
+    // identical failures on two separate attempts must both reach subscribers.
+    this.reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
+    this.lastNotified = null;
     // Re-pairing may connect to a restarted bridge whose request IDs start
     // over; cached results from the previous run must not answer them.
     this.processedCommands.clear();
@@ -76,41 +96,66 @@ export class AgentBridge implements AgentPort {
   }
 
   private doConnect(): Promise<void> {
+    // A new handshake is not connected yet, even when it replaces a live socket.
+    const wasConnected = this.isConnected;
+    this.isConnected = false;
+    if (wasConnected) this.notifyConnectionChange(false);
+    // Supersede the previous attempt: settle its promise, clear its timers,
+    // close its socket. Its handlers go stale because this.ws no longer
+    // references that socket.
+    this.settlePendingConnect(
+      new Error('Connection attempt superseded by a newer connect()'),
+    );
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = null;
+    }
+    this.clearHandshakeTimer();
+    this.closeSocket();
+
     return new Promise((resolve, reject) => {
       const wsUrl = `${this.url}?token=${encodeURIComponent(this.token)}`;
-      this.ws = new WebSocket(wsUrl);
+      const ws = new WebSocket(wsUrl);
+      this.ws = ws;
+      this.pendingConnectReject = reject;
 
       const onError = (event: Event) => {
+        if (this.ws !== ws) return;
+        this.clearHandshakeTimer();
         this.isConnected = false;
         this.notifyConnectionChange(false, 'connection');
-        reject(new Error(`WebSocket error: ${event}`));
+        this.settlePendingConnect(new Error(`WebSocket error: ${event}`));
       };
       const onClose = (event: CloseEvent) => {
+        if (this.ws !== ws) return;
+        this.clearHandshakeTimer();
+        this.ws = null;
         this.isConnected = false;
         const authRejected = event.code === 4001 || event.code === 4002;
         let error: AgentConnectionError | undefined;
         if (authRejected) {
+          // Drop storage only when the stored pairing matches the rejected
+          // credentials: a drive-by URL with a wrong token must not delete a
+          // different, still-valid pairing.
+          this.clearStoredPairingIfMatch(this.url, this.token);
           this.url = '';
           this.token = '';
-          this.clearStoredPairing();
           error = 'auth';
         } else if (this.url) {
           error = 'connection';
         }
         this.notifyConnectionChange(false, error);
-        reject(
+        this.settlePendingConnect(
           new Error(event.reason || `WebSocket closed with code ${event.code}`),
         );
-        // Attempt reconnect after 2 seconds
-        if (this.url) {
-          this.reconnectTimer = setTimeout(() => {
-            this.reconnectTimer = null;
-            void this.doConnect().catch(() => {});
-          }, 2000);
-        }
+        this.scheduleReconnect();
       };
       const onMessage = (event: MessageEvent) => {
-        void this.handleMessage(event.data, () => {
+        if (this.ws !== ws) return;
+        void this.handleMessage(ws, event.data, () => {
+          this.clearHandshakeTimer();
+          // A confirmed handshake resets the reconnect backoff.
+          this.reconnectDelay = INITIAL_RECONNECT_DELAY_MS;
           this.isConnected = true;
           // Remember pairing only after the server confirmed it.
           try {
@@ -122,31 +167,85 @@ export class AgentBridge implements AgentPort {
             // Storage unavailable (e.g. tests): persistence is best-effort.
           }
           this.notifyConnectionChange(true);
+          this.pendingConnectReject = null;
           resolve();
         });
       };
 
-      this.ws.addEventListener('error', onError);
-      this.ws.addEventListener('close', onClose);
-      this.ws.addEventListener('message', onMessage);
+      // Handshake timeout: reject so main.ts can clean the pairing URL.
+      this.handshakeTimer = setTimeout(() => {
+        if (this.ws !== ws) return;
+        this.handshakeTimer = null;
+        this.ws = null;
+        ws.close();
+        this.isConnected = false;
+        this.notifyConnectionChange(false, 'connection');
+        this.settlePendingConnect(
+          new Error('Agent bridge handshake timed out'),
+        );
+        this.scheduleReconnect();
+      }, HANDSHAKE_TIMEOUT_MS);
+
+      ws.addEventListener('error', onError);
+      ws.addEventListener('close', onClose);
+      ws.addEventListener('message', onMessage);
     });
   }
 
   disconnect(): void {
+    // Settle a pending connect() so its caller is not left hanging; the
+    // rejection changes no state, this method reports the transition.
+    this.settlePendingConnect(
+      new Error('Disconnected before the connection was established'),
+    );
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
     }
+    this.clearHandshakeTimer();
     // Forget pairing so reloads do not reconnect automatically.
     this.clearStoredPairing();
     this.url = '';
     this.token = '';
-    if (this.ws) {
-      this.ws.close();
-      this.ws = null;
-    }
+    this.closeSocket();
     this.isConnected = false;
     this.notifyConnectionChange(false);
+  }
+
+  /** Close the current socket; null it first so its own close handler sees a
+   * stale socket and ignores the event. */
+  private closeSocket(): void {
+    const ws = this.ws;
+    this.ws = null;
+    ws?.close();
+  }
+
+  /** Reject the unsettled connect() promise, if any, without touching state. */
+  private settlePendingConnect(error: Error): void {
+    const reject = this.pendingConnectReject;
+    this.pendingConnectReject = null;
+    reject?.(error);
+  }
+
+  private clearHandshakeTimer(): void {
+    if (this.handshakeTimer) {
+      clearTimeout(this.handshakeTimer);
+      this.handshakeTimer = null;
+    }
+  }
+
+  /** Reconnect with capped exponential backoff; reset on ready/manual connect. */
+  private scheduleReconnect(): void {
+    if (!this.url || this.reconnectTimer) return;
+    const delay = this.reconnectDelay;
+    this.reconnectDelay = Math.min(
+      this.reconnectDelay * 2,
+      MAX_RECONNECT_DELAY_MS,
+    );
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      void this.doConnect().catch(() => {});
+    }, delay);
   }
 
   private clearStoredPairing(): void {
@@ -154,6 +253,20 @@ export class AgentBridge implements AgentPort {
       localStorage.removeItem(AGENT_STORAGE_KEY);
     } catch {
       // Storage unavailable (e.g. tests): ignore.
+    }
+  }
+
+  /** Remove the stored pairing only when it matches the rejected credentials. */
+  private clearStoredPairingIfMatch(url: string, token: string): void {
+    try {
+      const stored = localStorage.getItem(AGENT_STORAGE_KEY);
+      if (!stored) return;
+      const pairing = JSON.parse(stored) as { url?: unknown; token?: unknown };
+      if (pairing.url === url && pairing.token === token) {
+        localStorage.removeItem(AGENT_STORAGE_KEY);
+      }
+    } catch {
+      // Storage unavailable or entry corrupt: ignore.
     }
   }
 
@@ -168,6 +281,7 @@ export class AgentBridge implements AgentPort {
   }
 
   private async handleMessage(
+    ws: WebSocket,
     data: string,
     onReady?: () => void,
   ): Promise<void> {
@@ -185,18 +299,21 @@ export class AgentBridge implements AgentPort {
 
     // Incoming command from the MCP server (has 'method' field)
     if ('method' in message && message.method) {
-      await this.handleIncomingCommand(message);
+      await this.handleIncomingCommand(ws, message);
     }
   }
 
-  private async handleIncomingCommand(message: RequestMessage): Promise<void> {
-    if (!this.ws || !this.commandHandler) return;
+  private async handleIncomingCommand(
+    ws: WebSocket,
+    message: RequestMessage,
+  ): Promise<void> {
+    if (this.ws !== ws || !this.commandHandler) return;
 
     // Request-ID idempotency: a repeated ID returns the cached result
     // instead of executing the command again (reconnect replay).
     const cached = this.processedCommands.get(message.id);
     if (cached !== undefined) {
-      this.ws.send(
+      ws.send(
         JSON.stringify({
           version: PROTOCOL_VERSION,
           id: message.id,
@@ -211,14 +328,18 @@ export class AgentBridge implements AgentPort {
         message.method,
         message.params ?? {},
       );
+      // A late completion on a superseded socket must neither answer nor
+      // populate the new session's cache.
+      if (this.ws !== ws) return;
       this.rememberCommand(message.id, result);
       const response = {
         version: PROTOCOL_VERSION,
         id: message.id,
         result,
       };
-      this.ws.send(JSON.stringify(response));
+      ws.send(JSON.stringify(response));
     } catch (error) {
+      if (this.ws !== ws) return;
       const response = {
         version: PROTOCOL_VERSION,
         id: message.id,
@@ -227,7 +348,7 @@ export class AgentBridge implements AgentPort {
           message: error instanceof Error ? error.message : String(error),
         },
       };
-      this.ws.send(JSON.stringify(response));
+      ws.send(JSON.stringify(response));
     }
   }
 
@@ -255,7 +376,14 @@ export class AgentBridge implements AgentPort {
     connected: boolean,
     error?: AgentConnectionError,
   ): void {
-    this.connectionError = connected ? undefined : error;
+    const nextError = connected ? undefined : error;
+    // Deduplicate identical notifications (e.g. error followed by close).
+    const last = this.lastNotified;
+    if (last && last.connected === connected && last.error === nextError) {
+      return;
+    }
+    this.lastNotified = { connected, error: nextError };
+    this.connectionError = nextError;
     for (const handler of this.connectionHandlers) {
       handler(connected, this.connectionError);
     }

@@ -37,6 +37,7 @@ import {
   snapPoints,
 } from './query';
 import { validate } from './validate';
+import { createHatch } from './annotations';
 
 // A deterministic ID generator for tests
 let idCounter = 0;
@@ -1826,5 +1827,256 @@ describe('validate command', () => {
       (i) => i.type === 'dangling_dimension_reference',
     );
     expect(danglingIssue).toBeDefined();
+  });
+});
+
+describe('command boundary regressions', () => {
+  function dimensionDocument(): ScattoCadDocument {
+    const line = addLine(
+      makeDocument(),
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
+      testId,
+    );
+    if (!line.ok) throw new Error('Failed to create line');
+    const lineId = line.document.entities[0]!.id;
+    const dimension = addDimensionLinear(
+      line.document,
+      {
+        anchor1: {
+          entityId: lineId,
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: lineId,
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    if (!dimension.ok) throw new Error('Failed to create dimension');
+    return dimension.document;
+  }
+
+  it('dimension text and tolerance no-ops return no changed ids', () => {
+    const doc = dimensionDocument();
+    const dimensionId = doc.dimensions[0]!.id;
+    const text = setDimensionText(doc, {
+      dimensionId,
+      textOverride: 'CUSTOM',
+    });
+    if (!text.ok) throw new Error('Failed to set text');
+    const repeatedText = setDimensionText(text.document, {
+      dimensionId,
+      textOverride: 'CUSTOM',
+    });
+    expect(repeatedText).toEqual({
+      ok: true,
+      document: text.document,
+      changedIds: [],
+    });
+
+    const tolerance = setDimensionTolerance(text.document, {
+      dimensionId,
+      toleranceUpper: 0.1,
+      toleranceLower: -0.1,
+    });
+    if (!tolerance.ok) throw new Error('Failed to set tolerance');
+    const repeatedTolerance = setDimensionTolerance(tolerance.document, {
+      dimensionId,
+      toleranceUpper: 0.1,
+      toleranceLower: -0.1,
+    });
+    expect(repeatedTolerance).toEqual({
+      ok: true,
+      document: tolerance.document,
+      changedIds: [],
+    });
+  });
+
+  it('dimension text rejects line breaks without changing the document', () => {
+    const doc = dimensionDocument();
+    const result = setDimensionText(doc, {
+      dimensionId: doc.dimensions[0]!.id,
+      textOverride: '12\n34',
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('INVALID_INPUT');
+    expect(result.document).toBe(doc);
+  });
+
+  it('dimension commands reject hidden source and target layers', () => {
+    let doc = dimensionDocument();
+    const rectangle = addRectangle(
+      doc,
+      { origin: { x: 20, y: 0 }, width: 10, height: 10 },
+      testId,
+    );
+    if (!rectangle.ok) throw new Error('Failed to create rectangle');
+    doc = rectangle.document;
+    const hatch = createHatch(
+      doc,
+      { boundaryIds: [doc.entities[1]!.id] },
+      testId,
+    );
+    if (!hatch.ok) throw new Error('Failed to create hatch');
+    doc = hatch.document;
+    const target = addLayer(doc, { name: 'Target' }, testId);
+    if (!target.ok) throw new Error('Failed to create target layer');
+    doc = target.document;
+    const targetLayerId = doc.layers.at(-1)!.id;
+    const line = doc.entities[0]!;
+    const dimension = doc.dimensions[0]!;
+    const hatchId = doc.hatches![0]!.id;
+
+    const hiddenLine = {
+      ...doc,
+      layers: doc.layers.map((layer) =>
+        layer.id === line.layerId ? { ...layer, visible: false } : layer,
+      ),
+    };
+    const entityResult = setLayer(hiddenLine, {
+      entityIds: [line.id],
+      layerId: targetLayerId,
+    });
+    expect(entityResult.ok).toBe(false);
+    if (!entityResult.ok) expect(entityResult.error.code).toBe('LAYER_HIDDEN');
+
+    const hiddenDimension = {
+      ...doc,
+      layers: doc.layers.map((layer) =>
+        layer.id === dimension.layerId ? { ...layer, visible: false } : layer,
+      ),
+    };
+    const dimensionLayerResult = setLayer(hiddenDimension, {
+      entityIds: [],
+      dimensionIds: [dimension.id],
+      layerId: targetLayerId,
+    });
+    const textResult = setDimensionText(hiddenDimension, {
+      dimensionId: dimension.id,
+      textOverride: 'X',
+    });
+    const toleranceResult = setDimensionTolerance(hiddenDimension, {
+      dimensionId: dimension.id,
+      toleranceUpper: 1,
+    });
+    for (const result of [dimensionLayerResult, textResult, toleranceResult]) {
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error.code).toBe('LAYER_HIDDEN');
+    }
+
+    const hiddenHatch = {
+      ...doc,
+      layers: doc.layers.map((layer) =>
+        layer.id === doc.hatches![0]!.layerId
+          ? { ...layer, visible: false }
+          : layer,
+      ),
+    };
+    const hatchResult = setLayer(hiddenHatch, {
+      entityIds: [],
+      hatchIds: [hatchId],
+      layerId: targetLayerId,
+    });
+    expect(hatchResult.ok).toBe(false);
+    if (!hatchResult.ok) expect(hatchResult.error.code).toBe('LAYER_HIDDEN');
+
+    const hiddenTarget = {
+      ...doc,
+      layers: doc.layers.map((layer) =>
+        layer.id === targetLayerId ? { ...layer, visible: false } : layer,
+      ),
+    };
+    const addResult = addDimensionLinear(
+      hiddenTarget,
+      {
+        anchor1: {
+          entityId: line.id,
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: line.id,
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+        layerId: targetLayerId,
+      },
+      testId,
+    );
+    expect(addResult.ok).toBe(false);
+    if (!addResult.ok) expect(addResult.error.code).toBe('LAYER_HIDDEN');
+  });
+
+  it('dimension anchors reject indices missing from the referenced entity', () => {
+    const polyline = addPolyline(
+      makeDocument(),
+      {
+        vertices: [
+          { x: 0, y: 0 },
+          { x: 10, y: 0 },
+          { x: 10, y: 10 },
+        ],
+        closed: false,
+      },
+      testId,
+    );
+    if (!polyline.ok) throw new Error('Failed to create polyline');
+    const doc = polyline.document;
+    const entityId = doc.entities[0]!.id;
+    const validAnchor = {
+      entityId,
+      anchorType: 'vertex' as const,
+      vertexIndex: 1,
+      fallbackPoint: { x: 10, y: 0 },
+    };
+    const badVertex = addDimensionLinear(
+      doc,
+      {
+        anchor1: { ...validAnchor, vertexIndex: 99 },
+        anchor2: validAnchor,
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    expect(badVertex.ok).toBe(false);
+    if (!badVertex.ok) expect(badVertex.error.code).toBe('INVALID_INPUT');
+
+    const badSegment = addDimensionLinear(
+      doc,
+      {
+        anchor1: {
+          entityId,
+          anchorType: 'midpoint',
+          segmentIndex: 99,
+          fallbackPoint: { x: 5, y: 0 },
+        },
+        anchor2: validAnchor,
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    expect(badSegment.ok).toBe(false);
+    if (!badSegment.ok) expect(badSegment.error.code).toBe('INVALID_INPUT');
+
+    const valid = addDimensionLinear(
+      doc,
+      {
+        anchor1: validAnchor,
+        anchor2: { ...validAnchor, vertexIndex: 2 },
+        orientation: 'vertical',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    expect(valid.ok).toBe(true);
   });
 });

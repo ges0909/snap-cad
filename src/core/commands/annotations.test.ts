@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 import { addLine, addRectangle } from './create';
-import { addText, createHatch, editText, fillHatch } from './annotations';
+import {
+  addText,
+  createHatch,
+  editHatch,
+  editText,
+  fillHatch,
+} from './annotations';
 
 let idCounter = 0;
 function testId(): string {
@@ -186,6 +192,30 @@ describe('hatch commands', () => {
     const missing = createHatch(rectDoc, { boundaryIds: ['nope'] }, testId);
     expect(missing.ok).toBe(false);
     if (!missing.ok) expect(missing.error.code).toBe('ENTITY_NOT_FOUND');
+  });
+
+  it('hatch create and edit reject spacing that would be clamped', () => {
+    const doc = docWithRectangle();
+    const boundaryId = doc.entities[0]!.id;
+    const dense = createHatch(
+      doc,
+      { boundaryIds: [boundaryId], spacing: 0.0001 },
+      testId,
+    );
+    expect(dense.ok).toBe(false);
+    if (!dense.ok) expect(dense.error.code).toBe('INVALID_INPUT');
+    expect(dense.document).toBe(doc);
+
+    const created = createHatch(doc, { boundaryIds: [boundaryId] }, testId);
+    if (!created.ok) throw new Error('Failed to create hatch');
+    const hatchId = created.document.hatches![0]!.id;
+    const edited = editHatch(created.document, {
+      hatchId,
+      spacing: 0.0001,
+    });
+    expect(edited.ok).toBe(false);
+    if (!edited.ok) expect(edited.error.code).toBe('INVALID_INPUT');
+    expect(edited.document).toBe(created.document);
   });
 
   it('fillHatch converts a pattern hatch to solid and no-ops on solid', () => {

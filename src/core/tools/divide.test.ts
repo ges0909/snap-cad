@@ -643,6 +643,39 @@ describe('planDivide', () => {
     });
   });
 
+  it('rejects infinite construction lines atomically', () => {
+    const infinite = line(
+      'i',
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      {
+        infiniteConstruction: true,
+      },
+    );
+    expect(planDivide([infinite], 2, ids())).toEqual({
+      ok: false,
+      reason: 'unsupported',
+    });
+    // A mixed selection is rejected as a whole, not just the marked line.
+    const plain = line('p', { x: 0, y: 0 }, { x: 10, y: 0 });
+    expect(planDivide([plain, infinite], 2, ids())).toEqual({
+      ok: false,
+      reason: 'unsupported',
+    });
+    // Without the marker the same line divides normally.
+    expect(planDivide([plain], 2, ids()).ok).toBe(true);
+    // An explicit false marker also divides normally.
+    const markedFalse = line(
+      'f',
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      {
+        infiniteConstruction: false,
+      },
+    );
+    expect(planDivide([markedFalse], 2, ids()).ok).toBe(true);
+  });
+
   it('rejects degenerate geometry', () => {
     const zeroLine = line('l', { x: 1, y: 1 }, { x: 1, y: 1 });
     expect(planDivide([zeroLine], 2, ids())).toEqual({
@@ -1384,6 +1417,24 @@ describe('applyDivide', () => {
 
     const invalid = applyDivide(doc, ['l'], 1, ids());
     expect(invalid).toEqual({ ok: false, reason: 'invalidCount' });
+    expect(JSON.stringify(doc)).toBe(before);
+  });
+
+  it('rejects infinite construction lines without touching the document', () => {
+    const infinite = line(
+      'i',
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      {
+        infiniteConstruction: true,
+      },
+    );
+    const plain = line('l', { x: 0, y: 0 }, { x: 10, y: 0 });
+    const doc = document([infinite, plain]);
+    const before = JSON.stringify(doc);
+    // Mixed selection: the marked line rejects the whole command.
+    const outcome = applyDivide(doc, ['i', 'l'], 2, ids());
+    expect(outcome).toEqual({ ok: false, reason: 'unsupported' });
     expect(JSON.stringify(doc)).toBe(before);
   });
 

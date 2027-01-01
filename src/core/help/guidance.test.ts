@@ -584,6 +584,16 @@ describe('home-core situational guidance', () => {
       'invalid hatch values',
       'hatch.invalidValues',
     );
+    expectMatrixMessage(
+      'select',
+      'hatch spacing above render limit',
+      'hatch.tooDense',
+    );
+    expectMatrixMessage(
+      'select',
+      'Edit Objects would open hatch boundary',
+      'statusMessage.editHatchBoundary',
+    );
     expectMatrixMessage('select', 'fill result', 'statusMessage.fillDone');
     expectMatrixMessage('select', 'hatch result', 'statusMessage.hatchDone');
     expect(

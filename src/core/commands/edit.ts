@@ -588,6 +588,14 @@ export function setLayer(
         id,
       );
     }
+    if (layer && !layer.visible) {
+      return fail(
+        document,
+        'LAYER_HIDDEN',
+        `Source layer is hidden: ${entity.layerId}`,
+        id,
+      );
+    }
     if (entity.locked)
       return fail(document, 'ENTITY_LOCKED', `Entity is locked: ${id}`, id);
     // A layer change would require wall re-resolution (like Eye Dropper and
@@ -620,6 +628,14 @@ export function setLayer(
         id,
       );
     }
+    if (layer && !layer.visible) {
+      return fail(
+        document,
+        'LAYER_HIDDEN',
+        `Source layer is hidden: ${layer.id}`,
+        id,
+      );
+    }
     if (dim.locked)
       return fail(document, 'ENTITY_LOCKED', `Dimension is locked: ${id}`, id);
   }
@@ -634,6 +650,14 @@ export function setLayer(
         document,
         'LAYER_LOCKED',
         `Source layer is locked: ${layer.id}`,
+        id,
+      );
+    }
+    if (layer && !layer.visible) {
+      return fail(
+        document,
+        'LAYER_HIDDEN',
+        `Source layer is hidden: ${layer.id}`,
         id,
       );
     }

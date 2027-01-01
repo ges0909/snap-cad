@@ -235,6 +235,7 @@ export interface AddDimensionAutoParams {
 
 export interface SetDimensionTextParams {
   dimensionId: string;
+  /** Single-line custom text. Omit to clear standard overrides; balloons keep their text. */
   textOverride?: string;
 }
 

@@ -336,6 +336,16 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
   },
   {
     tools: ['select'],
+    state: 'hatch spacing above render limit',
+    message: 'hatch.tooDense',
+  },
+  {
+    tools: ['select'],
+    state: 'Edit Objects would open hatch boundary',
+    message: 'statusMessage.editHatchBoundary',
+  },
+  {
+    tools: ['select'],
     state: 'fill result',
     message: 'statusMessage.fillDone',
   },

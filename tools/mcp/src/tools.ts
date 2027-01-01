@@ -510,14 +510,16 @@ export const TOOLS: ToolDefinition[] = [
   },
   {
     name: 'set_dimension_text',
-    description: 'Set or clear the text override on a dimension.',
+    description:
+      'Set or clear dimension text. Omitting text clears a standard override but preserves balloon text.',
     inputSchema: {
       type: 'object',
       properties: {
         dimensionId: { type: 'string' },
         textOverride: {
           type: 'string',
-          description: 'Custom text (omit to clear)',
+          description:
+            'Custom single-line text (omit to clear; omitted balloon text is unchanged)',
         },
       },
       required: ['dimensionId'],

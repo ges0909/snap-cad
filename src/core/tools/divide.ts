@@ -346,6 +346,11 @@ export function planDivide(
     // without its type predicate narrowing away plain polylines here).
     if (entity.type === 'polyline' && entity.wallThickness !== undefined)
       return { ok: false, reason: 'smartWall' };
+    // Infinite construction lines render across the whole viewport; every
+    // fragment would inherit the marker and render infinitely too, so the
+    // selection is rejected instead of copying the marker onto fragments.
+    if (entity.type === 'line' && entity.infiniteConstruction)
+      return { ok: false, reason: 'unsupported' };
     switch (entity.type) {
       case 'line':
       case 'arc':

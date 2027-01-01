@@ -426,22 +426,17 @@ export function hatchSegments(
   return segments;
 }
 
-function scanLoops(
-  loops: Point2D[][],
-  spacing: number,
-  angle: number,
-): HatchSegment[] {
+const MAX_HATCH_SCAN_LINES = 10_000;
+
+function prepareScan(loops: Point2D[][], spacing: number, angle: number) {
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  const rotate = (point: Point2D): Point2D => ({
-    x: point.x * cos + point.y * sin,
-    y: -point.x * sin + point.y * cos,
-  });
-  const unrotate = (point: Point2D): Point2D => ({
-    x: point.x * cos - point.y * sin,
-    y: point.x * sin + point.y * cos,
-  });
-  const rotated = loops.map((loop) => loop.map(rotate));
+  const rotated = loops.map((loop) =>
+    loop.map((point) => ({
+      x: point.x * cos + point.y * sin,
+      y: -point.x * sin + point.y * cos,
+    })),
+  );
   let minY = Infinity;
   let maxY = -Infinity;
   for (const loop of rotated) {
@@ -450,18 +445,47 @@ function scanLoops(
       maxY = Math.max(maxY, point.y);
     }
   }
-  const segments: HatchSegment[] = [];
-  const maxIterations = 10_000;
-  const extent = maxY - minY;
   const effectiveSpacing = Math.max(
     spacing,
-    extent / maxIterations,
+    (maxY - minY) / MAX_HATCH_SCAN_LINES,
     Number.EPSILON * Math.max(1, Math.abs(minY), Math.abs(maxY)) * 4,
   );
+  return { cos, sin, rotated, minY, maxY, effectiveSpacing };
+}
+
+/** True when rendering can use the requested spacing without hitting its safety cap. */
+export function hatchSpacingSupported(
+  loops: Point2D[][],
+  spacing: number,
+  angle: number,
+  cross = false,
+): boolean {
+  if (!Number.isFinite(spacing) || spacing <= 0 || loops.length === 0)
+    return false;
+  const fits = (scanAngle: number): boolean =>
+    prepareScan(loops, spacing, scanAngle).effectiveSpacing === spacing;
+  return fits(angle) && (!cross || fits(angle + Math.PI / 2));
+}
+
+function scanLoops(
+  loops: Point2D[][],
+  spacing: number,
+  angle: number,
+): HatchSegment[] {
+  const { cos, sin, rotated, minY, maxY, effectiveSpacing } = prepareScan(
+    loops,
+    spacing,
+    angle,
+  );
+  const unrotate = (point: Point2D): Point2D => ({
+    x: point.x * cos - point.y * sin,
+    y: point.x * sin + point.y * cos,
+  });
+  const segments: HatchSegment[] = [];
   const startY = Math.ceil(minY / effectiveSpacing) * effectiveSpacing;
   for (
     let y = startY, count = 0;
-    y < maxY && count < maxIterations;
+    y < maxY && count < MAX_HATCH_SCAN_LINES;
     y += effectiveSpacing, count++
   ) {
     const intersections: number[] = [];

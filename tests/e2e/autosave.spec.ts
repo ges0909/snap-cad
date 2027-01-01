@@ -8,12 +8,16 @@ import {
 } from './helpers';
 
 // E2E for AutoSave and crash recovery. The recovery copy lives in IndexedDB
-// (database "scattocad", store "recovery", key "current"); these tests read and
-// write it directly. Time is controlled with page.clock so no real minutes
-// are waited. The agent bridge is only used to read the document state
-// (entityCount) inside the running app.
+// (database "scattocad", store "recovery") under a per-tab key that the app
+// keeps in sessionStorage ("scattocad.recoveryKey"), so tabs never share a
+// copy; the legacy shared key "current" is claimed by the first tab reading
+// it. These tests read and write the store directly. Time is controlled with
+// page.clock so no real minutes are waited. The agent bridge is only used to
+// read the document state (entityCount) inside the running app.
 
 const RECOVERY_HEADING = 'Recovery';
+const LEGACY_RECOVERY_KEY = 'current';
+const TAB_KEY_STORAGE = 'scattocad.recoveryKey';
 
 interface RecoveryEnvelopeJson {
   format: string;
@@ -23,8 +27,26 @@ interface RecoveryEnvelopeJson {
   currentName?: string;
 }
 
-async function readRecoveryRaw(page: Page): Promise<string | null> {
-  return page.evaluate(() => {
+/** The IndexedDB key of this tab's recovery copy, as stored by the app. */
+async function recoveryKey(page: Page): Promise<string> {
+  let key: string | null = null;
+  await expect
+    .poll(async () => {
+      key = await page.evaluate(
+        (storageKey) => sessionStorage.getItem(storageKey),
+        TAB_KEY_STORAGE,
+      );
+      return key;
+    })
+    .not.toBeNull();
+  return key!;
+}
+
+async function readRecoveryKey(
+  page: Page,
+  key: string,
+): Promise<string | null> {
+  return page.evaluate((recoveryKey) => {
     return new Promise<string | null>((resolve, reject) => {
       const request = indexedDB.open('scattocad', 1);
       request.onupgradeneeded = () =>
@@ -34,7 +56,7 @@ async function readRecoveryRaw(page: Page): Promise<string | null> {
         const get = db
           .transaction('recovery', 'readonly')
           .objectStore('recovery')
-          .get('current');
+          .get(recoveryKey);
         get.onsuccess = () => {
           db.close();
           resolve(typeof get.result === 'string' ? get.result : null);
@@ -46,11 +68,42 @@ async function readRecoveryRaw(page: Page): Promise<string | null> {
       };
       request.onerror = () => reject(request.error);
     });
-  });
+  }, key);
 }
 
-async function writeRecoveryRaw(page: Page, raw: string): Promise<void> {
-  return page.evaluate((value) => {
+async function writeRecoveryKey(
+  page: Page,
+  key: string,
+  raw: string,
+): Promise<void> {
+  return page.evaluate(
+    ({ recoveryKey, value }) => {
+      return new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('scattocad', 1);
+        request.onupgradeneeded = () =>
+          request.result.createObjectStore('recovery');
+        request.onsuccess = () => {
+          const db = request.result;
+          const transaction = db.transaction('recovery', 'readwrite');
+          transaction.objectStore('recovery').put(value, recoveryKey);
+          transaction.oncomplete = () => {
+            db.close();
+            resolve();
+          };
+          transaction.onerror = () => {
+            db.close();
+            reject(transaction.error);
+          };
+        };
+        request.onerror = () => reject(request.error);
+      });
+    },
+    { recoveryKey: key, value: raw },
+  );
+}
+
+async function clearRecoveryKey(page: Page, key: string): Promise<void> {
+  return page.evaluate((recoveryKey) => {
     return new Promise<void>((resolve, reject) => {
       const request = indexedDB.open('scattocad', 1);
       request.onupgradeneeded = () =>
@@ -58,7 +111,7 @@ async function writeRecoveryRaw(page: Page, raw: string): Promise<void> {
       request.onsuccess = () => {
         const db = request.result;
         const transaction = db.transaction('recovery', 'readwrite');
-        transaction.objectStore('recovery').put(value, 'current');
+        transaction.objectStore('recovery').delete(recoveryKey);
         transaction.oncomplete = () => {
           db.close();
           resolve();
@@ -70,7 +123,21 @@ async function writeRecoveryRaw(page: Page, raw: string): Promise<void> {
       };
       request.onerror = () => reject(request.error);
     });
-  }, raw);
+  }, key);
+}
+
+/** This tab's own recovery copy. */
+async function readRecoveryRaw(page: Page): Promise<string | null> {
+  return readRecoveryKey(page, await recoveryKey(page));
+}
+
+async function writeRecoveryRaw(page: Page, raw: string): Promise<void> {
+  return writeRecoveryKey(page, await recoveryKey(page), raw);
+}
+
+/** The legacy shared key, used to seed pre-per-tab recovery data. */
+async function readLegacyRecoveryRaw(page: Page): Promise<string | null> {
+  return readRecoveryKey(page, LEGACY_RECOVERY_KEY);
 }
 
 function parseEnvelope(raw: string): RecoveryEnvelopeJson {
@@ -561,6 +628,134 @@ test.describe('AutoSave and crash recovery', () => {
       await expect(reopenButton).toHaveCount(0);
     } finally {
       await bridge.stop();
+    }
+  });
+
+  test('two tabs keep their recovery copies fully separate', async ({
+    context,
+  }) => {
+    // One shared bridge: the agent pairing lives in localStorage, which both
+    // tabs share, so per-tab bridges would cross-connect on reload. The test
+    // only uses `connected` as a readiness signal, never bridge commands.
+    const bridge = new TestBridge();
+    await bridge.start();
+    const pageA = await context.newPage();
+    const pageB = await context.newPage();
+    trackDialogs(pageA);
+    const dialogsB = trackDialogs(pageB);
+    try {
+      await openApp(pageA, bridge, {
+        autoSaveEnabled: true,
+        autoSaveIntervalMinutes: 1,
+      });
+      await openApp(pageB, bridge, {
+        autoSaveEnabled: true,
+        autoSaveIntervalMinutes: 1,
+      });
+
+      // Each tab has its own key.
+      const keyA = await recoveryKey(pageA);
+      const keyB = await recoveryKey(pageB);
+      expect(keyA).not.toBe(keyB);
+
+      // Tab A draws; the copy lands under tab A's key only.
+      await drawRectangle(pageA);
+      await pageA.clock.fastForward('01:00');
+      await expect.poll(() => readRecoveryRaw(pageA)).not.toBeNull();
+      const rawA = await readRecoveryRaw(pageA);
+
+      // Tab B cannot see tab A's copy: its own key is empty and a reload
+      // offers no recovery dialog.
+      expect(await readRecoveryRaw(pageB)).toBeNull();
+      await pageB.reload();
+      await expect(pageB.locator('canvas.scene')).toBeVisible();
+      await expect.poll(() => bridge.connected).toBe(true);
+      await expect(recoveryDialog(pageB)).toHaveCount(0);
+
+      // Tab B draws its own copy; tab A's copy stays untouched.
+      await drawRectangle(pageB);
+      await pageB.clock.fastForward('01:00');
+      await expect.poll(() => readRecoveryRaw(pageB)).not.toBeNull();
+      const rawB = await readRecoveryRaw(pageB);
+      expect(await readRecoveryRaw(pageA)).toBe(rawA);
+
+      // Tab B overwrites only its own copy.
+      await drawRectangle(pageB);
+      await pageB.clock.fastForward('01:00');
+      await expect.poll(() => readRecoveryRaw(pageB)).not.toBe(rawB);
+      expect(await readRecoveryRaw(pageA)).toBe(rawA);
+
+      // Tab B discards only its own copy; tab A's copy survives.
+      await pageB.reload();
+      await expect.poll(() => bridge.connected).toBe(true);
+      await expect(recoveryDialog(pageB)).toBeVisible();
+      await recoveryDialog(pageB)
+        .getByRole('button', { name: 'Discard' })
+        .click();
+      expect(dialogsB.seen).toContain('confirm');
+      await expect.poll(() => readRecoveryRaw(pageB)).toBeNull();
+      expect(await readRecoveryRaw(pageA)).toBe(rawA);
+
+      // Tab A still gets its own copy offered after the reload.
+      await pageA.reload();
+      await expect.poll(() => bridge.connected).toBe(true);
+      await expect(recoveryDialog(pageA)).toBeVisible();
+      await expect(recoveryDialog(pageA)).toContainText('untitled.scatto');
+    } finally {
+      // Close both pages first: the shared bridge tracks only the latest
+      // socket, and server.close() waits for the other page's socket too.
+      await pageA.close();
+      await pageB.close();
+      await bridge.stop();
+    }
+  });
+
+  test('the legacy shared copy is claimed by one tab only', async ({
+    context,
+  }) => {
+    const bridgeA = new TestBridge();
+    const bridgeB = new TestBridge();
+    await bridgeA.start();
+    await bridgeB.start();
+    const pageA = await context.newPage();
+    const pageB = await context.newPage();
+    trackDialogs(pageA);
+    trackDialogs(pageB);
+    try {
+      await openApp(pageA, bridgeA, {
+        autoSaveEnabled: true,
+        autoSaveIntervalMinutes: 1,
+      });
+
+      // Produce a valid envelope with the app, then move it to the legacy
+      // shared key, simulating recovery data written before per-tab keys.
+      await drawRectangle(pageA);
+      await pageA.clock.fastForward('01:00');
+      await expect.poll(() => readRecoveryRaw(pageA)).not.toBeNull();
+      const raw = await readRecoveryRaw(pageA);
+      const keyA = await recoveryKey(pageA);
+      await clearRecoveryKey(pageA, keyA);
+      await writeRecoveryKey(pageA, LEGACY_RECOVERY_KEY, raw!);
+
+      // Reload: tab A claims the legacy record into its own key and offers it.
+      await pageA.reload();
+      await expect.poll(() => bridgeA.connected).toBe(true);
+      await expect(recoveryDialog(pageA)).toBeVisible();
+      await expect(recoveryDialog(pageA)).toContainText('untitled.scatto');
+      await expect.poll(() => readLegacyRecoveryRaw(pageA)).toBeNull();
+      expect(await readRecoveryRaw(pageA)).toBe(raw);
+
+      // A second tab cannot claim it too: no offer and an empty own key.
+      await openApp(pageB, bridgeB, {
+        autoSaveEnabled: true,
+        autoSaveIntervalMinutes: 1,
+      });
+      await expect(recoveryDialog(pageB)).toHaveCount(0);
+      expect(await readRecoveryRaw(pageB)).toBeNull();
+      expect(await readRecoveryRaw(pageA)).toBe(raw);
+    } finally {
+      await bridgeA.stop();
+      await bridgeB.stop();
     }
   });
 });

@@ -350,6 +350,36 @@ describe('copy properties command', () => {
     expect(noop.ok).toBe(true);
     if (noop.ok) expect(noop.changedIds).toEqual([]);
   });
+
+  it('reports only targets whose values actually changed', () => {
+    const base = docWithStyledLines();
+    const [sourceId, targetId] = base.entities.map((entity) => entity.id);
+    const third = addLine(
+      base,
+      { start: { x: 0, y: 20 }, end: { x: 10, y: 20 } },
+      testId,
+    );
+    if (!third.ok) throw new Error('Failed to create third line');
+    const thirdId = third.document.entities[2]!.id;
+    const doc: ScattoCadDocument = {
+      ...third.document,
+      entities: third.document.entities.map((entity) =>
+        entity.id === thirdId ? { ...entity, color: '#ff0000' } : entity,
+      ),
+    };
+
+    const result = copyProperties(doc, {
+      source: { kind: 'entity', id: sourceId! },
+      targets: [
+        { kind: 'entity', id: targetId! },
+        { kind: 'entity', id: thirdId },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.changedIds).toEqual([targetId]);
+    expect(result.document.entities[2]).toBe(doc.entities[2]);
+  });
 });
 
 describe('smart wall command', () => {

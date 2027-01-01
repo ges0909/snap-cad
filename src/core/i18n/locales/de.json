@@ -90,7 +90,7 @@
     "trimUnsupported": "Trimmen unterstützt Linien, Polylinien, Rechtecke, Bögen und Kreise; nichts wurde geändert.",
     "trimNoIntersection": "Hier gibt es nichts zu trimmen — klicke ein Stück, das ein anderes Objekt oder eine gewählte Begrenzung kreuzt.",
     "divideSmartWall": "Smart Walls können nicht geteilt werden.",
-    "divideUnsupported": "Gleichmäßig teilen unterstützt Linien, Polylinien, Bögen, Rechtecke und Kreise. Ellipsen können nicht geteilt werden.",
+    "divideUnsupported": "Gleichmäßig teilen unterstützt Linien, Polylinien, Bögen, Rechtecke und Kreise. Unendliche Konstruktionslinien und Ellipsen können nicht geteilt werden.",
     "divideHatchBoundary": "Objekte, die eine Schraffur begrenzen, können nicht geteilt werden.",
     "divideDegenerate": "Gleichmäßig teilen braucht Geometrie mit Länge oder Winkel über null.",
     "divideTooManyParts": "Zu viele Teile: Gleichmäßig teilen erzeugt höchstens 10000 Fragmente pro Aufruf.",
@@ -104,6 +104,7 @@
     "clipboardSystemReadFailed": "Aus der System-Zwischenablage waren keine gültigen ScattoCAD-Daten lesbar; nichts wurde eingefügt.",
     "clipboardSystemFallback": "Die System-Zwischenablage war nicht verfügbar oder ungültig; stattdessen wurde aus der ScattoCAD-Zwischenablage eingefügt.",
     "trimHatchBoundary": "Ein Objekt mit Schraffur kann nicht getrimmt, geteilt oder verlängert werden.",
+    "editHatchBoundary": "Diese Geometrieänderung würde eine Schraffurgrenze öffnen; nichts wurde geändert.",
     "selectionPolygonDegenerate": "Das Auswahl-Polygon hat keine nutzbare Fläche; nichts wurde ausgewählt.",
     "eyeDropperUnsupported": "Eigenschaften übernehmen unterstützt sichtbare, entsperrte Geometrie, Bemaßungen und Schraffuren (keine Smart Walls); nichts wurde geändert.",
     "pointsUnsupported": "Nicht unterstützte Punktauswahl — nur eine Rechteckecke oder alle vier Ecken lassen sich verschieben.",
@@ -537,7 +538,8 @@
     "pattern": "Muster",
     "spacing": "Abstand",
     "angle": "Winkel (Grad)",
-    "invalidValues": "Geben Sie einen positiven Abstand und einen gültigen Winkel ein."
+    "invalidValues": "Geben Sie einen positiven Abstand und einen gültigen Winkel ein.",
+    "tooDense": "Dieser Abstand würde das Limit von 10000 Schraffurlinien pro Richtung überschreiten. Vergrößern Sie den Abstand; nichts wurde geändert."
   },
   "assistant": {
     "gridSpacing": "Rasterabstand",

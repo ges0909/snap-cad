@@ -8,6 +8,7 @@ import {
   addDimensionCenterLine,
   addDimensionPerpendicularBaseline,
   addDimensionPerpendicularChain,
+  setDimensionText,
 } from './dimensions';
 
 let idCounter = 0;
@@ -164,6 +165,57 @@ describe('balloon dimension command', () => {
         expect(dim.balloonPoint).toEqual({ x: 5, y: 20 });
       }
     }
+  });
+
+  it('setDimensionText preserves omitted balloon text and no-ops on equal text', () => {
+    const line = addLine(
+      makeDocument(),
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
+      testId,
+    );
+    if (!line.ok) throw new Error('Failed to create line');
+    const lineId = line.document.entities[0]!.id;
+    const created = addDimensionBalloon(
+      line.document,
+      {
+        anchor: {
+          entityId: lineId,
+          anchorType: 'midpoint',
+          fallbackPoint: { x: 5, y: 0 },
+        },
+        point: { x: 5, y: 20 },
+        text: 'A',
+        width: 8,
+      },
+      testId,
+    );
+    if (!created.ok) throw new Error('Failed to create balloon');
+    const dimensionId = created.document.dimensions[0]!.id;
+
+    const omitted = setDimensionText(created.document, { dimensionId });
+    expect(omitted).toEqual({
+      ok: true,
+      document: created.document,
+      changedIds: [],
+    });
+
+    const explicit = setDimensionText(created.document, {
+      dimensionId,
+      textOverride: 'B',
+    });
+    expect(explicit.ok).toBe(true);
+    if (!explicit.ok) return;
+    expect(explicit.changedIds).toEqual([dimensionId]);
+    expect(explicit.document.dimensions[0]).toMatchObject({ text: 'B' });
+    const repeated = setDimensionText(explicit.document, {
+      dimensionId,
+      textOverride: 'B',
+    });
+    expect(repeated).toEqual({
+      ok: true,
+      document: explicit.document,
+      changedIds: [],
+    });
   });
 
   it('addDimensionBalloon rejects degenerate placements and bad widths', () => {

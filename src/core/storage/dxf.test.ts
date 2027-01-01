@@ -1719,6 +1719,92 @@ describe('DXF radial and angular dimensions', () => {
     expect(imported.dimensions).toHaveLength(0);
     expect(warnings).toBe(2);
   });
+
+  it('warns and skips a radial dimension when two identical circles match instead of attaching to the first', () => {
+    const document: ScattoCadDocument = {
+      ...linearDocument([
+        {
+          id: 'r',
+          type: 'dimension_radial',
+          layerId: layer.id,
+          mode: 'radius',
+          targetEntityId: 'circle-a',
+          leaderAngle: Math.PI / 4,
+          leaderLength: 2,
+        },
+      ]),
+      entities: [
+        {
+          id: 'circle-a',
+          type: 'circle',
+          layerId: layer.id,
+          center: { x: 10, y: 5 },
+          radius: 3,
+        },
+        {
+          id: 'circle-b',
+          type: 'circle',
+          layerId: layer.id,
+          center: { x: 10, y: 5 },
+          radius: 3,
+        },
+      ],
+    };
+    const dxf = exportDxf(document);
+    let warnings = 0;
+    const imported = importDxf(dxf, () => {
+      warnings += 1;
+    });
+    expect(imported.entities).toHaveLength(2);
+    expect(imported.dimensions).toHaveLength(0);
+    expect(warnings).toBe(1);
+  });
+
+  it('warns and skips an angular dimension when two identical lines match instead of attaching to the first', () => {
+    const document: ScattoCadDocument = {
+      ...linearDocument([
+        {
+          id: 'a',
+          type: 'dimension_angular',
+          layerId: layer.id,
+          line1EntityId: 'line-a',
+          line2EntityId: 'line-b',
+          arcRadius: 6,
+        },
+      ]),
+      entities: [
+        {
+          id: 'line-a',
+          type: 'line',
+          layerId: layer.id,
+          start: { x: 0, y: 0 },
+          end: { x: 10, y: 0 },
+        },
+        {
+          id: 'line-a-copy',
+          type: 'line',
+          layerId: layer.id,
+          start: { x: 0, y: 0 },
+          end: { x: 10, y: 0 },
+        },
+        {
+          id: 'line-b',
+          type: 'line',
+          layerId: layer.id,
+          start: { x: 0, y: 0 },
+          end: { x: 5, y: 5 },
+        },
+      ],
+    };
+    const dxf = exportDxf(document);
+    let warnings = 0;
+    const imported = importDxf(dxf, () => {
+      warnings += 1;
+    });
+    expect(imported.entities).toHaveLength(3);
+    expect(imported.dimensions).toHaveLength(0);
+    expect(warnings).toBe(1);
+  });
 });
 
 describe('DXF export loss warnings', () => {

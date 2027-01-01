@@ -444,7 +444,8 @@ export function validateDocument(
     }
     if (
       value.textOverride !== undefined &&
-      typeof value.textOverride !== 'string'
+      (typeof value.textOverride !== 'string' ||
+        /[\r\n]/.test(value.textOverride))
     )
       throw new Error(`Dimension ${value.id} has invalid text`);
     if (

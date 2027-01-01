@@ -854,12 +854,16 @@ export function importDxf(
           const layerId = layer.id;
           const text = textOverrideFromDxf(value(1, ''));
           pending.push((all) => {
-            const target = all.find(
+            const matches = all.filter(
               (entity) =>
                 (entity.type === 'circle' || entity.type === 'arc') &&
                 near(entity.center, center, entity.radius) &&
                 nearly(entity.radius, radius, entity.radius),
             );
+            // Zero or multiple matches cannot be attached unambiguously: warn
+            // and skip through the pending-loop warning instead of picking the
+            // first match.
+            const target = matches.length === 1 ? matches[0] : undefined;
             // A negative leader length is degenerate: warn and skip like a
             // missing target instead of failing document validation.
             return target && leaderLength >= 0
@@ -897,10 +901,18 @@ export function importDxf(
           const layerId = layer.id;
           const text = textOverrideFromDxf(value(1, ''));
           pending.push((all) => {
-            const line1 = all.find((entity) => containsPoints(entity, a, b));
-            const line2 = all.find(
+            // Zero or multiple matches per line are ambiguous: warn and skip
+            // through the pending-loop warning instead of picking the first.
+            const firstMatches = all.filter((entity) =>
+              containsPoints(entity, a, b),
+            );
+            const line1 =
+              firstMatches.length === 1 ? firstMatches[0] : undefined;
+            const secondMatches = all.filter(
               (entity) => entity !== line1 && containsPoints(entity, c, d),
             );
+            const line2 =
+              secondMatches.length === 1 ? secondMatches[0] : undefined;
             return line1 && line2 && arcRadius > 0
               ? {
                   id: '',

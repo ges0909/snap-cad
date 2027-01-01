@@ -3,6 +3,7 @@ import type { ScattoCadDocument } from '../storage/DocumentSchema';
 import { createEmptyDocument } from '../layers/LayerManager';
 import { addCircle, addLine, addRectangle } from './create';
 import { editEntities } from './editObjects';
+import { createHatch } from './annotations';
 
 let idCounter = 0;
 function testId(): string {
@@ -193,6 +194,42 @@ describe('editEntities command', () => {
 
     const empty = editEntities(doc, { entityIds: [] });
     expect(empty.ok).toBe(false);
+  });
+
+  it('rejects geometry edits that would open a hatch boundary', () => {
+    let doc = makeDocument();
+    const corners = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 0, y: 10 },
+    ];
+    for (let index = 0; index < corners.length; index++) {
+      const line = addLine(
+        doc,
+        {
+          start: corners[index]!,
+          end: corners[(index + 1) % corners.length]!,
+        },
+        testId,
+      );
+      if (!line.ok) throw new Error('Failed to create boundary');
+      doc = line.document;
+    }
+    const hatch = createHatch(
+      doc,
+      { boundaryIds: doc.entities.map((entity) => entity.id) },
+      testId,
+    );
+    if (!hatch.ok) throw new Error('Failed to create hatch');
+
+    const result = editEntities(hatch.document, {
+      entityIds: [doc.entities[0]!.id],
+      geometry: { startX: 5 },
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('INVALID_INPUT');
+    expect(result.document).toBe(hatch.document);
   });
 
   it('rejects smart walls', () => {

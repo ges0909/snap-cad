@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { MM_PER_UNIT } from '../../math/units';
 import type {
   LineEntityData,
   LinearDimensionData,
@@ -89,6 +90,18 @@ describe('resolveDimension memo', () => {
     expect(after).not.toBe(before);
   });
 
+  it('recomputes when the document units change', () => {
+    const document = createDocument(createLine('line-a'));
+    const dimension = createDimension();
+    const mm = resolveDimension(dimension, document);
+    // Same entities, precision and format — only the units differ.
+    const inch = resolveDimension(dimension, { ...document, units: 'inch' });
+    expect(inch).not.toBe(mm);
+    // The 2 mm gap is 2 document units in mm but 2/25.4 in inch.
+    expect(mm.segments[0]![0]!.y).toBeCloseTo(2);
+    expect(inch.segments[0]![0]!.y).toBeCloseTo(2 / MM_PER_UNIT.inch);
+  });
+
   it('formats the measurement text according to the zero settings', () => {
     const line = createLine('line-a', 0.5);
     const document = createDocument(line);
@@ -157,6 +170,35 @@ describe('resolveDimension memo', () => {
     expect(after.text).not.toBe(before.text); // measured 10 -> 30
     // Memoized again after the invalidation.
     expect(resolveDimension(dimension, document)).toBe(after);
+  });
+});
+
+describe('extension line gap', () => {
+  it('keeps a constant real-world 2 mm gap and overshoot in mm, inch and m documents', () => {
+    // The same real-world geometry (10 mm line, 5 mm offset) in each unit system.
+    for (const units of ['mm', 'inch', 'm'] as const) {
+      const mmPerUnit = MM_PER_UNIT[units];
+      const document: ScattoCadDocument = {
+        ...createDocument({
+          id: 'line-a',
+          type: 'line',
+          layerId: 'layer-0',
+          start: { x: 0, y: 0 },
+          end: { x: 10 / mmPerUnit, y: 0 },
+        }),
+        units,
+      };
+      const dimension: LinearDimensionData = {
+        ...createDimension(),
+        offsetDistance: 5 / mmPerUnit,
+      };
+      const geometry = resolveDimension(dimension, document);
+      const [gapStart, gapEnd] = geometry.segments[0]!;
+      // Gap between the measured point and the extension line start.
+      expect(gapStart!.y * mmPerUnit).toBeCloseTo(2);
+      // Overshoot past the dimension line end.
+      expect((gapEnd!.y - 5 / mmPerUnit) * mmPerUnit).toBeCloseTo(2);
+    }
   });
 });
 

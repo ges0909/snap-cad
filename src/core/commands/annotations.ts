@@ -5,7 +5,9 @@ import type {
 } from '../storage/DocumentSchema';
 import {
   HATCH_PATTERNS,
+  assembleBoundaryLoops,
   getHatchPattern,
+  hatchSpacingSupported,
   validHatchBoundaryIds,
 } from '../entities/hatch';
 import type {
@@ -36,6 +38,23 @@ function isRecord(value: unknown): boolean {
 
 function checkFinite(...values: number[]): boolean {
   return values.every((v) => Number.isFinite(v));
+}
+
+function hatchSpacingAllowed(
+  document: ScattoCadDocument,
+  boundaryIds: readonly string[],
+  spacing: number,
+  angle: number,
+  cross: boolean,
+): boolean {
+  const entities = [];
+  for (const id of boundaryIds) {
+    const entity = document.entities.find((candidate) => candidate.id === id);
+    if (!entity) return false;
+    entities.push(entity);
+  }
+  const loops = assembleBoundaryLoops(entities);
+  return loops !== null && hatchSpacingSupported(loops, spacing, angle, cross);
 }
 
 /** Layer guard for an existing annotation (text or hatch). */
@@ -224,6 +243,22 @@ export function createHatch(
   if (!checkFinite(angle)) {
     return fail(document, 'NON_FINITE_NUMBER', 'Hatch angle must be finite');
   }
+  if (
+    kind === 'pattern' &&
+    !hatchSpacingAllowed(
+      document,
+      params.boundaryIds,
+      spacing,
+      angle,
+      pattern.cross,
+    )
+  ) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Hatch spacing would exceed the 10000-line rendering limit',
+    );
+  }
   const layerResult = resolveLayerId(document, params.layerId);
   if (!layerResult.ok) return layerResult.error;
 
@@ -362,6 +397,23 @@ export function editHatch(
     angle === existing.angle
   ) {
     return { ok: true, document, changedIds: [], data: { hatch: existing } };
+  }
+  if (
+    kind === 'pattern' &&
+    !hatchSpacingAllowed(
+      document,
+      existing.boundaries,
+      spacing,
+      angle,
+      pattern.cross,
+    )
+  ) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Hatch spacing would exceed the 10000-line rendering limit',
+      params.hatchId,
+    );
   }
   const next: HatchEntityData = {
     ...existing,

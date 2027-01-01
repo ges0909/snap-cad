@@ -6,6 +6,7 @@ import {
   hatchLoops,
   hatchesIntersectingSegment,
   hatchSegments,
+  hatchSpacingSupported,
   isHatchSelectable,
   selectableHatchIds,
   validHatchBoundaryIds,
@@ -61,6 +62,13 @@ describe('hatchSegments', () => {
     );
     expect(segments.length).toBeGreaterThan(0);
     expect(segments.length).toBeLessThanOrEqual(10_000);
+  });
+
+  it('detects spacing that the render safety cap would clamp', () => {
+    const loops = [square('sq', 0, 20_000).vertices];
+    expect(hatchSpacingSupported(loops, 1, 0)).toBe(false);
+    expect(hatchSpacingSupported(loops, 2, 0)).toBe(true);
+    expect(hatchSpacingSupported(loops, 2, 0, true)).toBe(true);
   });
 
   it('adds a second line family for crosshatch patterns', () => {

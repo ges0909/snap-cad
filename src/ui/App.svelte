@@ -22,6 +22,7 @@
     getHatchPattern,
     hatchBoundaryIds,
     hatchHitAt,
+    hatchSpacingSupported,
     hatchesIntersectingSegment,
     isHatchSelectable,
     selectableHatchIds,
@@ -840,6 +841,7 @@
   }
 
   function restoreRecovery(): void {
+    if (isLocked(agentSession)) return;
     const envelope = pendingRecovery;
     if (!envelope) return;
     let restored: ScattoCadDocument;
@@ -956,6 +958,9 @@
     // end right after applying, so no lock or banner persists between
     // commands. Read-only commands never begin a session.
     const readOnly = isQuery || method === 'render.png';
+    // A modifying command must start from the committed document, never from
+    // a half-finished pointer drag. Restoring first also makes it the undo base.
+    if (!readOnly) restoreInflightDrags();
     const autoSession = !readOnly && !isLocked(agentSession);
     if (autoSession) startAgentSession();
     const doc = drawing;
@@ -3296,7 +3301,8 @@
       isLocked(agentSession) ||
       operationActive ||
       gripDrag !== null ||
-      pointsDrag !== null
+      pointsDrag !== null ||
+      balloonDrag !== null
     )
       return;
     const pastedClipboard = systemData ?? localClipboardForDocument();
@@ -3932,6 +3938,14 @@
       rejectEditObjects('statusMessage.entityLocked');
       return;
     }
+    if (
+      (drawing.hatches ?? []).some(
+        (hatch) => !validHatchBoundaryIds(hatch.boundaries, entities),
+      )
+    ) {
+      rejectEditObjects('statusMessage.editHatchBoundary');
+      return;
+    }
     recordChange();
     drawing.entities = entities;
     scene.setDocument(drawing);
@@ -3958,6 +3972,21 @@
     if (selected.length > 0 && assembleBoundaryLoops(selected) !== null)
       return selected.map((entity) => entity.id);
     return closedBoundaryIds(selectedEntityIds, drawing.entities);
+  }
+  function hatchSpacingAllowed(
+    boundaryIds: readonly string[],
+    spacing: number,
+    angle: number,
+    cross: boolean,
+  ): boolean {
+    const entities = boundaryIds
+      .map((id) => drawing.entities.find((entity) => entity.id === id))
+      .filter((entity): entity is GeometryEntityData => !!entity);
+    if (entities.length !== boundaryIds.length) return false;
+    const loops = assembleBoundaryLoops(entities);
+    return (
+      loops !== null && hatchSpacingSupported(loops, spacing, angle, cross)
+    );
   }
   function showHatchDone(kind: 'pattern' | 'solid') {
     setStatusMessage(
@@ -4064,6 +4093,15 @@
       setStatusMessage(tr('hatch.invalidValues'));
       return;
     }
+    const pattern = getHatchPattern(patternId) ?? HATCH_PATTERNS[0]!;
+    const angle = (angleDeg * Math.PI) / 180;
+    if (
+      !hatchEditId &&
+      !hatchSpacingAllowed(selectedBoundaryIds(), spacing, angle, pattern.cross)
+    ) {
+      setStatusMessage(tr('hatch.tooDense'));
+      return;
+    }
     if (hatchEditId) {
       const edited = (drawing.hatches ?? []).find(
         (hatch) => hatch.id === hatchEditId,
@@ -4072,7 +4110,6 @@
         setStatusMessage(tr('statusMessage.entityLocked'));
         return;
       }
-      const pattern = getHatchPattern(patternId) ?? HATCH_PATTERNS[0]!;
       // Applying an unchanged pattern keeps a solid fill solid; picking a
       // different pattern converts it to pattern fill (crosshatch only for
       // patterns with cross: true).
@@ -4080,6 +4117,14 @@
         edited?.kind === 'solid' && patternId === edited.pattern
           ? 'solid'
           : 'pattern';
+      if (
+        resultKind === 'pattern' &&
+        edited &&
+        !hatchSpacingAllowed(edited.boundaries, spacing, angle, pattern.cross)
+      ) {
+        setStatusMessage(tr('hatch.tooDense'));
+        return;
+      }
       recordChange();
       drawing.hatches = (drawing.hatches ?? []).map((hatch) => {
         if (hatch.id !== hatchEditId) return hatch;

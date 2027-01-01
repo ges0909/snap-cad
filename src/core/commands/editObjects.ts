@@ -12,6 +12,7 @@ import {
 } from '../entities/editGeometry';
 import { DEFAULT_ARROWHEAD_WIDTH } from '../entities/arrowheads';
 import { isSmartWall } from '../entities/smartWall';
+import { validHatchBoundaryIds } from '../entities/hatch';
 import type {
   CommandFailure,
   CommandOutcome,
@@ -326,14 +327,23 @@ export function editEntities(
     return { ok: true, document, changedIds: [] };
   }
   const changed = new Set(changedIds);
+  const entities = document.entities.map((entity) =>
+    changed.has(entity.id) ? nextById.get(entity.id)! : entity,
+  );
+  if (
+    (document.hatches ?? []).some(
+      (hatch) => !validHatchBoundaryIds(hatch.boundaries, entities),
+    )
+  ) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Geometry edit would invalidate a hatch boundary',
+    );
+  }
   return {
     ok: true,
-    document: {
-      ...document,
-      entities: document.entities.map((entity) =>
-        changed.has(entity.id) ? nextById.get(entity.id)! : entity,
-      ),
-    },
+    document: { ...document, entities },
     changedIds,
   };
 }

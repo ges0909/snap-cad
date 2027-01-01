@@ -170,7 +170,7 @@ test('an unsupported type is rejected with a localized message', async ({
   await dialog.getByRole('button', { name: 'OK' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('.status-message')).toHaveText(
-    'Divide supports lines, polylines, arcs, rectangles and circles. Ellipses cannot be divided.',
+    'Divide supports lines, polylines, arcs, rectangles and circles. Infinite construction lines and ellipses cannot be divided.',
   );
   const drawing = await savedDrawing(page);
   expect(drawing.entities).toHaveLength(1);

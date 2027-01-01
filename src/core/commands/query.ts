@@ -2,7 +2,13 @@ import type {
   GeometryEntityData,
   ScattoCadDocument,
 } from '../storage/DocumentSchema';
-import { entityBounds, unionBounds } from '../entities/geometry';
+import {
+  arcContainsAngle,
+  entityBounds,
+  entityGrips,
+  rectangleCorners,
+  unionBounds,
+} from '../entities/geometry';
 import { resolveAnchor } from '../entities/dimensions/resolve';
 import type {
   BoundsResult,
@@ -56,39 +62,54 @@ export function getBounds(
   };
 }
 
+type AnchorType = Parameters<typeof resolveAnchor>[0]['anchorType'];
+
+/**
+ * Anchor types that resolve to a real point on each entity type. resolveAnchor
+ * returns the reference fallbackPoint instead of throwing for unsupported
+ * combos, so only combos whose resolver returns real geometry are listed:
+ * rectangle/polyline midpoints need a segment index and would otherwise pick
+ * an arbitrary side through the fallback point. Ellipse is absent because
+ * resolveAnchor has no ellipse resolvers; getAnchors handles it directly.
+ */
+const APPLICABLE_ANCHOR_TYPES: Record<
+  Exclude<GeometryEntityData['type'], 'ellipse'>,
+  AnchorType[]
+> = {
+  line: ['endpoint_start', 'endpoint_end', 'midpoint'],
+  arc: ['endpoint_start', 'endpoint_end', 'midpoint', 'center'],
+  circle: ['center'],
+  rectangle: ['center'],
+  polyline: ['endpoint_start', 'endpoint_end'],
+};
+
 export function getAnchors(
   document: ScattoCadDocument,
   entityId: string,
 ): Array<{ anchorType: string; point: { x: number; y: number } }> {
   const entity = document.entities.find((e) => e.id === entityId);
   if (!entity) return [];
+  // resolveAnchor has no ellipse resolvers; the center is the one real anchor.
+  if (entity.type === 'ellipse') {
+    return [
+      {
+        anchorType: 'center',
+        point: { x: entity.center.x, y: entity.center.y },
+      },
+    ];
+  }
+  // An empty polyline has no real endpoints; its resolver would fall back.
+  if (entity.type === 'polyline' && entity.vertices.length === 0) return [];
   const anchors: Array<{
     anchorType: string;
     point: { x: number; y: number };
   }> = [];
-
-  // Create a dummy anchor ref to resolve each anchor type
-  const makeRef = (
-    anchorType: Parameters<typeof resolveAnchor>[0]['anchorType'],
-  ) => ({
-    entityId,
-    anchorType,
-    fallbackPoint: { x: 0, y: 0 },
-  });
-
-  const types: Parameters<typeof resolveAnchor>[0]['anchorType'][] = [
-    'endpoint_start',
-    'endpoint_end',
-    'midpoint',
-    'center',
-  ];
-  for (const t of types) {
-    try {
-      const p = resolveAnchor(makeRef(t), document.entities);
-      anchors.push({ anchorType: t, point: { x: p.x, y: p.y } });
-    } catch {
-      // Anchor type not applicable to this entity
-    }
+  for (const anchorType of APPLICABLE_ANCHOR_TYPES[entity.type]) {
+    const p = resolveAnchor(
+      { entityId, anchorType, fallbackPoint: { x: 0, y: 0 } },
+      document.entities,
+    );
+    anchors.push({ anchorType, point: { x: p.x, y: p.y } });
   }
   return anchors;
 }
@@ -186,9 +207,22 @@ export function snapPoints(
         point: entity.center,
         anchorType: 'center',
       });
-      // Quadrant points
+      // Quadrant points. Arcs only contribute the quadrants inside their
+      // actual sweep (same arcContainsAngle check as the SnapEngine), so
+      // every returned point lies on the entity.
       for (let q = 0; q < 4; q++) {
         const angle = (q * Math.PI) / 2;
+        if (
+          entity.type === 'arc' &&
+          !arcContainsAngle(
+            entity.startAngle,
+            entity.endAngle,
+            angle,
+            entity.counterClockwise,
+          )
+        ) {
+          continue;
+        }
         candidates.push({
           point: {
             x: entity.center.x + Math.cos(angle) * entity.radius,
@@ -198,20 +232,27 @@ export function snapPoints(
         });
       }
     } else if (entity.type === 'rectangle') {
-      // Corners (simplified: without rotation)
-      const { origin, width, height } = entity;
-      candidates.push(
-        { point: origin, anchorType: 'corner' },
-        { point: { x: origin.x + width, y: origin.y }, anchorType: 'corner' },
-        {
-          point: { x: origin.x + width, y: origin.y + height },
-          anchorType: 'corner',
-        },
-        { point: { x: origin.x, y: origin.y + height }, anchorType: 'corner' },
-      );
+      // Corners carry the rectangle rotation (same helper as the UI/core).
+      for (const corner of rectangleCorners(
+        entity.origin,
+        entity.width,
+        entity.height,
+        entity.rotation,
+      )) {
+        candidates.push({ point: corner, anchorType: 'corner' });
+      }
     } else if (entity.type === 'polyline') {
       entity.vertices.forEach((v, i) => {
         candidates.push({ point: v, anchorType: 'vertex' });
+      });
+    } else if (entity.type === 'ellipse') {
+      // Center plus the four semi-axis endpoints: the same rotation-aware
+      // points as the control-point grips, so every point lies on the ellipse.
+      entityGrips(entity).forEach((p, index) => {
+        candidates.push({
+          point: p,
+          anchorType: index === 0 ? 'center' : 'quadrant',
+        });
       });
     }
 

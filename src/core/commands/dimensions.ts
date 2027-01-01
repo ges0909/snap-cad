@@ -136,6 +136,29 @@ function resolveAnchorRef(
       ),
     };
   }
+  const vertexCount = entity.type === 'polyline' ? entity.vertices.length : 0;
+  const segmentCount =
+    entity.type === 'rectangle'
+      ? 4
+      : entity.type === 'polyline'
+        ? entity.vertices.length - 1 + (entity.closed ? 1 : 0)
+        : 0;
+  if (
+    (anchor.vertexIndex !== undefined &&
+      (vertexCount === 0 || anchor.vertexIndex >= vertexCount)) ||
+    (anchor.segmentIndex !== undefined &&
+      (segmentCount === 0 || anchor.segmentIndex >= segmentCount))
+  ) {
+    return {
+      ok: false,
+      error: fail(
+        document,
+        'INVALID_INPUT',
+        'Anchor index does not exist on the referenced entity',
+        anchor.entityId,
+      ),
+    };
+  }
   const ref: DimensionAnchorRef = {
     entityId: anchor.entityId,
     anchorType: anchor.anchorType,
@@ -184,6 +207,17 @@ function resolveDimensionLayer(
         document,
         'LAYER_LOCKED',
         `Layer is locked: ${target}`,
+        target,
+      ),
+    };
+  }
+  if (!layer.visible) {
+    return {
+      ok: false,
+      error: fail(
+        document,
+        'LAYER_HIDDEN',
+        `Layer is hidden: ${target}`,
         target,
       ),
     };
@@ -510,12 +544,13 @@ export function setDimensionText(
 ): CommandOutcome {
   if (
     params.textOverride !== undefined &&
-    typeof params.textOverride !== 'string'
+    (typeof params.textOverride !== 'string' ||
+      /[\r\n]/.test(params.textOverride))
   ) {
     return fail(
       document,
       'INVALID_INPUT',
-      'Text override must be a string',
+      'Text override must be a single-line string',
       params.dimensionId,
     );
   }
@@ -540,6 +575,14 @@ export function setDimensionText(
       params.dimensionId,
     );
   }
+  if (layer && !layer.visible) {
+    return fail(
+      document,
+      'LAYER_HIDDEN',
+      `Layer is hidden: ${dim.layerId}`,
+      params.dimensionId,
+    );
+  }
   if (dim.locked) {
     return fail(
       document,
@@ -557,10 +600,9 @@ export function setDimensionText(
     );
   }
   if (dim.type === 'dimension_balloon') {
-    const updated: DimensionEntityData = {
-      ...dim,
-      text: params.textOverride ?? '',
-    };
+    const text = params.textOverride ?? dim.text;
+    if (text === dim.text) return { ok: true, document, changedIds: [] };
+    const updated: DimensionEntityData = { ...dim, text };
     const dimensions = [...document.dimensions];
     dimensions[index] = updated;
     return {
@@ -570,6 +612,10 @@ export function setDimensionText(
     };
   }
 
+  const currentOverride = 'textOverride' in dim ? dim.textOverride : undefined;
+  if (currentOverride === params.textOverride) {
+    return { ok: true, document, changedIds: [] };
+  }
   const updated: DimensionEntityData = {
     ...dim,
     textOverride: params.textOverride,
@@ -608,6 +654,14 @@ export function setDimensionTolerance(
       params.dimensionId,
     );
   }
+  if (layer && !layer.visible) {
+    return fail(
+      document,
+      'LAYER_HIDDEN',
+      `Layer is hidden: ${dim.layerId}`,
+      params.dimensionId,
+    );
+  }
   if (dim.locked) {
     return fail(
       document,
@@ -638,6 +692,14 @@ export function setDimensionTolerance(
     );
   }
 
+  const currentUpper = 'toleranceUpper' in dim ? dim.toleranceUpper : undefined;
+  const currentLower = 'toleranceLower' in dim ? dim.toleranceLower : undefined;
+  if (
+    currentUpper === params.toleranceUpper &&
+    currentLower === params.toleranceLower
+  ) {
+    return { ok: true, document, changedIds: [] };
+  }
   const updated: DimensionEntityData = {
     ...dim,
     toleranceUpper: params.toleranceUpper,

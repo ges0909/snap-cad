@@ -87,7 +87,11 @@ describe('associative dimensions', () => {
         return { ...entity, end: { x: 8, y: 4 } };
       },
     );
-    const moved = { entities: movedEntities, precision: document.precision };
+    const moved = {
+      entities: movedEntities,
+      precision: document.precision,
+      units: document.units,
+    };
     expect(resolveDimension(dimension, moved).text).toBe('8.00');
   });
 
