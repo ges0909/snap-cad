@@ -116,7 +116,11 @@
     "verticalChainZeroLength": "Vertikale Kettenbemaßung braucht zwei verschiedene Y-Positionen; nichts wurde hinzugefügt.",
     "agentRunning": "Der Agent läuft; Dokumentänderungen sind gesperrt.",
     "textTransformUnsupported": "Verschieben und Kopieren unterstützen Text; die anderen Transformationswerkzeuge lassen Text unverändert.",
-    "textEditObjectsUnsupported": "Edit Objects ändert keine Textannotationen; doppelklicken Sie einen Text oder nutzen Sie sein Kontextmenü zum Bearbeiten."
+    "textEditObjectsUnsupported": "Edit Objects ändert keine Textannotationen; doppelklicken Sie einen Text oder nutzen Sie sein Kontextmenü zum Bearbeiten.",
+    "dimensionGroupAmbiguous": "Diese Maße bilden keine eindeutige Kette oder keinen eindeutigen Basislinien-Stapel; nichts wurde geändert.",
+    "dimensionSideFixed": "Die Maßseite ist fest; dieser Wert würde ein Stapelmitglied über die Basislinie verschieben. Nichts wurde geändert.",
+    "dimensionPlacementUnsupported": "Für diesen Maßtyp ist nachträgliches Ändern des Maßabstands nicht verfügbar.",
+    "dimensionPlacementReference": "Der Layer oder die referenzierte Geometrie dieses Maßes ist nicht verfügbar; nichts wurde geändert."
   },
   "dimensionMenu": {
     "radius": "Radius bemaßen",
@@ -247,6 +251,7 @@
     "height": "Höhe",
     "thickness": "Dicke",
     "distance": "Abstand",
+    "dimensionOffset": "Maßabstand",
     "x": "X",
     "y": "Y",
     "startX": "Start X",
@@ -437,6 +442,8 @@
       "zoomOut": "herauszoomen",
       "remove": "löschen",
       "enterSize": "Größe eingeben",
+      "moveDimension": "Maßabstand verschieben",
+      "enterDimensionOffset": "Maßabstand eingeben",
       "setStart": "ersten Punkt wählen",
       "setNext": "nächsten Punkt wählen",
       "firstCorner": "erste Ecke wählen",
@@ -518,6 +525,7 @@
       "selectedObject": "Ausgewähltes Objekt",
       "grip": "Griffpunkt",
       "dimension": "Maß",
+      "selectedDimension": "Ausgewähltes Maß",
       "text": "Text",
       "selectedText": "Ausgewählter Text"
     }

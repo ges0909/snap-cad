@@ -1,15 +1,19 @@
 // Dimension geometry: resolving, hit testing, anchoring and building dimensions.
 export {
+  dimensionTextLayout,
   lineIntersection,
   resolveAnchor,
   resolveDimension,
   selectArcLengthSubArc,
   type DimensionGeometry,
   type DimensionTerminator,
+  type DimensionTextLayout,
+  type DimensionTextMeasure,
 } from './resolve';
 export {
   dimensionBounds,
   dimensionHitAt,
+  dimensionPlacementHandleHitAt,
   dimensionTextHitAt,
   dimensionsIntersectingSegment,
   dimensionsEnclosedByPolygon,

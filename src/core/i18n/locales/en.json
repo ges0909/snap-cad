@@ -116,7 +116,11 @@
     "verticalChainZeroLength": "Vertical chain dimensions need two distinct Y positions; nothing was added.",
     "agentRunning": "The agent is running; document edits are locked.",
     "textTransformUnsupported": "Move and Copy support text; the other transform tools leave text unchanged.",
-    "textEditObjectsUnsupported": "Edit Objects does not change text annotations; double-click a text or use its context menu to edit it."
+    "textEditObjectsUnsupported": "Edit Objects does not change text annotations; double-click a text or use its context menu to edit it.",
+    "dimensionGroupAmbiguous": "These dimensions do not form one unambiguous chain or baseline stack; nothing was changed.",
+    "dimensionSideFixed": "The dimension side is fixed; this value would move a stack member across its baseline. Nothing was changed.",
+    "dimensionPlacementUnsupported": "This dimension type does not support subsequent offset editing.",
+    "dimensionPlacementReference": "This dimension's layer or referenced geometry is unavailable; nothing was changed."
   },
   "dimensionMenu": {
     "radius": "Dimension radius",
@@ -247,6 +251,7 @@
     "height": "Height",
     "thickness": "Thickness",
     "distance": "Distance",
+    "dimensionOffset": "Dimension offset",
     "x": "X",
     "y": "Y",
     "startX": "Start X",
@@ -437,6 +442,8 @@
       "zoomOut": "zoom out",
       "remove": "delete",
       "enterSize": "enter size",
+      "moveDimension": "move dimension offset",
+      "enterDimensionOffset": "enter dimension offset",
       "setStart": "choose the first point",
       "setNext": "choose the next point",
       "firstCorner": "choose the first corner",
@@ -518,6 +525,7 @@
       "selectedObject": "Selected object",
       "grip": "Grip point",
       "dimension": "Dimension",
+      "selectedDimension": "Selected dimension",
       "text": "Text",
       "selectedText": "Selected text"
     }

@@ -106,6 +106,44 @@ describe('OverlayCanvas', () => {
     );
   });
 
+  it('centers vertical measurement text beside the creation preview', () => {
+    const calls: RecordedCall[] = [];
+    const overlay = new OverlayCanvas(createMockCanvas(calls));
+
+    overlay.drawAssistant(
+      createCamera(),
+      [],
+      [],
+      null,
+      null,
+      ...DEFAULT_RADII,
+      null,
+      undefined,
+      {
+        dimensionId: 'dim1',
+        segments: [
+          [
+            { x: 0, y: -10 },
+            { x: 0, y: 10 },
+          ],
+        ],
+        terminators: [],
+        text: '20.00',
+        textPosition: { x: 0, y: 0 },
+        textSide: 'right',
+      },
+    );
+
+    expect(calls).toContainEqual({
+      method: 'fillRect',
+      args: [401, 292, 18, 16],
+    });
+    expect(calls).toContainEqual({
+      method: 'fillText',
+      args: ['20.00', 410, 306],
+    });
+  });
+
   it('clips guide lines to the viewport when the origin is off-screen', () => {
     const calls: RecordedCall[] = [];
     const overlay = new OverlayCanvas(createMockCanvas(calls));

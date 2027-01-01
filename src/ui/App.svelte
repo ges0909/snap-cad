@@ -119,6 +119,7 @@
   import {
     alignedOffsetDistance,
     dimensionHitAt,
+    dimensionPlacementHandleHitAt,
     dimensionTextHitAt,
     dimensionsIntersectingSegment,
     dimensionsEnclosedByPolygon,
@@ -391,6 +392,13 @@
     start: Vector2;
     originalPoint: Vector2;
     originalContent: string;
+  } | null>(null);
+  let dimensionPlacementDrag = $state<{
+    id: string;
+    start: Vector2;
+    originalDocument: ScattoCadDocument;
+    originalContent: string;
+    placement: commands.DimensionPlacementInfo;
   } | null>(null);
   let arcMode = $state<ArcMode>('center');
   let circleMode = $state<CircleMode>('center');
@@ -734,7 +742,7 @@
     recordChangeWithContent(serializeDocument(drawing));
   }
   /**
-   * Restores the pre-drag document for any in-flight grip/points/balloon drag.
+   * Restores the pre-drag document for any in-flight grip/points/balloon/dimension drag.
    * Safe even while agent-locked: a modifying agent command clears the drag
    * state through applyDocument, so an active drag means no agent edit has
    * landed since the drag began and restoring cannot discard agent work.
@@ -760,6 +768,13 @@
     if (balloonDrag) {
       const drag = balloonDrag;
       balloonDrag = null;
+      drawing = parseDocument(drag.originalContent);
+      scene.setDocument(drawing);
+    }
+    if (dimensionPlacementDrag) {
+      const drag = dimensionPlacementDrag;
+      dimensionPlacementDrag = null;
+      operationActive = false;
       drawing = parseDocument(drag.originalContent);
       scene.setDocument(drawing);
     }
@@ -1173,6 +1188,7 @@
     scaleRefStart = null;
     gripDrag = null;
     balloonDrag = null;
+    dimensionPlacementDrag = null;
     lastCreatedEntity = null;
     chainEntityIds = [];
     selectedEntityIds = [];
@@ -1251,6 +1267,7 @@
   function updateDocumentUnits(units: UnitSystem) {
     if (isLocked(agentSession)) return;
     if (drawing.units === units) return;
+    if (dimensionPlacementDrag) restoreInflightDrags();
     recordChange();
     drawing = convertDocumentUnits(drawing, units);
     const settings = normalizeDrawingSettings(
@@ -1661,6 +1678,7 @@
   }
 
   function chooseTool(tool: ActiveTool) {
+    if (dimensionPlacementDrag) restoreInflightDrags();
     if (isLocked(agentSession) && tool !== 'select') return;
     // Graphite "Sizing an Object with the Move Tool": a points-only selection
     // (no entity selected) keeps its points when Move is activated.
@@ -1684,6 +1702,7 @@
     tangentSourceB = null;
     gripDrag = null;
     balloonDrag = null;
+    dimensionPlacementDrag = null;
     pointsDrag = null;
     if (tool !== 'move') selectedPoints = [];
     chainEntityIds = [];
@@ -2388,6 +2407,24 @@
     return selected.map((entity) => translateEntity(entity, delta));
   }
 
+  let selectedDimensionPlacement = $derived.by(() => {
+    if (dimensionPlacementDrag) return dimensionPlacementDrag.placement;
+    if (
+      activeTool !== 'select' ||
+      selectedDimensionIds.length !== 1 ||
+      selectedEntityIds.length !== 0 ||
+      selectedHatchIds.length !== 0 ||
+      selectedTextIds.length !== 0 ||
+      selectedPoints.length !== 0
+    )
+      return null;
+    const outcome = commands.getDimensionPlacement(
+      drawing,
+      selectedDimensionIds[0]!,
+    );
+    return outcome.ok ? outcome.data : null;
+  });
+
   // The single selected entity whose size can be typed in the status line.
   function parameterEntity() {
     if (
@@ -2419,6 +2456,7 @@
 
   function activeInputFields(): readonly string[] {
     if (activeTool === 'select') {
+      if (selectedDimensionPlacement) return ['dimensionOffset'];
       const entity = parameterEntity();
       return entity ? entityParameterFields(entity) : [];
     }
@@ -2447,6 +2485,7 @@
   // Typed values belong to one entity: drop them when the selection changes.
   $effect(() => {
     void selectedEntityIds.join();
+    void selectedDimensionIds.join();
     untrack(() => {
       if (activeTool === 'select') hudValues = {};
     });
@@ -2462,6 +2501,8 @@
     if (activeTool === 'chamferAngular' && field === 'angle')
       return angularChamferAngle ?? DEFAULT_ANGULAR_CHAMFER_ANGLE;
     if (activeTool === 'select') {
+      if (field === 'dimensionOffset' && selectedDimensionPlacement)
+        return selectedDimensionPlacement.value;
       const entity = parameterEntity();
       return entity
         ? entityParameterValue(entity, field as EntityParameterField)
@@ -2967,6 +3008,21 @@
     );
   }
 
+  function dimensionPlacementHandleAt(world: {
+    x: number;
+    y: number;
+  }): string | null {
+    return dimensionPlacementHandleHitAt(
+      drawing.dimensions,
+      drawing,
+      world,
+      scene.hitRadiusWorld,
+      1 / scene.camera.scale,
+      scene.dimensionTextScale,
+      (text) => scene.measureDimensionText(text),
+    );
+  }
+
   // What the select tool would act on at the screen point; drives hints and pointer shape.
   function hoverContextAt(
     screenPoint: { x: number; y: number },
@@ -2979,12 +3035,30 @@
       return selectedTextIds.includes(text.id) && canMoveSelection(false)
         ? 'selectedText'
         : 'text';
-    if (dimensionTextAt(world)) return 'dimension';
+    // The placement handle only matters for the one selected dimension;
+    // skip the full hit-test pass when nothing (or several) is selected.
+    const placementHit =
+      selectedDimensionIds.length === 1
+        ? dimensionPlacementHandleAt(world)
+        : null;
+    const labelId = dimensionTextAt(world);
+    if (labelId) {
+      return labelId === placementHit &&
+        labelId === selectedDimensionIds[0] &&
+        selectedDimensionPlacement?.dimensionId === labelId
+        ? 'selectedDimension'
+        : 'dimension';
+    }
     const hit = scene.hitAt(screenPoint);
     if (hit)
       return selectedEntityIds.includes(hit.id) && canTransformSelection()
         ? 'selectedObject'
         : 'object';
+    if (
+      placementHit === selectedDimensionIds[0] &&
+      selectedDimensionPlacement?.dimensionId === placementHit
+    )
+      return 'selectedDimension';
     if (
       dimensionHitAt(drawing.dimensions, drawing, world, scene.hitRadiusWorld)
     )
@@ -2996,8 +3070,10 @@
   let sceneClass = $derived.by(() => {
     if (spacePanActive) return 'scene cursor-pan';
     if (activeTool !== 'select') return 'scene';
+    if (dimensionPlacementDrag) return 'scene select-mode cursor-move';
     let shape = 'default';
-    if (
+    if (hoverContext === 'selectedDimension' && !heldShift) shape = 'move';
+    else if (
       (hoverContext === 'selectedObject' || hoverContext === 'selectedText') &&
       !heldShift
     )
@@ -4506,6 +4582,109 @@
     return value;
   }
 
+  function dimensionPlacementError(
+    code: commands.CommandErrorCode,
+  ): TranslationKey {
+    if (code === 'ENTITY_LOCKED' || code === 'LAYER_LOCKED')
+      return 'statusMessage.entityLocked';
+    if (code === 'DIMENSION_GROUP_AMBIGUOUS')
+      return 'statusMessage.dimensionGroupAmbiguous';
+    if (code === 'DIMENSION_SIDE_FIXED')
+      return 'statusMessage.dimensionSideFixed';
+    if (
+      code === 'LAYER_HIDDEN' ||
+      code === 'LAYER_NOT_FOUND' ||
+      code === 'DIMENSION_NOT_FOUND' ||
+      code === 'INVALID_REFERENCE'
+    )
+      return 'statusMessage.dimensionPlacementReference';
+    if (code === 'DIMENSION_PLACEMENT_UNSUPPORTED')
+      return 'statusMessage.dimensionPlacementUnsupported';
+    return 'statusMessage.invalidInput';
+  }
+
+  function commitSelectedDimensionPlacement(): void {
+    if (isLocked(agentSession)) return;
+    const placement = selectedDimensionPlacement;
+    if (!placement || dimensionPlacementDrag) return;
+    const raw = hudValues.dimensionOffset?.trim();
+    if (!raw) {
+      (globalThis.document.activeElement as HTMLElement | null)?.blur();
+      return;
+    }
+    const value = evaluateExpression(raw, drawing.units);
+    if (value === null || !Number.isFinite(value)) {
+      rejectHudField('dimensionOffset');
+      return;
+    }
+    const outcome = commands.setDimensionPlacement(
+      drawing,
+      placement.dimensionId,
+      value,
+    );
+    if (!outcome.ok) {
+      rejectedHudFields = [...rejectedHudFields, 'dimensionOffset'];
+      setStatusMessage(tr(dimensionPlacementError(outcome.error.code)));
+      return;
+    }
+    if (outcome.changedIds.length > 0) {
+      recordChange();
+      drawing = outcome.document;
+      scene.setDocument(drawing);
+    }
+    hudValues = {};
+    rejectedHudFields = [];
+    (globalThis.document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  /** Applies the current drag preview or a typed HUD value to the pre-drag document. */
+  function applyDimensionPlacementDragCommit(): boolean {
+    const drag = dimensionPlacementDrag;
+    if (!drag || isLocked(agentSession)) return false;
+    const raw = hudValues.dimensionOffset?.trim();
+    if (raw) {
+      const value = evaluateExpression(raw, drawing.units);
+      if (value === null || !Number.isFinite(value)) {
+        rejectHudField('dimensionOffset');
+        return false;
+      }
+      const outcome = commands.setDimensionPlacement(
+        drag.originalDocument,
+        drag.id,
+        value,
+      );
+      if (!outcome.ok) {
+        rejectedHudFields = [...rejectedHudFields, 'dimensionOffset'];
+        setStatusMessage(tr(dimensionPlacementError(outcome.error.code)));
+        return false;
+      }
+      if (outcome.changedIds.length > 0)
+        recordChangeWithContent(drag.originalContent);
+      drawing = outcome.document;
+      return true;
+    }
+    if (serializeDocument(drawing) !== drag.originalContent)
+      recordChangeWithContent(drag.originalContent);
+    return true;
+  }
+
+  /** Enter keeps an invalid drag editable; pointer-up rejects it atomically. */
+  function finishDimensionPlacementDrag(keepOnError: boolean): void {
+    const drag = dimensionPlacementDrag;
+    if (!drag) return;
+    if (!applyDimensionPlacementDragCommit()) {
+      if (keepOnError) return;
+      drawing = parseDocument(drag.originalContent);
+    }
+    dimensionPlacementDrag = null;
+    operationActive = false;
+    hudValues = {};
+    rejectedHudFields = [];
+    scene.setDocument(drawing);
+    resetPointerInteraction?.();
+    (globalThis.document.activeElement as HTMLElement | null)?.blur();
+  }
+
   // Enter in select: apply typed sizes to the selected entity (one undo step).
   function commitEntityParameters() {
     if (isLocked(agentSession)) return;
@@ -4560,7 +4739,9 @@
       return;
     }
     if (activeTool === 'select') {
-      commitEntityParameters();
+      if (dimensionPlacementDrag) finishDimensionPlacementDrag(true);
+      else if (selectedDimensionPlacement) commitSelectedDimensionPlacement();
+      else commitEntityParameters();
       return;
     }
     // parallelLine is handled in placeDrawingPoint, not by toolMachine.
@@ -5453,12 +5634,14 @@
           isDimensionTool(activeTool) ||
           isTransformTool(activeTool) ||
           selectDragMoving ||
+          dimensionPlacementDrag !== null ||
           gripDrag !== null ||
           pointsDrag !== null);
       const activeAnchor =
         transformBasePoint ??
         gripDrag?.point ??
         pointsDrag?.start ??
+        dimensionPlacementDrag?.start ??
         toolMachine.activeAnchor ??
         dimensionPoints.at(-1);
       const dragEntityIds = new Set([
@@ -6035,6 +6218,17 @@
       if (
         event.button === 0 &&
         activeTool === 'select' &&
+        selectedDimensionIds.length === 1 &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey
+      ) {
+        if (startDimensionPlacementDrag(cursor)) return;
+      }
+      if (
+        event.button === 0 &&
+        activeTool === 'select' &&
         selectedDimensionIds.length > 0 &&
         !event.shiftKey
       ) {
@@ -6111,6 +6305,46 @@
       }
     };
     /** Previews the construction line a Ctrl+Shift drag from `start` would add. */
+    /** Starts a placement drag only on the selected dimension's label or main geometry. */
+    const startDimensionPlacementDrag = (cursor: {
+      x: number;
+      y: number;
+    }): boolean => {
+      if (hitRadiusPx === 0 || isLocked(agentSession)) return false;
+      if (
+        selectedEntityIds.length > 0 ||
+        selectedHatchIds.length > 0 ||
+        selectedTextIds.length > 0 ||
+        selectedPoints.length > 0
+      )
+        return false;
+      const id = selectedDimensionIds[0];
+      if (!id) return false;
+      const world = scene.camera.screenToWorld(cursor);
+      const hit = dimensionPlacementHandleAt(world);
+      if (hit !== id) return false;
+      // Preserve Select priority: text, dimension label, geometry, dimension body.
+      if (scene.hitTextAt(cursor)) return false;
+      const labelId = dimensionTextAt(world);
+      if (labelId ? labelId !== id : !!scene.hitAt(cursor)) return false;
+      const outcome = commands.getDimensionPlacement(drawing, id);
+      if (!outcome.ok) {
+        setStatusMessage(tr(dimensionPlacementError(outcome.error.code)));
+        activePointer = null;
+        return true;
+      }
+      dimensionPlacementDrag = {
+        id,
+        start: world,
+        originalDocument: drawing,
+        originalContent: serializeDocument(drawing),
+        placement: outcome.data,
+      };
+      operationActive = true;
+      hudValues = {};
+      rejectedHudFields = [];
+      return true;
+    };
     /**
      * Starts dragging a selected balloon frame (Graphite 12-20: move the
      * dimension by dragging the text). Locked balloons never start a drag.
@@ -6145,6 +6379,32 @@
         return true;
       }
       return false;
+    };
+    /** Previews from the pre-drag document so group and side never drift mid-gesture. */
+    const updateDimensionPlacementDrag = (
+      drag: NonNullable<typeof dimensionPlacementDrag>,
+    ) => {
+      const typed = typedValue('dimensionOffset');
+      const outcome =
+        typed === undefined
+          ? commands.dragDimensionPlacement(
+              drag.originalDocument,
+              drag.id,
+              cursorPosition,
+              drag.start,
+            )
+          : commands.setDimensionPlacement(
+              drag.originalDocument,
+              drag.id,
+              typed,
+            );
+      if (!outcome.ok) {
+        setStatusMessage(tr(dimensionPlacementError(outcome.error.code)));
+        return;
+      }
+      drawing = outcome.document;
+      drag.placement = outcome.data;
+      scene.setDocument(drawing);
     };
     /** Moves the dragged balloon frame with the snapped cursor. */
     const dragBalloon = (drag: NonNullable<typeof balloonDrag>) => {
@@ -6357,6 +6617,8 @@
       if (activePointer === event.pointerId) {
         if (gripDrag) dragGrip(gripDrag);
         if (balloonDrag) dragBalloon(balloonDrag);
+        if (dimensionPlacementDrag)
+          updateDimensionPlacementDrag(dimensionPlacementDrag);
         if (pointsDrag) dragSelectedPoints(pointsDrag);
       }
       if (
@@ -8016,6 +8278,8 @@
           if (serializeDocument(drawing) !== drag.originalContent) {
             recordChangeWithContent(drag.originalContent);
           }
+        } else if (dimensionPlacementDrag) {
+          finishDimensionPlacementDrag(false);
         } else if (selectDragMoving && transformBasePoint) {
           transformSelectedTo(world, event.ctrlKey || event.altKey);
           selectDragMoving = false;
@@ -8113,6 +8377,16 @@
     // keep already-applied geometry, record history, drop pending transforms.
     const pointerCancel = (event: PointerEvent) => {
       if (activePointer !== event.pointerId) return;
+      if (dimensionPlacementDrag) {
+        if (isLocked(agentSession)) {
+          restoreInflightDrags();
+          resetPointerInteraction?.();
+        } else {
+          // Pointer cancel commits like pointer-up, including a typed HUD draft.
+          finishDimensionPlacementDrag(false);
+        }
+        return;
+      }
       // Cancel keeps the already-applied geometry like the existing grip/point
       // drag; wall drags commit through the resolution path so no stale
       // source data remains.
@@ -8316,7 +8590,7 @@
         const action = command ? commandActions[command] : undefined;
         if (action) {
           event.preventDefault();
-          action();
+          if (!dimensionPlacementDrag) action();
           return;
         }
       }
@@ -8365,6 +8639,10 @@
         return;
       }
       if (!textEntry && (event.key === 'Delete' || event.key === 'Backspace')) {
+        if (dimensionPlacementDrag) {
+          event.preventDefault();
+          return;
+        }
         if (activeTool === 'eyeDropper' && eyeDropperSource !== null) {
           event.preventDefault();
           eyeDropperSource = null;
@@ -8403,6 +8681,15 @@
       // the next Esc cancels the operation.
       if (statusInput && event.key === 'Escape') {
         event.preventDefault();
+        if (dimensionPlacementDrag) {
+          restoreInflightDrags();
+          resetPointerInteraction?.();
+          hudValues = {};
+          rejectedHudFields = [];
+          (event.target as HTMLInputElement).blur();
+          refreshCanvasText();
+          return;
+        }
         const field = statusFields[hudFieldIndex];
         if (field !== undefined) {
           delete hudValues[field];

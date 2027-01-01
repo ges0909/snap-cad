@@ -16,7 +16,7 @@ import {
 import type { ViewportCamera } from './ViewportCamera';
 import { getCanvasTextStyle } from './textStyle';
 
-import { drawTerminators } from './dimensionTerminator';
+import { drawDimensionPreview } from './dimensionPreview';
 interface ScreenSegment {
   start: { x: number; y: number };
   end: { x: number; y: number };
@@ -327,8 +327,15 @@ export class OverlayCanvas {
       context.stroke();
       context.restore();
     }
-    if (dimensionPreview)
-      this.drawDimensionPreview(context, camera, dimensionPreview);
+    if (dimensionPreview) {
+      drawDimensionPreview(
+        context,
+        camera,
+        dimensionPreview,
+        this.theme,
+        getCanvasTextStyle(this.canvas, '--sl-font-sm', 12),
+      );
+    }
 
     if (result) {
       const snapped = camera.worldToScreen(result.point);
@@ -502,74 +509,6 @@ export class OverlayCanvas {
       if (entity.closed) context.closePath();
     }
     context.stroke();
-    context.restore();
-  }
-
-  private drawDimensionPreview(
-    context: CanvasRenderingContext2D,
-    camera: ViewportCamera,
-    geometry: DimensionGeometry,
-  ): void {
-    if (geometry.segments.length === 0 && !geometry.arc) return;
-    const toScreen = (p: { x: number; y: number }) => camera.worldToScreen(p);
-    context.save();
-    context.globalAlpha = 0.75;
-    context.strokeStyle = this.theme.tokens.preview;
-    context.lineWidth = 1;
-    context.setLineDash([5, 4]);
-    context.beginPath();
-    for (const [start, end] of geometry.segments) {
-      const a = toScreen(start),
-        b = toScreen(end);
-      context.moveTo(a.x, a.y);
-      context.lineTo(b.x, b.y);
-    }
-    if (geometry.arc) {
-      const center = toScreen(geometry.arc.center);
-      context.arc(
-        center.x,
-        center.y,
-        geometry.arc.radius * camera.scale,
-        -geometry.arc.startAngle,
-        -geometry.arc.endAngle,
-        true,
-      );
-    }
-    context.stroke();
-    if (geometry.perpendicular) {
-      const { target, projection } = geometry.perpendicular;
-      const targetScreen = toScreen(target);
-      const projectionScreen = toScreen(projection);
-      context.beginPath();
-      context.moveTo(targetScreen.x, targetScreen.y);
-      context.lineTo(projectionScreen.x, projectionScreen.y);
-      context.stroke();
-      context.fillStyle = this.theme.tokens.preview;
-      for (const point of [targetScreen, projectionScreen]) {
-        context.beginPath();
-        context.arc(point.x, point.y, 3, 0, Math.PI * 2);
-        context.fill();
-      }
-    }
-    context.setLineDash([]);
-    drawTerminators(context, geometry.terminators, toScreen);
-    const text = toScreen(geometry.textPosition);
-    const textStyle = getCanvasTextStyle(this.canvas, '--sl-font-sm', 12);
-    const scale = textStyle.scale;
-    context.globalAlpha = 1;
-    context.font = textStyle.font;
-    const width = context.measureText(geometry.text).width;
-    context.textAlign = 'center';
-    context.textBaseline = 'bottom';
-    context.fillStyle = this.theme.tokens.dimensionTextBg;
-    context.fillRect(
-      text.x - width / 2 - 4 * scale,
-      text.y - 17 * scale,
-      width + 8 * scale,
-      16 * scale,
-    );
-    context.fillStyle = this.theme.tokens.dimensionText;
-    context.fillText(geometry.text, text.x, text.y - 3 * scale);
     context.restore();
   }
 }

@@ -44,6 +44,8 @@ import {
 } from './textStyle';
 
 import { drawTerminators } from './dimensionTerminator';
+import { drawDimensionPreview } from './dimensionPreview';
+import { drawDimensionText } from './dimensionText';
 function lineDash(style: LineStyle, scale: number): number[] {
   return style === 'dashed'
     ? [8 * scale, 5 * scale]
@@ -575,16 +577,25 @@ export class SceneCanvas {
         (dimension.lineStyle ?? layer.lineStyle) === 'hidden'
       )
         continue;
+      const geometry = resolveDimension(dimension, document);
+      if (this.selectedDimensions.has(dimension.id)) {
+        drawDimensionPreview(
+          context,
+          this.camera,
+          geometry,
+          this.theme,
+          dimensionTextStyle,
+        );
+        continue;
+      }
       this.drawDimension(
         context,
-        resolveDimension(dimension, document),
-        this.selectedDimensions.has(dimension.id)
-          ? this.theme.tokens.selection
-          : this.displayColor(
-              dimension.color && dimension.color !== 'BY_LAYER'
-                ? dimension.color
-                : layer.color,
-            ),
+        geometry,
+        this.displayColor(
+          dimension.color && dimension.color !== 'BY_LAYER'
+            ? dimension.color
+            : layer.color,
+        ),
         Math.max(0.7, dimension.lineWidth ?? layer.lineWidth),
         dimension.lineStyle ?? layer.lineStyle,
         dimensionTextStyle,
@@ -997,26 +1008,14 @@ export class SceneCanvas {
     context.setLineDash([]);
     drawTerminators(context, geometry.terminators, toScreen);
     // Center line dimensions carry no measurement text.
-    if (geometry.text) {
-      const text = toScreen(geometry.textPosition);
-      const scale = textStyle.scale;
-      context.font = textStyle.font;
-      const width = context.measureText(geometry.text).width;
-      context.textAlign = 'center';
-      context.textBaseline = 'bottom';
-      // Balloon labels sit inside their frame: no background box.
-      if (geometry.textBackground !== false) {
-        context.fillStyle = this.theme.tokens.dimensionTextBg;
-        context.fillRect(
-          text.x - width / 2 - 4 * scale,
-          text.y - 17 * scale,
-          width + 8 * scale,
-          16 * scale,
-        );
-      }
-      context.fillStyle = color;
-      context.fillText(geometry.text, text.x, text.y - 3 * scale);
-    }
+    drawDimensionText(
+      context,
+      this.camera,
+      geometry,
+      this.theme,
+      textStyle,
+      color,
+    );
     context.restore();
   }
 

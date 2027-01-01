@@ -25,7 +25,10 @@ export type CommandErrorCode =
   | 'NON_FINITE_NUMBER'
   | 'DUPLICATE_REQUEST_ID'
   | 'WALL_AMBIGUOUS_SOURCE'
-  | 'WALL_NON_CANONICAL';
+  | 'WALL_NON_CANONICAL'
+  | 'DIMENSION_GROUP_AMBIGUOUS'
+  | 'DIMENSION_PLACEMENT_UNSUPPORTED'
+  | 'DIMENSION_SIDE_FIXED';
 
 interface CommandError {
   code: CommandErrorCode;

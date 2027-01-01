@@ -21,7 +21,13 @@ import {
   subtract,
   type Vector2,
 } from '../../math/Vector2';
-import { resolveDimension, pointAt, type DimensionGeometry } from './resolve';
+import {
+  dimensionTextLayout,
+  resolveDimension,
+  pointAt,
+  type DimensionGeometry,
+  type DimensionTextMeasure,
+} from './resolve';
 
 const TAU = Math.PI * 2;
 /**
@@ -91,14 +97,9 @@ export function dimensionsInArea(
     })
     .map((dimension) => dimension.id);
 }
-// Screen size of the measurement label as SceneCanvas draws it (4 px padding,
-// box from 1 to 17 px above the text anchor). `measureText` supplies the actual
-// CSS-pixel width; the default keeps headless callers deterministic.
+// Estimated CSS-pixel width keeps headless callers deterministic; canvas callers
+// supply actual measureText metrics to the shared layout function.
 const TEXT_CHAR_PX = 7;
-const TEXT_PAD_PX = 4;
-const TEXT_TOP_PX = 17;
-const TEXT_BOTTOM_PX = 1;
-type DimensionTextMeasure = (text: string) => number;
 const estimateDimensionText =
   (fontScale: number): DimensionTextMeasure =>
   (text) =>
@@ -109,15 +110,10 @@ function dimensionTextBounds(
   fontScale: number,
   measureText: DimensionTextMeasure,
 ): Bounds | null {
-  if (!geometry.text) return null;
-  const halfWidth =
-    (measureText(geometry.text) / 2 + TEXT_PAD_PX * fontScale) * worldPerPixel;
-  return {
-    minX: geometry.textPosition.x - halfWidth,
-    maxX: geometry.textPosition.x + halfWidth,
-    minY: geometry.textPosition.y + TEXT_BOTTOM_PX * fontScale * worldPerPixel,
-    maxY: geometry.textPosition.y + TEXT_TOP_PX * fontScale * worldPerPixel,
-  };
+  return (
+    dimensionTextLayout(geometry, worldPerPixel, fontScale, measureText)
+      ?.bounds ?? null
+  );
 }
 /** Whether `point` lies on the drawn label box of `geometry`; `worldPerPixel` = 1 / zoom. */
 function isOnDimensionText(
@@ -128,12 +124,6 @@ function isOnDimensionText(
   measureText: DimensionTextMeasure = estimateDimensionText(fontScale),
 ): boolean {
   if (!geometry.text) return false;
-  const dy = point.y - geometry.textPosition.y;
-  if (
-    dy < TEXT_BOTTOM_PX * fontScale * worldPerPixel ||
-    dy > TEXT_TOP_PX * fontScale * worldPerPixel
-  )
-    return false;
   const bounds = dimensionTextBounds(
     geometry,
     worldPerPixel,
@@ -349,6 +339,74 @@ export function dimensionHitAt(
     }
     if (bestDistance <= tolerance && (!best || bestDistance < best.distance))
       best = { id: dimension.id, distance: bestDistance };
+  }
+  return best?.id ?? null;
+}
+
+/** Id of the Home-Core dimension label or nearest main placement geometry under `point`.
+ * Labels keep selection priority. Extension lines, anchors and witness lines never start placement drags. */
+export function dimensionPlacementHandleHitAt(
+  dimensions: readonly DimensionEntityData[],
+  document: ScattoCadDocument,
+  point: Vector2,
+  tolerance: number,
+  worldPerPixel: number,
+  fontScale = 1,
+  measureText: DimensionTextMeasure = estimateDimensionText(fontScale),
+): string | null {
+  let best: { id: string; distance: number } | null = null;
+  for (let index = dimensions.length - 1; index >= 0; index--) {
+    const dimension = dimensions[index]!;
+    if (!isDimensionSelectable(dimension, document)) continue;
+    if (
+      dimension.type !== 'dimension_linear' &&
+      dimension.type !== 'dimension_aligned' &&
+      dimension.type !== 'dimension_radial' &&
+      dimension.type !== 'dimension_angular' &&
+      dimension.type !== 'dimension_arcLength'
+    )
+      continue;
+    if (dimension.type === 'dimension_radial' && dimension.arrowInside)
+      continue;
+    const geometry = resolveDimension(dimension, document);
+    if (
+      isOnDimensionText(geometry, point, worldPerPixel, fontScale, measureText)
+    )
+      return dimension.id;
+
+    let hitDistance: number | null = null;
+    if (
+      dimension.type === 'dimension_linear' ||
+      dimension.type === 'dimension_aligned'
+    ) {
+      const main = geometry.segments.at(-1);
+      if (main)
+        hitDistance = distance(
+          point,
+          projectPointToSegment(point, main[0], main[1]),
+        );
+    } else if (dimension.type === 'dimension_radial') {
+      const leader = geometry.segments[dimension.mode === 'diameter' ? 0 : 1];
+      if (leader && distance(leader[0], leader[1]) > EPSILON)
+        hitDistance = distance(
+          point,
+          projectPointToSegment(point, leader[0], leader[1]),
+        );
+    } else if (geometry.arc) {
+      const { center, radius, startAngle, endAngle } = geometry.arc;
+      const radians = angle(subtract(point, center));
+      if (
+        isFullCircleArc(startAngle, endAngle) ||
+        arcContainsAngle(startAngle, endAngle, radians)
+      )
+        hitDistance = Math.abs(distance(point, center) - radius);
+    }
+    if (
+      hitDistance !== null &&
+      hitDistance <= tolerance &&
+      (!best || hitDistance < best.distance)
+    )
+      best = { id: dimension.id, distance: hitDistance };
   }
   return best?.id ?? null;
 }

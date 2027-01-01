@@ -6,7 +6,7 @@ import type {
   Point2D,
   ScattoCadDocument,
 } from '../../storage/DocumentSchema';
-import { rectangleCorners } from '../geometry';
+import { rectangleCorners, type Bounds } from '../geometry';
 import {
   EPSILON,
   angle,
@@ -40,11 +40,75 @@ export interface DimensionGeometry {
   };
   text: string;
   textPosition: Vector2;
+  /** Horizontal label beside a vertical dimension line, centered along it. */
+  textSide?: 'left' | 'right';
   /** False for balloons: the label sits inside the frame, no background box. */
   textBackground?: boolean;
   /** Original points shown only by the perpendicular-baseline overlay preview. */
   perpendicular?: { target: Vector2; projection: Vector2 };
 }
+
+const TEXT_PAD_PX = 4;
+const TEXT_TOP_PX = 17;
+const TEXT_BOTTOM_PX = 1;
+const TEXT_BASELINE_PX = 3;
+const TEXT_BOX_HEIGHT_PX = 16;
+
+export type DimensionTextMeasure = (text: string) => number;
+export interface DimensionTextLayout {
+  bounds: Bounds;
+  /** World-space baseline anchor used by the canvas renderer. */
+  textPosition: Vector2;
+}
+
+/** Shared measurement-label layout for canvas rendering and hit testing. */
+export function dimensionTextLayout(
+  geometry: DimensionGeometry,
+  worldPerPixel: number,
+  fontScale: number,
+  measureText: DimensionTextMeasure,
+): DimensionTextLayout | null {
+  if (!geometry.text) return null;
+  const anchor = geometry.textPosition;
+  const scale = fontScale * worldPerPixel;
+  const width = measureText(geometry.text) * worldPerPixel;
+  const padding = TEXT_PAD_PX * scale;
+  if (geometry.textSide) {
+    const direction = geometry.textSide === 'right' ? 1 : -1;
+    const nearX = anchor.x + direction * TEXT_BOTTOM_PX * scale;
+    const farX = nearX + direction * (width + 2 * padding);
+    const halfHeight = (TEXT_BOX_HEIGHT_PX / 2) * scale;
+    return {
+      bounds: {
+        minX: Math.min(nearX, farX),
+        maxX: Math.max(nearX, farX),
+        minY: anchor.y - halfHeight,
+        maxY: anchor.y + halfHeight,
+      },
+      textPosition: {
+        x: (nearX + farX) / 2,
+        y:
+          anchor.y -
+          (TEXT_BOX_HEIGHT_PX / 2 - (TEXT_BASELINE_PX - TEXT_BOTTOM_PX)) *
+            scale,
+      },
+    };
+  }
+  const halfWidth = width / 2 + padding;
+  return {
+    bounds: {
+      minX: anchor.x - halfWidth,
+      maxX: anchor.x + halfWidth,
+      minY: anchor.y + TEXT_BOTTOM_PX * scale,
+      maxY: anchor.y + TEXT_TOP_PX * scale,
+    },
+    textPosition: {
+      x: anchor.x,
+      y: anchor.y + TEXT_BASELINE_PX * scale,
+    },
+  };
+}
+
 export const asVector = (value: Point2D): Vector2 => ({
   x: value.x,
   y: value.y,
@@ -442,6 +506,9 @@ function computeLinearGeometry(
     terminators: lineTerminators(offsetA, offsetB),
     text: fmt(measured),
     textPosition: midpoint(offsetA, offsetB),
+    ...(horizontal
+      ? {}
+      : { textSide: dimension.offsetDistance >= 0 ? 'right' : 'left' }),
   };
 }
 
@@ -461,6 +528,9 @@ function computeAlignedGeometry(
   const offsetA = { x: first.x + offset.x, y: first.y + offset.y };
   const offsetB = { x: second.x + offset.x, y: second.y + offset.y };
   const gap = extensionGap(document);
+  const vertical =
+    Math.abs(offsetA.x - offsetB.x) <= EPSILON &&
+    Math.abs(offsetA.y - offsetB.y) > EPSILON;
   return {
     dimensionId: dimension.id,
     segments: [
@@ -474,6 +544,7 @@ function computeAlignedGeometry(
     terminators: lineTerminators(offsetA, offsetB),
     text: fmt(distance(first, second)),
     textPosition: midpoint(offsetA, offsetB),
+    ...(vertical ? { textSide: offset.x >= 0 ? 'right' : 'left' } : {}),
   };
 }
 

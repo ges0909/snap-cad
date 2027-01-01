@@ -259,6 +259,33 @@ export const HOME_CORE_GUIDANCE_MATRIX: readonly GuidanceRow[] = [
   },
   {
     tools: ['select'],
+    state: 'selected editable dimension',
+    pointer: 'selectedDimension',
+    hint: context('selectedDimension'),
+  },
+  {
+    tools: ['select'],
+    state: 'ambiguous dimension chain or baseline stack',
+    message: 'statusMessage.dimensionGroupAmbiguous',
+  },
+  {
+    tools: ['select'],
+    state: 'dimension edit would cross the fixed side',
+    message: 'statusMessage.dimensionSideFixed',
+  },
+  {
+    tools: ['select'],
+    state: 'missing dimension layer or reference geometry',
+    message: 'statusMessage.dimensionPlacementReference',
+  },
+  {
+    tools: ['select'],
+    state: 'radial Arrow in and other unsupported placement editing',
+    exception:
+      'Radial Arrow in has no resolvable leaderLength placement field; legacy dimension variants are resolution-only. These selections intentionally show no distance HUD or placement drag.',
+  },
+  {
+    tools: ['select'],
     state: 'closed entity context menu',
     message: 'menu.measureArea',
   },

@@ -5,7 +5,12 @@ import type {
   LinearDimensionData,
   ScattoCadDocument,
 } from '../../storage/DocumentSchema';
-import { invalidateDimensionResolveCache, resolveDimension } from './resolve';
+import {
+  dimensionTextLayout,
+  invalidateDimensionResolveCache,
+  resolveDimension,
+  type DimensionGeometry,
+} from './resolve';
 
 function createLine(id: string, endX = 10): LineEntityData {
   return {
@@ -352,5 +357,85 @@ describe('balloon dimensions', () => {
       documentWith([line]),
     );
     expect(degenerate.segments).toEqual([]);
+  });
+});
+
+describe('dimension text layout', () => {
+  const geometry = (
+    textSide?: DimensionGeometry['textSide'],
+  ): DimensionGeometry => ({
+    dimensionId: 'vertical',
+    segments: [
+      [
+        { x: 8, y: 0 },
+        { x: 8, y: 4 },
+      ],
+    ],
+    terminators: [],
+    text: '4.00',
+    textPosition: { x: 8, y: 2 },
+    textSide,
+  });
+
+  it('keeps the horizontal label layout unchanged', () => {
+    const layout = dimensionTextLayout(
+      { ...geometry(), textPosition: { x: 5, y: 5 } },
+      1,
+      1,
+      () => 20,
+    );
+    expect(layout).toEqual({
+      bounds: { minX: -9, maxX: 19, minY: 6, maxY: 22 },
+      textPosition: { x: 5, y: 8 },
+    });
+  });
+
+  it('centers vertical labels along the line on either side', () => {
+    const right = dimensionTextLayout(geometry('right'), 1, 1, () => 20);
+    const left = dimensionTextLayout(geometry('left'), 1, 1, () => 20);
+    expect(right).toEqual({
+      bounds: { minX: 9, maxX: 37, minY: -6, maxY: 10 },
+      textPosition: { x: 23, y: -4 },
+    });
+    expect(left).toEqual({
+      bounds: { minX: -21, maxX: 7, minY: -6, maxY: 10 },
+      textPosition: { x: -7, y: -4 },
+    });
+  });
+
+  it('marks vertical linear and aligned dimensions with their label side', () => {
+    const document = createDocument(createLine('line-a'));
+    const linear: LinearDimensionData = {
+      ...createDimension(),
+      orientation: 'vertical',
+      offsetDistance: 8,
+      anchor1: {
+        entityId: '',
+        anchorType: 'endpoint_start',
+        fallbackPoint: { x: 0, y: 0 },
+      },
+      anchor2: {
+        entityId: '',
+        anchorType: 'endpoint_end',
+        fallbackPoint: { x: 0, y: 4 },
+      },
+    };
+    expect(resolveDimension(linear, document).textSide).toBe('right');
+    expect(
+      resolveDimension({ ...linear, offsetDistance: -8 }, document).textSide,
+    ).toBe('left');
+
+    const aligned = {
+      id: 'aligned',
+      type: 'dimension_aligned' as const,
+      layerId: 'layer-0',
+      anchor1: linear.anchor1,
+      anchor2: linear.anchor2,
+      offsetDistance: 8,
+    };
+    expect(resolveDimension(aligned, document).textSide).toBe('left');
+    expect(
+      resolveDimension({ ...aligned, offsetDistance: -8 }, document).textSide,
+    ).toBe('right');
   });
 });

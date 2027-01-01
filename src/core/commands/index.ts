@@ -13,6 +13,7 @@ export * from './clipboard';
 export * from './document';
 export * from './smartWallEdit';
 export * from './dimensions';
+export * from './dimensionPlacement';
 export * from './query';
 export * from './validate';
 export * from './session';

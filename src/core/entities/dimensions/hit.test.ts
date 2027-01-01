@@ -10,6 +10,8 @@ import {
   dimensionsEnclosedByPolygon,
   dimensionsIntersectingSegment,
   dimensionHitAt,
+  dimensionPlacementHandleHitAt,
+  dimensionTextHitAt,
 } from './hit';
 import { resolveDimension } from './resolve';
 
@@ -165,6 +167,31 @@ describe('dimensionsIntersectingSegment', () => {
     expect(hits(document, { x: 30, y: 5.5 }, { x: 30, y: 6.5 }, 1)).toEqual([]);
   });
 
+  it('hit-tests vertical labels beside their centered position', () => {
+    const dimension: LinearDimensionData = {
+      ...linearDimension(),
+      orientation: 'vertical',
+      offsetDistance: 5,
+      anchor1: {
+        entityId: '',
+        anchorType: 'endpoint_start',
+        fallbackPoint: { x: 0, y: 0 },
+      },
+      anchor2: {
+        entityId: '',
+        anchorType: 'endpoint_end',
+        fallbackPoint: { x: 0, y: 10 },
+      },
+    };
+    const document = documentWith([dimension]);
+    expect(
+      dimensionTextHitAt(document.dimensions, document, { x: 20, y: 5 }, 1),
+    ).toBe('dimension');
+    expect(
+      dimensionTextHitAt(document.dimensions, document, { x: 5, y: 14 }, 1),
+    ).toBeNull();
+  });
+
   it('uses rendered text metrics at zoom and font scales', () => {
     const labelHit = (
       document: ScattoCadDocument,
@@ -253,6 +280,114 @@ describe('dimensionHitAt', () => {
     expect(
       dimensionHitAt(document.dimensions, document, { x: 100, y: 8 }, 1),
     ).toBeNull();
+  });
+});
+
+describe('dimensionPlacementHandleHitAt', () => {
+  it('hits the label and main line but not extension lines', () => {
+    const document = documentWith([linearDimension()]);
+    const hit = (point: { x: number; y: number }) =>
+      dimensionPlacementHandleHitAt(
+        document.dimensions,
+        document,
+        point,
+        0.1,
+        1,
+      );
+    expect(hit({ x: 5, y: 5 })).toBe('dimension');
+    expect(hit({ x: 5, y: 10 })).toBe('dimension');
+    expect(hit({ x: 0, y: 2 })).toBeNull();
+    expect(hit({ x: 10, y: 2 })).toBeNull();
+  });
+
+  it('chooses the nearest main line in a stacked baseline', () => {
+    const base = linearDimension();
+    const dimensions = [10, 20, 30].map((offsetDistance, index) => ({
+      ...base,
+      id: `dimension-${index}`,
+      offsetDistance,
+      anchor2: {
+        ...base.anchor2,
+        fallbackPoint: { x: (index + 1) * 10, y: 0 },
+      },
+    }));
+    const document = documentWith(dimensions);
+    expect(
+      dimensionPlacementHandleHitAt(
+        document.dimensions,
+        document,
+        { x: 20, y: 20 },
+        12,
+        0.001,
+      ),
+    ).toBe('dimension-1');
+  });
+
+  it('hits a radial Arrow out leader but skips Arrow in', () => {
+    const circle: GeometryEntityData = {
+      id: 'circle',
+      type: 'circle',
+      layerId: layer.id,
+      center: { x: 0, y: 0 },
+      radius: 10,
+    };
+    const radial: DimensionEntityData = {
+      id: 'radial',
+      layerId: layer.id,
+      type: 'dimension_radial',
+      mode: 'radius',
+      targetEntityId: 'circle',
+      leaderAngle: 0,
+      leaderLength: 5,
+    };
+    const hitAt = (
+      document: ScattoCadDocument,
+      point: { x: number; y: number },
+    ) =>
+      dimensionPlacementHandleHitAt(
+        document.dimensions,
+        document,
+        point,
+        0.1,
+        0.001,
+      );
+    expect(hitAt(documentWith([radial], [circle]), { x: 12, y: 0 })).toBe(
+      'radial',
+    );
+    expect(
+      hitAt(documentWith([{ ...radial, arrowInside: true }], [circle]), {
+        x: 12,
+        y: 0,
+      }),
+    ).toBeNull();
+
+    const zeroLeader = documentWith([{ ...radial, leaderLength: 0 }], [circle]);
+    expect(hitAt(zeroLeader, { x: 5, y: 0 })).toBeNull();
+    expect(hitAt(zeroLeader, { x: 10, y: 0 })).toBeNull();
+    expect(hitAt(zeroLeader, { x: 10, y: 0.005 })).toBe('radial');
+  });
+
+  it('hits an arc-length dimension arc but not its radial witness lines', () => {
+    const arc: GeometryEntityData = {
+      id: 'arc',
+      type: 'arc',
+      layerId: layer.id,
+      center: { x: 0, y: 0 },
+      radius: 10,
+      startAngle: 0,
+      endAngle: Math.PI,
+    };
+    const document = documentWith([arcLengthDimension()], [arc]);
+    const hit = (point: { x: number; y: number }) =>
+      dimensionPlacementHandleHitAt(
+        document.dimensions,
+        document,
+        point,
+        0.1,
+        0.001,
+      );
+    expect(hit({ x: 0, y: 15 })).toBe('arc-length');
+    expect(hit({ x: 12, y: 0 })).toBeNull();
   });
 });
 

@@ -22,6 +22,7 @@ export type HoverContext =
   | 'selectedObject'
   | 'grip'
   | 'dimension'
+  | 'selectedDimension'
   | 'text'
   | 'selectedText';
 
@@ -158,6 +159,7 @@ export const HELP_CONTEXTS: readonly HoverContext[] = [
   'selectedObject',
   'grip',
   'dimension',
+  'selectedDimension',
   'text',
   'selectedText',
 ];
@@ -244,6 +246,26 @@ const ITEMS: Record<HoverContext, readonly HelpItem[]> = {
       action: 'help.action.addToSelection',
     },
     { modifiers: [], gesture: 'delete', action: 'help.action.remove' },
+  ],
+  selectedDimension: [
+    {
+      modifiers: [],
+      gesture: 'drag',
+      action: 'help.action.moveDimension',
+      contextual: true,
+    },
+    {
+      modifiers: [],
+      gesture: 'type',
+      action: 'help.action.enterDimensionOffset',
+      contextual: true,
+    },
+    {
+      modifiers: [],
+      gesture: 'delete',
+      action: 'help.action.remove',
+      contextual: true,
+    },
   ],
 };
 

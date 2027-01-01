@@ -400,6 +400,85 @@ describe('SceneCanvas', () => {
     ).toBe(true);
   });
 
+  it('renders selected dimensions with the creation preview including measurement text', () => {
+    const calls: RecordedCall[] = [];
+    const scene = new SceneCanvas(createMockCanvas(calls));
+    const document = createDocument([]);
+    document.dimensions = [
+      linearDimension('dim1', {
+        color: '#ff0000',
+        lineWidth: 3,
+        lineStyle: 'center',
+      }),
+    ];
+    scene.setDocument(document);
+    calls.length = 0;
+
+    scene.setSelectedDimensionIds(['dim1']);
+
+    expect(calls).toContainEqual({
+      method: 'set:globalAlpha',
+      args: [0.75],
+    });
+    expect(calls).toContainEqual({
+      method: 'set:strokeStyle',
+      args: ['#7de3c0'],
+    });
+    expect(calls).toContainEqual({ method: 'set:lineWidth', args: [1] });
+    expect(calls).toContainEqual({ method: 'setLineDash', args: [[5, 4]] });
+    expect(calls).toContainEqual({
+      method: 'set:fillStyle',
+      args: ['#a4f3d9'],
+    });
+    expect(calls).toContainEqual({ method: 'set:globalAlpha', args: [1] });
+    const measurement = calls.find((call) => call.method === 'fillText');
+    expect(measurement?.args[0]).toEqual(expect.any(String));
+    expect(measurement?.args[0]).not.toBe('');
+  });
+
+  it('centers vertical measurement text in normal and selected rendering', () => {
+    const calls: RecordedCall[] = [];
+    const scene = new SceneCanvas(createMockCanvas(calls));
+    const document = createDocument([]);
+    document.dimensions = [
+      linearDimension('dim1', {
+        orientation: 'vertical',
+        offsetDistance: 8,
+        anchor1: {
+          entityId: '',
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: '',
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 0, y: 4 },
+        },
+      }),
+    ];
+
+    scene.setDocument(document);
+    expect(calls).toContainEqual({
+      method: 'fillRect',
+      args: [409, 290, 18, 16],
+    });
+    expect(calls).toContainEqual({
+      method: 'fillText',
+      args: ['4.00', 418, 304],
+    });
+
+    calls.length = 0;
+    scene.setSelectedDimensionIds(['dim1']);
+    expect(calls).toContainEqual({
+      method: 'fillRect',
+      args: [409, 290, 18, 16],
+    });
+    expect(calls).toContainEqual({
+      method: 'fillText',
+      args: ['4.00', 418, 304],
+    });
+  });
+
   /** Rectangle boundary far from the origin, on an invisible layer so entity
    * bounds alone would not cover it; referenced by a hatch on a visible layer. */
   function hatchFixture(hatchOverrides: Partial<HatchEntityData> = {}): {
