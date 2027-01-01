@@ -96,9 +96,6 @@ const full: ScattoCadDocument = {
       anchor1: anchor('rect', 0, 0),
       anchor2: { ...anchor('rect', 4, 0), cornerIndex: 1 },
       offsetDistance: -1.5,
-      textOverride: '# mm',
-      toleranceUpper: 0.1,
-      toleranceLower: 0.05,
       color: 'BY_LAYER',
     },
     {
@@ -159,8 +156,6 @@ const full: ScattoCadDocument = {
       startAngle: 0.25,
       midAngle: 0.5,
       endAngle: 1.25,
-      textOverride: '# cm',
-      toleranceUpper: 0.1,
     },
   ],
   hatches: [
@@ -294,21 +289,6 @@ describe('.scatto contract', () => {
       'two dimensions with one id',
       (d) => (d.dimensions[1].id = 'aligned'),
       'invalid dimension or layer reference',
-    ],
-    [
-      'non-text override',
-      (d) => (d.dimensions[0].textOverride = 5),
-      'Dimension aligned has invalid text',
-    ],
-    [
-      'multiline text override',
-      (d) => (d.dimensions[0].textOverride = '12\n34'),
-      'Dimension aligned has invalid text',
-    ],
-    [
-      'infinite tolerance',
-      (d) => (d.dimensions[0].toleranceLower = null),
-      'Dimension aligned has invalid tolerances',
     ],
     [
       'corner index out of range',

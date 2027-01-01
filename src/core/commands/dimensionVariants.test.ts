@@ -6,9 +6,10 @@ import {
   addDimensionArcLength,
   addDimensionBalloon,
   addDimensionCenterLine,
+  addDimensionLinear,
   addDimensionPerpendicularBaseline,
   addDimensionPerpendicularChain,
-  setDimensionText,
+  setBalloonText,
 } from './dimensions';
 
 let idCounter = 0;
@@ -167,7 +168,7 @@ describe('balloon dimension command', () => {
     }
   });
 
-  it('setDimensionText preserves omitted balloon text and no-ops on equal text', () => {
+  it('setBalloonText updates balloon labels and no-ops on equal text', () => {
     const line = addLine(
       makeDocument(),
       { start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
@@ -192,30 +193,89 @@ describe('balloon dimension command', () => {
     if (!created.ok) throw new Error('Failed to create balloon');
     const dimensionId = created.document.dimensions[0]!.id;
 
-    const omitted = setDimensionText(created.document, { dimensionId });
-    expect(omitted).toEqual({
-      ok: true,
-      document: created.document,
-      changedIds: [],
-    });
-
-    const explicit = setDimensionText(created.document, {
+    const explicit = setBalloonText(created.document, {
       dimensionId,
-      textOverride: 'B',
+      text: 'B',
     });
     expect(explicit.ok).toBe(true);
     if (!explicit.ok) return;
     expect(explicit.changedIds).toEqual([dimensionId]);
     expect(explicit.document.dimensions[0]).toMatchObject({ text: 'B' });
-    const repeated = setDimensionText(explicit.document, {
+    const repeated = setBalloonText(explicit.document, {
       dimensionId,
-      textOverride: 'B',
+      text: 'B',
     });
     expect(repeated).toEqual({
       ok: true,
       document: explicit.document,
       changedIds: [],
     });
+
+    const multiline = setBalloonText(created.document, {
+      dimensionId,
+      text: 'A\nB',
+    });
+    expect(multiline.ok).toBe(false);
+    if (!multiline.ok) expect(multiline.error.code).toBe('INVALID_INPUT');
+
+    const lockedDocument: ScattoCadDocument = {
+      ...created.document,
+      dimensions: created.document.dimensions.map((dimension) => ({
+        ...dimension,
+        locked: true,
+      })),
+    };
+    const locked = setBalloonText(lockedDocument, { dimensionId, text: 'B' });
+    expect(locked.ok).toBe(false);
+    if (!locked.ok) expect(locked.error.code).toBe('ENTITY_LOCKED');
+
+    const hiddenDocument: ScattoCadDocument = {
+      ...created.document,
+      layers: created.document.layers.map((layer) =>
+        layer.id === created.document.dimensions[0]!.layerId
+          ? { ...layer, visible: false }
+          : layer,
+      ),
+    };
+    const hidden = setBalloonText(hiddenDocument, { dimensionId, text: 'B' });
+    expect(hidden.ok).toBe(false);
+    if (!hidden.ok) expect(hidden.error.code).toBe('LAYER_HIDDEN');
+  });
+
+  it('setBalloonText rejects non-balloon dimensions', () => {
+    const line = addLine(
+      makeDocument(),
+      { start: { x: 0, y: 0 }, end: { x: 10, y: 0 } },
+      testId,
+    );
+    if (!line.ok) throw new Error('Failed to create line');
+    const lineId = line.document.entities[0]!.id;
+    const created = addDimensionLinear(
+      line.document,
+      {
+        anchor1: {
+          entityId: lineId,
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
+        },
+        anchor2: {
+          entityId: lineId,
+          anchorType: 'endpoint_end',
+          fallbackPoint: { x: 10, y: 0 },
+        },
+        orientation: 'horizontal',
+        offsetDistance: 5,
+      },
+      testId,
+    );
+    if (!created.ok) throw new Error('Failed to create dimension');
+    const result = setBalloonText(created.document, {
+      dimensionId: created.document.dimensions[0]!.id,
+      text: 'X',
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error.code).toBe('INVALID_INPUT');
+    expect(result.document).toBe(created.document);
   });
 
   it('addDimensionBalloon rejects degenerate placements and bad widths', () => {

@@ -701,8 +701,6 @@ describe('ASCII DXF interchange', () => {
       type: 'dimension_linear',
       anchor1: { fallbackPoint: { x: 1, y: 2 } },
     });
-    // The measured value stays associative instead of becoming fixed text.
-    expect(imported.dimensions[0]).not.toHaveProperty('textOverride');
   });
 
   it('round trips layer color and line style via DXF', () => {

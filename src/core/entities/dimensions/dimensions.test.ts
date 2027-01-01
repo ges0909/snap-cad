@@ -621,9 +621,6 @@ describe('associative dimensions', () => {
       resolveDimension({ ...radial, targetEntityId: 'line-a' }, document)
         .segments,
     ).toEqual([]);
-    expect(
-      resolveDimension({ ...radial, textOverride: 'fix' }, document).text,
-    ).toBe('fix');
   });
 
   it('keeps linear dimension lines strictly horizontal or vertical for diagonal anchors', () => {
@@ -677,49 +674,6 @@ describe('associative dimensions', () => {
       { x: 8, y: 4 },
     ]);
     expect(vertical.text).toBe('4.00');
-  });
-
-  it('supports text overrides with associative # placeholder and tolerances', () => {
-    const base = {
-      id: 'dim',
-      layerId: 'layer-0',
-      type: 'dimension_linear' as const,
-      orientation: 'horizontal' as const,
-      offsetDistance: 3,
-      anchor1: {
-        entityId: 'line-a',
-        anchorType: 'endpoint_start' as const,
-        fallbackPoint: { x: 0, y: 0 },
-      },
-      anchor2: {
-        entityId: 'line-a',
-        anchorType: 'endpoint_end' as const,
-        fallbackPoint: { x: 3, y: 4 },
-      },
-    };
-    expect(
-      resolveDimension(
-        {
-          ...base,
-          textOverride: 'Länge #',
-          toleranceUpper: 0.1,
-          toleranceLower: 0.2,
-        },
-        document,
-      ).text,
-    ).toBe('Länge 3.00 +0.10/-0.20');
-    expect(
-      resolveDimension(
-        { ...base, toleranceUpper: -0.1, toleranceLower: -0.2 },
-        document,
-      ).text,
-    ).toBe('3.00 +0.10/-0.20');
-    expect(
-      resolveDimension({ ...base, textOverride: 'fix' }, document).text,
-    ).toBe('fix');
-    expect(
-      resolveDimension({ ...base, textOverride: '#' }, document).text,
-    ).toBe('3.00');
   });
 
   it('hit-tests dimensions by their geometry and skips locked layers', () => {

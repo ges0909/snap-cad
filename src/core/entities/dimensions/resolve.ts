@@ -400,13 +400,11 @@ function emptyGeometry(
   dimension: DimensionEntityData,
   text = '',
 ): DimensionGeometry {
-  const override =
-    'textOverride' in dimension ? dimension.textOverride : undefined;
   return {
     dimensionId: dimension.id,
     segments: [],
     terminators: [],
-    text: dimensionText(override, text),
+    text,
     textPosition: { x: 0, y: 0 },
   };
 }
@@ -442,11 +440,7 @@ function computeLinearGeometry(
       [offsetA, offsetB],
     ],
     terminators: lineTerminators(offsetA, offsetB),
-    text: withTolerances(
-      dimensionText(dimension.textOverride, fmt(measured)),
-      dimension,
-      fmt,
-    ),
+    text: fmt(measured),
     textPosition: midpoint(offsetA, offsetB),
   };
 }
@@ -478,11 +472,7 @@ function computeAlignedGeometry(
       [offsetA, offsetB],
     ],
     terminators: lineTerminators(offsetA, offsetB),
-    text: withTolerances(
-      dimensionText(dimension.textOverride, fmt(distance(first, second))),
-      dimension,
-      fmt,
-    ),
+    text: fmt(distance(first, second)),
     textPosition: midpoint(offsetA, offsetB),
   };
 }
@@ -527,11 +517,7 @@ function computePerpendicularBaselineGeometry(
       [dimensionStart, dimensionEnd],
     ],
     terminators: lineTerminators(dimensionStart, dimensionEnd),
-    text: withTolerances(
-      dimensionText(dimension.textOverride, fmt(measurement.distance)),
-      dimension,
-      fmt,
-    ),
+    text: fmt(measurement.distance),
     textPosition: midpoint(dimensionStart, dimensionEnd),
     perpendicular: {
       target,
@@ -584,11 +570,7 @@ function computePerpendicularChainGeometry(
       [endA, endB],
     ],
     terminators: lineTerminators(endA, endB),
-    text: withTolerances(
-      dimensionText(dimension.textOverride, fmt(measurement.value)),
-      dimension,
-      fmt,
-    ),
+    text: fmt(measurement.value),
     textPosition: midpoint(endA, endB),
     perpendicular: {
       target: second,
@@ -629,11 +611,7 @@ function computeRadialGeometry(
     x: center.x - radial.x,
     y: center.y - radial.y,
   };
-  const text = withTolerances(
-    dimensionText(dimension.textOverride, value),
-    dimension,
-    fmt,
-  );
+  const text = value;
   if (dimension.arrowInside) {
     // Graphite Arrow In variants: leader and text stay inside the
     // geometry. ScattoCAD keeps its 45 degree tick terminators (DIN
@@ -763,11 +741,7 @@ function computeArcLengthGeometry(
       direction: fromAngle(arcAngle + Math.PI / 2, 1),
     })),
     arc: { center, radius, startAngle, endAngle },
-    text: withTolerances(
-      dimensionText(dimension.textOverride, fmt(measured)),
-      dimension,
-      fmt,
-    ),
+    text: fmt(measured),
     textPosition: pointAt(center, radius, textAngle),
   };
 }
@@ -915,11 +889,7 @@ function computeAngularGeometry(
       direction: fromAngle(arcAngle + Math.PI / 2, 1),
     })),
     arc: { center, radius: dimension.arcRadius, startAngle, endAngle },
-    text: withTolerances(
-      dimensionText(dimension.textOverride, `${fmt(degrees)}°`),
-      dimension,
-      fmt,
-    ),
+    text: `${fmt(degrees)}°`,
     textPosition,
   };
 }
@@ -934,22 +904,6 @@ function lineTerminators(a: Vector2, b: Vector2): DimensionTerminator[] {
 }
 function midpoint(a: Point2D, b: Point2D): Vector2 {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-}
-// '#' in the text override keeps the dimension associative and is replaced by the live value.
-function dimensionText(override: string | undefined, value: string): string {
-  return override === undefined ? value : override.replaceAll('#', value);
-}
-function withTolerances(
-  text: string,
-  dimension: { toleranceUpper?: number; toleranceLower?: number },
-  fmt: (value: number) => string,
-): string {
-  const parts: string[] = [];
-  if (dimension.toleranceUpper !== undefined)
-    parts.push(`+${fmt(Math.abs(dimension.toleranceUpper))}`);
-  if (dimension.toleranceLower !== undefined)
-    parts.push(`-${fmt(Math.abs(dimension.toleranceLower))}`);
-  return parts.length > 0 ? `${text} ${parts.join('/')}` : text;
 }
 function nearestMidpointIndex(
   corners: readonly Point2D[],

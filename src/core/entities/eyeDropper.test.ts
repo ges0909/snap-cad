@@ -265,10 +265,7 @@ describe('copyEntityProperties', () => {
   });
 
   it('copies resolved values from a dimension source to a hatch target', () => {
-    const source = dimension('dim-source', 'source-layer', {
-      textOverride: '12,5',
-      toleranceUpper: 0.1,
-    });
+    const source = dimension('dim-source', 'source-layer');
     const target = hatch('hatch-target');
     const dimensions = [source];
     const hatches = [target];
@@ -295,22 +292,16 @@ describe('copyEntityProperties', () => {
     });
     // Type-specific dimension data stays untouched.
     expect(result?.dimensions[0]).toBe(source);
-    expect(result?.dimensions[0]).toMatchObject({
-      textOverride: '12,5',
-      toleranceUpper: 0.1,
-    });
+    expect(result?.dimensions[0]).toMatchObject({ offsetDistance: 5 });
   });
 
-  it('copies from geometry to a dimension and keeps anchors and text data', () => {
+  it('copies from geometry to a dimension and keeps anchors and offset', () => {
     const source = line('source', 'source-layer', {
       arrowStart: true,
       arrowEnd: true,
       arrowWidth: 3,
     });
-    const target = dimension('dim-target', 'target-layer', {
-      textOverride: '#',
-      toleranceLower: -0.2,
-    });
+    const target = dimension('dim-target', 'target-layer');
     const anchor1 = target.anchor1;
     const result = copyEntityProperties(
       doc([source], [target]),
@@ -322,8 +313,6 @@ describe('copyEntityProperties', () => {
       color: '#ff0000',
       lineWidth: 2.5,
       lineStyle: 'dashed',
-      textOverride: '#',
-      toleranceLower: -0.2,
       offsetDistance: 5,
     });
     expect((result?.dimensions[0] as LinearDimensionData).anchor1).toBe(

@@ -164,7 +164,7 @@ single undo step.
 - `add_dimension_balloon` — labeled balloon frame on an anchor
 - `add_dimension_perpendicular_baseline`, `add_dimension_perpendicular_chain` —
   perpendicular dimensions against a baseline line
-- `set_dimension_text`, `set_dimension_tolerance`
+- `set_balloon_text` — edit the required label of an existing balloon dimension
 
 Note: horizontal/vertical/oblique baseline, chain and ordinate workflows
 produce `dimension_linear`/`dimension_aligned` entities and are covered by
@@ -196,7 +196,7 @@ The server:
 1. Starts a WebSocket server on `localhost:8765`
 2. Generates a token for this run
 3. Prints a pairing URL to stderr
-4. Exposes 76 commands as MCP tools via stdio
+4. Exposes 72 commands as MCP tools via stdio
 5. Relays tool calls to the PWA and returns results
 
 ## Protocol

@@ -114,3 +114,26 @@ test('annotation and tool commands expose their MCP tool definitions', () => {
     assert.equal(tool.method, method, `${name} method mismatch`);
   }
 });
+
+test('dimension text editing is limited to the balloon label tool', () => {
+  const balloon = TOOLS.find((tool) => tool.name === 'set_balloon_text');
+  assert.ok(balloon, 'set_balloon_text tool definition missing');
+  assert.equal(balloon.method, 'dimension.setBalloonText');
+  assert.deepEqual(balloon.inputSchema.required, ['dimensionId', 'text']);
+  assert.deepEqual(Object.keys(balloon.inputSchema.properties).sort(), [
+    'dimensionId',
+    'text',
+  ]);
+  for (const removed of [
+    'set_dimension_text',
+    'set_dimension_tolerance',
+    'dimension.setText',
+    'dimension.setTolerance',
+  ]) {
+    assert.equal(
+      TOOLS.some((tool) => tool.name === removed || tool.method === removed),
+      false,
+      `${removed} must stay removed`,
+    );
+  }
+});

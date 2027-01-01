@@ -226,9 +226,6 @@ export interface LinearDimensionData extends LockableEntityBaseData {
   anchor1: DimensionAnchorRef;
   anchor2: DimensionAnchorRef;
   offsetDistance: number;
-  textOverride?: string;
-  toleranceUpper?: number;
-  toleranceLower?: number;
 }
 
 export interface AlignedDimensionData extends LockableEntityBaseData {
@@ -236,9 +233,6 @@ export interface AlignedDimensionData extends LockableEntityBaseData {
   anchor1: DimensionAnchorRef;
   anchor2: DimensionAnchorRef;
   offsetDistance: number;
-  textOverride?: string;
-  toleranceUpper?: number;
-  toleranceLower?: number;
 }
 
 /** Absolute perpendicular distance from a target to an independent line.
@@ -250,9 +244,6 @@ export interface PerpendicularBaselineDimensionData extends LockableEntityBaseDa
   anchor1: DimensionAnchorRef;
   anchor2: DimensionAnchorRef;
   offsetDistance: number;
-  textOverride?: string;
-  toleranceUpper?: number;
-  toleranceLower?: number;
 }
 
 /** Absolute difference of the signed perpendicular coordinates of two
@@ -269,9 +260,6 @@ export interface PerpendicularChainDimensionData extends LockableEntityBaseData 
   /** Zero for the baseline-anchored first segment; later segments are > 0. */
   chainSegmentIndex: number;
   offsetDistance: number;
-  textOverride?: string;
-  toleranceUpper?: number;
-  toleranceLower?: number;
 }
 
 interface RadialDimensionData extends LockableEntityBaseData {
@@ -283,9 +271,6 @@ interface RadialDimensionData extends LockableEntityBaseData {
   /** Graphite Arrow In variant: leader and text stay inside the geometry.
    *  Missing means the Arrow Out placement (leader reaches outside). */
   arrowInside?: boolean;
-  textOverride?: string;
-  toleranceUpper?: number;
-  toleranceLower?: number;
 }
 
 interface AngularDimensionData extends LockableEntityBaseData {
@@ -293,9 +278,6 @@ interface AngularDimensionData extends LockableEntityBaseData {
   line1EntityId: string;
   line2EntityId: string;
   arcRadius: number;
-  textOverride?: string;
-  toleranceUpper?: number;
-  toleranceLower?: number;
 }
 
 interface ArcLengthDimensionData extends LockableEntityBaseData {
@@ -311,9 +293,6 @@ interface ArcLengthDimensionData extends LockableEntityBaseData {
   startAngle?: number;
   midAngle?: number;
   endAngle?: number;
-  textOverride?: string;
-  toleranceUpper?: number;
-  toleranceLower?: number;
 }
 
 /** Center lines through a circle or arc center (Graphite 12-19). Each arm

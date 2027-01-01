@@ -51,6 +51,12 @@ interface Pair {
   value: string;
 }
 const id = (prefix: string, index: number) => `${prefix}-${index}`;
+function warnAboutCustomDimensionText(
+  text: string,
+  onWarning?: () => void,
+): void {
+  if (text !== '' && text !== '<>') onWarning?.();
+}
 
 function colorToTrueColor(color: string): number | null {
   const match = /^#?([0-9a-f]{6})$/i.exec(color);
@@ -107,7 +113,6 @@ export type DxfExportWarningCode =
   | 'entity'
   | 'rectangle'
   | 'polyline'
-  | 'dimensionTolerances'
   | 'dimensionLock'
   | 'dimension';
 
@@ -451,18 +456,6 @@ export function exportDxf(
       writePolyline(lines, layer, entity.vertices, entity.closed);
     }
   }
-  const toleranced = document.dimensions.filter(
-    (dimension) =>
-      'toleranceUpper' in dimension &&
-      (dimension.toleranceUpper !== undefined ||
-        ('toleranceLower' in dimension &&
-          dimension.toleranceLower !== undefined)),
-  );
-  if (toleranced.length > 0)
-    onWarning?.(
-      `DXF export drops tolerances on ${toleranced.length} dimension(s): DXF text cannot round-trip them.`,
-      'dimensionTolerances',
-    );
   const lockedDimensions = document.dimensions.filter(
     (dimension) => dimension.locked === true,
   );
@@ -476,7 +469,6 @@ export function exportDxf(
       document.layers.find((candidate) => candidate.id === dimension.layerId)
         ?.name ?? '0';
     const geometry = resolveDimension(dimension, document);
-    const text = dxfText(dimension);
     if (dimension.type === 'dimension_radial') {
       const target = document.entities.find(
         (entity) => entity.id === dimension.targetEntityId,
@@ -508,7 +500,7 @@ export function exportDxf(
         '40',
         String(dimension.leaderLength),
         '1',
-        text,
+        '',
       );
       continue;
     }
@@ -543,7 +535,7 @@ export function exportDxf(
         ...dxfPoint(15, line2.start),
         ...dxfPoint(16, geometry.textPosition),
         '1',
-        text,
+        '',
       );
       continue;
     }
@@ -610,7 +602,7 @@ export function exportDxf(
       '30',
       '0',
       '1',
-      text,
+      '',
     );
     if (dimension.type === 'dimension_linear')
       lines.push('50', dimension.orientation === 'vertical' ? '90' : '0');
@@ -791,6 +783,7 @@ export function importDxf(
             second = { x: number(14), y: number(24) };
           const textPoint = { x: number(10), y: number(20) };
           const aligned = dimensionType === 1;
+          warnAboutCustomDimensionText(value(1, ''), onWarning);
           const base = {
             id: id('dxf-dim', dimensions.length + 1),
             layerId: layer.id,
@@ -804,7 +797,6 @@ export function importDxf(
               anchorType: 'endpoint_start' as const,
               fallbackPoint: second,
             },
-            ...textOverrideFromDxf(value(1, '')),
           };
           if (aligned) {
             dimensions.push({
@@ -852,7 +844,7 @@ export function importDxf(
                 radius,
             );
           const layerId = layer.id;
-          const text = textOverrideFromDxf(value(1, ''));
+          warnAboutCustomDimensionText(value(1, ''), onWarning);
           pending.push((all) => {
             const matches = all.filter(
               (entity) =>
@@ -878,7 +870,6 @@ export function importDxf(
                     point.x - center.x,
                   ),
                   leaderLength,
-                  ...text,
                 }
               : null;
           });
@@ -899,7 +890,7 @@ export function importDxf(
             arcPoint.y - center.y,
           );
           const layerId = layer.id;
-          const text = textOverrideFromDxf(value(1, ''));
+          warnAboutCustomDimensionText(value(1, ''), onWarning);
           pending.push((all) => {
             // Zero or multiple matches per line are ambiguous: warn and skip
             // through the pending-loop warning instead of picking the first.
@@ -921,7 +912,6 @@ export function importDxf(
                   line1EntityId: line1.id,
                   line2EntityId: line2.id,
                   arcRadius,
-                  ...text,
                 }
               : null;
           });
@@ -1154,42 +1144,6 @@ function dxfPoint(code: number, point: Point2D): string[] {
     String(code + 20),
     '0',
   ];
-}
-
-/**
- * DXF group 1: empty = measured value, `<>` stands for the measured value
- * inside a text (our `#`). Literal angle brackets are doubled on export so
- * the mapping stays unambiguous and lossless on re-import.
- */
-function dxfText(dimension: DimensionEntityData): string {
-  const override =
-    'textOverride' in dimension ? dimension.textOverride : undefined;
-  if (override === undefined) return '';
-  return override
-    .replaceAll('<', '<<')
-    .replaceAll('>', '>>')
-    .replaceAll('#', '<>');
-}
-
-/** Inverse of dxfText; brackets that form no escape pair stay literal. */
-function textOverrideFromDxf(text: string): { textOverride?: string } {
-  if (text === '') return {};
-  let override = '';
-  for (let index = 0; index < text.length;) {
-    const char = text[index]!;
-    const next = text[index + 1];
-    if (char === '<' && (next === '<' || next === '>')) {
-      override += next === '<' ? '<' : '#';
-      index += 2;
-    } else if (char === '>' && next === '>') {
-      override += '>';
-      index += 2;
-    } else {
-      override += char;
-      index += 1;
-    }
-  }
-  return { textOverride: override };
 }
 
 /** Orientation of a linear dimension from its DXF group 50 rotation (degrees), or null when not axis-aligned. */

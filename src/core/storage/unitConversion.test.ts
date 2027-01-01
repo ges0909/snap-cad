@@ -90,8 +90,6 @@ function createDocument(
         layerId: 'layer',
         orientation: 'horizontal',
         offsetDistance: 5,
-        toleranceUpper: 0.5,
-        toleranceLower: 0.25,
         anchor1: {
           entityId: 'line',
           anchorType: 'endpoint_start',
@@ -120,7 +118,6 @@ function createDocument(
         line1EntityId: 'line',
         line2EntityId: 'line',
         arcRadius: 30,
-        toleranceUpper: 2,
       },
       {
         id: 'dim-arc-length',
@@ -131,7 +128,6 @@ function createDocument(
         startAngle: 0.2,
         midAngle: 0.7,
         endAngle: 1.2,
-        toleranceLower: 1,
       },
       {
         id: 'dim-center-line',
@@ -233,8 +229,6 @@ describe('convertDocumentUnits', () => {
     if (linear?.type !== 'dimension_linear')
       throw new Error('expected linear dimension');
     expect(linear.offsetDistance).toBeCloseTo(0.5, 12);
-    expect(linear.toleranceUpper).toBeCloseTo(0.05, 12);
-    expect(linear.toleranceLower).toBeCloseTo(0.025, 12);
     expect(linear.anchor1.entityId).toBe('line');
     expectPoint(linear.anchor1.fallbackPoint, 0, 0);
     expectPoint(linear.anchor2.fallbackPoint, 10, 5);
@@ -244,19 +238,16 @@ describe('convertDocumentUnits', () => {
       throw new Error('expected radial dimension');
     expect(radial.leaderLength).toBeCloseTo(0.8, 12);
     expect(radial.lineWidth).toBeCloseTo(0.3, 12);
-    expect(radial.toleranceUpper).toBeUndefined();
 
     const angular = result.dimensions.find((d) => d.id === 'dim-angular');
     if (angular?.type !== 'dimension_angular')
       throw new Error('expected angular dimension');
     expect(angular.arcRadius).toBeCloseTo(3, 12);
-    expect(angular.toleranceUpper).toBeCloseTo(0.2, 12);
 
     const arcLength = result.dimensions.find((d) => d.id === 'dim-arc-length');
     if (arcLength?.type !== 'dimension_arcLength')
       throw new Error('expected arc length dimension');
     expect(arcLength.arcOffset).toBeCloseTo(0.8, 12);
-    expect(arcLength.toleranceLower).toBeCloseTo(0.1, 12);
     // Angles are not lengths: unit conversion leaves them unchanged.
     expect(arcLength.startAngle).toBe(0.2);
     expect(arcLength.midAngle).toBe(0.7);

@@ -15,6 +15,24 @@ async function drag(page: Page, from: Point, to: Point): Promise<void> {
   await page.mouse.up();
 }
 
+test.beforeEach(async ({ context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
+    origin: 'http://127.0.0.1:4173',
+  });
+});
+
+async function copiedDimensions(page: Page): Promise<Array<{ id: string }>> {
+  await page.evaluate(() => navigator.clipboard.writeText(''));
+  await page.keyboard.press('Control+c');
+  await expect
+    .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+    .toContain('scattocad-clipboard');
+  const envelope = JSON.parse(
+    await page.evaluate(() => navigator.clipboard.readText()),
+  ) as { dimensions?: Array<{ id: string }> };
+  return envelope.dimensions ?? [];
+}
+
 test('a click on a dimension label selects the dimension, not the object under it', async ({
   page,
 }) => {
@@ -42,11 +60,12 @@ test('a click on a dimension label selects the dimension, not the object under i
   await expect(helpLine(page)).toContainText('Delete');
 
   await page.mouse.click(onLabel.x, onLabel.y);
-  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  expect(await copiedDimensions(page)).toHaveLength(1);
 
   // Away from the label the same edge still selects the rectangle.
   await page.mouse.click(rect.tl.x + 20, rect.tl.y);
-  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  expect(await copiedDimensions(page)).toHaveLength(0);
   await expect(
     page.locator('.statusbar').getByLabel('Width', { exact: true }),
   ).toHaveValue('200.00');
@@ -79,18 +98,20 @@ test('Select by Line selects dimensions, preserves Shift selection and honors th
   };
 
   await crossDimension();
-  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  expect(await copiedDimensions(page)).toHaveLength(1);
 
   // A plain click replaces the dimension with the rectangle. Shift+drag across
   // the same dimension must then keep both selections active.
   await page.mouse.click(rect.bl.x + 20, rect.bl.y);
-  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  expect(await copiedDimensions(page)).toHaveLength(0);
   await expect(
     page.locator('.statusbar').getByLabel('Width', { exact: true }),
   ).toHaveValue('200.00');
 
   await crossDimension(true);
-  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  expect(await copiedDimensions(page)).toHaveLength(1);
   await page.mouse.move(rect.bl.x + 20, rect.bl.y);
   await expect(helpLine(page)).toContainText('Drag: move');
 
@@ -102,9 +123,12 @@ test('Select by Line selects dimensions, preserves Shift selection and honors th
     .click();
   await crossDimension();
   await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('menuitem', { name: /Copy/ })).toBeDisabled();
+  await page.keyboard.press('Escape');
 });
 
-test('Select by Line refreshes the selected dimension HUD drafts', async ({
+test('Select by Line changes the selected dimension without a text HUD', async ({
   page,
 }) => {
   const center = await openApp(page);
@@ -128,11 +152,9 @@ test('Select by Line refreshes the selected dimension HUD drafts', async ({
     { x: center.x + 60, y: rect.bl.y + 60 },
   );
   await page.keyboard.press('v');
-  const text = page.getByLabel('Text', { exact: true });
-  await expect(text).toBeVisible();
-  await text.fill('A');
-  await text.press('Enter');
-  await expect(text).toHaveValue('A');
+  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  const first = await copiedDimensions(page);
+  expect(first).toHaveLength(1);
 
   await selectRailTool(page, 'select', 'selectLine');
   await drag(
@@ -141,8 +163,10 @@ test('Select by Line refreshes the selected dimension HUD drafts', async ({
     { x: rect.bl.x - 20, y: center.y },
   );
   await page.keyboard.press('v');
-  await expect(text).toBeVisible();
-  await expect(text).toHaveValue('#');
+  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  const second = await copiedDimensions(page);
+  expect(second).toHaveLength(1);
+  expect(second[0]!.id).not.toBe(first[0]!.id);
 });
 
 test('Select by Polygon selects fully enclosed dimensions and skips crossing ones', async ({
@@ -169,7 +193,8 @@ test('Select by Polygon selects fully enclosed dimensions and skips crossing one
     { x: center.x - 150, y: center.y + 150 },
   ]);
   await page.keyboard.press('v');
-  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  expect(await copiedDimensions(page)).toHaveLength(1);
 
   // A fence ending just below the bottom edge contains the rectangle but cuts
   // the dimension's extension lines: only the rectangle stays selected.
@@ -182,6 +207,7 @@ test('Select by Polygon selects fully enclosed dimensions and skips crossing one
   ]);
   await page.keyboard.press('v');
   await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  expect(await copiedDimensions(page)).toHaveLength(0);
   await expect(
     page.locator('.statusbar').getByLabel('Width', { exact: true }),
   ).toHaveValue('200.00');

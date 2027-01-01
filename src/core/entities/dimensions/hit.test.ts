@@ -188,13 +188,10 @@ describe('dimensionsIntersectingSegment', () => {
         fontScale,
         () => measuredWidth,
       );
-    const wide = documentWith([{ ...linearDimension(), textOverride: 'WWWW' }]);
-    expect(labelHit(wide, 22, 1, 1, 47.46)).toEqual(['dimension']);
-    expect(labelHit(wide, 22, 0.5, 2, 94.92)).toEqual(['dimension']);
-    const narrow = documentWith([
-      { ...linearDimension(), textOverride: 'iiii' },
-    ]);
-    expect(labelHit(narrow, 12, 1, 1, 10)).toEqual([]);
+    const document = documentWith([linearDimension()]);
+    expect(labelHit(document, 22, 1, 1, 47.46)).toEqual(['dimension']);
+    expect(labelHit(document, 22, 0.5, 2, 94.92)).toEqual(['dimension']);
+    expect(labelHit(document, 12, 1, 1, 10)).toEqual([]);
   });
 
   it('skips unavailable layers, hidden styles and missing targets', () => {

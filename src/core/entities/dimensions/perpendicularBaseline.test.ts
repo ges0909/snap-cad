@@ -135,7 +135,6 @@ describe('perpendicular baseline calculation examples', () => {
       offsetDistance: 10,
       anchor1: baseAnchor,
     });
-    expect(dimension.textOverride).toBeUndefined();
     const geometry = resolveDimension(dimension, document());
     expect(geometry.text).toBe('40.00');
     expect(geometry.perpendicular?.projection).toEqual({ x: 30, y: 0 });

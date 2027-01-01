@@ -509,36 +509,17 @@ export const TOOLS: ToolDefinition[] = [
     method: 'dimension.addAuto',
   },
   {
-    name: 'set_dimension_text',
-    description:
-      'Set or clear dimension text. Omitting text clears a standard override but preserves balloon text.',
+    name: 'set_balloon_text',
+    description: 'Set the single-line label inside a balloon dimension.',
     inputSchema: {
       type: 'object',
       properties: {
         dimensionId: { type: 'string' },
-        textOverride: {
-          type: 'string',
-          description:
-            'Custom single-line text (omit to clear; omitted balloon text is unchanged)',
-        },
+        text: { type: 'string', description: 'Single-line balloon label' },
       },
-      required: ['dimensionId'],
+      required: ['dimensionId', 'text'],
     },
-    method: 'dimension.setText',
-  },
-  {
-    name: 'set_dimension_tolerance',
-    description: 'Set upper and/or lower tolerance on a dimension.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        dimensionId: { type: 'string' },
-        toleranceUpper: { type: 'number', description: 'Upper tolerance' },
-        toleranceLower: { type: 'number', description: 'Lower tolerance' },
-      },
-      required: ['dimensionId'],
-    },
-    method: 'dimension.setTolerance',
+    method: 'dimension.setBalloonText',
   },
 
   // -------------------------------------------------------------------------

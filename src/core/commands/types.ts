@@ -233,16 +233,10 @@ export interface AddDimensionAutoParams {
   layerId?: string;
 }
 
-export interface SetDimensionTextParams {
+export interface SetBalloonTextParams {
   dimensionId: string;
-  /** Single-line custom text. Omit to clear standard overrides; balloons keep their text. */
-  textOverride?: string;
-}
-
-export interface SetDimensionToleranceParams {
-  dimensionId: string;
-  toleranceUpper?: number;
-  toleranceLower?: number;
+  /** Single-line label inside the balloon frame. */
+  text: string;
 }
 
 // ---------------------------------------------------------------------------

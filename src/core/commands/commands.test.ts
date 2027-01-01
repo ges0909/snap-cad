@@ -26,8 +26,6 @@ import {
   addDimensionAuto,
   addDimensionLinear,
   addDimensionRadial,
-  setDimensionText,
-  setDimensionTolerance,
 } from './dimensions';
 import {
   getBounds,
@@ -912,40 +910,6 @@ describe('edit commands', () => {
     expect(hatchResult.document).toBe(lockedDoc);
   });
 
-  it('setDimensionText and setDimensionTolerance reject locked dimensions', () => {
-    const doc = docWithDimensionAndHatch();
-    const dimensionId = doc.dimensions[0]!.id;
-    const lockedDoc: ScattoCadDocument = {
-      ...doc,
-      dimensions: doc.dimensions.map((dimension) => ({
-        ...dimension,
-        locked: true,
-      })),
-    };
-
-    const text = setDimensionText(lockedDoc, {
-      dimensionId,
-      textOverride: 'abc',
-    });
-    expect(text.ok).toBe(false);
-    if (!text.ok) expect(text.error.code).toBe('ENTITY_LOCKED');
-    expect(text.document).toBe(lockedDoc);
-
-    const tolerance = setDimensionTolerance(lockedDoc, {
-      dimensionId,
-      toleranceUpper: 0.1,
-    });
-    expect(tolerance.ok).toBe(false);
-    if (!tolerance.ok) expect(tolerance.error.code).toBe('ENTITY_LOCKED');
-    expect(tolerance.document).toBe(lockedDoc);
-
-    const unlocked = setDimensionText(doc, {
-      dimensionId,
-      textOverride: 'abc',
-    });
-    expect(unlocked.ok).toBe(true);
-  });
-
   it('setLayer moves entities to another layer', () => {
     let doc = docWithLine();
     // Add a second layer (doc already has geometry + dimensions layers)
@@ -1359,80 +1323,6 @@ describe('dimension commands', () => {
     }
   });
 
-  it('setDimensionText updates text override', () => {
-    let doc = docWithLine();
-    const lineId = doc.entities[0]!.id;
-    const dimResult = addDimensionLinear(
-      doc,
-      {
-        anchor1: {
-          entityId: lineId,
-          anchorType: 'endpoint_start',
-          fallbackPoint: { x: 0, y: 0 },
-        },
-        anchor2: {
-          entityId: lineId,
-          anchorType: 'endpoint_end',
-          fallbackPoint: { x: 10, y: 0 },
-        },
-        orientation: 'horizontal',
-        offsetDistance: 5,
-      },
-      testId,
-    );
-    if (!dimResult.ok) throw new Error('Failed to create dimension');
-    doc = dimResult.document;
-    const dimId = doc.dimensions[0]!.id;
-
-    const result = setDimensionText(doc, {
-      dimensionId: dimId,
-      textOverride: 'CUSTOM',
-    });
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      const dim = result.document.dimensions[0]!;
-      expect('textOverride' in dim && dim.textOverride).toBe('CUSTOM');
-    }
-  });
-
-  it('setDimensionTolerance updates tolerances', () => {
-    let doc = docWithLine();
-    const lineId = doc.entities[0]!.id;
-    const dimResult = addDimensionLinear(
-      doc,
-      {
-        anchor1: {
-          entityId: lineId,
-          anchorType: 'endpoint_start',
-          fallbackPoint: { x: 0, y: 0 },
-        },
-        anchor2: {
-          entityId: lineId,
-          anchorType: 'endpoint_end',
-          fallbackPoint: { x: 10, y: 0 },
-        },
-        orientation: 'horizontal',
-        offsetDistance: 5,
-      },
-      testId,
-    );
-    if (!dimResult.ok) throw new Error('Failed to create dimension');
-    doc = dimResult.document;
-    const dimId = doc.dimensions[0]!.id;
-
-    const result = setDimensionTolerance(doc, {
-      dimensionId: dimId,
-      toleranceUpper: 0.1,
-      toleranceLower: -0.1,
-    });
-    expect(result.ok).toBe(true);
-    if (result.ok) {
-      const dim = result.document.dimensions[0]!;
-      expect('toleranceUpper' in dim && dim.toleranceUpper).toBe(0.1);
-      expect('toleranceLower' in dim && dim.toleranceLower).toBe(-0.1);
-    }
-  });
-
   it('addDimensionLinear rejects an invalid orientation', () => {
     const doc = docWithLine();
     const lineId = doc.entities[0]!.id;
@@ -1612,41 +1502,6 @@ describe('dimension commands', () => {
       { entityId: circleId, leaderLength: -5 },
       testId,
     );
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.error.code).toBe('INVALID_INPUT');
-    }
-  });
-
-  it('setDimensionText rejects a non-string text override', () => {
-    let doc = docWithLine();
-    const lineId = doc.entities[0]!.id;
-    const dimResult = addDimensionLinear(
-      doc,
-      {
-        anchor1: {
-          entityId: lineId,
-          anchorType: 'endpoint_start',
-          fallbackPoint: { x: 0, y: 0 },
-        },
-        anchor2: {
-          entityId: lineId,
-          anchorType: 'endpoint_end',
-          fallbackPoint: { x: 10, y: 0 },
-        },
-        orientation: 'horizontal',
-        offsetDistance: 5,
-      },
-      testId,
-    );
-    if (!dimResult.ok) throw new Error('Failed to create dimension');
-    doc = dimResult.document;
-    const dimId = doc.dimensions[0]!.id;
-
-    const result = setDimensionText(doc, {
-      dimensionId: dimId,
-      textOverride: 42,
-    } as never);
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error.code).toBe('INVALID_INPUT');
@@ -1861,53 +1716,6 @@ describe('command boundary regressions', () => {
     return dimension.document;
   }
 
-  it('dimension text and tolerance no-ops return no changed ids', () => {
-    const doc = dimensionDocument();
-    const dimensionId = doc.dimensions[0]!.id;
-    const text = setDimensionText(doc, {
-      dimensionId,
-      textOverride: 'CUSTOM',
-    });
-    if (!text.ok) throw new Error('Failed to set text');
-    const repeatedText = setDimensionText(text.document, {
-      dimensionId,
-      textOverride: 'CUSTOM',
-    });
-    expect(repeatedText).toEqual({
-      ok: true,
-      document: text.document,
-      changedIds: [],
-    });
-
-    const tolerance = setDimensionTolerance(text.document, {
-      dimensionId,
-      toleranceUpper: 0.1,
-      toleranceLower: -0.1,
-    });
-    if (!tolerance.ok) throw new Error('Failed to set tolerance');
-    const repeatedTolerance = setDimensionTolerance(tolerance.document, {
-      dimensionId,
-      toleranceUpper: 0.1,
-      toleranceLower: -0.1,
-    });
-    expect(repeatedTolerance).toEqual({
-      ok: true,
-      document: tolerance.document,
-      changedIds: [],
-    });
-  });
-
-  it('dimension text rejects line breaks without changing the document', () => {
-    const doc = dimensionDocument();
-    const result = setDimensionText(doc, {
-      dimensionId: doc.dimensions[0]!.id,
-      textOverride: '12\n34',
-    });
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error.code).toBe('INVALID_INPUT');
-    expect(result.document).toBe(doc);
-  });
-
   it('dimension commands reject hidden source and target layers', () => {
     let doc = dimensionDocument();
     const rectangle = addRectangle(
@@ -1956,18 +1764,9 @@ describe('command boundary regressions', () => {
       dimensionIds: [dimension.id],
       layerId: targetLayerId,
     });
-    const textResult = setDimensionText(hiddenDimension, {
-      dimensionId: dimension.id,
-      textOverride: 'X',
-    });
-    const toleranceResult = setDimensionTolerance(hiddenDimension, {
-      dimensionId: dimension.id,
-      toleranceUpper: 1,
-    });
-    for (const result of [dimensionLayerResult, textResult, toleranceResult]) {
-      expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.error.code).toBe('LAYER_HIDDEN');
-    }
+    expect(dimensionLayerResult.ok).toBe(false);
+    if (!dimensionLayerResult.ok)
+      expect(dimensionLayerResult.error.code).toBe('LAYER_HIDDEN');
 
     const hiddenHatch = {
       ...doc,

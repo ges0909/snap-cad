@@ -8,7 +8,7 @@ export interface DimensionNumberFormat {
 }
 
 /**
- * Number format for dimension and tolerance texts (Graphite Ch. 5/12,
+ * Number format for dimension texts (Graphite Ch. 5/12,
  * Leading/Trailing 0's and Fractional Display). Missing settings in older
  * files default to true/decimal, which preserves the previous rendering
  * (toFixed always shows both zeros and decimals).

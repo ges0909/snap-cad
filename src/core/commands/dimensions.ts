@@ -33,8 +33,7 @@ import type {
   CommandFailure,
   CommandOutcome,
   IdGenerator,
-  SetDimensionTextParams,
-  SetDimensionToleranceParams,
+  SetBalloonTextParams,
 } from './types';
 import { defaultIdGenerator } from './types';
 
@@ -538,19 +537,15 @@ export function addDimensionAuto(
   );
 }
 
-export function setDimensionText(
+export function setBalloonText(
   document: ScattoCadDocument,
-  params: SetDimensionTextParams,
+  params: SetBalloonTextParams,
 ): CommandOutcome {
-  if (
-    params.textOverride !== undefined &&
-    (typeof params.textOverride !== 'string' ||
-      /[\r\n]/.test(params.textOverride))
-  ) {
+  if (typeof params.text !== 'string' || /[\r\n]/.test(params.text)) {
     return fail(
       document,
       'INVALID_INPUT',
-      'Text override must be a single-line string',
+      'Balloon text must be a single-line string',
       params.dimensionId,
     );
   }
@@ -591,122 +586,17 @@ export function setDimensionText(
       params.dimensionId,
     );
   }
-  if (dim.type === 'dimension_centerLine') {
+  if (dim.type !== 'dimension_balloon') {
     return fail(
       document,
       'INVALID_INPUT',
-      'Center line dimensions have no measurement text',
+      'Only balloon dimensions have editable label text',
       params.dimensionId,
     );
   }
-  if (dim.type === 'dimension_balloon') {
-    const text = params.textOverride ?? dim.text;
-    if (text === dim.text) return { ok: true, document, changedIds: [] };
-    const updated: DimensionEntityData = { ...dim, text };
-    const dimensions = [...document.dimensions];
-    dimensions[index] = updated;
-    return {
-      ok: true,
-      document: { ...document, dimensions },
-      changedIds: [params.dimensionId],
-    };
-  }
-
-  const currentOverride = 'textOverride' in dim ? dim.textOverride : undefined;
-  if (currentOverride === params.textOverride) {
-    return { ok: true, document, changedIds: [] };
-  }
-  const updated: DimensionEntityData = {
-    ...dim,
-    textOverride: params.textOverride,
-  };
+  if (params.text === dim.text) return { ok: true, document, changedIds: [] };
   const dimensions = [...document.dimensions];
-  dimensions[index] = updated;
-  return {
-    ok: true,
-    document: { ...document, dimensions },
-    changedIds: [params.dimensionId],
-  };
-}
-
-export function setDimensionTolerance(
-  document: ScattoCadDocument,
-  params: SetDimensionToleranceParams,
-): CommandOutcome {
-  const index = document.dimensions.findIndex(
-    (d) => d.id === params.dimensionId,
-  );
-  if (index < 0) {
-    return fail(
-      document,
-      'DIMENSION_NOT_FOUND',
-      `Dimension not found: ${params.dimensionId}`,
-      params.dimensionId,
-    );
-  }
-  const dim = document.dimensions[index]!;
-  const layer = document.layers.find((l) => l.id === dim.layerId);
-  if (layer?.locked) {
-    return fail(
-      document,
-      'LAYER_LOCKED',
-      `Layer is locked: ${dim.layerId}`,
-      params.dimensionId,
-    );
-  }
-  if (layer && !layer.visible) {
-    return fail(
-      document,
-      'LAYER_HIDDEN',
-      `Layer is hidden: ${dim.layerId}`,
-      params.dimensionId,
-    );
-  }
-  if (dim.locked) {
-    return fail(
-      document,
-      'ENTITY_LOCKED',
-      `Dimension is locked: ${params.dimensionId}`,
-      params.dimensionId,
-    );
-  }
-  if (
-    (params.toleranceUpper !== undefined &&
-      !Number.isFinite(params.toleranceUpper)) ||
-    (params.toleranceLower !== undefined &&
-      !Number.isFinite(params.toleranceLower))
-  ) {
-    return fail(
-      document,
-      'NON_FINITE_NUMBER',
-      'Tolerance values must be finite',
-    );
-  }
-
-  if (dim.type === 'dimension_centerLine' || dim.type === 'dimension_balloon') {
-    return fail(
-      document,
-      'INVALID_INPUT',
-      'This dimension type has no tolerances',
-      params.dimensionId,
-    );
-  }
-
-  const currentUpper = 'toleranceUpper' in dim ? dim.toleranceUpper : undefined;
-  const currentLower = 'toleranceLower' in dim ? dim.toleranceLower : undefined;
-  if (
-    currentUpper === params.toleranceUpper &&
-    currentLower === params.toleranceLower
-  ) {
-    return { ok: true, document, changedIds: [] };
-  }
-  const updated: DimensionEntityData = {
-    ...dim,
-    toleranceUpper: params.toleranceUpper,
-    toleranceLower: params.toleranceLower,
-  };
-  const dimensions = [...document.dimensions];
-  dimensions[index] = updated;
+  dimensions[index] = { ...dim, text: params.text };
   return {
     ok: true,
     document: { ...document, dimensions },

@@ -483,6 +483,16 @@ test('finding 17: a delayed clipboard paste during a balloon-frame drag is ignor
     // Select the balloon frame (world 0,60 -> page origin.x, origin.y - 60).
     const frame = { x: origin.x, y: origin.y - 60 };
     await page.mouse.click(frame.x, frame.y);
+    const balloonHud = page.locator('.context-hud');
+    await expect(balloonHud.getByLabel('Text', { exact: true })).toHaveValue(
+      '1',
+    );
+    await expect(balloonHud.getByLabel('Width', { exact: true })).toHaveValue(
+      '20',
+    );
+    await expect(
+      balloonHud.getByLabel('Tolerance +', { exact: true }),
+    ).toHaveCount(0);
 
     // Start the paste; it stays pending on the stubbed clipboard read.
     await page.keyboard.press('Control+v');

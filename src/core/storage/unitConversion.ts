@@ -34,17 +34,6 @@ export function convertDocumentUnits(
     item.arrowWidth === undefined
       ? item
       : { ...item, arrowWidth: item.arrowWidth * factor };
-  const scaledTolerances = (dimension: {
-    toleranceUpper?: number;
-    toleranceLower?: number;
-  }) => ({
-    ...(dimension.toleranceUpper === undefined
-      ? {}
-      : { toleranceUpper: dimension.toleranceUpper * factor }),
-    ...(dimension.toleranceLower === undefined
-      ? {}
-      : { toleranceLower: dimension.toleranceLower * factor }),
-  });
   const entities = document.entities.map((entity): GeometryEntityData => {
     switch (entity.type) {
       case 'line':
@@ -105,7 +94,6 @@ export function convertDocumentUnits(
       case 'dimension_aligned':
         return {
           ...scaleLineWidth(dimension),
-          ...scaledTolerances(dimension),
           offsetDistance: dimension.offsetDistance * factor,
           anchor1: anchor(dimension.anchor1),
           anchor2: anchor(dimension.anchor2),
@@ -114,7 +102,6 @@ export function convertDocumentUnits(
       case 'dimension_perpendicularChain':
         return {
           ...scaleLineWidth(dimension),
-          ...scaledTolerances(dimension),
           offsetDistance: dimension.offsetDistance * factor,
           anchor1: anchor(dimension.anchor1),
           anchor2: anchor(dimension.anchor2),
@@ -122,19 +109,16 @@ export function convertDocumentUnits(
       case 'dimension_radial':
         return {
           ...scaleLineWidth(dimension),
-          ...scaledTolerances(dimension),
           leaderLength: dimension.leaderLength * factor,
         };
       case 'dimension_angular':
         return {
           ...scaleLineWidth(dimension),
-          ...scaledTolerances(dimension),
           arcRadius: dimension.arcRadius * factor,
         };
       case 'dimension_arcLength':
         return {
           ...scaleLineWidth(dimension),
-          ...scaledTolerances(dimension),
           arcOffset: dimension.arcOffset * factor,
         };
       case 'dimension_centerLine':

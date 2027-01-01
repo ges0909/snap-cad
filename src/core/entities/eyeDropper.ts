@@ -60,8 +60,7 @@ function resolveRef(
  * (plain geometry, dimension or hatch) to targets of any of those kinds.
  * Invalid participants, individually locked targets and smart walls reject
  * the whole copy atomically; a locked source stays readable. Geometry, ids,
- * groups, anchors, text overrides/tolerances, hatch pattern data and
- * arrowheads stay untouched. Targets with identical effective values keep
+ * groups, anchors, offsets, hatch pattern data and arrowheads stay untouched. Targets with identical effective values keep
  * their style inheritance and their array reference, so callers can detect
  * no-ops; smart walls are excluded because a layer change would require wall
  * re-resolution.

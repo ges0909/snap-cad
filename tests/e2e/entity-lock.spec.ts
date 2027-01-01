@@ -262,9 +262,7 @@ test('eye dropper explains a locked target', async ({ page }) => {
   );
 });
 
-test('dimension lock rejects delete and text edits but allows copy', async ({
-  page,
-}) => {
+test('dimension lock rejects delete but allows copy', async ({ page }) => {
   const origin = await openApp(page);
   const rect = await drawAndSelectRectangle(page, origin);
   // Linear dimension of the bottom edge, placed well below the rectangle.
@@ -296,23 +294,6 @@ test('dimension lock rejects delete and text edits but allows copy', async ({
     'Locked objects cannot be changed; unlock them first.',
   );
   expect((await savedDrawing(page)).dimensions).toHaveLength(1);
-
-  // The text HUD opens, but applying rejects the edit.
-  await page.mouse.click(dimLine.x, dimLine.y);
-  const textField = page.getByLabel('Text', { exact: true });
-  await expect(textField).toBeVisible();
-  await textField.fill('XX');
-  await textField.press('Enter');
-  await expect(page.locator('.status-message')).toHaveText(
-    'Locked objects cannot be changed; unlock them first.',
-  );
-  // Blur the HUD field so Ctrl+S reaches the app shortcut again.
-  await textField.blur();
-  const savedDimension = (await savedDrawing(page)).dimensions[0]!;
-  expect(
-    'textOverride' in savedDimension ? savedDimension.textOverride : undefined,
-  ).toBeUndefined();
-  await page.keyboard.press('Escape');
 
   // Copy and paste keep the lock.
   await page.keyboard.press('Control+c');

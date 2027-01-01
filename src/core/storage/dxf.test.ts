@@ -436,43 +436,51 @@ describe('DXF dimension roundtrip', () => {
     expect(asAligned(imported.dimensions[2]!).offsetDistance).toBeCloseTo(5);
   });
 
-  it('round trips text overrides containing #, < and > losslessly', () => {
-    const overrideDocument = (textOverride: string): ScattoCadDocument =>
-      linearDocument([
-        {
-          id: 'dim',
-          type: 'dimension_linear',
-          layerId: layer.id,
-          orientation: 'horizontal',
-          offsetDistance: 3,
-          anchor1: {
-            entityId: '',
-            anchorType: 'endpoint_start',
-            fallbackPoint: { x: 0, y: 0 },
-          },
-          anchor2: {
-            entityId: '',
-            anchorType: 'endpoint_start',
-            fallbackPoint: { x: 4, y: 0 },
-          },
-          textOverride,
+  it('writes measured values and warns about custom dimension text on import', () => {
+    const document = linearDocument([
+      {
+        id: 'dim',
+        type: 'dimension_linear',
+        layerId: layer.id,
+        orientation: 'horizontal',
+        offsetDistance: 3,
+        anchor1: {
+          entityId: '',
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 0, y: 0 },
         },
-      ]);
-    for (const textOverride of [
-      'a<>b',
-      '#',
-      'x#y',
-      'a<b',
-      'a>b',
-      '2x #',
-      '#<>#',
-    ]) {
-      const imported = importDxf(exportDxf(overrideDocument(textOverride)));
-      expect(imported.dimensions[0]).toMatchObject({ textOverride });
-    }
-    // A pure '#' override exports as '<>' (the measured value), not as an
-    // empty group that would re-import without any override.
-    expect(exportDxf(overrideDocument('#'))).toContain('\n1\n<>\n');
+        anchor2: {
+          entityId: '',
+          anchorType: 'endpoint_start',
+          fallbackPoint: { x: 4, y: 0 },
+        },
+      },
+    ]);
+    expect(exportDxf(document)).toContain('\n1\n\n');
+
+    const groups: Array<[number, string]> = [
+      [70, '0'],
+      [13, '0'],
+      [23, '0'],
+      [14, '4'],
+      [24, '0'],
+      [10, '2'],
+      [20, '3'],
+    ];
+    const warnings: string[] = [];
+    const imported = importDxf(dimensionDxf([...groups, [1, '2x <>']]), () =>
+      warnings.push('custom text'),
+    );
+    expect(warnings).toEqual(['custom text']);
+    expect(imported.dimensions).toHaveLength(1);
+    expect(resolveDimension(imported.dimensions[0]!, imported).text).toBe(
+      '4.00',
+    );
+
+    importDxf(dimensionDxf([...groups, [1, '<>']]), () =>
+      warnings.push('unexpected'),
+    );
+    expect(warnings).toEqual(['custom text']);
   });
 });
 
@@ -1637,7 +1645,6 @@ describe('DXF radial and angular dimensions', () => {
         targetEntityId: 'circle',
         leaderAngle: -Math.PI / 3,
         leaderLength: 4,
-        textOverride: '2x #',
       },
       {
         id: 'a',
@@ -1651,7 +1658,7 @@ describe('DXF radial and angular dimensions', () => {
     const warnings: string[] = [];
     const dxf = exportDxf(document, (message) => warnings.push(message));
     expect(warnings).toEqual([]);
-    expect(dxf).toContain('2x <>');
+    expect(dxf).toContain('\n1\n\n');
     const imported = importDxf(dxf, () => warnings.push('import'));
     expect(warnings).toEqual([]);
     const [circle, lineA, lineB] = imported.entities;
@@ -1662,13 +1669,11 @@ describe('DXF radial and angular dimensions', () => {
       targetEntityId: circle!.id,
       leaderLength: 2,
     });
-    expect(radius).not.toHaveProperty('textOverride');
     expect(diameter).toMatchObject({
       type: 'dimension_radial',
       mode: 'diameter',
       targetEntityId: circle!.id,
       leaderLength: 4,
-      textOverride: '2x #',
     });
     expect(angular).toMatchObject({
       type: 'dimension_angular',
@@ -1872,41 +1877,6 @@ describe('DXF export loss warnings', () => {
     exportDxf(document, (message) => warnings.push(message));
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain('wall-1');
-  });
-
-  it('warns once when dimensions carry tolerances and keeps them out of the group 1 text', () => {
-    const warnings: string[] = [];
-    const document = linearDocument([
-      {
-        id: 'dim-t',
-        type: 'dimension_linear',
-        layerId: layer.id,
-        orientation: 'horizontal',
-        offsetDistance: 3,
-        anchor1: {
-          entityId: '',
-          anchorType: 'endpoint_start',
-          fallbackPoint: { x: 0, y: 0 },
-        },
-        anchor2: {
-          entityId: '',
-          anchorType: 'endpoint_start',
-          fallbackPoint: { x: 4, y: 0 },
-        },
-        toleranceUpper: 0.5,
-        toleranceLower: 0.2,
-      },
-    ]);
-    const dxf = exportDxf(document, (message) => warnings.push(message));
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain('tolerance');
-    expect(dxf).not.toContain('+0.50');
-    // Round-trip: the tolerance is gone (warned about), the dimension
-    // itself survives with the measured value as text.
-    const imported = importDxf(dxf);
-    expect(imported.dimensions).toHaveLength(1);
-    expect(imported.dimensions[0]).not.toHaveProperty('textOverride');
-    expect(imported.dimensions[0]).not.toHaveProperty('toleranceUpper');
   });
 });
 

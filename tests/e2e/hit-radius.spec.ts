@@ -269,15 +269,18 @@ test('dimension picks use the radius and zero preserves their selection', async 
   await page.keyboard.press('v');
 
   await page.mouse.click(origin.x + 60, origin.y + 50);
-  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.layer-picker-name')).toHaveText('Dimensions');
 
   await openDrawingSettings(page);
   await setHitRadius(page, 0);
   await page.mouse.click(origin.x - 50, origin.y);
-  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.layer-picker-name')).toHaveText('Dimensions');
   await expect(field(page, 'Length')).toHaveCount(0);
   await page.mouse.click(origin.x - 250, origin.y - 180);
-  await expect(page.getByLabel('Text', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Text', { exact: true })).toHaveCount(0);
+  await expect(page.locator('.layer-picker-name')).toHaveText('Dimensions');
 });
 
 test('zero preserves a hatch selection through empty, entity and Eye Dropper clicks', async ({

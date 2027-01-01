@@ -315,7 +315,7 @@
   import DivideDialog from './DivideDialog.svelte';
   import FlooringDialog from './FlooringDialog.svelte';
   import SelectionMaskDialog from './SelectionMaskDialog.svelte';
-  import DimensionTextHud from './DimensionTextHud.svelte';
+  import BalloonDimensionHud from './BalloonDimensionHud.svelte';
   import ToolModesHud from './ToolModesHud.svelte';
   import RecoveryDialog from './RecoveryDialog.svelte';
   import TextDialog, { type TextDialogValues } from './TextDialog.svelte';
@@ -409,10 +409,8 @@
   let textDialogPosition = $state<Point2D>({ x: 0, y: 0 });
   let textDialogInitial = $state<TextDialogValues | null>(null);
   let lastTextHeightMm = $state(5);
-  let dimensionTextDraft = $state('#');
-  let dimTolUpperDraft = $state('');
-  let dimTolLowerDraft = $state('');
-  let dimWidthDraft = $state('');
+  let balloonTextDraft = $state('1');
+  let balloonWidthDraft = $state('');
   let trimRelimit = $state(false);
   let constructionInfinite = $state(false);
   let extendFirst = $state<{ entityId: string; pick: Vector2 } | null>(null);
@@ -1142,8 +1140,7 @@
         commands.addDimensionPerpendicularBaseline,
       'dimension.addPerpendicularChain':
         commands.addDimensionPerpendicularChain,
-      'dimension.setText': commands.setDimensionText,
-      'dimension.setTolerance': commands.setDimensionTolerance,
+      'dimension.setBalloonText': commands.setBalloonText,
     };
     if (method in dimMap) {
       try {
@@ -3447,104 +3444,40 @@
     );
   }
 
-  function selectedDimensionHasText(): boolean {
+  function selectedBalloonDimension(): boolean {
+    return singleSelectedDimension()?.type === 'dimension_balloon';
+  }
+
+  function syncBalloonDimensionDrafts() {
     const dimension = singleSelectedDimension();
-    return !!dimension && dimension.type !== 'dimension_centerLine';
+    if (dimension?.type !== 'dimension_balloon') return;
+    balloonTextDraft = dimension.text;
+    balloonWidthDraft = String(parseFloat(dimension.width.toFixed(6)));
   }
 
-  function syncDimensionTextDrafts() {
-    const single =
-      selectedDimensionIds.length === 1
-        ? drawing.dimensions.find(
-            (candidate) => candidate.id === selectedDimensionIds[0],
-          )
-        : undefined;
-    if (!single) return;
-    if (single.type === 'dimension_centerLine') {
-      dimensionTextDraft = '#';
-      dimTolUpperDraft = '';
-      dimTolLowerDraft = '';
-      return;
-    }
-    if (single.type === 'dimension_balloon') {
-      dimensionTextDraft = single.text;
-      dimTolUpperDraft = '';
-      dimTolLowerDraft = '';
-      dimWidthDraft = String(parseFloat(single.width.toFixed(6)));
-      return;
-    }
-    dimensionTextDraft = single.textOverride ?? '#';
-    dimTolUpperDraft = single.toleranceUpper?.toString() ?? '';
-    dimTolLowerDraft = single.toleranceLower?.toString() ?? '';
-  }
-
-  function applyDimensionText() {
+  function applyBalloonDimension() {
     if (isLocked(agentSession)) return;
     const id = selectedDimensionIds[0];
     const dimension = drawing.dimensions.find(
       (candidate) => candidate.id === id,
     );
-    if (!id || !dimension) return;
+    if (!id || dimension?.type !== 'dimension_balloon') return;
     if (dimension.locked) {
       setStatusMessage(tr('statusMessage.entityLocked'));
       return;
     }
-    if (dimension.type === 'dimension_centerLine') {
-      setStatusMessage(tr('statusMessage.dimensionTextUnsupported'));
-      return;
-    }
-    if (dimension.type === 'dimension_balloon') {
-      const width = evaluateExpression(dimWidthDraft.trim(), drawing.units);
-      if (width === null || width <= 0) {
-        setStatusMessage(tr('statusMessage.invalidInput'));
-        return;
-      }
-      if (dimension.text === dimensionTextDraft && dimension.width === width)
-        return;
-      recordChange();
-      drawing.dimensions = drawing.dimensions.map((candidate) =>
-        candidate.id === id && candidate.type === 'dimension_balloon'
-          ? { ...candidate, text: dimensionTextDraft, width }
-          : candidate,
-      );
-      scene.setDocument(drawing);
-      return;
-    }
-    const parseTolerance = (raw: string): number | undefined | null => {
-      const trimmed = raw.trim();
-      if (!trimmed) return undefined;
-      return evaluateExpression(trimmed, drawing.units);
-    };
-    const toleranceUpper = parseTolerance(dimTolUpperDraft);
-    const toleranceLower = parseTolerance(dimTolLowerDraft);
-    if (toleranceUpper === null || toleranceLower === null) {
+    const width = evaluateExpression(balloonWidthDraft.trim(), drawing.units);
+    if (width === null || width <= 0) {
       setStatusMessage(tr('statusMessage.invalidInput'));
       return;
     }
-    // '#' is the draft marker for "measured value" and equivalent to no
-    // override, so normalize both sides before the no-op comparison.
-    const textOverride =
-      dimensionTextDraft === '' || dimensionTextDraft === '#'
-        ? undefined
-        : dimensionTextDraft;
-    const currentOverride =
-      dimension.textOverride === '#' ? undefined : dimension.textOverride;
-    if (
-      currentOverride === textOverride &&
-      dimension.toleranceUpper === toleranceUpper &&
-      dimension.toleranceLower === toleranceLower
-    )
+    if (dimension.text === balloonTextDraft && dimension.width === width)
       return;
     recordChange();
-    drawing.dimensions = drawing.dimensions.map((dimension) =>
-      dimension.id === id
-        ? {
-            ...dimension,
-            textOverride,
-            toleranceUpper,
-            toleranceLower,
-          }
-        : dimension,
+    drawing.dimensions = drawing.dimensions.map((candidate) =>
+      candidate.id === id && candidate.type === 'dimension_balloon'
+        ? { ...candidate, text: balloonTextDraft, width }
+        : candidate,
     );
     scene.setDocument(drawing);
   }
@@ -5111,7 +5044,6 @@
     entity: 'statusMessage.dxfExportEntity',
     rectangle: 'statusMessage.dxfExportRectangle',
     polyline: 'statusMessage.dxfExportPolyline',
-    dimensionTolerances: 'statusMessage.dxfExportDimensionTolerances',
     dimensionLock: 'statusMessage.dxfExportDimensionLock',
     dimension: 'statusMessage.dxfExportDimension',
   };
@@ -6497,7 +6429,7 @@
       }
       if (!additive) selectedTextIds = [];
       selectedPoints = [];
-      syncDimensionTextDrafts();
+      syncBalloonDimensionDrafts();
     };
     const eyeDropperAt = (screen: ScreenPoint) => {
       if (hitRadiusPx === 0) {
@@ -6859,7 +6791,7 @@
         selectedEntityIds = scene.getSelectedIds();
         selectedPoints = [];
       }
-      syncDimensionTextDrafts();
+      syncBalloonDimensionDrafts();
     };
     const commitEntityReplacement = (
       hit: GeometryEntityData,
@@ -9209,16 +9141,12 @@
         actions={contextMenuActions}
       />
     {/if}
-    {#if activeTool === 'select' && selectedDimensionHasText()}
-      <DimensionTextHud
+    {#if activeTool === 'select' && selectedBalloonDimension()}
+      <BalloonDimensionHud
         language={locale}
-        bind:dimensionTextDraft
-        bind:dimTolUpperDraft
-        bind:dimTolLowerDraft
-        bind:dimWidthDraft
-        showTolerances={singleSelectedDimension()?.type !== 'dimension_balloon'}
-        showWidth={singleSelectedDimension()?.type === 'dimension_balloon'}
-        onapply={applyDimensionText}
+        bind:textDraft={balloonTextDraft}
+        bind:widthDraft={balloonWidthDraft}
+        onapply={applyBalloonDimension}
       />
     {/if}
     {#if activeTool === 'dimensionRadial' || activeTool === 'trim' || activeTool === 'smartWall' || activeTool === 'constructionLine'}
