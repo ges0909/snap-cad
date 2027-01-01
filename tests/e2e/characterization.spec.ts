@@ -342,95 +342,12 @@ test.describe('draw ordering', () => {
 });
 
 test.describe('operations on a selected rectangle', () => {
-  async function operation(page: Page, origin: Point, item: string) {
-    await drawAndSelectRectangle(page, origin, 40, 20);
-    await page.getByRole('button', { name: 'Edit', exact: true }).click();
-    await page.getByRole('menuitem', { name: item, exact: true }).click();
-    return page.getByRole('dialog');
-  }
-
   async function contextOperation(page: Page, origin: Point, item: string) {
     const corners = await drawAndSelectRectangle(page, origin, 40, 20);
     await page.mouse.click(origin.x, corners.bl.y, { button: 'right' });
     await page.getByRole('menuitem', { name: item }).click();
     return page.getByRole('dialog');
   }
-
-  for (const item of [
-    'Linear Duplicate',
-    'Polar Duplicate',
-    'Offset',
-  ] as const) {
-    test(`Edit menu opens ${item} only with a usable selection`, async ({
-      page,
-    }) => {
-      const origin = await openApp(page);
-      const edit = page.getByRole('button', { name: 'Edit', exact: true });
-      await edit.click();
-      const itemButton = page.getByRole('menuitem', {
-        name: item,
-        exact: true,
-      });
-      await expect(itemButton).toBeDisabled();
-      await page.keyboard.press('Escape');
-
-      await drawAndSelectRectangle(page, origin, 40, 20);
-      await edit.click();
-      await expect(itemButton).toBeEnabled();
-      await itemButton.click();
-      await expect(page.getByRole('dialog')).toBeVisible();
-      await expect(edit).toHaveAttribute('aria-expanded', 'false');
-    });
-  }
-
-  test('linear duplicate creates the copies as one undo step', async ({
-    page,
-  }) => {
-    const origin = await openApp(page);
-    const dialog = await operation(page, origin, 'Linear Duplicate');
-    await dialog.getByLabel('Columns').fill('3');
-    await dialog.getByLabel('Rows').fill('1');
-    await dialog.getByLabel('Step X').fill('100');
-    await dialog.getByRole('button', { name: 'Apply' }).click();
-
-    const drawing = await savedDrawing(page);
-    expect(types(drawing)).toEqual(['rectangle', 'rectangle', 'rectangle']);
-    const xs = drawing.entities.map((entity) =>
-      entity.type === 'rectangle' ? entity.origin.x : NaN,
-    );
-    expect(xs[1]! - xs[0]!).toBeCloseTo(100);
-    expect(xs[2]! - xs[0]!).toBeCloseTo(200);
-
-    await page.keyboard.press('Control+z');
-    expect(types(await savedDrawing(page))).toEqual(['rectangle']);
-  });
-
-  test('linear duplicate over the copy cap is rejected and leaves the drawing untouched', async ({
-    page,
-  }) => {
-    const origin = await openApp(page);
-    const dialog = await operation(page, origin, 'Linear Duplicate');
-    await dialog.getByLabel('Columns').fill('101');
-    await dialog.getByLabel('Rows').fill('100');
-    await dialog.getByLabel('Step X').fill('100');
-    await dialog.getByRole('button', { name: 'Apply' }).click();
-    await expect(page.locator('.dialog-error')).toHaveText(
-      'Too many copies: duplicate creates at most 10000 copies per run.',
-    );
-    await page.keyboard.press('Escape');
-    expect(types(await savedDrawing(page))).toEqual(['rectangle']);
-  });
-
-  test('polar duplicate proposes the selection centre', async ({ page }) => {
-    const origin = await openApp(page);
-    const dialog = await operation(
-      page,
-      { x: origin.x + 100, y: origin.y - 30 },
-      'Polar Duplicate',
-    );
-    await expect(dialog.getByLabel('Center X')).toHaveValue('100');
-    await expect(dialog.getByLabel('Center Y')).toHaveValue('30');
-  });
 
   test('paste centres the clipboard in the viewport', async ({ page }) => {
     const origin = await openApp(page);
@@ -982,31 +899,6 @@ test.describe('operations on a selected rectangle', () => {
       dialog.getByLabel('Center X', { exact: true }),
     ).not.toBeVisible();
     await page.keyboard.press('Escape');
-  });
-
-  test('offset adds a parallel outline', async ({ page }) => {
-    const origin = await openApp(page);
-    const dialog = await operation(page, origin, 'Offset');
-    await dialog.getByLabel('Offset distance').fill('10');
-    await dialog.getByRole('button', { name: 'Apply' }).click();
-
-    const drawing = await savedDrawing(page);
-    expect(drawing.entities).toHaveLength(2);
-  });
-
-  test('Enter on Close closes an operation without applying', async ({
-    page,
-  }) => {
-    const origin = await openApp(page);
-    const dialog = await operation(page, origin, 'Offset');
-    await dialog.getByLabel('Offset distance').fill('10');
-    await dialog
-      .getByRole('button', { name: 'Close', exact: true })
-      .last()
-      .focus();
-    await page.keyboard.press('Enter');
-    await expect(dialog).toBeHidden();
-    expect((await savedDrawing(page)).entities).toHaveLength(1);
   });
 
   test('hatch fills the closed outline', async ({ page }) => {

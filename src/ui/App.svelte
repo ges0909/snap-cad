@@ -93,10 +93,8 @@
   import {
     applyGrip,
     cloneEntities,
-    entityBounds,
     entityGrips,
     entityPoints,
-    unionBounds,
     entityReferencePoint,
     mirrorEntity,
     moveEntityPoints,
@@ -115,11 +113,6 @@
     serializeClipboard,
     type ClipboardData,
   } from '../core/entities/clipboard';
-  import {
-    linearDuplicateEntities,
-    offsetEntity,
-    polarDuplicateEntities,
-  } from '../core/entities/duplicate';
   import { createParallelLine } from '../core/entities/parallelLine';
   import { findTangentCircle } from '../core/entities/tangentCircle';
   import {
@@ -295,11 +288,6 @@
     type AgentSession,
   } from '../core/commands/session';
   import * as commands from '../core/commands';
-  import {
-    MAX_DUPLICATE_COPIES,
-    MAX_DUPLICATE_WORK_POINTS,
-    duplicateWorkPoints,
-  } from '../core/commands/edit';
   import { normalize, subtract, type Vector2 } from '../core/math/Vector2';
   import {
     tangentGestureConstraint,
@@ -323,9 +311,6 @@
   import EditObjectsDialog, {
     type EditValues,
   } from './EditObjectsDialog.svelte';
-  import OperationDialog, {
-    type OperationValues,
-  } from './OperationDialog.svelte';
   import DivideDialog from './DivideDialog.svelte';
   import FlooringDialog from './FlooringDialog.svelte';
   import SelectionMaskDialog from './SelectionMaskDialog.svelte';
@@ -543,8 +528,6 @@
     return () => clearInterval(timer);
   });
   let showOrigin = $state(initialPreferences.showOrigin ?? true);
-  // Show Points (Graphite 9-8): display control points of all selected entities.
-  let showPoints = $state(initialPreferences.showPoints ?? false);
   let mouseScrollInvert = $state(initialPreferences.mouseScrollInvert ?? false);
   let snapFilter = $state<SnapFilter>({
     ...initialDrawingSettings.snapFilter,
@@ -597,7 +580,6 @@
   let keyboardOpen = $state(false);
   let editOpen = $state(false);
   let editError = $state<TranslationKey>();
-  let operationOpen = $state(false);
   let divideOpen = $state(false);
   let flooringOpen = $state(false);
   let divideCount = $state(2);
@@ -608,10 +590,6 @@
   $effect(() => {
     if (agentConnectionError === 'auth') agentConnectOpen = true;
   });
-  type OperationKind = 'linear' | 'polar' | 'offset';
-  let operationKind = $state<OperationKind>('linear');
-  let operationError = $state(false);
-  let operationLimitExceeded = $state(false);
   let editValues = $state<EditValues>({
     layerId: '',
     color: '#e2e8f0',
@@ -626,18 +604,6 @@
   let editGeometry = $state<GeometryEditKind | null>(null);
   let editLockable = $state(true);
   let editArrowheads = $state(false);
-  let operationValues = $state<OperationValues>({
-    countX: 2,
-    countY: 1,
-    stepX: 10,
-    stepY: 10,
-    count: 4,
-    centerX: 0,
-    centerY: 0,
-    totalAngle: 360,
-    rotateObjects: true,
-    distance: 10,
-  });
   type ContextMenuState = {
     x: number;
     y: number;
@@ -1117,12 +1083,9 @@
       'entity.rotate': commands.rotate,
       'entity.mirror': commands.mirror,
       'entity.scale': commands.scale,
-      'entity.offset': commands.offset,
       'entity.delete': commands.remove,
       'entity.setLayer': commands.setLayer,
       'entity.setLock': commands.setEntityLock,
-      'entity.linearDuplicate': commands.linearDuplicate,
-      'entity.polarDuplicate': commands.polarDuplicate,
       'entity.drawOrder': commands.setDrawOrder,
       'entity.copyProperties': commands.copyProperties,
       'entity.trim': commands.trimEntity,
@@ -1192,9 +1155,6 @@
       ok: false,
       error: { code: 'INVALID_INPUT', message: `Unknown method: ${method}` },
     };
-  }
-  function combinedBounds(entities: GeometryEntityData[]) {
-    return entities.map(entityBounds).reduce(unionBounds, null);
   }
   function resetBaselineChain() {
     dimensionPoints = [];
@@ -1774,7 +1734,7 @@
         null,
         undefined,
         null,
-        displayedGrips(),
+        selectionGrips(),
       );
   }
 
@@ -2025,7 +1985,7 @@
       null,
       undefined,
       null,
-      displayedGrips(),
+      selectionGrips(),
     );
   }
 
@@ -3079,22 +3039,6 @@
     return entity && !entity.locked ? entityGrips(entity) : [];
   }
 
-  /**
-   * Control points drawn as squares. A single selection keeps its interactive
-   * grips; with Show Points enabled, multi-selections display the control
-   * points of every selected, unlocked entity (Graphite 9-8).
-   */
-  function displayedGrips() {
-    if (!showPoints || selectedEntityIds.length <= 1) return selectionGrips();
-    if (activeTool !== 'select') return [];
-    return selectedEntityIds.flatMap((id) => {
-      const entity = entityMap.get(id);
-      return entity && !entity.locked
-        ? entityPoints(entity).map((point) => point.point)
-        : [];
-    });
-  }
-
   function selectedPointPositions() {
     return selectedPoints.flatMap((selected) => {
       const entity = entityMap.get(selected.entityId);
@@ -3674,7 +3618,7 @@
       null,
       undefined,
       null,
-      displayedGrips(),
+      selectionGrips(),
     );
   }
 
@@ -4004,15 +3948,6 @@
     if (layerId) setActiveLayer(layerId, false);
   }
 
-  function operationTitleKey(kind: OperationKind): TranslationKey {
-    const keys: Record<OperationKind, TranslationKey> = {
-      linear: 'tools.duplicateLinear',
-      polar: 'tools.duplicatePolar',
-      offset: 'tools.offset',
-    };
-    return keys[kind];
-  }
-
   function selectedBoundaryIds(): string[] {
     const selected = selectedEntityIds
       .map((id) => drawing.entities.find((entity) => entity.id === id))
@@ -4165,130 +4100,6 @@
     createHatch('pattern', patternId, spacing, angleDeg);
     hatchOpen = false;
   }
-  function openOperationDialog(kind: OperationKind) {
-    if (isLocked(agentSession) || !canCopySelection()) return;
-    contextMenu = null;
-    operationKind = kind;
-    operationError = false;
-    operationLimitExceeded = false;
-    if (kind === 'polar') {
-      const ids = new Set(selectedEntityIds);
-      const selected = drawing.entities.filter((entity) => ids.has(entity.id));
-      const bounds = combinedBounds(selected);
-      if (bounds) {
-        operationValues.centerX = Number(
-          ((bounds.minX + bounds.maxX) / 2).toFixed(drawing.precision),
-        );
-        operationValues.centerY = Number(
-          ((bounds.minY + bounds.maxY) / 2).toFixed(drawing.precision),
-        );
-      }
-    }
-    operationOpen = true;
-  }
-
-  function applyOperation() {
-    if (isLocked(agentSession)) return;
-    operationError = false;
-    operationLimitExceeded = false;
-    if (!canCopySelection()) {
-      operationOpen = false;
-      return;
-    }
-    const ids = new Set(selectedEntityIds);
-    const selected = drawing.entities.filter((entity) => ids.has(entity.id));
-    if (!selected.length) {
-      operationOpen = false;
-      return;
-    }
-    let copies: GeometryEntityData[] = [];
-    if (operationKind === 'linear') {
-      const countX = Math.floor(operationValues.countX),
-        countY = Math.floor(operationValues.countY);
-      if (
-        !Number.isFinite(countX) ||
-        !Number.isFinite(countY) ||
-        countX < 1 ||
-        countY < 1 ||
-        !Number.isFinite(operationValues.stepX) ||
-        !Number.isFinite(operationValues.stepY)
-      ) {
-        operationError = true;
-        return;
-      }
-      const linearCopies = countX * countY - 1;
-      if (
-        linearCopies * selected.length > MAX_DUPLICATE_COPIES ||
-        linearCopies * duplicateWorkPoints(selected) > MAX_DUPLICATE_WORK_POINTS
-      ) {
-        operationLimitExceeded = true;
-        return;
-      }
-      copies = linearDuplicateEntities(
-        selected,
-        countX,
-        countY,
-        operationValues.stepX,
-        operationValues.stepY,
-        createId,
-      );
-    } else if (operationKind === 'polar') {
-      const count = Math.floor(operationValues.count);
-      if (
-        !Number.isFinite(count) ||
-        count < 2 ||
-        !Number.isFinite(operationValues.centerX) ||
-        !Number.isFinite(operationValues.centerY) ||
-        !Number.isFinite(operationValues.totalAngle)
-      ) {
-        operationError = true;
-        return;
-      }
-      const polarCopies = count - 1;
-      if (
-        polarCopies * selected.length > MAX_DUPLICATE_COPIES ||
-        polarCopies * duplicateWorkPoints(selected) > MAX_DUPLICATE_WORK_POINTS
-      ) {
-        operationLimitExceeded = true;
-        return;
-      }
-      copies = polarDuplicateEntities(
-        selected,
-        { x: operationValues.centerX, y: operationValues.centerY },
-        count,
-        (operationValues.totalAngle * Math.PI) / 180,
-        operationValues.rotateObjects,
-        createId,
-      );
-    } else if (operationKind === 'offset') {
-      if (!Number.isFinite(operationValues.distance)) {
-        operationError = true;
-        return;
-      }
-      const offset = cloneEntities(selected, { x: 0, y: 0 }, createId).map(
-        (entity) => offsetEntity(entity, operationValues.distance),
-      );
-      if (offset.some((entity) => entity === null)) {
-        operationError = true;
-        return;
-      }
-      copies = offset as GeometryEntityData[];
-    }
-    if (!copies.length) {
-      operationOpen = false;
-      return;
-    }
-    recordChange();
-    drawing.entities = [...drawing.entities, ...copies];
-    selectedEntityIds = copies.map((entity) => entity.id);
-    selectedDimensionIds = [];
-    selectedPoints = [];
-    scene.setDocument(drawing);
-    scene.setSelectedIds(selectedEntityIds);
-    syncSelectionFromScene();
-    operationOpen = false;
-  }
-
   function openDivideDialog() {
     if (isLocked(agentSession)) return;
     if (!canTransformSelection()) return;
@@ -4621,7 +4432,7 @@
         null,
         undefined,
         null,
-        displayedGrips(),
+        selectionGrips(),
       );
     }
     operationActive = toolMachine.isActive;
@@ -5290,7 +5101,7 @@
       null,
       undefined,
       null,
-      displayedGrips(),
+      selectionGrips(),
     );
   }
 
@@ -5372,7 +5183,6 @@
       gridEnabled,
       snapEnabled,
       showOrigin,
-      showPoints,
       mouseScrollInvert,
       gridSpacing,
       gridColor,
@@ -5516,7 +5326,7 @@
         null,
         undefined,
         null,
-        displayedGrips(),
+        selectionGrips(),
         -1,
         selectedPointPositions(),
       );
@@ -5608,7 +5418,7 @@
           null,
           undefined,
           null,
-          displayedGrips(),
+          selectionGrips(),
           -1,
           selectedPointPositions(),
         );
@@ -5803,7 +5613,7 @@
         preview,
         contextGuide,
         dimensionPreview,
-        displayedGrips(),
+        selectionGrips(),
         gripDrag?.index ?? -1,
         selectedPointPositions(),
         !transformBasePoint && operationActive ? activeLayer.color : undefined,
@@ -5951,27 +5761,6 @@
       endChain();
     };
     /** Starts dragging the selected control points when the cursor is on one of them. */
-    /** Control point of a selected, unlocked entity under the cursor (Show Points). */
-    const displayedPointAt = (cursor: {
-      x: number;
-      y: number;
-    }): { entityId: string; index: number } | null => {
-      if (hitRadiusPx === 0) return null;
-      for (const id of selectedEntityIds) {
-        const entity = drawing.entities.find(
-          (candidate) => candidate.id === id,
-        );
-        if (!entity || entity.locked) continue;
-        for (const point of entityPoints(entity)) {
-          const screen = scene.camera.worldToScreen(point.point);
-          if (
-            Math.hypot(screen.x - cursor.x, screen.y - cursor.y) <= hitRadiusPx
-          )
-            return { entityId: id, index: point.index };
-        }
-      }
-      return null;
-    };
     const startPointsDrag = (cursor: { x: number; y: number }): boolean => {
       if (hitRadiusPx === 0) return false;
       const hit = selectedPointPositions().findIndex((position) => {
@@ -6257,29 +6046,6 @@
         !event.shiftKey
       ) {
         if (startPointsDrag(cursor)) return;
-      }
-      if (event.button === 0 && activeTool === 'select' && showPoints) {
-        // Show Points: clicking a displayed control point selects it for
-        // dragging (Shift toggles it additively), like a marquee-collected point.
-        const hit = displayedPointAt(cursor);
-        if (hit) {
-          const exists = selectedPoints.some(
-            (point) =>
-              point.entityId === hit.entityId && point.index === hit.index,
-          );
-          selectedPoints = event.shiftKey
-            ? exists
-              ? selectedPoints.filter(
-                  (point) =>
-                    !(
-                      point.entityId === hit.entityId &&
-                      point.index === hit.index
-                    ),
-                )
-              : [...selectedPoints, hit]
-            : [hit];
-          if (startPointsDrag(cursor)) return;
-        }
       }
       if (
         event.button === 0 &&
@@ -8459,7 +8225,6 @@
           },
         ],
         [textDialogOpen, closeTextDialog],
-        [operationOpen, () => (operationOpen = false)],
         [divideOpen, () => (divideOpen = false)],
         [flooringOpen, () => (flooringOpen = false)],
         [selectionMaskOpen, closeSelectionMaskDialog],
@@ -8793,7 +8558,7 @@
           null,
           undefined,
           null,
-          displayedGrips(),
+          selectionGrips(),
         );
         if (activeTool === 'selectPolygon')
           overlay.drawSelectionPolygon(
@@ -9012,10 +8777,6 @@
       editMenuOpen = false;
       void pasteClipboard();
     },
-    operation: (kind: 'linear' | 'polar' | 'offset') => {
-      editMenuOpen = false;
-      openOperationDialog(kind);
-    },
     openApplicationSettings: () => {
       drawingSettingsOpen = false;
       settingsOpen = true;
@@ -9040,11 +8801,6 @@
     },
     toggleOrigin: () => {
       showOrigin = !showOrigin;
-    },
-    toggleShowPoints: () => {
-      showPoints = !showPoints;
-      if (!showPoints) selectedPoints = [];
-      refreshAssistant();
     },
     toggleSnap: () => {
       snapEnabled = !snapEnabled;
@@ -9071,8 +8827,14 @@
       void exportDrawingDxf();
     },
     openKeyboardShortcuts: () => openKeyboardShortcuts(),
-    undo: () => undo(),
-    redo: () => redo(),
+    undo: () => {
+      editMenuOpen = false;
+      undo();
+    },
+    redo: () => {
+      editMenuOpen = false;
+      redo();
+    },
     openAgentConnect: () => {
       agentConnectOpen = true;
       fileMenuOpen = false;
@@ -9326,7 +9088,6 @@
     units={drawing.units}
     {showOrigin}
     {snapEnabled}
-    {showPoints}
     {layerMenuOpen}
     {canZoomPrevious}
     layers={drawing.layers}
@@ -9344,7 +9105,6 @@
         selectedDimensionIds.length > 0 ||
         selectedHatchIds.length > 0 ||
         selectedTextIds.length > 0)}
-    canDuplicate={!isLocked(agentSession) && canCopySelection()}
     canPaste={!isLocked(agentSession)}
     recoveryPending={pendingRecovery !== null || recoveryCorrupt}
     actions={headerActions}
@@ -9531,17 +9291,6 @@
     error={editError ? tr(editError) : undefined}
     onapply={applyEditObjects}
     bind:values={editValues}
-  />
-  <OperationDialog
-    open={operationOpen}
-    onclose={() => (operationOpen = false)}
-    language={locale}
-    {operationKind}
-    titleKey={operationTitleKey(operationKind)}
-    {operationError}
-    {operationLimitExceeded}
-    onapply={applyOperation}
-    bind:values={operationValues}
   />
   <DivideDialog
     open={divideOpen}

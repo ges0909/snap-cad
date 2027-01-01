@@ -13,7 +13,6 @@
     cut: () => void;
     copy: () => void;
     paste: () => void;
-    operation: (kind: 'linear' | 'polar' | 'offset') => void;
     openApplicationSettings: () => void;
     openDrawingSettings: () => void;
     toggleHelp: () => void;
@@ -34,7 +33,6 @@
     selectLayer: (id: string) => void;
     toggleGrid: () => void;
     toggleOrigin: () => void;
-    toggleShowPoints: () => void;
   };
 
   let {
@@ -49,7 +47,6 @@
     units,
     showOrigin,
     snapEnabled,
-    showPoints,
     layerMenuOpen,
     canZoomPrevious,
     layers,
@@ -63,7 +60,6 @@
     canRedo,
     canCut,
     canCopy,
-    canDuplicate,
     canPaste,
     recoveryPending,
     actions,
@@ -79,7 +75,6 @@
     units: UnitSystem;
     showOrigin: boolean;
     snapEnabled: boolean;
-    showPoints: boolean;
     layerMenuOpen: boolean;
     canZoomPrevious: boolean;
     layers: readonly LayerData[];
@@ -93,7 +88,6 @@
     canRedo: boolean;
     canCut: boolean;
     canCopy: boolean;
-    canDuplicate: boolean;
     canPaste: boolean;
     recoveryPending: boolean;
     actions: HeaderActions;
@@ -238,18 +232,7 @@
         <button role="menuitem" onclick={actions.openDrawing}>
           <ToolIcon name="openFile" /><span>{tr('menu.open')}</span>
         </button>
-        <span class="file-menu-divider"></span>
-        <button role="menuitem" disabled={!canUndo} onclick={actions.undo}>
-          <ToolIcon name="undo" /><span>{tr('menu.undo')}</span><kbd>
-            Ctrl+Z
-          </kbd>
-        </button>
-        <button role="menuitem" disabled={!canRedo} onclick={actions.redo}>
-          <ToolIcon name="redo" /><span>{tr('menu.redo')}</span><kbd>
-            Ctrl+Y
-          </kbd>
-        </button>
-        <span class="file-menu-divider"></span>
+        <span class="menu-divider" role="separator"></span>
         <button role="menuitem" onclick={actions.openApplicationSettings}>
           <ToolIcon name="settings" /><span>
             {tr('menu.applicationSettings')}
@@ -260,7 +243,7 @@
             {tr('menu.drawingSettings')}
           </span>
         </button>
-        <span class="file-menu-divider"></span>
+        <span class="menu-divider" role="separator"></span>
         <button role="menuitem" onclick={() => actions.saveDrawing(false)}>
           <ToolIcon name="saveFile" /><span>{tr('menu.save')}</span><kbd>
             Ctrl+S
@@ -269,19 +252,19 @@
         <button role="menuitem" onclick={() => actions.saveDrawing(true)}>
           <ToolIcon name="saveAs" /><span>{tr('menu.saveAs')}</span>
         </button>
-        <span class="file-menu-divider"></span>
+        <span class="menu-divider" role="separator"></span>
         <button role="menuitem" onclick={actions.importDxf}>
           <ToolIcon name="importFile" /><span>{tr('menu.importDxf')}</span>
         </button>
         <button role="menuitem" onclick={actions.exportDxf}>
           <ToolIcon name="exportFile" /><span>{tr('menu.exportDxf')}</span>
         </button>
-        <span class="file-menu-divider"></span>
+        <span class="menu-divider" role="separator"></span>
         <button role="menuitem" onclick={actions.openAgentConnect}>
           <ToolIcon name="connect" /><span>{tr('menu.connectAgent')}</span>
         </button>
         {#if recentFiles.length > 0}
-          <span class="file-menu-divider"></span>
+          <span class="menu-divider" role="separator"></span>
           <div class="file-menu-label">{tr('menu.recentFiles')}</div>
           {#each recentFiles as file (file.id)}
             <button
@@ -320,6 +303,17 @@
         tabindex="-1"
         onkeydown={onMenuKeydown}
       >
+        <button role="menuitem" disabled={!canUndo} onclick={actions.undo}>
+          <ToolIcon name="undo" /><span>{tr('menu.undo')}</span><kbd>
+            Ctrl+Z
+          </kbd>
+        </button>
+        <button role="menuitem" disabled={!canRedo} onclick={actions.redo}>
+          <ToolIcon name="redo" /><span>{tr('menu.redo')}</span><kbd>
+            Ctrl+Y
+          </kbd>
+        </button>
+        <span class="menu-divider" role="separator"></span>
         <button role="menuitem" disabled={!canCut} onclick={actions.cut}>
           <ToolIcon name="cut" /><span>{tr('shortcuts.cut')}</span><kbd>
             Ctrl+X
@@ -334,31 +328,6 @@
           <ToolIcon name="paste" /><span>{tr('shortcuts.paste')}</span><kbd>
             Ctrl+V
           </kbd>
-        </button>
-        <button
-          role="menuitem"
-          disabled={!canDuplicate}
-          onclick={() => actions.operation('linear')}
-        >
-          <ToolIcon name="duplicateLinear" /><span>
-            {tr('tools.duplicateLinear')}
-          </span>
-        </button>
-        <button
-          role="menuitem"
-          disabled={!canDuplicate}
-          onclick={() => actions.operation('polar')}
-        >
-          <ToolIcon name="duplicatePolar" /><span>
-            {tr('tools.duplicatePolar')}
-          </span>
-        </button>
-        <button
-          role="menuitem"
-          disabled={!canDuplicate}
-          onclick={() => actions.operation('offset')}
-        >
-          <ToolIcon name="offset" /><span>{tr('tools.offset')}</span>
         </button>
       </div>{/if}
   </div>
@@ -490,15 +459,6 @@
       onclick={actions.toggleSnap}
     >
       <ToolIcon name="snap" />
-    </button>
-    <button
-      class="menu-trigger"
-      aria-label={tr('status.showPoints')}
-      title={tr('status.showPoints')}
-      aria-pressed={showPoints}
-      onclick={actions.toggleShowPoints}
-    >
-      <ToolIcon name="grip" />
     </button>
     <span class="control-divider"></span>
     <div class="layer-menu-wrap">

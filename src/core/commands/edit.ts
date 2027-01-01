@@ -11,11 +11,6 @@ import {
   rotateEntity,
   scaleEntity,
 } from '../entities/geometry';
-import {
-  linearDuplicateEntities,
-  offsetEntity,
-  polarDuplicateEntities,
-} from '../entities/duplicate';
 import { reassignToLayer } from '../layers/LayerManager';
 import { hatchesWithBoundaries } from '../entities/integrity';
 import { isSmartWall } from '../entities/smartWall';
@@ -27,11 +22,8 @@ import type {
   DeleteParams,
   EntityGroupParams,
   IdGenerator,
-  LinearDuplicateParams,
   MirrorParams,
   MoveParams,
-  OffsetParams,
-  PolarDuplicateParams,
   RotateParams,
   ScaleParams,
   SetEntityLockParams,
@@ -115,40 +107,6 @@ function isRecord(value: unknown): boolean {
 
 function checkFinitePoint(p: { x: number; y: number }): boolean {
   return Number.isFinite(p.x) && Number.isFinite(p.y);
-}
-
-/** Caps keep a single duplicate operation (agent command or UI dialog) from freezing the tab. */
-export const MAX_DUPLICATE_COPIES = 10000;
-
-/**
- * Work-based cap: every copy clones ALL vertices of the selection, so the copy
- * count alone does not bound the synchronous work (a 10k-vertex polyline x a
- * 100x100 grid would build ~1e8 point objects).
- */
-export const MAX_DUPLICATE_WORK_POINTS = 1000000;
-
-/** Point objects one duplicate round clones for the whole selection. */
-export function duplicateWorkPoints(
-  entities: readonly GeometryEntityData[],
-): number {
-  let points = 0;
-  for (const entity of entities) {
-    switch (entity.type) {
-      case 'polyline':
-        points += entity.vertices.length;
-        break;
-      case 'line':
-        points += 2;
-        break;
-      case 'rectangle':
-        points += 4;
-        break;
-      default:
-        // circle, arc, ellipse
-        points += 1;
-    }
-  }
-  return points;
 }
 
 export function move(
@@ -359,41 +317,6 @@ export function scale(
     ok: true,
     document: { ...document, entities: scaled },
     changedIds: params.entityIds,
-  };
-}
-
-export function offset(
-  document: ScattoCadDocument,
-  params: OffsetParams,
-  generateId: IdGenerator = defaultIdGenerator,
-): CommandOutcome<{ entities: GeometryEntityData[] }> {
-  if (!Number.isFinite(params.distance)) {
-    return fail(document, 'NON_FINITE_NUMBER', 'Distance must be finite');
-  }
-  const result = getEntities(document, params.entityIds, true);
-  if (!result.ok) return result.error;
-
-  const offsetEntities = result.entities
-    .map((e) => offsetEntity(e, params.distance))
-    .filter((e): e is GeometryEntityData => e !== null);
-  if (offsetEntities.length !== result.entities.length) {
-    return fail(
-      document,
-      'INVALID_INPUT',
-      'Cannot offset one or more entities',
-    );
-  }
-
-  // Generate new IDs for the offset copies
-  const withNewIds = offsetEntities.map((e) => ({
-    ...e,
-    id: generateId(),
-  }));
-  return {
-    ok: true,
-    document: { ...document, entities: [...document.entities, ...withNewIds] },
-    changedIds: withNewIds.map((e) => e.id),
-    data: { entities: withNewIds },
   };
 }
 
@@ -736,148 +659,6 @@ export function setLayer(
     ok: true,
     document: next,
     changedIds: [...entityIds, ...dimensionIds, ...hatchIds],
-  };
-}
-
-export function linearDuplicate(
-  document: ScattoCadDocument,
-  params: LinearDuplicateParams,
-  generateId: IdGenerator = defaultIdGenerator,
-): CommandOutcome<{ entities: GeometryEntityData[] }> {
-  if (
-    !Number.isInteger(params.countX) ||
-    !Number.isInteger(params.countY) ||
-    params.countX < 1 ||
-    params.countY < 1 ||
-    !Number.isFinite(params.stepX) ||
-    !Number.isFinite(params.stepY)
-  ) {
-    return fail(
-      document,
-      'INVALID_INPUT',
-      'Invalid linear duplicate parameters',
-    );
-  }
-  const result = getEntities(document, params.entityIds, true);
-  if (!result.ok) return result.error;
-  // Grid-only guard for the empty-selection case (the multiplied check below
-  // is 0 there and linearDuplicateEntities still loops countX*countY times).
-  // Runs after getEntities so ENTITY_NOT_FOUND/LAYER_LOCKED take precedence.
-  if (
-    result.entities.length === 0 &&
-    params.countX * params.countY > MAX_DUPLICATE_COPIES
-  ) {
-    return fail(
-      document,
-      'LIMIT_EXCEEDED',
-      `Duplicate grid is limited to ${MAX_DUPLICATE_COPIES} copies`,
-    );
-  }
-  // The cap applies to the total copy count, not just the grid size.
-  // Linear duplicate skips the (0,0) cell: actual copies are (cells - 1) per entity.
-  if (
-    (params.countX * params.countY - 1) * result.entities.length >
-    MAX_DUPLICATE_COPIES
-  ) {
-    return fail(
-      document,
-      'LIMIT_EXCEEDED',
-      `Duplicate grid is limited to ${MAX_DUPLICATE_COPIES} copies`,
-    );
-  }
-  // Work-based cap: each copy round clones every vertex of the selection.
-  if (
-    (params.countX * params.countY - 1) * duplicateWorkPoints(result.entities) >
-    MAX_DUPLICATE_WORK_POINTS
-  ) {
-    return fail(
-      document,
-      'LIMIT_EXCEEDED',
-      `Duplicate work is limited to ${MAX_DUPLICATE_WORK_POINTS} points`,
-    );
-  }
-
-  const copies = linearDuplicateEntities(
-    result.entities,
-    params.countX,
-    params.countY,
-    params.stepX,
-    params.stepY,
-    generateId,
-  );
-  return {
-    ok: true,
-    document: { ...document, entities: [...document.entities, ...copies] },
-    changedIds: copies.map((e) => e.id),
-    data: { entities: copies },
-  };
-}
-
-export function polarDuplicate(
-  document: ScattoCadDocument,
-  params: PolarDuplicateParams,
-  generateId: IdGenerator = defaultIdGenerator,
-): CommandOutcome<{ entities: GeometryEntityData[] }> {
-  if (
-    !isRecord(params.center) ||
-    !Number.isInteger(params.count) ||
-    params.count < 2 ||
-    !checkFinitePoint(params.center) ||
-    !Number.isFinite(params.totalAngleRadians) ||
-    typeof params.rotateObjects !== 'boolean'
-  ) {
-    return fail(
-      document,
-      'INVALID_INPUT',
-      'Invalid polar duplicate parameters',
-    );
-  }
-  const result = getEntities(document, params.entityIds, true);
-  if (!result.ok) return result.error;
-  // Count-only guard for the empty-selection case (the multiplied check below
-  // is 0 there). Runs after getEntities so ENTITY_NOT_FOUND/LAYER_LOCKED take
-  // precedence.
-  if (result.entities.length === 0 && params.count > MAX_DUPLICATE_COPIES) {
-    return fail(
-      document,
-      'LIMIT_EXCEEDED',
-      `Polar duplicate is limited to ${MAX_DUPLICATE_COPIES} copies`,
-    );
-  }
-  // The cap applies to the total copy count, not just the count per entity.
-  // Polar duplicate creates count - 1 copies per entity (the original stays).
-  if ((params.count - 1) * result.entities.length > MAX_DUPLICATE_COPIES) {
-    return fail(
-      document,
-      'LIMIT_EXCEEDED',
-      `Polar duplicate is limited to ${MAX_DUPLICATE_COPIES} copies`,
-    );
-  }
-  // Work-based cap: each copy round clones every vertex of the selection.
-  if (
-    (params.count - 1) * duplicateWorkPoints(result.entities) >
-    MAX_DUPLICATE_WORK_POINTS
-  ) {
-    return fail(
-      document,
-      'LIMIT_EXCEEDED',
-      `Duplicate work is limited to ${MAX_DUPLICATE_WORK_POINTS} points`,
-    );
-  }
-
-  const copies = polarDuplicateEntities(
-    result.entities,
-    params.center,
-    params.count,
-    params.totalAngleRadians,
-    params.rotateObjects,
-    generateId,
-  );
-  return {
-    ok: true,
-    document: { ...document, entities: [...document.entities, ...copies] },
-    changedIds: copies.map((e) => e.id),
-    data: { entities: copies },
   };
 }
 

@@ -149,11 +149,6 @@ export interface ScaleParams {
   factor: number;
 }
 
-export interface OffsetParams {
-  entityIds: string[];
-  distance: number;
-}
-
 export interface DeleteParams {
   entityIds?: string[];
   dimensionIds?: string[];
@@ -173,22 +168,6 @@ export interface SetLayerParams {
   dimensionIds?: string[];
   hatchIds?: string[];
   layerId: string;
-}
-
-export interface LinearDuplicateParams {
-  entityIds: string[];
-  countX: number;
-  countY: number;
-  stepX: number;
-  stepY: number;
-}
-
-export interface PolarDuplicateParams {
-  entityIds: string[];
-  center: Point2D;
-  count: number;
-  totalAngleRadians: number;
-  rotateObjects: boolean;
 }
 
 // ---------------------------------------------------------------------------

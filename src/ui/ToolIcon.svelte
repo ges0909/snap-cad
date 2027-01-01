@@ -53,9 +53,6 @@
     | 'rotate'
     | 'mirror'
     | 'scale'
-    | 'duplicateLinear'
-    | 'duplicatePolar'
-    | 'offset'
     | 'group'
     | 'delete'
     | 'snap'
@@ -328,28 +325,6 @@
     /><path d="m15 7 5 5-5 5V7Z" />
   {:else if name === 'scale'}
     <path d="M4 9V4h5M20 15v5h-5" /><path d="m4 4 5 5m11 11-5-5" />
-  {:else if name === 'duplicateLinear'}
-    <rect x="3" y="5" width="6" height="5" rx="1" /><rect
-      x="15"
-      y="5"
-      width="6"
-      height="5"
-      rx="1"
-    /><rect x="3" y="14" width="6" height="5" rx="1" /><rect
-      x="15"
-      y="14"
-      width="6"
-      height="5"
-      rx="1"
-    />
-  {:else if name === 'duplicatePolar'}
-    <circle cx="12" cy="12" r="3" /><circle cx="12" cy="4" r="1.5" /><circle
-      cx="19"
-      cy="16"
-      r="1.5"
-    /><circle cx="5" cy="16" r="1.5" />
-  {:else if name === 'offset'}
-    <path d="M3 17 17 3M7 21 21 7" />
   {:else if name === 'group'}
     <rect x="3" y="4" width="8" height="7" rx="1" /><rect
       x="13"

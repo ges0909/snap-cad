@@ -64,9 +64,8 @@ function cleanFragmentMarkers<T extends LineEntityData | ArcEntityData>(
 }
 
 /**
- * Caps the total fragments one divide creates (count x selection size), same
- * semantics as MAX_DUPLICATE_COPIES in commands/edit.ts: a huge count would
- * otherwise spawn fragments synchronously and freeze the tab.
+ * Caps the total fragments one divide creates (count x selection size): a huge
+ * count would otherwise spawn fragments synchronously and freeze the tab.
  */
 const MAX_DIVIDE_FRAGMENTS = 10000;
 

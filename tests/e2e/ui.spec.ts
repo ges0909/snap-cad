@@ -176,6 +176,39 @@ test.describe('header menus', () => {
     await expect(help).toHaveAttribute('aria-expanded', 'true');
   });
 
+  test('places Undo and Redo in the Edit menu like Graphite', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await page.getByRole('button', { name: 'File', exact: true }).click();
+    await expect(
+      page.locator('.file-menu').getByRole('menuitem', { name: /Undo/ }),
+    ).toHaveCount(0);
+    await expect(
+      page.locator('.file-menu').getByRole('menuitem', { name: /Redo/ }),
+    ).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Edit', exact: true }).click();
+    await expect(
+      page.locator('.edit-menu').getByRole('menuitem', { name: /Undo/ }),
+    ).toBeVisible();
+    await expect(
+      page.locator('.edit-menu').getByRole('menuitem', { name: /Redo/ }),
+    ).toBeVisible();
+    await expect(page.locator('.edit-menu').getByRole('separator')).toHaveCount(
+      1,
+    );
+    await expect(
+      page.locator('.edit-menu').getByRole('menuitem', { name: /Duplicate/ }),
+    ).toHaveCount(0);
+    await expect(
+      page
+        .locator('.edit-menu')
+        .getByRole('menuitem', { name: 'Offset', exact: true }),
+    ).toHaveCount(0);
+  });
+
   test('returns focus to the trigger after Escape', async ({ page }) => {
     await openApp(page);
     const file = page.getByRole('button', { name: 'File', exact: true });
@@ -257,16 +290,7 @@ test('selection context menu keeps object commands without transform duplicates'
   await page.mouse.click(center.x, rectangle.bl.y, { button: 'right' });
   const menu = page.getByRole('menu');
 
-  for (const name of [
-    'Move',
-    'Copy',
-    'Rotate',
-    'Mirror',
-    'Scale',
-    'Linear Duplicate',
-    'Polar Duplicate',
-    'Offset',
-  ]) {
+  for (const name of ['Move', 'Copy', 'Rotate', 'Mirror', 'Scale']) {
     await expect(
       menu.getByRole('menuitem', { name: new RegExp(`^${name}`) }),
     ).toHaveCount(0);
@@ -337,10 +361,8 @@ test('context menu stays inside a tall drawing area', async ({ page }) => {
   await expectInside();
 });
 
-test('groups related tools and opens duplicate operations from the Edit menu', async ({
-  page,
-}) => {
-  const center = await openApp(page);
+test('groups related tools', async ({ page }) => {
+  await openApp(page);
   const lineGroup = page.locator('[data-group="line"]');
   await lineGroup.locator('.subpalette-arrow').click();
   await page.getByRole('menuitem', { name: /Polyline/ }).click();
@@ -348,13 +370,6 @@ test('groups related tools and opens duplicate operations from the Edit menu', a
     'data-tool',
     'polyline',
   );
-
-  await drawAndSelectRectangle(page, center);
-  await page.getByRole('button', { name: 'Edit', exact: true }).click();
-  await page
-    .getByRole('menuitem', { name: 'Linear Duplicate', exact: true })
-    .click();
-  await expect(page.locator('dialog[open]')).toContainText('Linear Duplicate');
 });
 
 test('keeps Graphite line order and exposes subpalette state', async ({

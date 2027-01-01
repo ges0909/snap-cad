@@ -103,7 +103,6 @@
     "clipboardSystemWriteFailed": "Die System-Zwischenablage konnte nicht geschrieben werden; die ScattoCAD-Zwischenablage bleibt verfügbar.",
     "clipboardSystemReadFailed": "Aus der System-Zwischenablage waren keine gültigen ScattoCAD-Daten lesbar; nichts wurde eingefügt.",
     "clipboardSystemFallback": "Die System-Zwischenablage war nicht verfügbar oder ungültig; stattdessen wurde aus der ScattoCAD-Zwischenablage eingefügt.",
-    "duplicateLimitExceeded": "Zu viele Kopien: Duplizieren erzeugt höchstens 10000 Kopien pro Aufruf.",
     "trimHatchBoundary": "Ein Objekt mit Schraffur kann nicht getrimmt, geteilt oder verlängert werden.",
     "selectionPolygonDegenerate": "Das Auswahl-Polygon hat keine nutzbare Fläche; nichts wurde ausgewählt.",
     "eyeDropperUnsupported": "Eigenschaften übernehmen unterstützt sichtbare, entsperrte Geometrie, Bemaßungen und Schraffuren (keine Smart Walls); nichts wurde geändert.",
@@ -197,9 +196,6 @@
     "rotate": "Drehen",
     "mirror": "Spiegeln",
     "scale": "Skalieren",
-    "duplicateLinear": "Lineares Mehrfachkopieren",
-    "duplicatePolar": "Polares Mehrfachkopieren",
-    "offset": "Parallele",
     "circleTangent": "Tangentialkreis",
     "ellipse": "Ellipse",
     "ellipseCenter2Point": "2-Punkt-Mittelpunkt-Ellipse",
@@ -217,16 +213,6 @@
     "trim": "Trimm-Werkzeuge"
   },
   "operations": {
-    "countX": "Spalten",
-    "countY": "Zeilen",
-    "stepX": "Schritt X",
-    "stepY": "Schritt Y",
-    "count": "Anzahl (inkl. Original)",
-    "centerX": "Zentrum X",
-    "centerY": "Zentrum Y",
-    "totalAngle": "Gesamtwinkel",
-    "rotateObjects": "Objekte mitdrehen",
-    "distance": "Versatzabstand",
     "invalid": "Ungültige Werte."
   },
   "divide": {
@@ -365,7 +351,6 @@
     "gridTooFine": "bei diesem Zoom zu fein, vergrößern oder Rasterabstand ändern",
     "snap": "Fang",
     "origin": "Ursprung",
-    "showPoints": "Punkte anzeigen",
     "zoomScale": "Zoommaßstab",
     "saved": "Gespeichert",
     "unsavedChanges": "Ungespeichert",

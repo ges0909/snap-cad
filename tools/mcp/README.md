@@ -115,9 +115,9 @@ single undo step.
 ### Edit
 
 - `move_entities`, `copy_entities`, `rotate_entities`, `mirror_entities`
-- `scale_entities`, `offset_entities`, `delete_entities`, `set_entity_layer`
+- `scale_entities`, `delete_entities`, `set_entity_layer`
 - `set_entity_lock` — lock/unlock entities, dimensions, hatches, texts
-- `linear_duplicate`, `polar_duplicate`, `divide_entities`
+- `divide_entities`
 - `set_draw_order` — front/back/forward/backward for entities and dimensions
 - `copy_properties` — eye dropper: style + layer from source to targets
 - `edit_text`, `fill_hatch`

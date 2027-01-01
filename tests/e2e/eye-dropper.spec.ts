@@ -28,7 +28,7 @@ async function savedDrawing(page: Page): Promise<ScattoCadDocument> {
 }
 
 async function undo(page: Page) {
-  await page.getByRole('button', { name: 'File', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('menuitem', { name: /Undo/ }).click();
 }
 

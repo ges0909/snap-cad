@@ -345,19 +345,6 @@ export const TOOLS: ToolDefinition[] = [
     method: 'entity.scale',
   },
   {
-    name: 'offset_entities',
-    description: 'Offset entities perpendicular/outward by a distance.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        entityIds: { type: 'array', items: { type: 'string' } },
-        distance: { type: 'number', description: 'Offset distance' },
-      },
-      required: ['entityIds', 'distance'],
-    },
-    method: 'entity.offset',
-  },
-  {
     name: 'delete_entities',
     description: 'Delete entities, dimensions and/or hatches.',
     inputSchema: {
@@ -405,56 +392,6 @@ export const TOOLS: ToolDefinition[] = [
       required: ['entityIds', 'layerId'],
     },
     method: 'entity.setLayer',
-  },
-  {
-    name: 'linear_duplicate',
-    description: 'Create grid copies of entities.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        entityIds: { type: 'array', items: { type: 'string' } },
-        countX: {
-          type: 'integer',
-          description: 'Number of copies in X direction',
-        },
-        countY: {
-          type: 'integer',
-          description: 'Number of copies in Y direction',
-        },
-        stepX: { type: 'number', description: 'Step in X direction' },
-        stepY: { type: 'number', description: 'Step in Y direction' },
-      },
-      required: ['entityIds', 'countX', 'countY', 'stepX', 'stepY'],
-    },
-    method: 'entity.linearDuplicate',
-  },
-  {
-    name: 'polar_duplicate',
-    description: 'Create circular copies of entities around a center.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        entityIds: { type: 'array', items: { type: 'string' } },
-        center: pointSchema,
-        count: {
-          type: 'integer',
-          description: 'Total count including original (minimum 2)',
-        },
-        totalAngleRadians: {
-          type: 'number',
-          description: 'Total angle in radians',
-        },
-        rotateObjects: { type: 'boolean', description: 'Rotate each copy' },
-      },
-      required: [
-        'entityIds',
-        'center',
-        'count',
-        'totalAngleRadians',
-        'rotateObjects',
-      ],
-    },
-    method: 'entity.polarDuplicate',
   },
 
   // -------------------------------------------------------------------------

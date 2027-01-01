@@ -253,7 +253,7 @@ body {
 .arrange-menu kbd {
   margin-left: auto;
 }
-.file-menu-divider {
+.menu-divider {
   height: 1px;
   margin: var(--sl-space-4) var(--sl-space-5);
   background: var(--sl-border);

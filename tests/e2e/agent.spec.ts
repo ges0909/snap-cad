@@ -339,31 +339,6 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
     }
   });
 
-  test('explicit session disables Edit menu duplication commands', async ({
-    page,
-  }) => {
-    const bridge = new TestBridge();
-    await bridge.start();
-    try {
-      await openAppWithAgent(page, bridge);
-      const origin = await canvasCenter(page);
-      await drawAndSelectRectangle(page, origin);
-      await bridge.send('agent.beginSession');
-      await expect(page.locator('.agent-dot-active')).toBeVisible();
-
-      await page.getByRole('button', { name: 'Edit', exact: true }).click();
-      for (const name of ['Linear Duplicate', 'Polar Duplicate', 'Offset']) {
-        await expect(
-          page.getByRole('menuitem', { name, exact: true }),
-        ).toBeDisabled();
-      }
-      await page.keyboard.press('Escape');
-      await bridge.send('agent.endSession');
-    } finally {
-      await bridge.stop();
-    }
-  });
-
   test('explicit session keeps Select by Line as a selection tool', async ({
     page,
   }) => {
