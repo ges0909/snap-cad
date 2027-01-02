@@ -1,9 +1,9 @@
-import { configDefaults, defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { VitePWA } from 'vite-plugin-pwa';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  base: './',
+  base: process.env.BASE_PATH || '/',
   plugins: [
     svelte(),
     VitePWA({
