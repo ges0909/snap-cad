@@ -59,7 +59,7 @@ test('selection -> Divide… -> count -> OK splits a line into equal parts', asy
 
   const dialog = await openDivideDialog(page, origin);
   await dialog.getByRole('spinbutton').fill('3');
-  await dialog.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(dialog).toBeHidden();
   // Equal parts can render pixel-identical to the original line, so the
   // command confirms itself in the message line.
@@ -142,7 +142,7 @@ test('an invalid count shows an error and leaves the document unchanged', async 
   await drawAndSelectLine(page, origin);
   const dialog = await openDivideDialog(page, origin);
   await dialog.getByRole('spinbutton').fill('1');
-  await dialog.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(dialog).toBeVisible();
   await expect(dialog.getByText(/whole number/)).toBeVisible();
   await page.keyboard.press('Escape');
@@ -167,7 +167,7 @@ test('an unsupported type is rejected with a localized message', async ({
 
   const dialog = await openDivideDialog(page, edge);
   await dialog.getByRole('spinbutton').fill('2');
-  await dialog.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('.status-message')).toHaveText(
     'Divide supports lines, polylines, arcs, rectangles and circles. Infinite construction lines and ellipses cannot be divided.',
@@ -195,7 +195,7 @@ test('selection -> Divide… splits a rectangle along its perimeter', async ({
 
   const dialog = await openDivideDialog(page, edge);
   await dialog.getByRole('spinbutton').fill('4');
-  await dialog.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('.status-message')).toHaveText(
     'Selection divided into equal parts.',
@@ -272,7 +272,7 @@ test('selection -> Divide… splits a circle into equal arcs', async ({
 
   const dialog = await openDivideDialog(page, edge);
   await dialog.getByRole('spinbutton').fill('2');
-  await dialog.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(dialog).toBeHidden();
 
   const divided = await savedDrawing(page);
@@ -335,7 +335,7 @@ test('selection -> Divide… splits a closed polyline along its perimeter', asyn
 
   const dialog = await openDivideDialog(page, edge);
   await dialog.getByRole('spinbutton').fill('2');
-  await dialog.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(dialog).toBeHidden();
 
   const divided = await savedDrawing(page);
@@ -419,7 +419,7 @@ test('dividing a chamfer connector strips its marker and re-treating keeps the f
   await page.mouse.click(mid.x, mid.y);
   const dialog = await openDivideDialog(page, mid);
   await dialog.getByRole('spinbutton').fill('2');
-  await dialog.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(dialog).toBeHidden();
 
   drawing = await savedDrawing(page);
@@ -468,7 +468,7 @@ test('dividing a line with arrowheads keeps them only on the outer ends', async 
   await page.mouse.click(origin.x, origin.y);
   const dialog = await openDivideDialog(page, origin);
   await dialog.getByRole('spinbutton').fill('3');
-  await dialog.getByRole('button', { name: 'OK' }).click();
+  await dialog.getByRole('button', { name: 'Apply' }).click();
   await expect(dialog).toBeHidden();
 
   const divided = await savedDrawing(page);

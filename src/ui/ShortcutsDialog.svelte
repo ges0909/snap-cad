@@ -46,7 +46,7 @@
   {onclose}
   {language}
   title={tr('shortcuts.title')}
-  class="keyboard-dialog shortcuts-dialog"
+  class="modal-dialog shortcuts-dialog"
 >
   <!-- Whole sections flow into up to three columns; none is split across two. -->
   <div class="shortcut-columns">

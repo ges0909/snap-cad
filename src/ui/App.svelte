@@ -590,7 +590,7 @@
   let divideOpen = $state(false);
   let flooringOpen = $state(false);
   let divideCount = $state(2);
-  let divideError = $state(false);
+  let divideError = $state<TranslationKey>();
   let hatchOpen = $state(false);
   let hatchEditId = $state<string | null>(null);
   let agentConnectOpen = $state(false);
@@ -599,7 +599,7 @@
   });
   let editValues = $state<EditValues>({
     layerId: '',
-    color: '#e2e8f0',
+    color: untrack(() => activeTheme.tokens.defaultLayer),
     lineWidth: 1,
     lineStyle: 'solid',
     locked: false,
@@ -1898,7 +1898,7 @@
     );
     return entity.color && entity.color !== 'BY_LAYER'
       ? entity.color
-      : (layer?.color ?? '#e2e8f0');
+      : (layer?.color ?? activeTheme.tokens.defaultLayer);
   }
   function selectionMaskPredicate():
     ((entity: GeometryEntityData | HatchEntityData) => boolean) | null {
@@ -3111,7 +3111,9 @@
       shape = heldCopy ? 'copy' : 'move';
     else if (hoverContext === 'grip')
       shape = heldShift ? (heldCopy ? 'copy' : 'move') : 'resize';
-    return `scene select-mode cursor-${shape}`;
+    return shape === 'default'
+      ? 'scene select-mode'
+      : `scene select-mode cursor-${shape}`;
   });
   let hintItems = $derived(
     hintFor(hoverContext, { editable: selectionEditable() }),
@@ -3794,7 +3796,8 @@
       !isSmartWall(entity);
     editValues.locked = !!entity.locked;
     editValues.layerId = entity.layerId;
-    editValues.color = entity.color ?? layer?.color ?? '#e2e8f0';
+    editValues.color =
+      entity.color ?? layer?.color ?? activeTheme.tokens.defaultLayer;
     editValues.lineWidth = entity.lineWidth ?? layer?.lineWidth ?? 1;
     editValues.lineStyle = entity.lineStyle ?? layer?.lineStyle ?? 'solid';
     const arrowSource = drawing.entities.find(
@@ -4189,7 +4192,7 @@
     if (isLocked(agentSession)) return;
     if (!canTransformSelection()) return;
     contextMenu = null;
-    divideError = false;
+    divideError = undefined;
     divideCount = 2;
     divideOpen = true;
   }
@@ -4210,9 +4213,9 @@
       divideOpen = false;
       return;
     }
-    divideError = false;
+    divideError = undefined;
     if (!Number.isInteger(divideCount) || divideCount < 2) {
-      divideError = true;
+      divideError = 'divide.invalidCount';
       return;
     }
     const outcome = applyDivide(
@@ -9620,7 +9623,7 @@
     onclose={() => (divideOpen = false)}
     language={locale}
     bind:count={divideCount}
-    error={divideError}
+    error={divideError ? tr(divideError) : undefined}
     onapply={applyDivideCommand}
   />
   <FlooringDialog
@@ -9653,7 +9656,7 @@
     {autoSaveEnabled}
     {autoSaveIntervalMinutes}
     onDefaultLayerStyleChange={(value) => (defaultLayerStyle = value)}
-    onClose={() => (settingsOpen = false)}
+    onclose={() => (settingsOpen = false)}
     onThemeChange={setTheme}
     onLanguageChange={setLanguage}
     onFontSizeChange={(value) => (fontSize = value)}
@@ -9670,7 +9673,7 @@
     settings={drawingSettings}
     themeGridColor={activeTheme.tokens.gridMinor}
     {snapTypes}
-    onClose={() => (drawingSettingsOpen = false)}
+    onclose={() => (drawingSettingsOpen = false)}
     onUnitsChange={updateDocumentUnits}
     onPrecisionChange={updateDocumentPrecision}
     onSettingsChange={updateDrawingSettings}
@@ -9682,6 +9685,6 @@
     corrupt={recoveryCorrupt}
     onRestore={restoreRecovery}
     onDiscard={discardRecovery}
-    onClose={() => (recoveryDialogOpen = false)}
+    onclose={() => (recoveryDialogOpen = false)}
   />
 </main>

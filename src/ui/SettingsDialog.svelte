@@ -20,7 +20,7 @@
     mouseScrollInvert,
     autoSaveEnabled,
     autoSaveIntervalMinutes,
-    onClose,
+    onclose,
     onThemeChange,
     onLanguageChange,
     onFontSizeChange,
@@ -38,7 +38,7 @@
     mouseScrollInvert: boolean;
     autoSaveEnabled: boolean;
     autoSaveIntervalMinutes: number;
-    onClose: () => void;
+    onclose: () => void;
     onThemeChange: (id: string) => void;
     onLanguageChange: (language: Locale) => void;
     onFontSizeChange: (value: FontSizeSetting) => void;
@@ -97,11 +97,10 @@
 
 <Dialog
   {open}
-  onclose={onClose}
+  {onclose}
   {language}
   title={tr('settings.applicationTitle')}
   class="settings-dialog"
-  closeOnBackdrop
 >
   <section class="settings-section">
     <h3>{tr('settings.general')}</h3>

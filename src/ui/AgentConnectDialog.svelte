@@ -85,34 +85,33 @@
   {onclose}
   {language}
   title={tr('agent.connectTitle')}
+  class="modal-dialog agent-connect-dialog"
   onenter={connected ? undefined : connect}
   error={errorMessage}
   errorTone="danger"
-  footerCloseLabel={tr('shortcuts.cancel')}
 >
-  <div class="dialog-form">
-    <label>
-      {tr('agent.connectUrl')}
-      <input
-        bind:value={url}
-        oninput={() => (urlRejected = false)}
-        type="text"
-        spellcheck="false"
-      />
-    </label>
-    <label>
-      {tr('agent.connectToken')}
-      <input
-        bind:value={token}
-        type="password"
-        autocomplete="off"
-        spellcheck="false"
-      />
-    </label>
+  <div class="dialog-form-grid">
+    <span>{tr('agent.connectUrl')}</span>
+    <input
+      bind:value={url}
+      oninput={() => (urlRejected = false)}
+      type="text"
+      spellcheck="false"
+      aria-label={tr('agent.connectUrl')}
+    />
+    <span>{tr('agent.connectToken')}</span>
+    <input
+      bind:value={token}
+      type="password"
+      autocomplete="off"
+      spellcheck="false"
+      aria-label={tr('agent.connectToken')}
+    />
   </div>
   {#snippet actions()}
     {#if connected}
       <button
+        type="button"
         onclick={() => {
           ondisconnect();
           onclose();
@@ -122,6 +121,7 @@
       </button>
     {:else}
       <button
+        type="button"
         onclick={connect}
         disabled={connecting || !url.trim() || !token.trim()}
       >

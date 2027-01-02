@@ -34,7 +34,7 @@
           {key}
         </kbd>+{/each}{#if isKeyGesture(item.gesture)}<kbd>
           {tr(`help.gesture.${item.gesture}` as TranslationKey)}
-        </kbd>{:else}<span class="help-gesture">
+        </kbd>{:else}<span>
           {tr(`help.gesture.${item.gesture}` as TranslationKey)}
         </span>{/if}: {tr(item.action)}
     </span>

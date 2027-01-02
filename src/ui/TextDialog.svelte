@@ -78,10 +78,8 @@
 >
   <div class="dialog-form-grid">
     <span>{tr('textDialog.label')}</span>
-    <!-- svelte-ignore a11y_autofocus -->
     <input
       type="text"
-      autofocus
       bind:value={textDraft}
       oninput={() => (validationError = undefined)}
       aria-label={tr('textDialog.label')}
@@ -104,6 +102,6 @@
     />
   </div>
   {#snippet actions()}
-    <button onclick={apply}>{tr('menu.apply')}</button>
+    <button type="button" onclick={apply}>{tr('menu.apply')}</button>
   {/snippet}
 </Dialog>

@@ -228,6 +228,6 @@
     </div>
   {/if}
   {#snippet actions()}
-    <button onclick={onapply}>{tr('menu.apply')}</button>
+    <button type="button" onclick={onapply}>{tr('menu.apply')}</button>
   {/snippet}
 </Dialog>

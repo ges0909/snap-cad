@@ -117,6 +117,8 @@
     const delta = handleDrag.x - event.clientX;
     if (Math.abs(delta) > 3) handleDrag.moved = true;
     if (!handleDrag.moved) return;
+    // Drag range intentionally exceeds the CSS default clamp (330px): the
+    // default caps the initial width, the drag lets the user widen further.
     const width = Math.min(480, Math.max(240, handleDrag.width + delta));
     actions.resizeSidebar(width);
   }
@@ -160,11 +162,12 @@
       <span>{tr('layers.title')}</span>
       <div class="layer-heading-actions">
         <button
+          class="layer-add"
           aria-label={tr('layers.add')}
           title={tr('layers.add')}
           onclick={actions.add}
         >
-          +
+          <ToolIcon name="plus" />
         </button>
       </div>
     </div>

@@ -99,3 +99,13 @@ export function commandForKey(
 export function commandKeys(label: TranslationKey): string | undefined {
   return COMMAND_SHORTCUTS.find((shortcut) => shortcut.label === label)?.keys;
 }
+
+/** Shortest key combo of a command, for compact menu and tooltip labels. */
+export function commandKey(label: TranslationKey): string | undefined {
+  const keys = commandKeys(label);
+  return keys
+    ?.split(' / ')
+    .reduce((shortest, combo) =>
+      combo.length < shortest.length ? combo : shortest,
+    );
+}

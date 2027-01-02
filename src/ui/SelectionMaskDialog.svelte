@@ -41,7 +41,6 @@
   {language}
   title={tr('shortcuts.selectionMask')}
   onenter={onapply}
-  footerCloseLabel={tr('shortcuts.cancel')}
 >
   <div class="dialog-form-grid">
     <span>{tr('shortcuts.maskTypes')}</span>
@@ -101,7 +100,7 @@
     </div>
   </div>
   {#snippet actions()}
-    <button onclick={onapply}>{tr('menu.apply')}</button>
-    <button onclick={onclear}>{tr('shortcuts.clearMask')}</button>
+    <button type="button" onclick={onapply}>{tr('menu.apply')}</button>
+    <button type="button" onclick={onclear}>{tr('shortcuts.clearMask')}</button>
   {/snippet}
 </Dialog>

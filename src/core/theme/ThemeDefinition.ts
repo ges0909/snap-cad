@@ -19,6 +19,10 @@ interface ThemeTokens {
   inputBg: string;
   overlayBg: string;
   shadow: string;
+  warning: string;
+  danger: string;
+  success: string;
+  backdrop: string;
   // Canvas
   canvasBackground: string;
   gridMinor: string;
@@ -67,6 +71,10 @@ const darkTokens: ThemeTokens = {
   inputBg: '#0c1114',
   overlayBg: 'rgba(17, 23, 28, .96)',
   shadow: 'rgba(0, 0, 0, .5)',
+  warning: '#f0ad4e',
+  danger: '#e5484d',
+  success: '#3fa34d',
+  backdrop: 'rgba(5, 7, 10, .6)',
   canvasBackground: '#10141a',
   gridMinor: '#46586a',
   crosshair: '#7de3c0',
@@ -100,6 +108,10 @@ const lightTokens: ThemeTokens = {
   inputBg: '#ffffff',
   overlayBg: 'rgba(255, 255, 255, .96)',
   shadow: 'rgba(15, 23, 42, .18)',
+  warning: '#b45309',
+  danger: '#b91c1c',
+  success: '#15803d',
+  backdrop: 'rgba(15, 23, 42, .35)',
   canvasBackground: '#f2f4f7',
   gridMinor: '#cbd3dd',
   crosshair: '#0e7a5f',
@@ -133,6 +145,10 @@ const monokaiTokens: ThemeTokens = {
   inputBg: '#1e1f1a',
   overlayBg: 'rgba(30, 31, 26, .96)',
   shadow: 'rgba(0, 0, 0, .5)',
+  warning: '#e6db74',
+  danger: '#f92672',
+  success: '#a6e22e',
+  backdrop: 'rgba(0, 0, 0, .5)',
   canvasBackground: '#272822',
   gridMinor: '#3e3d32',
   crosshair: '#66d9ef',
@@ -166,6 +182,10 @@ const nordTokens: ThemeTokens = {
   inputBg: '#272c35',
   overlayBg: 'rgba(39, 44, 53, .96)',
   shadow: 'rgba(0, 0, 0, .4)',
+  warning: '#ebcb8b',
+  danger: '#bf616a',
+  success: '#a3be8c',
+  backdrop: 'rgba(0, 0, 0, .45)',
   canvasBackground: '#2e3440',
   gridMinor: '#3b4252',
   crosshair: '#88c0d0',
@@ -199,6 +219,10 @@ const atomicLightTokens: ThemeTokens = {
   inputBg: '#f4ede5',
   overlayBg: 'rgba(244, 237, 229, .96)',
   shadow: 'rgba(63, 59, 55, .18)',
+  warning: '#744900',
+  danger: '#b3261e',
+  success: '#3d5b00',
+  backdrop: 'rgba(63, 59, 55, .3)',
   canvasBackground: '#f4ede5',
   gridMinor: 'rgba(110, 100, 89, .22)',
   crosshair: '#005d57',
@@ -232,6 +256,10 @@ const atomicDarkTokens: ThemeTokens = {
   inputBg: '#0e1417',
   overlayBg: 'rgba(14, 20, 23, .96)',
   shadow: 'rgba(0, 0, 0, .5)',
+  warning: '#d88e20',
+  danger: '#e5484d',
+  success: '#79ad20',
+  backdrop: 'rgba(0, 0, 0, .5)',
   canvasBackground: '#0e1417',
   gridMinor: 'rgba(119, 134, 141, .25)',
   crosshair: '#23b0a5',

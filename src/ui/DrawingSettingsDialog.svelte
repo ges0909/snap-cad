@@ -18,7 +18,7 @@
     settings,
     themeGridColor,
     snapTypes,
-    onClose,
+    onclose,
     onUnitsChange,
     onPrecisionChange,
     onSettingsChange,
@@ -30,7 +30,7 @@
     settings: DrawingSettings;
     themeGridColor: string;
     snapTypes: readonly SnapType[];
-    onClose: () => void;
+    onclose: () => void;
     onUnitsChange: (value: UnitSystem) => void;
     onPrecisionChange: (value: number) => void;
     onSettingsChange: (changes: Partial<DrawingSettings>) => void;
@@ -44,11 +44,10 @@
 
 <Dialog
   {open}
-  onclose={onClose}
+  {onclose}
   {language}
   title={tr('drawingSettings.title')}
   class="settings-dialog drawing-settings-dialog"
-  closeOnBackdrop
 >
   <section class="settings-section">
     <h3>{tr('settings.general')}</h3>

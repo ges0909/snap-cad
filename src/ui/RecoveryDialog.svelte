@@ -4,8 +4,8 @@
   import type { RecoveryEnvelope } from '../core/storage/recovery';
 
   // Modal offer of a stored recovery copy at startup. Esc, the close button
-  // and the backdrop only close the dialog: the recovery data stays untouched
-  // until the user explicitly restores or discards it.
+  // and a backdrop click only close the dialog: the recovery data stays
+  // untouched until the user explicitly restores or discards it.
   let {
     open,
     language,
@@ -13,7 +13,7 @@
     corrupt,
     onRestore,
     onDiscard,
-    onClose,
+    onclose,
   }: {
     open: boolean;
     language: Locale;
@@ -21,7 +21,7 @@
     corrupt: boolean;
     onRestore: () => void;
     onDiscard: () => void;
-    onClose: () => void;
+    onclose: () => void;
   } = $props();
 
   function tr(key: TranslationKey): string {
@@ -37,12 +37,11 @@
 
 <Dialog
   {open}
-  onclose={onClose}
+  {onclose}
   {language}
   title={tr('recovery.title')}
-  class="keyboard-dialog"
-  closeOnBackdrop
   error={corrupt ? tr('recovery.corruptWarning') : undefined}
+  errorTone="danger"
 >
   {#if !corrupt && recovery}
     <p>{tr('recovery.found')}</p>
@@ -52,8 +51,10 @@
        confirmation keeps it open. -->
   {#snippet actions()}
     {#if !corrupt && recovery}
-      <button onclick={onRestore}>{tr('recovery.restore')}</button>
+      <button type="button" onclick={onRestore}>
+        {tr('recovery.restore')}
+      </button>
     {/if}
-    <button onclick={onDiscard}>{tr('recovery.discard')}</button>
+    <button type="button" onclick={onDiscard}>{tr('recovery.discard')}</button>
   {/snippet}
 </Dialog>

@@ -1867,7 +1867,7 @@ test.describe('gestures that start on pointer down', () => {
   });
 });
 
-test('dialogs are named by their title and close via button or backdrop', async ({
+test('dialogs are named by their title and close via button, Escape or backdrop click', async ({
   page,
 }) => {
   const origin = await openApp(page);
@@ -1876,9 +1876,9 @@ test('dialogs are named by their title and close via button or backdrop', async 
   await page.keyboard.press('Control+h');
   const hatch = page.getByRole('dialog', { name: 'Crosshatch' });
   await expect(hatch).toBeVisible();
-  // The footer close button and the × in the title row both close it.
+  // The footer cancel button and the × in the title row both close it.
   await hatch
-    .getByRole('button', { name: 'Close', exact: true })
+    .getByRole('button', { name: 'Cancel', exact: true })
     .last()
     .click();
   await expect(hatch).toBeHidden();
@@ -1889,10 +1889,21 @@ test('dialogs are named by their title and close via button or backdrop', async 
     .click();
   await expect(hatch).toBeHidden();
 
-  // Options closes on a click outside the dialog box.
+  // A press outside the dialog box closes it, but presses inside stay open.
   await page.getByRole('button', { name: 'File', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Options...' }).click();
   const options = page.getByRole('dialog', { name: 'Options' });
+  await expect(options).toBeVisible();
+  const box = (await options.boundingBox())!;
+  // Padding belongs to the dialog box: pressing it must not close.
+  await page.mouse.click(box.x + 4, box.y + box.height / 2);
+  await expect(options).toBeVisible();
+  // A drag that starts inside and ends outside must not close either.
+  // Start on the title text so no control gets pressed.
+  await page.mouse.move(box.x + box.width / 2, box.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(5, 5, { steps: 5 });
+  await page.mouse.up();
   await expect(options).toBeVisible();
   await page.mouse.click(5, 5);
   await expect(options).toBeHidden();

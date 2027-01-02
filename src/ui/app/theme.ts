@@ -34,6 +34,10 @@ export function applyTheme(
       '--sl-input-bg': tokens.inputBg,
       '--sl-overlay-bg': tokens.overlayBg,
       '--sl-shadow': tokens.shadow,
+      '--sl-warning': tokens.warning,
+      '--sl-danger': tokens.danger,
+      '--sl-success': tokens.success,
+      '--sl-backdrop': tokens.backdrop,
       '--sl-canvas-bg': tokens.canvasBackground,
       '--sl-grid-minor': tokens.gridMinor,
     };

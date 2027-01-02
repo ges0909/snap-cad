@@ -78,7 +78,9 @@
     | 'undo'
     | 'redo'
     | 'bringToFront'
+    | 'bringForward'
     | 'sendToBack'
+    | 'sendBackward'
     | 'hatch'
     | 'fill'
     | 'visible'
@@ -91,7 +93,9 @@
     | 'chevronDown'
     | 'triangleDown'
     | 'check'
-    | 'connect';
+    | 'connect'
+    | 'plus'
+    | 'close';
   let { name }: { name: IconName } = $props();
 </script>
 
@@ -442,6 +446,18 @@
     <path d="M12 3v5m-3-3 3 3 3-3" /><path
       d="m12 10 8 4.5-8 4.5-8-4.5L12 10Z"
     /><path d="m4 19 8 4.5 8-4.5" />
+  {:else if name === 'bringForward'}
+    <path d="m12 8 8 4.5-8 4.5-8-4.5L12 8Z" /><path
+      d="M12 21v-4m-3 3 3-3 3 3"
+    />
+  {:else if name === 'sendBackward'}
+    <path d="M12 3v4m-3-3 3 3 3-3" /><path
+      d="m12 10 8 4.5-8 4.5-8-4.5L12 10Z"
+    />
+  {:else if name === 'plus'}
+    <path d="M12 5v14M5 12h14" />
+  {:else if name === 'close'}
+    <path d="M6 6l12 12M18 6L6 18" />
   {:else if name === 'hatch'}
     <rect x="4" y="4" width="16" height="16" rx="1" /><path
       d="M4 12 12 4M4 20 20 4M12 20 20 12"

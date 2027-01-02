@@ -1,5 +1,6 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
+  import { commandKey } from '../core/help/shortcuts';
   import type { GeometryEntityData } from '../core/storage/DocumentSchema';
   import type { ActiveTool } from '../core/tools/ToolTypes';
   import type { DimensionOption } from '../core/entities/dimensionAuto';
@@ -93,7 +94,7 @@
   $effect(() => {
     menuEl
       ?.querySelector<HTMLButtonElement>(
-        'button[role="menuitem"]:not(:disabled)',
+        'button[role^="menuitem"]:not(:disabled)',
       )
       ?.focus();
   });
@@ -105,7 +106,7 @@
     event.stopPropagation();
     const items = [
       ...(menuEl?.querySelectorAll<HTMLButtonElement>(
-        'button[role="menuitem"]:not(:disabled)',
+        'button[role^="menuitem"]:not(:disabled)',
       ) ?? []),
     ];
     if (!items.length) return;
@@ -200,10 +201,14 @@
     </button>
   {:else if menu.target === 'hatch'}
     <button role="menuitem" onclick={actions.hatch}>
-      <ToolIcon name="hatch" /><span>{tr('menu.hatch')}</span><kbd>Ctrl+H</kbd>
+      <ToolIcon name="hatch" /><span>{tr('menu.hatch')}</span><kbd>
+        {commandKey('menu.hatch')}
+      </kbd>
     </button>
     <button role="menuitem" onclick={actions.fill}>
-      <ToolIcon name="fill" /><span>{tr('menu.fill')}</span><kbd>Ctrl+B</kbd>
+      <ToolIcon name="fill" /><span>{tr('menu.fill')}</span><kbd>
+        {commandKey('menu.fill')}
+      </kbd>
     </button>
     <button role="menuitem" disabled={!canLock} onclick={actions.lock}>
       <ToolIcon name="locked" /><span>{tr('menu.lock')}</span>
@@ -219,13 +224,13 @@
       <button role="menuitem" onclick={() => actions.chooseTool('select')}>
         <ToolIcon name="select" /><span>{tr('tools.select')}</span>
       </button>
-      <span class="context-menu-divider"></span>
+      <span class="menu-divider"></span>
     {/if}
     <button role="menuitem" onclick={actions.selectionMask}>
       <span>{tr('shortcuts.selectionMask')}</span>
     </button>
     {#if hasSelection}
-      <span class="context-menu-divider"></span>
+      <span class="menu-divider"></span>
     {/if}
     {#if hasSelection}
       <button
@@ -279,14 +284,14 @@
         disabled={selectedEntityCount + selectedDimensionCount === 0}
         onclick={actions.forward}
       >
-        <ToolIcon name="bringToFront" /><span>{tr('menu.bringForward')}</span>
+        <ToolIcon name="bringForward" /><span>{tr('menu.bringForward')}</span>
       </button>
       <button
         role="menuitem"
         disabled={selectedEntityCount + selectedDimensionCount === 0}
         onclick={actions.backward}
       >
-        <ToolIcon name="sendToBack" /><span>{tr('menu.sendBackward')}</span>
+        <ToolIcon name="sendBackward" /><span>{tr('menu.sendBackward')}</span>
       </button>
       <button
         role="menuitem"
@@ -300,7 +305,9 @@
         disabled={!hasClosedBoundaries}
         onclick={actions.fill}
       >
-        <ToolIcon name="fill" /><span>{tr('menu.fill')}</span><kbd>Ctrl+B</kbd>
+        <ToolIcon name="fill" /><span>{tr('menu.fill')}</span><kbd>
+          {commandKey('menu.fill')}
+        </kbd>
       </button>
       <button
         role="menuitem"
@@ -308,7 +315,7 @@
         onclick={actions.hatch}
       >
         <ToolIcon name="hatch" /><span>{tr('menu.hatch')}</span><kbd>
-          Ctrl+H
+          {commandKey('menu.hatch')}
         </kbd>
       </button>
     {/if}

@@ -14,7 +14,7 @@
     onclose: () => void;
     language: Locale;
     count: number;
-    error: boolean;
+    error?: string;
     onapply: () => void;
   } = $props();
 
@@ -32,22 +32,19 @@
   {language}
   title={tr('divide.title')}
   onenter={onapply}
-  error={error ? tr('divide.invalidCount') : undefined}
-  footerCloseLabel={tr('shortcuts.cancel')}
+  {error}
 >
   <div class="dialog-form-grid">
     <span>{tr('divide.count')}</span>
-    <!-- svelte-ignore a11y_autofocus -->
     <input
       type="number"
       min="2"
       step="1"
-      autofocus
       bind:value={count}
       aria-label={tr('divide.count')}
     />
   </div>
   {#snippet actions()}
-    <button onclick={onapply}>{tr('divide.ok')}</button>
+    <button type="button" onclick={onapply}>{tr('menu.apply')}</button>
   {/snippet}
 </Dialog>

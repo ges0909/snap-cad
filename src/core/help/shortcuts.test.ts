@@ -6,6 +6,7 @@ import {
   INPUT_SHORTCUTS,
   TOOL_SHORTCUTS,
   commandForKey,
+  commandKey,
   commandKeys,
   toolForKey,
 } from './shortcuts';
@@ -92,5 +93,12 @@ describe('shortcuts', () => {
       expect(has(shortcut.label), shortcut.label).toBe(true);
     for (const step of HELP_STEPS)
       expect(has(STEP_TOOL[step]), step).toBe(true);
+  });
+
+  it('show the shortest combo in compact menu labels', () => {
+    expect(commandKey('menu.redo')).toBe('Ctrl+Y');
+    expect(commandKey('menu.save')).toBe('Ctrl+S');
+    expect(commandKey('menu.deleteSelection')).toBe('Delete');
+    expect(commandKey('menu.fit')).toBe(commandKeys('menu.fit'));
   });
 });

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { t, type Locale, type TranslationKey } from '../core/i18n';
-  import { commandKeys } from '../core/help/shortcuts';
+  import { commandKey } from '../core/help/shortcuts';
   import type { LayerData, UnitSystem } from '../core/storage/DocumentSchema';
   import type { RecentFileEntry } from '../core/storage/FileStorageProvider';
   import ToolIcon from './ToolIcon.svelte';
@@ -122,7 +122,9 @@
   $effect(() => {
     if (fileMenuOpen)
       fileMenuEl
-        ?.querySelector<HTMLButtonElement>('button[role="menuitem"]')
+        ?.querySelector<HTMLButtonElement>(
+          'button[role="menuitem"]:not(:disabled)',
+        )
         ?.focus();
   });
   $effect(() => {
@@ -152,7 +154,9 @@
   $effect(() => {
     if (helpMenuOpen)
       helpMenuEl
-        ?.querySelector<HTMLButtonElement>('button[role="menuitem"]')
+        ?.querySelector<HTMLButtonElement>(
+          'button[role="menuitem"]:not(:disabled)',
+        )
         ?.focus();
   });
 
@@ -185,8 +189,8 @@
     <!-- Geometry mirrors public/favicon.svg; square uses currentColor for theme visibility. -->
     <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
       <path
+        class="brand-accent"
         d="M7 32H19.5M44.5 32H57M32 7V19.5M32 44.5V57"
-        stroke="#38BDF8"
         stroke-width="3.5"
         stroke-dasharray="5 3"
       />
@@ -200,7 +204,7 @@
         stroke="currentColor"
         stroke-width="3"
       />
-      <circle cx="32" cy="32" r="5" fill="#38BDF8" />
+      <circle class="brand-accent" cx="32" cy="32" r="5" />
     </svg><strong>ScattoCAD</strong>
   </div>
   <div class="file-menu-wrap">
@@ -246,7 +250,7 @@
         <span class="menu-divider" role="separator"></span>
         <button role="menuitem" onclick={() => actions.saveDrawing(false)}>
           <ToolIcon name="saveFile" /><span>{tr('menu.save')}</span><kbd>
-            Ctrl+S
+            {commandKey('menu.save')}
           </kbd>
         </button>
         <button role="menuitem" onclick={() => actions.saveDrawing(true)}>
@@ -265,7 +269,7 @@
         </button>
         {#if recentFiles.length > 0}
           <span class="menu-divider" role="separator"></span>
-          <div class="file-menu-label">{tr('menu.recentFiles')}</div>
+          <div class="menu-label">{tr('menu.recentFiles')}</div>
           {#each recentFiles as file (file.id)}
             <button
               role="menuitem"
@@ -305,28 +309,28 @@
       >
         <button role="menuitem" disabled={!canUndo} onclick={actions.undo}>
           <ToolIcon name="undo" /><span>{tr('menu.undo')}</span><kbd>
-            Ctrl+Z
+            {commandKey('menu.undo')}
           </kbd>
         </button>
         <button role="menuitem" disabled={!canRedo} onclick={actions.redo}>
           <ToolIcon name="redo" /><span>{tr('menu.redo')}</span><kbd>
-            Ctrl+Y
+            {commandKey('menu.redo')}
           </kbd>
         </button>
         <span class="menu-divider" role="separator"></span>
         <button role="menuitem" disabled={!canCut} onclick={actions.cut}>
           <ToolIcon name="cut" /><span>{tr('shortcuts.cut')}</span><kbd>
-            Ctrl+X
+            {commandKey('shortcuts.cut')}
           </kbd>
         </button>
         <button role="menuitem" disabled={!canCopy} onclick={actions.copy}>
           <ToolIcon name="copy" /><span>{tr('shortcuts.copy')}</span><kbd>
-            Ctrl+C
+            {commandKey('shortcuts.copy')}
           </kbd>
         </button>
         <button role="menuitem" disabled={!canPaste} onclick={actions.paste}>
           <ToolIcon name="paste" /><span>{tr('shortcuts.paste')}</span><kbd>
-            Ctrl+V
+            {commandKey('shortcuts.paste')}
           </kbd>
         </button>
       </div>{/if}
@@ -356,17 +360,17 @@
       >
         <button role="menuitem" onclick={() => actions.zoom('all')}>
           <ToolIcon name="fit" /><span>{tr('menu.fit')}</span><kbd>
-            {commandKeys('menu.fit')}
+            {commandKey('menu.fit')}
           </kbd>
         </button>
         <button role="menuitem" onclick={() => actions.zoom('in')}>
           <ToolIcon name="zoomIn" /><span>{tr('canvas.zoomIn')}</span><kbd>
-            {commandKeys('canvas.zoomIn')}
+            {commandKey('canvas.zoomIn')}
           </kbd>
         </button>
         <button role="menuitem" onclick={() => actions.zoom('out')}>
           <ToolIcon name="zoomOut" /><span>{tr('canvas.zoomOut')}</span><kbd>
-            {commandKeys('canvas.zoomOut')}
+            {commandKey('canvas.zoomOut')}
           </kbd>
         </button>
         <button
@@ -419,7 +423,6 @@
   {#if recoveryPending}
     <button
       class="menu-trigger recovery-reopen"
-      style="color: var(--sl-danger, #e5484d)"
       aria-label={tr('recovery.reopenOffer')}
       title={tr('recovery.reopenOffer')}
       onclick={actions.openRecovery}
@@ -465,7 +468,6 @@
       <button
         class={{
           'menu-trigger': true,
-          'layer-picker': true,
           open: layerMenuOpen,
         }}
         aria-label={`${tr('layers.select')}: ${activeLayer?.name ?? ''}`}
@@ -509,9 +511,9 @@
         </div>{/if}
     </div>
     <button
-      class={{ 'menu-trigger': true, 'layers-toggle': true, open: layersOpen }}
+      class={{ 'menu-trigger': true, open: layersOpen }}
       aria-label={tr('layers.title')}
-      title={`${tr('layers.title')} (Ctrl+L)`}
+      title={`${tr('layers.title')} (${commandKey('layers.title')})`}
       aria-expanded={layersOpen}
       aria-controls={layersOpen ? 'layer-sidebar' : undefined}
       onclick={actions.toggleLayers}

@@ -222,7 +222,6 @@
   "divide": {
     "title": "Divide into equal parts",
     "count": "Number of parts",
-    "ok": "OK",
     "invalidCount": "Enter a whole number of at least 2."
   },
   "flooringDialog": {

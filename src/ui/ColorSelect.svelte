@@ -17,8 +17,6 @@
     '#000000',
   ] as const;
   const COLUMNS = 5;
-  const PANEL_HEIGHT = 110;
-  const PANEL_WIDTH = 150;
 
   let {
     value,
@@ -54,19 +52,20 @@
 
   async function show() {
     const bounds = trigger!.getBoundingClientRect();
-    const left = Math.max(
-      4,
-      Math.min(bounds.left, window.innerWidth - PANEL_WIDTH - 4),
-    );
-    const below = bounds.bottom + PANEL_HEIGHT + 8 <= window.innerHeight;
-    panelStyle = below
-      ? `left:${left}px;top:${bounds.bottom + 4}px`
-      : `left:${left}px;bottom:${window.innerHeight - bounds.top + 4}px`;
     const current = PALETTE.findIndex((color) => color === value.toLowerCase());
     activeIndex = Math.max(0, current);
     open = true;
     onOpen?.();
     await tick();
+    const panel = list!.getBoundingClientRect();
+    const left = Math.max(
+      4,
+      Math.min(bounds.left, window.innerWidth - panel.width - 4),
+    );
+    const below = bounds.bottom + panel.height + 8 <= window.innerHeight;
+    panelStyle = below
+      ? `left:${left}px;top:${bounds.bottom + 4}px`
+      : `left:${left}px;bottom:${window.innerHeight - bounds.top + 4}px`;
     list?.focus();
   }
   function close(refocus = true) {

@@ -1,17 +1,17 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
   import { t, type Locale } from '../core/i18n';
+  import ToolIcon from './ToolIcon.svelte';
 
   // Modal frame shared by all dialogs: opens and closes with `open`, has a
-  // title row with a close button, and closes via Esc or the close buttons.
+  // title row with a close button, and closes via Esc, the close button or a
+  // click outside the dialog box (the backdrop).
   let {
     open,
     onclose,
     language,
     title,
-    class: className = 'keyboard-dialog',
-    closeOnBackdrop = false,
-    footerCloseLabel,
+    class: className = 'modal-dialog',
     error,
     errorTone = 'warning',
     onenter,
@@ -23,8 +23,6 @@
     language: Locale;
     title: string;
     class?: string;
-    closeOnBackdrop?: boolean;
-    footerCloseLabel?: string;
     error?: string;
     errorTone?: 'warning' | 'danger';
     onenter?: () => void;
@@ -37,7 +35,7 @@
   let dialog = $state<HTMLDialogElement>();
   const close = () => dialog?.close();
   const closeLabel = $derived((void language, t('shortcuts.close')));
-  const footerLabel = $derived(footerCloseLabel ?? closeLabel);
+  const footerLabel = $derived((void language, t('shortcuts.cancel')));
 
   $effect(() => {
     if (!dialog) return;
@@ -45,8 +43,12 @@
     else if (!open && dialog.open) dialog.close();
   });
 
-  function onBackdropClick(event: MouseEvent) {
-    if (!closeOnBackdrop || event.target !== dialog || !dialog) return;
+  // A press on the backdrop targets the dialog element itself; a press inside
+  // the dialog box (including its padding) stays inside the bounding rect.
+  // Listen on pointerdown, not click: a drag that starts inside and ends
+  // outside must not close the dialog and discard the entry.
+  function onBackdropPointerDown(event: PointerEvent) {
+    if (event.target !== dialog || !dialog) return;
     const rect = dialog.getBoundingClientRect();
     const inside =
       event.clientX >= rect.left &&
@@ -80,7 +82,7 @@
   class={className}
   aria-labelledby={titleId}
   {onclose}
-  onclick={onBackdropClick}
+  onpointerdown={onBackdropPointerDown}
   onkeydown={onKeydown}
 >
   <div class="dialog-heading">
@@ -92,7 +94,7 @@
       title={closeLabel}
       onclick={close}
     >
-      ×
+      <ToolIcon name="close" />
     </button>
   </div>
   <div class="dialog-body">

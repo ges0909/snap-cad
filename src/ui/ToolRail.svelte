@@ -414,7 +414,7 @@
     event.stopPropagation();
     const items = [
       ...(subpaletteEl?.querySelectorAll<HTMLButtonElement>(
-        'button[role="menuitem"]:not(:disabled)',
+        'button[role^="menuitem"]:not(:disabled)',
       ) ?? []),
     ];
     if (!items.length) return;
@@ -501,7 +501,7 @@
           style:top="{subpalettePosition.top}px"
           onkeydown={onSubpaletteKeydown}
         >
-          <div class="subpalette-title" aria-hidden="true">
+          <div class="menu-label" aria-hidden="true">
             {tr(group.label)}
           </div>
           {#each group.entries as entry (entry.id)}
@@ -537,23 +537,14 @@
     position: relative;
   }
 
-  .group-tool.active {
-    background: var(--sl-surface-active);
-    color: var(--sl-accent);
-  }
-
-  .group-tool.active :global(svg) {
-    color: var(--sl-accent);
-  }
-
   .subpalette-arrow {
     position: absolute;
     right: 0;
     bottom: 0;
     display: grid;
     place-items: center;
-    width: 16px;
-    height: 16px;
+    width: var(--sl-triangle-size);
+    height: var(--sl-triangle-size);
   }
 
   .subpalette-arrow :global(svg) {
@@ -567,53 +558,13 @@
     position: fixed;
     z-index: 20;
     display: grid;
+    width: max-content;
     min-width: 220px;
     max-width: calc(100vw - 8px);
     max-height: calc(100vh - 8px);
     overflow-y: auto;
     padding: var(--sl-space-5);
-    border: 1px solid var(--sl-border-strong);
-    border-radius: 10px;
-    background: var(--sl-bg-elevated);
-    color: var(--sl-text-primary);
-    box-shadow: 0 16px 50px var(--sl-shadow);
     font-size: var(--sl-menu-font-size);
-  }
-
-  .subpalette-title {
-    margin-bottom: var(--sl-space-4);
-    padding: var(--sl-space-4) var(--sl-space-5) var(--sl-space-5);
-    border-bottom: 1px solid var(--sl-border);
-    color: var(--sl-text-muted);
-    font-size: var(--sl-menu-font-size);
-    font-weight: 600;
-  }
-
-  .subpalette-item {
-    display: flex;
-    align-items: center;
-    gap: var(--sl-space-9);
-    min-height: var(--sl-menu-item-height);
-    padding: var(--sl-space-5) var(--sl-space-9);
-    border-color: transparent;
-    border-radius: 4px;
-    background: transparent;
-    text-align: left;
-    font-size: var(--sl-menu-font-size);
-  }
-
-  .subpalette-item :global(svg) {
-    width: 18px;
-    height: 18px;
-    flex: none;
-  }
-
-  .subpalette-item kbd {
-    margin-left: auto;
-  }
-
-  .subpalette-item.active {
-    background: var(--sl-surface-active);
   }
 
   .toolrail.disabled {

@@ -77,11 +77,9 @@
   </div>
   <div class="dialog-form-grid">
     <span>{tr('flooringDialog.tileWidth')}</span>
-    <!-- svelte-ignore a11y_autofocus -->
     <input
       type="text"
       inputmode="decimal"
-      autofocus
       bind:value={tileWidthDraft}
       oninput={() => (validationError = undefined)}
       aria-label={tr('flooringDialog.tileWidth')}
@@ -112,6 +110,6 @@
     />
   </div>
   {#snippet actions()}
-    <button onclick={apply}>{tr('menu.apply')}</button>
+    <button type="button" onclick={apply}>{tr('menu.apply')}</button>
   {/snippet}
 </Dialog>

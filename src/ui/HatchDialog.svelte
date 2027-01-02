@@ -86,6 +86,6 @@
     />
   </div>
   {#snippet actions()}
-    <button onclick={apply}>{tr('menu.apply')}</button>
+    <button type="button" onclick={apply}>{tr('menu.apply')}</button>
   {/snippet}
 </Dialog>
