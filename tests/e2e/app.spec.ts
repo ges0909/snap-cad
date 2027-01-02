@@ -33,12 +33,12 @@ test('toggles grid visibility', async ({ page }) => {
   await expect(drawingArea).toHaveClass(/grid-visible/);
 });
 
-test('Arrange menu and shortcuts zoom by the Graphite factor two', async ({
+test('Zoom menu and shortcuts zoom by the Graphite factor two', async ({
   page,
 }) => {
   await openApp(page);
   const readout = page.locator('.zoom-scale');
-  const arrange = page.getByRole('button', { name: 'Arrange', exact: true });
+  const arrange = page.getByRole('button', { name: 'Zoom', exact: true });
   await expect(readout).toHaveValue('100%');
 
   await page.keyboard.press('Control+]');
@@ -58,7 +58,7 @@ test('zoom previous walks back five steps and resets for a new drawing', async (
   page,
 }) => {
   await openApp(page);
-  const arrange = page.getByRole('button', { name: 'Arrange', exact: true });
+  const arrange = page.getByRole('button', { name: 'Zoom', exact: true });
   const previous = page.getByRole('menuitem', {
     name: 'Zoom Previous',
     exact: true,

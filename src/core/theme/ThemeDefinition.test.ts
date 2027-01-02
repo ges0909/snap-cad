@@ -8,6 +8,7 @@ import {
 
 describe('built-in themes', () => {
   it('provides built-in themes with complete tokens', () => {
+    expect(DEFAULT_THEME_ID).toBe('light');
     expect(BUILT_IN_THEMES.map((theme) => theme.id)).toEqual([
       'light',
       'dark',
@@ -34,7 +35,7 @@ describe('built-in themes', () => {
 
 describe('resolveTheme', () => {
   it('falls back to the dark preset for omitted tokens', () => {
-    const dark = getBuiltInTheme(DEFAULT_THEME_ID)!;
+    const dark = getBuiltInTheme('dark')!;
     const resolved = resolveTheme({
       id: 'custom',
       name: 'Custom',

@@ -301,7 +301,7 @@
   "menu": {
     "file": "Datei",
     "edit": "Bearbeiten",
-    "arrange": "Anordnen",
+    "arrange": "Zoom",
     "applicationSettings": "Optionen...",
     "drawingSettings": "Zeichnung...",
     "help": "Hilfe",
@@ -463,7 +463,6 @@
       "enterFactor": "Faktor eingeben",
       "referenceStart": "Startreferenz",
       "referenceEnd": "Endreferenz",
-      "enterFactorAngle": "Faktor / Winkel eingeben",
       "enterDistance": "Abstand eingeben",
       "enterDistanceAngle": "Abstand / Winkel eingeben",
       "enterRadius": "Radius eingeben",

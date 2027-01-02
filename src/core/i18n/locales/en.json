@@ -301,7 +301,7 @@
   "menu": {
     "file": "File",
     "edit": "Edit",
-    "arrange": "Arrange",
+    "arrange": "Zoom",
     "applicationSettings": "Options...",
     "drawingSettings": "Drawing...",
     "help": "Help",
@@ -463,7 +463,6 @@
       "enterFactor": "enter factor",
       "referenceStart": "start reference point",
       "referenceEnd": "end reference point",
-      "enterFactorAngle": "enter factor / angle",
       "enterDistance": "enter distance",
       "enterDistanceAngle": "enter distance / angle",
       "enterRadius": "enter radius",

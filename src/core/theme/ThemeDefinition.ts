@@ -257,7 +257,7 @@ export const BUILT_IN_THEMES: readonly ResolvedTheme[] = [
   { id: 'atomicDark', name: 'Atomic Dark', tokens: atomicDarkTokens },
 ];
 
-export const DEFAULT_THEME_ID = 'dark';
+export const DEFAULT_THEME_ID = 'light';
 
 export function getBuiltInTheme(id: string): ResolvedTheme | undefined {
   return BUILT_IN_THEMES.find((theme) => theme.id === id);
