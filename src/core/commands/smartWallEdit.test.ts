@@ -53,6 +53,16 @@ function wall(
   };
 }
 
+function plainLine(id: string, x: number): GeometryEntityData {
+  return {
+    id,
+    type: 'line',
+    layerId: 'L1',
+    start: { x, y: -20 },
+    end: { x, y: 20 },
+  };
+}
+
 function makeDoc(entities: GeometryEntityData[]): ScattoCadDocument {
   const layer = (
     id: string,
@@ -188,6 +198,63 @@ describe('applySmartWallEdit translate', () => {
     // Both carry their sources for the next edit.
     expect(vertical.wallSources?.map((source) => source.id)).toEqual(['b']);
     expect(horizontal.wallSources?.map((source) => source.id)).toEqual(['a']);
+  });
+
+  it('keeps untouched entities at their original relative z-positions', () => {
+    const doc = makeDoc([
+      wall('wall-a', 0, 0, 10, 0),
+      plainLine('line-x', 15),
+      wall('wall-b', 20, 0, 30, 0),
+    ]);
+    const outcome = applySmartWallEdit(
+      doc,
+      {
+        kind: 'translate',
+        entityIds: ['wall-a'],
+        delta: { x: 0, y: 5 },
+      },
+      makeIdFactory('order'),
+    );
+    expect(outcome.ok).toBe(true);
+    if (outcome.ok) {
+      expect(outcome.document.entities.map((entity) => entity.id)).toEqual([
+        'wall-a',
+        'line-x',
+        'wall-b',
+      ]);
+    }
+  });
+
+  it('places new fragments next to their source without crossing untouched entities', () => {
+    const doc = makeDoc([
+      wall('wall-a', 0, 0, 20, 0),
+      plainLine('line-x', 25),
+      wall('wall-b', 40, -5, 40, 15),
+    ]);
+    const outcome = applySmartWallEdit(
+      doc,
+      {
+        kind: 'translate',
+        entityIds: ['wall-b'],
+        delta: { x: -30, y: 0 },
+      },
+      makeIdFactory('fragment-order'),
+    );
+    expect(outcome.ok).toBe(true);
+    if (!outcome.ok) return;
+    const entities = outcome.document.entities;
+    const ids = entities.map((entity) => entity.id);
+    const sourceIndex = ids.indexOf('wall-a');
+    const fragmentIndex = entities.findIndex(
+      (entity, index) =>
+        index !== sourceIndex &&
+        entity.type === 'polyline' &&
+        entity.wallSources?.some((source) => source.id === 'wall-a'),
+    );
+    expect(sourceIndex).toBe(0);
+    expect(fragmentIndex).toBe(1);
+    expect(ids.indexOf('line-x')).toBe(2);
+    expect(ids.indexOf('line-x')).toBeLessThan(ids.indexOf('wall-b'));
   });
 
   it('moving a wall into another resolves trim/split like the draw commit', () => {

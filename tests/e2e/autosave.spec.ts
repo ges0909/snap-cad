@@ -187,6 +187,14 @@ async function drawRectangle(page: Page): Promise<void> {
   await page.keyboard.press('v');
 }
 
+async function drawCircle(page: Page): Promise<void> {
+  const origin = await canvasCenter(page);
+  await page.keyboard.press('c');
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.click(origin.x + 40, origin.y);
+  await page.keyboard.press('v');
+}
+
 const recoveryDialog = (page: Page) =>
   page
     .locator('dialog[open]')
@@ -303,6 +311,52 @@ test.describe('AutoSave and crash recovery', () => {
       await page.reload();
       await expect(page.locator('canvas.scene')).toBeVisible();
       await expect(recoveryDialog(page)).toHaveCount(0);
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  test('discard keeps a newer dirty drawing eligible for AutoSave', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    trackDialogs(page);
+    const reopenButton = page.locator('button.recovery-reopen');
+    try {
+      await openApp(page, bridge, {
+        autoSaveEnabled: true,
+        autoSaveIntervalMinutes: 1,
+      });
+      await drawRectangle(page);
+      await page.clock.fastForward('01:00');
+      await expect.poll(() => readRecoveryRaw(page)).not.toBeNull();
+
+      await page.reload();
+      await expect(recoveryDialog(page)).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(reopenButton).toBeVisible();
+
+      // The current document now has newer, unsaved work while the older
+      // recovery offer is still pending.
+      await drawCircle(page);
+      expect((await documentInfo(bridge)).entityCount).toBe(1);
+      await reopenButton.click();
+      await recoveryDialog(page)
+        .getByRole('button', { name: 'Discard' })
+        .click();
+      await expect(recoveryDialog(page)).toHaveCount(0);
+      await expect.poll(() => readRecoveryRaw(page)).toBeNull();
+
+      // Discard must not mark the current dirty circle as already stored.
+      await page.clock.fastForward('01:00');
+      await expect.poll(() => readRecoveryRaw(page)).not.toBeNull();
+      const current = parseEnvelope((await readRecoveryRaw(page))!);
+      const saved = JSON.parse(current.content) as {
+        entities: { type: string }[];
+      };
+      expect(saved.entities).toHaveLength(1);
+      expect(saved.entities[0]!.type).toBe('circle');
     } finally {
       await bridge.stop();
     }

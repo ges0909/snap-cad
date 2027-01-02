@@ -57,6 +57,15 @@ let requestId = 0;
 
 const wss = new WebSocketServer({ host: HOST, port: WS_PORT });
 
+function handleServerError(server: string, error: Error): void {
+  // Server errors are fatal: report the cause without an unhandled stack and
+  // do not leave a half-started bridge running.
+  console.error(`[bridge] ${server} server error: ${error.message}`);
+  process.exit(1);
+}
+
+wss.on('error', (error) => handleServerError('WebSocket', error));
+
 wss.on('connection', (ws: WebSocket, req) => {
   // Origin check: only allow connections from localhost origins
   // (defense in depth alongside the token check).
@@ -221,6 +230,8 @@ const httpServer = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': 'text/plain' });
   res.end(`ScattoCAD Agent Bridge\n\nPairing URL:\n  ${pairingUrl}\n`);
 });
+
+httpServer.on('error', (error) => handleServerError('HTTP', error));
 
 // ---------------------------------------------------------------------------
 // MCP Server

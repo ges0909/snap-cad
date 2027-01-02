@@ -696,9 +696,19 @@ function dragValue(
         message: 'Angular dimension lines are missing or invalid',
       };
     }
-    const center =
-      lineIntersection(first.start, first.end, second.start, second.end) ??
-      first.start;
+    const center = lineIntersection(
+      first.start,
+      first.end,
+      second.start,
+      second.end,
+    );
+    if (!center) {
+      return {
+        ok: false,
+        code: 'INVALID_REFERENCE',
+        message: 'Angular dimension lines are parallel or degenerate',
+      };
+    }
     const radius = startPoint
       ? info.value + distance(point, center) - distance(startPoint, center)
       : distance(point, center);

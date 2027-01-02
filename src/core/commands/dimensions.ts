@@ -8,7 +8,7 @@ import type {
 import { ANCHOR_TYPES } from '../storage/DocumentSchema';
 import { dimensionLayerId } from '../layers/LayerManager';
 import { MM_PER_UNIT } from '../math/units';
-import { EPSILON, distance } from '../math/Vector2';
+import { EPSILON, distance, lineIntersection } from '../math/Vector2';
 import { makeLineParameterAnchor } from '../entities/dimensions/anchors';
 import { selectArcLengthSubArc } from '../entities/dimensions/resolve';
 import {
@@ -416,6 +416,14 @@ export function addDimensionAngular(
       document,
       'ENTITY_NOT_FOUND',
       `Line 2 not found or not a line: ${params.line2EntityId}`,
+      params.line2EntityId,
+    );
+  }
+  if (!lineIntersection(line1.start, line1.end, line2.start, line2.end)) {
+    return fail(
+      document,
+      'INVALID_REFERENCE',
+      'Angular dimension lines must be non-degenerate and non-parallel',
       params.line2EntityId,
     );
   }

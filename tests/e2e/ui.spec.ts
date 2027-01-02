@@ -780,6 +780,27 @@ test.describe('status bar input', () => {
     await expect(bar.getByLabel('Angle', { exact: true })).toHaveValue('30');
   });
 
+  test('Tab and Shift+Tab can leave the HUD at either end', async ({
+    page,
+  }) => {
+    await drawAndSelectRectangle(page, await openApp(page));
+    const bar = page.locator('.statusbar');
+    const width = bar.getByLabel('Width', { exact: true });
+    const height = bar.getByLabel('Height', { exact: true });
+    const focusInHud = () =>
+      page.evaluate(() =>
+        Boolean(document.activeElement?.closest('.hud-field input')),
+      );
+
+    await height.focus();
+    await page.keyboard.press('Tab');
+    expect(await focusInHud()).toBe(false);
+
+    await width.focus();
+    await page.keyboard.press('Shift+Tab');
+    expect(await focusInHud()).toBe(false);
+  });
+
   test('Enter leaves the field, the next digit goes to the first field', async ({
     page,
   }) => {

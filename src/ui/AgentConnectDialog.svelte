@@ -24,9 +24,9 @@
   let url = $state('ws://localhost:8765');
   let token = $state('');
   let connecting = $state(false);
-  // Set when the URL was rejected locally as non-localhost: the bridge refuses
-  // it before opening a socket, so the reason is shown here directly instead
-  // of surfacing as the generic connection failure.
+  // Set when the URL was rejected locally as non-ws(s) or non-localhost: the
+  // bridge refuses it before opening a socket, so the reason is shown here
+  // directly instead of surfacing as the generic connection failure.
   let urlRejected = $state(false);
 
   function tr(key: TranslationKey): string {
@@ -44,25 +44,26 @@
           : undefined,
   );
 
-  /** Mirrors the pre-socket hostname check in AgentBridge.connect. */
-  function isLocalhostUrl(raw: string): boolean {
-    let hostname: string;
+  /** Mirrors the pre-socket URL check in AgentBridge.connect. */
+  function isValidBridgeUrl(raw: string): boolean {
+    let parsed: URL;
     try {
-      hostname = new URL(raw).hostname;
+      parsed = new URL(raw);
     } catch {
       return false;
     }
     return (
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1' ||
-      hostname === '[::1]'
+      (parsed.protocol === 'ws:' || parsed.protocol === 'wss:') &&
+      (parsed.hostname === 'localhost' ||
+        parsed.hostname === '127.0.0.1' ||
+        parsed.hostname === '[::1]')
     );
   }
 
   async function connect() {
     const target = url.trim();
     if (!target || !token.trim()) return;
-    if (!isLocalhostUrl(target)) {
+    if (!isValidBridgeUrl(target)) {
       urlRejected = true;
       return;
     }

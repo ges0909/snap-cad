@@ -84,6 +84,21 @@ describe('updateLayer command', () => {
     expect(badStyle.ok).toBe(false);
   });
 
+  it('rejects embedded CR and LF in layer names', () => {
+    const doc = makeDocument();
+    for (const name of ['Bad\rName', 'Bad\nName']) {
+      const result = updateLayer(doc, {
+        layerId: doc.layers[0]!.id,
+        name,
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('INVALID_INPUT');
+        expect(result.document).toBe(doc);
+      }
+    }
+  });
+
   it('moves the active layer off a layer that becomes locked or hidden', () => {
     const doc = withExtraLayer(makeDocument());
     const activeId = doc.activeLayerId;
@@ -154,6 +169,34 @@ describe('deleteLayer command', () => {
     const result = deleteLayer(doc, { layerId: extraId });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error.code).toBe('ENTITY_LOCKED');
+  });
+
+  it('rejects layers containing smart walls without changing the document', () => {
+    const doc = withExtraLayer(makeDocument());
+    const withWall: ScattoCadDocument = {
+      ...doc,
+      entities: [
+        {
+          id: 'wall-1',
+          type: 'polyline',
+          layerId: 'layer-extra',
+          closed: true,
+          wallThickness: 2,
+          vertices: [
+            { x: 0, y: 0 },
+            { x: 10, y: 0 },
+            { x: 10, y: 2 },
+            { x: 0, y: 2 },
+          ],
+        },
+      ],
+    };
+    const result = deleteLayer(withWall, { layerId: 'layer-extra' });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_INPUT');
+      expect(result.document).toBe(withWall);
+    }
   });
 });
 

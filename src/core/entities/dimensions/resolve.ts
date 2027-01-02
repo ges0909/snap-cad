@@ -13,6 +13,8 @@ import {
   distance,
   fromAngle,
   length,
+  lineIntersection,
+  midpoint,
   normalize,
   rotate,
   subtract,
@@ -928,7 +930,14 @@ function computeAngularGeometry(
     (entity): entity is Extract<GeometryEntityData, { type: 'line' }> =>
       entity.id === dimension.line2EntityId && entity.type === 'line',
   );
-  if (!first || !second) return emptyGeometry(dimension, '0°');
+  if (!first || !second) return emptyGeometry(dimension);
+  const center = lineIntersection(
+    asVector(first.start),
+    asVector(first.end),
+    asVector(second.start),
+    asVector(second.end),
+  );
+  if (!center) return emptyGeometry(dimension);
   const directionA = subtract(asVector(first.end), asVector(first.start));
   const directionB = subtract(asVector(second.end), asVector(second.start));
   let startAngle = angle(directionA),
@@ -936,13 +945,6 @@ function computeAngularGeometry(
   while (endAngle < startAngle) endAngle += 2 * Math.PI;
   if (endAngle - startAngle > Math.PI)
     [startAngle, endAngle] = [endAngle, startAngle + 2 * Math.PI];
-  const center =
-    lineIntersection(
-      asVector(first.start),
-      asVector(first.end),
-      asVector(second.start),
-      asVector(second.end),
-    ) ?? asVector(first.start);
   const textPosition = pointAt(
     center,
     dimension.arcRadius,
@@ -973,25 +975,16 @@ function lineTerminators(a: Vector2, b: Vector2): DimensionTerminator[] {
     { point: b, direction },
   ];
 }
-function midpoint(a: Point2D, b: Point2D): Vector2 {
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-}
 function nearestMidpointIndex(
   corners: readonly Point2D[],
   target: Point2D,
 ): number {
   return corners.reduce((best, corner, index) => {
     const next = corners[(index + 1) % corners.length]!;
-    const currentDistance = Math.hypot(
-      (corner.x + next.x) / 2 - target.x,
-      (corner.y + next.y) / 2 - target.y,
-    );
+    const currentDistance = distance(midpoint(corner, next), target);
     const bestStart = corners[best]!,
       bestEnd = corners[(best + 1) % corners.length]!;
-    const bestDistance = Math.hypot(
-      (bestStart.x + bestEnd.x) / 2 - target.x,
-      (bestStart.y + bestEnd.y) / 2 - target.y,
-    );
+    const bestDistance = distance(midpoint(bestStart, bestEnd), target);
     return currentDistance < bestDistance ? index : best;
   }, 0);
 }
@@ -1005,16 +998,10 @@ function nearestPolylineMidpointIndex(
     (best, index) => {
       const vertex = vertices[index]!;
       const end = vertices[(index + 1) % vertices.length]!;
-      const currentDistance = Math.hypot(
-        (vertex.x + end.x) / 2 - target.x,
-        (vertex.y + end.y) / 2 - target.y,
-      );
+      const currentDistance = distance(midpoint(vertex, end), target);
       const bestStart = vertices[best]!,
         bestEnd = vertices[(best + 1) % vertices.length]!;
-      const bestDistance = Math.hypot(
-        (bestStart.x + bestEnd.x) / 2 - target.x,
-        (bestStart.y + bestEnd.y) / 2 - target.y,
-      );
+      const bestDistance = distance(midpoint(bestStart, bestEnd), target);
       return currentDistance < bestDistance ? index : best;
     },
     0,
@@ -1053,16 +1040,4 @@ function extensionEnd(
     y: dimensionPoint.y + direction.y * gap,
   };
 }
-export function lineIntersection(
-  a1: Vector2,
-  a2: Vector2,
-  b1: Vector2,
-  b2: Vector2,
-): Vector2 | null {
-  const r = subtract(a2, a1),
-    s = subtract(b2, b1);
-  const denominator = r.x * s.y - r.y * s.x;
-  if (Math.abs(denominator) < 1e-9) return null;
-  const t = ((b1.x - a1.x) * s.y - (b1.y - a1.y) * s.x) / denominator;
-  return { x: a1.x + t * r.x, y: a1.y + t * r.y };
-}
+export { lineIntersection };

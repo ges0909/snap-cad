@@ -116,6 +116,22 @@ describe('AgentBridge protocol', () => {
     expect(bridge.connected).toBe(false);
   });
 
+  it.each([
+    'ftp://localhost:8765',
+    'http://localhost:8765',
+    'https://localhost:8765',
+  ])('rejects %s before opening a socket', async (url) => {
+    const bridge = new AgentBridge();
+    const error = await bridge.connect(url, 'token').then(
+      () => null,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect((error as { code?: string }).code).toBe(INVALID_BRIDGE_URL_CODE);
+    expect(MockWebSocket.instances).toHaveLength(0);
+    expect(bridge.connected).toBe(false);
+  });
+
   it('tags URL-validation rejections with the INVALID_BRIDGE_URL code', async () => {
     const bridge = new AgentBridge();
     const nonLocal = await bridge
@@ -164,8 +180,56 @@ describe('AgentBridge protocol', () => {
     }
   });
 
-  it('accepts every loopback hostname', async () => {
-    for (const url of ['ws://127.0.0.1:8765', 'ws://[::1]:8765']) {
+  it('tags WebSocket constructor failures and stops retrying', async () => {
+    vi.useFakeTimers();
+    let attempts = 0;
+    vi.stubGlobal(
+      'WebSocket',
+      class {
+        constructor() {
+          attempts += 1;
+          throw new Error('blocked by browser');
+        }
+      },
+    );
+    try {
+      const url = 'ws://localhost:8765';
+      const token = 'token';
+      storageStore.set(AGENT_STORAGE_KEY, JSON.stringify({ url, token }));
+      const bridge = new AgentBridge();
+      const states: { connected: boolean; error?: string }[] = [];
+      bridge.onConnectionChange((connected, error) =>
+        states.push({ connected, error }),
+      );
+
+      const error = await bridge.connect(url, token).then(
+        () => null,
+        (reason: unknown) => reason,
+      );
+      expect(error).toBeInstanceOf(Error);
+      expect((error as Error).message).toContain('blocked by browser');
+      expect((error as { code?: string }).code).toBe(INVALID_BRIDGE_URL_CODE);
+      expect(bridge.connected).toBe(false);
+      expect(states).toEqual([
+        { connected: false, error: undefined },
+        { connected: false, error: 'connection' },
+      ]);
+      expect(storageStore.has(AGENT_STORAGE_KEY)).toBe(false);
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(attempts).toBe(1);
+    } finally {
+      vi.stubGlobal('WebSocket', MockWebSocket);
+      vi.useRealTimers();
+    }
+  });
+
+  it('accepts ws and wss on every loopback hostname', async () => {
+    for (const url of [
+      'ws://127.0.0.1:8765',
+      'ws://[::1]:8765',
+      'wss://localhost:8765',
+    ]) {
       MockWebSocket.instances = [];
       const bridge = new AgentBridge();
       const promise = bridge.connect(url, 'token');

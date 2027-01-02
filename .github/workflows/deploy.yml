@@ -30,8 +30,20 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Type check
-        run: npx svelte-check --tsconfig ./tsconfig.json
+      - name: Install MCP dependencies
+        run: npm --prefix tools/mcp ci
+
+      - name: Check
+        run: npm run check
+
+      - name: Unit tests
+        run: npm test -- --run
+
+      - name: MCP tests
+        run: npm --prefix tools/mcp test
+
+      - name: Browser tests
+        run: npx playwright install --with-deps chromium && npm run test:e2e
 
       - name: Build
         env:

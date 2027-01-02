@@ -387,6 +387,13 @@ export function addLayer(
   if (typeof params.name !== 'string' || !params.name.trim()) {
     return fail(document, 'INVALID_INPUT', 'Layer name must not be empty');
   }
+  if (/[\r\n]/.test(params.name)) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Layer name must be a single-line string',
+    );
+  }
   // Secondary fields reach the document verbatim on the agent path; invalid
   // values would make every later serializeDocument() throw.
   if (params.color !== undefined && typeof params.color !== 'string') {

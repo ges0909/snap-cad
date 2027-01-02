@@ -198,6 +198,11 @@ test('follows the theme color until an explicit override and resets it', async (
   page,
 }) => {
   await openApp(page);
+  await fileMenu(page, 'Options...');
+  await page
+    .getByRole('combobox', { name: 'Theme', exact: true })
+    .selectOption('dark');
+  await page.keyboard.press('Escape');
   await expectGridColor(page, 'rgb(70, 88, 106)');
 
   await fileMenu(page, 'Options...');

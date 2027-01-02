@@ -458,20 +458,52 @@ export function applySmartWallEdit(
     layerResults.set(layerId, placed);
   }
 
-  // Assemble the next entity array, keeping the original order and z-position
-  // of untouched entities; each affected layer's walls are emitted as a block
-  // at the position of their first wall.
-  const emittedLayers = new Set<string>();
+  // Reinsert resolved walls at their original entity positions. New fragments
+  // inherit their source wall's position, keeping them adjacent without moving
+  // untouched entities across an affected-layer block.
+  const originalWalls = document.entities.flatMap((entity, index) =>
+    isSmartWall(entity)
+      ? [
+          {
+            entity,
+            index,
+            sourceIds: new Set(sourcesOf(entity).map((source) => source.id)),
+          },
+        ]
+      : [],
+  );
+  const resultsByPosition = new Map<number, GeometryEntityData[]>();
+  for (const [layerId, results] of layerResults) {
+    const layerWalls = originalWalls.filter(
+      ({ entity }) => entity.layerId === layerId,
+    );
+    const fallbackPosition = layerWalls[0]?.index ?? 0;
+    for (const result of results) {
+      const direct = layerWalls.find(({ entity }) => entity.id === result.id);
+      const resultSourceIds = isSmartWall(result)
+        ? new Set(sourcesOf(result).map((source) => source.id))
+        : new Set<string>();
+      const source = layerWalls.find(
+        ({ entity, sourceIds }) =>
+          resultSourceIds.has(entity.id) ||
+          [...resultSourceIds].some((id) => sourceIds.has(id)),
+      );
+      const position = (direct ?? source)?.index ?? fallbackPosition;
+      const group = resultsByPosition.get(position) ?? [];
+      group.push(result);
+      resultsByPosition.set(position, group);
+    }
+  }
+
   const nextEntities: GeometryEntityData[] = [];
-  for (const entity of document.entities) {
-    if (deletedIds.has(entity.id)) continue;
+  for (const [index, entity] of document.entities.entries()) {
     if (isSmartWall(entity) && affectedLayers.has(entity.layerId)) {
-      if (!emittedLayers.has(entity.layerId)) {
-        emittedLayers.add(entity.layerId);
-        nextEntities.push(...(layerResults.get(entity.layerId) ?? []));
+      for (const result of resultsByPosition.get(index) ?? []) {
+        nextEntities.push(result);
       }
       continue;
     }
+    if (deletedIds.has(entity.id)) continue;
     if (movedIds.has(entity.id)) {
       nextEntities.push(translateEntity(entity, delta));
     } else if (transformIds.has(entity.id) && edit.kind === 'transform') {

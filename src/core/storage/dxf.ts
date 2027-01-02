@@ -49,6 +49,7 @@ function nearestDxfLineWeight(hundredthsMm: number): number {
 interface Pair {
   code: number;
   value: string;
+  rawValue: string;
 }
 const id = (prefix: string, index: number) => `${prefix}-${index}`;
 function warnAboutCustomDimensionText(
@@ -89,6 +90,36 @@ function fromDxfLineStyle(value: string): LayerData['lineStyle'] {
         : 'solid';
 }
 
+function uniqueDxfLayerNames(
+  layers: readonly LayerData[],
+): Map<string, string> {
+  const result = new Map<string, string>();
+  const used = new Set<string>();
+  const seen = new Set<string>();
+  // Generated suffixes must not take a name belonging to a later first occurrence.
+  const originalNames = new Set(
+    layers.map((layer) => layer.name.toLowerCase()),
+  );
+  for (const layer of layers) {
+    const key = layer.name.toLowerCase();
+    let name = layer.name;
+    if (seen.has(key)) {
+      let suffix = 2;
+      do {
+        name = `${layer.name} (${suffix})`;
+        suffix += 1;
+      } while (
+        used.has(name.toLowerCase()) ||
+        originalNames.has(name.toLowerCase())
+      );
+    }
+    seen.add(key);
+    used.add(name.toLowerCase());
+    result.set(layer.id, name);
+  }
+  return result;
+}
+
 /** Per-entity style/group/lock data the DXF exporter cannot represent. */
 function hasDroppedOverrides(entity: {
   color?: string;
@@ -120,6 +151,8 @@ export function exportDxf(
   document: ScattoCadDocument,
   onWarning?: (message: string, code: DxfExportWarningCode) => void,
 ): string {
+  const layerNames = uniqueDxfLayerNames(document.layers);
+  const layerName = (layerId: string) => layerNames.get(layerId) ?? '0';
   const lines: string[] = [
     '0',
     'SECTION',
@@ -242,7 +275,7 @@ export function exportDxf(
       '0',
       'LAYER',
       '2',
-      layer.name,
+      layerName(layer.id),
       '70',
       String(flags),
       '62',
@@ -268,9 +301,7 @@ export function exportDxf(
     );
   }
   for (const text of document.texts ?? []) {
-    const layer =
-      document.layers.find((candidate) => candidate.id === text.layerId)
-        ?.name ?? '0';
+    const layer = layerName(text.layerId);
     if (hasDroppedOverrides(text))
       onWarning?.(
         `DXF export drops per-entity overrides on text ${text.id}: color, lineWidth, lineStyle, groupId and locked are not supported by the DXF exporter.`,
@@ -300,9 +331,7 @@ export function exportDxf(
     );
   }
   for (const entity of document.entities) {
-    const layer =
-      document.layers.find((candidate) => candidate.id === entity.layerId)
-        ?.name ?? '0';
+    const layer = layerName(entity.layerId);
     // Entity-level data the exporter drops: warn once per entity and concern,
     // like the rectangle/polyline warnings in their own branches below (those
     // two types are excluded here so they never double-warn).
@@ -465,9 +494,7 @@ export function exportDxf(
       'dimensionLock',
     );
   for (const dimension of document.dimensions) {
-    const layer =
-      document.layers.find((candidate) => candidate.id === dimension.layerId)
-        ?.name ?? '0';
+    const layer = layerName(dimension.layerId);
     const geometry = resolveDimension(dimension, document);
     if (dimension.type === 'dimension_radial') {
       const target = document.entities.find(
@@ -516,6 +543,13 @@ export function exportDxf(
       if (line1?.type !== 'line' || line2?.type !== 'line') {
         onWarning?.(
           `DXF export skips dimension ${dimension.id} (${dimension.type}): one of its lines is missing.`,
+          'dimension',
+        );
+        continue;
+      }
+      if (!lineIntersection(line1.start, line1.end, line2.start, line2.end)) {
+        onWarning?.(
+          `DXF export skips dimension ${dimension.id} (${dimension.type}): its lines are parallel or degenerate.`,
           'dimension',
         );
         continue;
@@ -666,14 +700,14 @@ export function importDxf(
   const pairs: Pair[] = [];
   for (let index = 0; index + 1 < raw.length; index += 2) {
     const code = Number(raw[index]?.trim());
-    const value = raw[index + 1]?.trim();
-    if (Number.isInteger(code) && value !== undefined)
-      pairs.push({ code, value });
+    const rawValue = raw[index + 1];
+    if (Number.isInteger(code) && rawValue !== undefined)
+      pairs.push({ code, value: rawValue.trim(), rawValue });
   }
   const unitsHeaderIndex = pairs.findIndex(
     (pair, index) =>
       pair.code === 9 &&
-      pair.value === '$INSUNITS' &&
+      pair.value.toUpperCase() === '$INSUNITS' &&
       pairs[index + 1]?.code === 70,
   );
   const insunitsRaw =
@@ -747,6 +781,8 @@ export function importDxf(
         group.push(pairs[cursor]!);
       const value = (code: number, fallback = '0') =>
         group.find((pair) => pair.code === code)?.value ?? fallback;
+      const untrimmedValue = (code: number, fallback = '') =>
+        group.find((pair) => pair.code === code)?.rawValue ?? fallback;
       const number = (code: number, fallback = 0) => {
         const rawValue = group.find((pair) => pair.code === code)?.value;
         if (rawValue === undefined) return fallback;
@@ -928,7 +964,7 @@ export function importDxf(
           onWarning?.();
           continue;
         }
-        const content = value(1, '');
+        const content = untrimmedValue(1);
         const height = number(40);
         if (!content.trim() || /[\r\n]/.test(content) || height <= 0)
           throw new Error('Invalid DXF text content or height');

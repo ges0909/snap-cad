@@ -265,6 +265,18 @@ describe('create commands', () => {
     }
   });
 
+  it('addLayer rejects embedded CR and LF in names', () => {
+    const doc = makeDocument();
+    for (const name of ['Bad\rName', 'Bad\nName']) {
+      const result = addLayer(doc, { name }, testId);
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('INVALID_INPUT');
+        expect(result.document).toBe(doc);
+      }
+    }
+  });
+
   it('addLayer rejects an invalid line style', () => {
     const doc = makeDocument();
     const result = addLayer(
@@ -1066,6 +1078,30 @@ describe('dimension commands', () => {
     return result.document;
   }
 
+  function docWithLinePair(
+    secondStart: { x: number; y: number },
+    secondEnd: { x: number; y: number },
+  ): ScattoCadDocument {
+    const result = addLine(
+      docWithLine(),
+      { start: secondStart, end: secondEnd },
+      testId,
+    );
+    if (!result.ok) throw new Error('Failed to create second test line');
+    return result.document;
+  }
+
+  const invalidAngularPairs = [
+    [
+      { x: 0, y: 5 },
+      { x: 10, y: 5 },
+    ],
+    [
+      { x: 4, y: 4 },
+      { x: 4, y: 4 },
+    ],
+  ] as const;
+
   it('addDimensionLinear creates a linear dimension', () => {
     const doc = docWithLine();
     const lineId = doc.entities[0]!.id;
@@ -1230,6 +1266,45 @@ describe('dimension commands', () => {
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.document.dimensions[0]!.type).toBe('dimension_angular');
+    }
+  });
+
+  it('addDimensionAngular rejects parallel and degenerate line pairs', () => {
+    for (const [secondStart, secondEnd] of invalidAngularPairs) {
+      const doc = docWithLinePair(secondStart, secondEnd);
+      const result = addDimensionAngular(
+        doc,
+        {
+          line1EntityId: doc.entities[0]!.id,
+          line2EntityId: doc.entities[1]!.id,
+          arcRadius: 5,
+        },
+        testId,
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('INVALID_REFERENCE');
+        expect(result.document).toBe(doc);
+      }
+    }
+  });
+
+  it('addDimensionAuto rejects parallel and degenerate line pairs', () => {
+    for (const [secondStart, secondEnd] of invalidAngularPairs) {
+      const doc = docWithLinePair(secondStart, secondEnd);
+      const result = addDimensionAuto(
+        doc,
+        {
+          entityId: doc.entities[0]!.id,
+          secondEntityId: doc.entities[1]!.id,
+        },
+        testId,
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.error.code).toBe('INVALID_REFERENCE');
+        expect(result.document).toBe(doc);
+      }
     }
   });
 

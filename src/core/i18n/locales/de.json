@@ -109,6 +109,7 @@
     "wallEditAmbiguous": "Smart Wall teilt seine Quelle mit anderen Fragmenten — Bearbeitung abgelehnt.",
     "wallEditNonCanonical": "Smart-Wall-Bearbeitung würde die kanonische Wandform verlassen — Bearbeitung abgelehnt.",
     "wallLayerChangeRejected": "Smart Walls können nicht auf eine andere Ebene verschoben werden; nichts wurde geändert.",
+    "wallLayerDeleteRejected": "Eine Ebene mit Smart Walls kann nicht gelöscht werden; nichts wurde geändert.",
     "arrowheadsUnsupported": "Pfeilspitzen unterstützen nur Linien und Kreisbögen; nichts wurde geändert.",
     "horizontalBaselineZeroLength": "Horizontale Basislinienbemaßung braucht zwei verschiedene X-Positionen; nichts wurde hinzugefügt.",
     "verticalBaselineZeroLength": "Vertikale Basislinienbemaßung braucht zwei verschiedene Y-Positionen; nichts wurde hinzugefügt.",

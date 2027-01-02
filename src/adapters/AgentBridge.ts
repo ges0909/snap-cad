@@ -19,8 +19,8 @@ import { PROTOCOL_VERSION } from '../core/commands/AgentPort';
 export const AGENT_STORAGE_KEY = 'scattocad.agent';
 
 /** Error `code` carried by rejections from AgentBridge.connect() when the URL
- * itself is unusable (unparseable or non-localhost). Distinguishable from
- * network/auth failures, which are retryable and must not drop a stored
+ * itself is unusable (unparseable, non-ws(s), or non-localhost). Distinguishable
+ * from network/auth failures, which are retryable and must not drop a stored
  * pairing. */
 export const INVALID_BRIDGE_URL_CODE = 'INVALID_BRIDGE_URL';
 
@@ -68,18 +68,23 @@ export class AgentBridge implements AgentPort {
   }
 
   async connect(url: string, token: string): Promise<void> {
-    // The bridge only ever runs on this machine: reject any other host
-    // before a socket is opened (drive-by ?agent= links).
-    let hostname: string;
+    // The bridge only ever runs on this machine over WebSocket: reject any
+    // other scheme or host before a socket is opened (drive-by ?agent= links).
+    let parsed: URL;
     try {
-      hostname = new URL(url).hostname;
+      parsed = new URL(url);
     } catch {
       throw invalidBridgeUrlError(`Invalid agent bridge URL: ${url}`);
     }
+    if (parsed.protocol !== 'ws:' && parsed.protocol !== 'wss:') {
+      throw invalidBridgeUrlError(
+        `Agent bridge URL must use ws: or wss: scheme: ${url}`,
+      );
+    }
     if (
-      hostname !== 'localhost' &&
-      hostname !== '127.0.0.1' &&
-      hostname !== '[::1]'
+      parsed.hostname !== 'localhost' &&
+      parsed.hostname !== '127.0.0.1' &&
+      parsed.hostname !== '[::1]'
     ) {
       throw invalidBridgeUrlError(`Agent bridge URL must be localhost: ${url}`);
     }
@@ -115,9 +120,28 @@ export class AgentBridge implements AgentPort {
 
     return new Promise((resolve, reject) => {
       const wsUrl = `${this.url}?token=${encodeURIComponent(this.token)}`;
-      const ws = new WebSocket(wsUrl);
-      this.ws = ws;
       this.pendingConnectReject = reject;
+      let ws: WebSocket;
+      try {
+        ws = new WebSocket(wsUrl);
+      } catch (cause) {
+        // Constructor failures are synchronous and non-retryable (for example
+        // a blocked port or mixed-content SecurityError). Tag them like URL
+        // validation failures so stored invalid pairings are not retried forever.
+        const detail = cause instanceof Error ? cause.message : String(cause);
+        const error = invalidBridgeUrlError(
+          `Invalid agent bridge URL: ${this.url} (${detail})`,
+        );
+        this.ws = null;
+        this.isConnected = false;
+        this.clearStoredPairingIfMatch(this.url, this.token);
+        this.url = '';
+        this.token = '';
+        this.notifyConnectionChange(false, 'connection');
+        this.settlePendingConnect(error);
+        return;
+      }
+      this.ws = ws;
 
       const onError = (event: Event) => {
         if (this.ws !== ws) return;

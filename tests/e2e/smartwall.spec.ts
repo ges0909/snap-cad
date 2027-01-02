@@ -439,3 +439,57 @@ test('Esc before a move-copy commit creates neither copy nor history', async ({
   const undone = await savedDrawing(page);
   expect(undone.entities).toHaveLength(0);
 });
+
+test('deleting a layer containing a smart wall is rejected without changes', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await disableSnap(page);
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  await page.getByRole('button', { name: 'New Layer', exact: true }).click();
+  const layerId = await page
+    .locator('.layer-row.active-layer')
+    .getAttribute('data-layer-id');
+  expect(layerId).toBeTruthy();
+  await page.keyboard.press('Escape');
+
+  await selectSmartWall(page);
+  await page.mouse.click(origin.x - 100, origin.y);
+  await page.mouse.click(origin.x + 100, origin.y);
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Layers', exact: true }).click();
+  const row = page.locator(`.layer-row[data-layer-id="${layerId}"]`);
+  await row.hover();
+  await row.locator('.layer-remove').click();
+  await expect(page.locator('.status-message')).toHaveText(
+    'A layer containing Smart Walls cannot be deleted; nothing was changed.',
+  );
+  await expect(row).toBeVisible();
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.layers.some((layer) => layer.id === layerId)).toBe(true);
+  expect(drawing.entities).toHaveLength(1);
+  expect(drawing.entities[0]!.layerId).toBe(layerId);
+});
+
+test('a fully absorbed wall creates no document change or undo step', async ({
+  page,
+}) => {
+  const origin = await openApp(page);
+  await disableSnap(page);
+  await selectSmartWall(page);
+  for (let index = 0; index < 2; index++) {
+    await page.mouse.click(origin.x - 100, origin.y);
+    await page.mouse.click(origin.x + 100, origin.y);
+    await page.keyboard.press('Escape');
+  }
+  await expect(page.locator('.status-message')).toHaveText(
+    'Wall lies entirely within an existing wall - nothing added',
+  );
+  expect((await savedDrawing(page)).entities).toHaveLength(1);
+
+  // One undo removes the original wall. The absorbed duplicate added no step.
+  await page.keyboard.press('Control+z');
+  expect((await savedDrawing(page)).entities).toHaveLength(0);
+});

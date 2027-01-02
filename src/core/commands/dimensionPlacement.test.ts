@@ -500,6 +500,30 @@ describe('dimension placement editing', () => {
       expect(exception.error.code).toBe('DIMENSION_PLACEMENT_UNSUPPORTED');
   });
 
+  it('rejects placement drags for parallel angular references', () => {
+    const angular: DimensionEntityData = {
+      id: 'angular-parallel',
+      layerId,
+      type: 'dimension_angular',
+      line1EntityId: 'line-a',
+      line2EntityId: 'line-b',
+      arcRadius: 10,
+    };
+    const document = documentWith(
+      [angular],
+      [line('line-a'), line('line-b', { x: 0, y: 50 }, { x: 100, y: 50 })],
+    );
+    const result = dragDimensionPlacement(document, angular.id, {
+      x: 30,
+      y: 40,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe('INVALID_REFERENCE');
+      expect(result.document).toBe(document);
+    }
+  });
+
   it('edits angular radius and arc-length offset without changing references', () => {
     const angular: DimensionEntityData = {
       id: 'angular',

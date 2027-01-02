@@ -71,6 +71,35 @@ describe('text commands', () => {
     if (!flat.ok) expect(flat.error.code).toBe('INVALID_INPUT');
   });
 
+  it('text commands reject multiline content without changing the document', () => {
+    const doc = makeDocument();
+    const added = addText(
+      doc,
+      { position: { x: 0, y: 0 }, text: 'A', height: 5 },
+      testId,
+    );
+    if (!added.ok) throw new Error('Failed to add text');
+    const textId = added.document.texts![0]!.id;
+
+    const created = addText(
+      doc,
+      { position: { x: 0, y: 0 }, text: 'A\nB', height: 5 },
+      testId,
+    );
+    expect(created.ok).toBe(false);
+    if (!created.ok) {
+      expect(created.error.code).toBe('INVALID_INPUT');
+      expect(created.document).toBe(doc);
+    }
+
+    const edited = editText(added.document, { textId, text: 'A\rB' });
+    expect(edited.ok).toBe(false);
+    if (!edited.ok) {
+      expect(edited.error.code).toBe('INVALID_INPUT');
+      expect(edited.document).toBe(added.document);
+    }
+  });
+
   it('addText rejects a locked target layer', () => {
     const doc = makeDocument();
     doc.layers[0]!.locked = true;

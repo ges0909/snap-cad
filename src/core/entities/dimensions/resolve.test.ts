@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MM_PER_UNIT } from '../../math/units';
 import type {
+  DimensionEntityData,
   LineEntityData,
   LinearDimensionData,
   ScattoCadDocument,
@@ -204,6 +205,53 @@ describe('extension line gap', () => {
       // Overshoot past the dimension line end.
       expect((gapEnd!.y - 5 / mmPerUnit) * mmPerUnit).toBeCloseTo(2);
     }
+  });
+});
+
+describe('angular dimensions', () => {
+  const angular: DimensionEntityData = {
+    id: 'dim-angular',
+    type: 'dimension_angular',
+    layerId: 'layer-0',
+    line1EntityId: 'line-a',
+    line2EntityId: 'line-b',
+    arcRadius: 5,
+  };
+  const secondLine = (
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+  ): LineEntityData => ({
+    id: 'line-b',
+    type: 'line',
+    layerId: 'layer-0',
+    start,
+    end,
+  });
+  const documentWith = (second: LineEntityData | null) => ({
+    ...createDocument(createLine('line-a')),
+    entities: second ? [createLine('line-a'), second] : [createLine('line-a')],
+  });
+
+  it('returns empty geometry for stored parallel or degenerate line refs', () => {
+    for (const second of [
+      secondLine({ x: 0, y: 5 }, { x: 10, y: 5 }),
+      secondLine({ x: 2, y: 2 }, { x: 2, y: 2 }),
+    ]) {
+      const geometry = resolveDimension(angular, documentWith(second));
+      expect(geometry.segments).toEqual([]);
+      expect(geometry.terminators).toEqual([]);
+      expect(geometry.arc).toBeUndefined();
+      expect(geometry.text).toBe('');
+      expect(geometry.textPosition).toEqual({ x: 0, y: 0 });
+    }
+  });
+
+  it('returns empty geometry instead of a false zero for missing line refs', () => {
+    const geometry = resolveDimension(angular, documentWith(null));
+    expect(geometry.segments).toEqual([]);
+    expect(geometry.terminators).toEqual([]);
+    expect(geometry.arc).toBeUndefined();
+    expect(geometry.text).toBe('');
   });
 });
 

@@ -197,6 +197,69 @@ async function startServer(): Promise<RunningServer> {
   throw lastError;
 }
 
+/** Spawn the real server with one occupied port and assert a clean fatal exit. */
+async function expectOccupiedPortExit(
+  serverName: 'WebSocket' | 'HTTP',
+): Promise<void> {
+  const occupied = net.createServer();
+  occupied.listen(0, '127.0.0.1');
+  await once(occupied, 'listening');
+  const occupiedPort = (occupied.address() as net.AddressInfo).port;
+  const wsPort = serverName === 'WebSocket' ? occupiedPort : await freePort();
+  const httpPort = serverName === 'HTTP' ? occupiedPort : await freePort();
+  const child = spawn(
+    path.join(mcpRoot, 'node_modules', '.bin', 'tsx'),
+    ['src/index.ts'],
+    {
+      cwd: mcpRoot,
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: {
+        ...process.env,
+        SCATTOCAD_AGENT_WS_PORT: String(wsPort),
+        SCATTOCAD_AGENT_HTTP_PORT: String(httpPort),
+      },
+    },
+  );
+  const closed = once(child, 'close');
+  let stderr = '';
+  child.stderr.on('data', (chunk: Buffer) => {
+    stderr += chunk.toString();
+  });
+  child.stdout.resume();
+  child.on('error', (error) => {
+    stderr += `\nspawn error: ${error.message}`;
+  });
+
+  try {
+    await waitFor(
+      () => child.exitCode !== null || child.signalCode !== null,
+      `${serverName} occupied-port shutdown`,
+      () => stderr,
+      10000,
+    );
+    await closed;
+    assert.equal(child.signalCode, null, `unexpected signal\n${stderr}`);
+    assert.equal(
+      typeof child.exitCode,
+      'number',
+      `missing exit code\n${stderr}`,
+    );
+    assert.notEqual(child.exitCode, 0, `expected nonzero exit\n${stderr}`);
+    assert.match(stderr, /EADDRINUSE/);
+    assert.match(
+      stderr,
+      new RegExp(`\\[bridge\\] ${serverName} server error:`),
+    );
+    assert.doesNotMatch(stderr, /\n\s+at\s/);
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL');
+    }
+    occupied.close();
+    await once(occupied, 'close');
+  }
+}
+
 /** Resolves with the close code the server sent. */
 async function closeCode(ws: WebSocket): Promise<number> {
   const [code] = (await once(ws, 'close')) as [number, Buffer];
@@ -586,5 +649,21 @@ test(
     assert.equal(local.status, 200);
     assert.ok(local.body.includes(srv.token));
     assert.ok(local.body.includes(`token=${srv.token}`));
+  },
+);
+
+test(
+  'exits nonzero with readable stderr when the WebSocket port is occupied',
+  TEST_TIMEOUT,
+  async () => {
+    await expectOccupiedPortExit('WebSocket');
+  },
+);
+
+test(
+  'exits nonzero with readable stderr when the HTTP port is occupied',
+  TEST_TIMEOUT,
+  async () => {
+    await expectOccupiedPortExit('HTTP');
   },
 );

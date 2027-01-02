@@ -84,8 +84,16 @@ export function addText(
   if (!checkFinite(params.position.x, params.position.y)) {
     return fail(document, 'NON_FINITE_NUMBER', 'Text position must be finite');
   }
-  if (typeof params.text !== 'string' || !params.text.trim()) {
-    return fail(document, 'INVALID_INPUT', 'Text must not be empty');
+  if (
+    typeof params.text !== 'string' ||
+    !params.text.trim() ||
+    /[\r\n]/.test(params.text)
+  ) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Text must be non-empty and single-line',
+    );
   }
   if (!checkFinite(params.height) || params.height <= 0) {
     return fail(
@@ -145,8 +153,16 @@ export function editText(
   );
   if (layerError) return layerError;
   if (params.text !== undefined) {
-    if (typeof params.text !== 'string' || !params.text.trim()) {
-      return fail(document, 'INVALID_INPUT', 'Text must not be empty');
+    if (
+      typeof params.text !== 'string' ||
+      !params.text.trim() ||
+      /[\r\n]/.test(params.text)
+    ) {
+      return fail(
+        document,
+        'INVALID_INPUT',
+        'Text must be non-empty and single-line',
+      );
     }
   }
   if (params.height !== undefined) {

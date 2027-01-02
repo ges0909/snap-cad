@@ -9,6 +9,7 @@ import {
   dimensionsWithTargets,
   hatchesWithBoundaries,
 } from '../entities/integrity';
+import { isSmartWall } from '../entities/smartWall';
 import type {
   CommandFailure,
   CommandOutcome,
@@ -44,6 +45,13 @@ export function updateLayer(
   if (params.name !== undefined) {
     if (typeof params.name !== 'string' || !params.name.trim()) {
       return fail(document, 'INVALID_INPUT', 'Layer name must not be empty');
+    }
+    if (/[\r\n]/.test(params.name)) {
+      return fail(
+        document,
+        'INVALID_INPUT',
+        'Layer name must be a single-line string',
+      );
     }
     changes.name = params.name.trim();
   }
@@ -144,6 +152,18 @@ export function deleteLayer(
       document,
       'ENTITY_LOCKED',
       'Layer holds locked objects and cannot be deleted',
+      layer.id,
+    );
+  }
+  if (
+    document.entities.some(
+      (entity) => entity.layerId === layer.id && isSmartWall(entity),
+    )
+  ) {
+    return fail(
+      document,
+      'INVALID_INPUT',
+      'Layer holds smart walls and cannot be deleted',
       layer.id,
     );
   }

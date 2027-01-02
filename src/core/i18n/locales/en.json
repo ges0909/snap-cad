@@ -109,6 +109,7 @@
     "wallEditAmbiguous": "Smart Wall shares its source with other fragments — edit rejected.",
     "wallEditNonCanonical": "Smart Wall edit would leave the canonical wall shape — edit rejected.",
     "wallLayerChangeRejected": "Smart Walls cannot be moved to another layer; nothing was changed.",
+    "wallLayerDeleteRejected": "A layer containing Smart Walls cannot be deleted; nothing was changed.",
     "arrowheadsUnsupported": "Arrowheads support only lines and arcs; nothing was changed.",
     "horizontalBaselineZeroLength": "Horizontal base line dimensions need two distinct X positions; nothing was added.",
     "verticalBaselineZeroLength": "Vertical base line dimensions need two distinct Y positions; nothing was added.",

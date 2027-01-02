@@ -184,9 +184,11 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
       const failed = (await bridge.send('entity.addLine', {})) as {
         ok: boolean;
         error: { code: string };
+        document?: unknown;
       };
       expect(failed.ok).toBe(false);
       expect(failed.error.code).toBe('INVALID_INPUT');
+      expect(failed).not.toHaveProperty('document');
       await expect(page.locator('.agent-dot-active')).not.toBeVisible();
       await expect(page.locator('.agent-dot-connected')).toBeVisible();
       expect((await documentInfo(bridge)).entityCount).toBe(0);
@@ -575,4 +577,168 @@ test.describe('agent drawing flow (direct commands, short-lived sessions)', () =
       }
     });
   }
+
+  test('clipboard.copy preserves an in-flight grip drag', async ({ page }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      const lineResult = (await bridge.send('entity.addLine', {
+        start: { x: 0, y: 0 },
+        end: { x: 100, y: 0 },
+      })) as { ok: boolean; changedIds: string[] };
+      const lineId = lineResult.changedIds[0]!;
+      await page.keyboard.press('Control+a');
+      const origin = await canvasCenter(page);
+      const entityOf = async () =>
+        (
+          (await bridge.send('query.getEntity', { entityId: lineId })) as {
+            entity: unknown;
+          }
+        ).entity;
+      const beforeDrag = await entityOf();
+
+      await page.mouse.move(origin.x + 100, origin.y);
+      await page.mouse.down();
+      await page.mouse.move(origin.x + 120, origin.y + 20, { steps: 5 });
+      const duringDrag = await entityOf();
+      expect(duringDrag).not.toEqual(beforeDrag);
+
+      const copied = (await bridge.send('clipboard.copy', {
+        entityIds: [lineId],
+      })) as { ok: boolean };
+      expect(copied.ok).toBe(true);
+      expect(await entityOf()).toEqual(duringDrag);
+      await expect(page.locator('.agent-dot-active')).not.toBeVisible();
+
+      await page.mouse.up();
+      expect(await entityOf()).toEqual(duringDrag);
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  test('repeated beginSession refreshes the silence timeout', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await page.clock.install();
+      await openAppWithAgent(page, bridge);
+      await bridge.send('agent.beginSession');
+      await expect(page.locator('.agent-dot-active')).toBeVisible();
+
+      await page.clock.fastForward('00:20');
+      await bridge.send('agent.beginSession');
+      await page.clock.fastForward('00:11');
+      await expect(page.locator('.agent-dot-active')).toBeVisible();
+
+      await page.clock.fastForward('00:20');
+      await expect(page.locator('.agent-dot-connected')).toBeVisible();
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  test('layer.setActive preserves selection and adds no undo step', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      await bridge.send('layer.add', { name: 'Second' });
+      await bridge.send('entity.addLine', {
+        start: { x: 0, y: 0 },
+        end: { x: 100, y: 0 },
+      });
+      await page.keyboard.press('Control+a');
+      const length = page
+        .locator('.statusbar')
+        .getByLabel('Length', { exact: true });
+      await expect(length).toBeVisible();
+
+      const changed = (await bridge.send('layer.setActive', {
+        layerId: 'layer-0',
+      })) as { ok: boolean };
+      expect(changed.ok).toBe(true);
+      await expect(length).toBeVisible();
+      await page.getByRole('button', { name: 'Layers', exact: true }).click();
+      await expect(
+        page.locator('.layer-row[data-layer-id="layer-0"] .layer-name'),
+      ).toHaveAttribute('aria-pressed', 'true');
+      await page.keyboard.press('Escape');
+
+      // The only undoable change is the line creation, not the layer switch.
+      await page.keyboard.press('Control+z');
+      expect((await documentInfo(bridge)).entityCount).toBe(0);
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  test('selection made during an agent session activates its layer afterward', async ({
+    page,
+  }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      const added = (await bridge.send('layer.add', {
+        name: 'Second',
+      })) as { changedIds: string[] };
+      const secondLayerId = added.changedIds[0]!;
+      await bridge.send('entity.addLine', {
+        start: { x: 0, y: 0 },
+        end: { x: 100, y: 0 },
+      });
+      await bridge.send('layer.setActive', { layerId: 'layer-0' });
+      await bridge.send('agent.beginSession');
+
+      await page.keyboard.press('Control+a');
+      await expect(
+        page.locator('.statusbar').getByLabel('Length', { exact: true }),
+      ).toBeVisible();
+      await bridge.send('agent.endSession');
+
+      await page.getByRole('button', { name: 'Layers', exact: true }).click();
+      await expect(
+        page.locator(
+          `.layer-row[data-layer-id="${secondLayerId}"] .layer-name`,
+        ),
+      ).toHaveAttribute('aria-pressed', 'true');
+    } finally {
+      await bridge.stop();
+    }
+  });
+
+  test('Ctrl+Z works while a pointer drag is held', async ({ page }) => {
+    const bridge = new TestBridge();
+    await bridge.start();
+    try {
+      await openAppWithAgent(page, bridge);
+      const lineResult = (await bridge.send('entity.addLine', {
+        start: { x: 0, y: 0 },
+        end: { x: 100, y: 0 },
+      })) as { changedIds: string[] };
+      const lineId = lineResult.changedIds[0]!;
+      await page.keyboard.press('Control+a');
+      const origin = await canvasCenter(page);
+
+      await page.mouse.move(origin.x + 100, origin.y);
+      await page.mouse.down();
+      await page.mouse.move(origin.x + 120, origin.y + 20, { steps: 5 });
+      await page.keyboard.press('Control+z');
+      await page.mouse.up();
+
+      expect((await documentInfo(bridge)).entityCount).toBe(0);
+      const missing = (await bridge.send('query.getEntity', {
+        entityId: lineId,
+      })) as { ok: boolean };
+      expect(missing.ok).toBe(false);
+    } finally {
+      await bridge.stop();
+    }
+  });
 });

@@ -1,7 +1,7 @@
 // Dimension geometry: resolving, hit testing, anchoring and building dimensions.
+export { lineIntersection } from '../../math/Vector2';
 export {
   dimensionTextLayout,
-  lineIntersection,
   resolveAnchor,
   resolveDimension,
   selectArcLengthSubArc,

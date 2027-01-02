@@ -1263,6 +1263,24 @@ describe('DXF units', () => {
     }
   });
 
+  it('matches the $INSUNITS header case-insensitively', () => {
+    const dxf = [
+      '0',
+      'SECTION',
+      '2',
+      'HEADER',
+      '9',
+      '$insunits',
+      '70',
+      '1',
+      '0',
+      'ENDSEC',
+      '0',
+      'EOF',
+    ].join('\n');
+    expect(importDxf(dxf).units).toBe('inch');
+  });
+
   it('assumes millimeters with a warning when the file is unitless ($INSUNITS=0 or missing)', () => {
     const body = [
       '0',
@@ -1481,6 +1499,111 @@ describe('DXF layer state and line weight', () => {
     });
   });
 
+  it('round trips duplicate native layer names without merging entities or styles', () => {
+    const first: ScattoCadDocument['layers'][number] = {
+      ...layer,
+      id: 'layer-a',
+      name: 'Shared',
+      color: '#111111',
+      lineWidth: 1,
+      lineStyle: 'solid',
+    };
+    const second: ScattoCadDocument['layers'][number] = {
+      ...layer,
+      id: 'layer-b',
+      name: 'shared',
+      color: '#222222',
+      lineWidth: 2,
+      lineStyle: 'dashed',
+      visible: false,
+      locked: true,
+    };
+    const dimension = (
+      id: string,
+      layerId: string,
+    ): ScattoCadDocument['dimensions'][number] => ({
+      id,
+      type: 'dimension_linear',
+      layerId,
+      orientation: 'horizontal',
+      offsetDistance: 3,
+      anchor1: {
+        entityId: '',
+        anchorType: 'endpoint_start',
+        fallbackPoint: { x: 0, y: 0 },
+      },
+      anchor2: {
+        entityId: '',
+        anchorType: 'endpoint_start',
+        fallbackPoint: { x: 4, y: 0 },
+      },
+    });
+    const document: ScattoCadDocument = {
+      ...linearDocument([]),
+      activeLayerId: first.id,
+      layers: [first, second],
+      entities: [
+        {
+          id: 'line-a',
+          type: 'line',
+          layerId: first.id,
+          start: { x: 0, y: 0 },
+          end: { x: 1, y: 1 },
+        },
+        {
+          id: 'line-b',
+          type: 'line',
+          layerId: second.id,
+          start: { x: 2, y: 2 },
+          end: { x: 3, y: 3 },
+        },
+      ],
+      dimensions: [dimension('dim-a', first.id), dimension('dim-b', second.id)],
+      texts: [
+        {
+          id: 'text-a',
+          type: 'text',
+          layerId: first.id,
+          position: { x: 0, y: 0 },
+          text: 'First',
+          height: 5,
+        },
+        {
+          id: 'text-b',
+          type: 'text',
+          layerId: second.id,
+          position: { x: 2, y: 2 },
+          text: 'Second',
+          height: 5,
+        },
+      ],
+    };
+
+    const imported = importDxf(exportDxf(document));
+    expect(imported.layers.map((entry) => entry.name)).toEqual([
+      'Shared',
+      'shared (2)',
+    ]);
+    expect(imported.layers[0]).toMatchObject({
+      color: '#111111',
+      lineWidth: 1,
+      lineStyle: 'solid',
+      visible: true,
+      locked: false,
+    });
+    expect(imported.layers[1]).toMatchObject({
+      color: '#222222',
+      lineWidth: 2,
+      lineStyle: 'dashed',
+      visible: false,
+      locked: true,
+    });
+    const layerIds = imported.layers.map((entry) => entry.id);
+    expect(imported.entities.map((entity) => entity.layerId)).toEqual(layerIds);
+    expect(imported.dimensions.map((entry) => entry.layerId)).toEqual(layerIds);
+    expect(imported.texts?.map((entry) => entry.layerId)).toEqual(layerIds);
+  });
+
   it('defines and round trips every layer linetype', () => {
     const document: ScattoCadDocument = {
       ...linearDocument([]),
@@ -1687,6 +1810,34 @@ describe('DXF radial and angular dimensions', () => {
       expect(after.textPosition.x).toBeCloseTo(before.textPosition.x);
       expect(after.textPosition.y).toBeCloseTo(before.textPosition.y);
     }
+  });
+
+  it('warns and skips angular dimensions with parallel lines on export', () => {
+    const document = geometryDocument([
+      {
+        id: 'a',
+        type: 'dimension_angular',
+        layerId: layer.id,
+        line1EntityId: 'line-a',
+        line2EntityId: 'line-b',
+        arcRadius: 6,
+      },
+    ]);
+    document.entities = document.entities.map((entity) =>
+      entity.id === 'line-b' && entity.type === 'line'
+        ? {
+            ...entity,
+            start: { x: 0, y: 5 },
+            end: { x: 10, y: 5 },
+          }
+        : entity,
+    );
+    const warnings: string[] = [];
+    const dxf = exportDxf(document, (message) => warnings.push(message));
+    expect(warnings).toEqual([
+      expect.stringContaining('parallel or degenerate'),
+    ]);
+    expect(dxf).not.toContain('\nDIMENSION\n');
   });
 
   it('warns and skips radial or angular dimensions whose geometry is missing', () => {
@@ -2261,6 +2412,29 @@ describe('DXF export dropped entity data warnings', () => {
       height: 5,
     });
     expect(imported.texts![0]!.rotation).toBeCloseTo(Math.PI / 6);
+  });
+
+  it('preserves leading and trailing spaces in native text', () => {
+    const imported = importDxf(
+      exportDxf({
+        ...linearDocument([]),
+        texts: [
+          {
+            id: 'label',
+            type: 'text',
+            layerId: layer.id,
+            position: { x: 1, y: 2 },
+            text: '  Room  ',
+            height: 5,
+          },
+        ],
+      }),
+    );
+    expect(imported.texts?.[0]).toMatchObject({
+      position: { x: 1, y: 2 },
+      text: '  Room  ',
+      height: 5,
+    });
   });
 
   it('warns about dropped text overrides while exporting the label', () => {

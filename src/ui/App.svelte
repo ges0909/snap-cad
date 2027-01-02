@@ -812,7 +812,8 @@
   });
 
   /** Clears the stored recovery copy; keeps it (and warns) when storage fails. */
-  async function clearRecoveryData(): Promise<boolean> {
+  async function clearRecoveryData(markStored = true): Promise<boolean> {
+    const content = markStored ? serializeDocument(drawing) : null;
     try {
       await recovery.clear();
     } catch {
@@ -824,7 +825,10 @@
     // may survive a delete triggered by New/Open/save.
     pendingRecovery = null;
     recoveryCorrupt = false;
-    autoSave.markClean(serializeDocument(drawing));
+    // Never mark newer edits, or a deliberately discarded dirty drawing, as stored.
+    if (content !== null && serializeDocument(drawing) === content) {
+      autoSave.markClean(content);
+    }
     autoSave.unblock();
     return true;
   }
@@ -884,7 +888,7 @@
 
   function discardRecovery(): void {
     if (!globalThis.confirm(tr('recovery.discardConfirm'))) return;
-    void clearRecoveryData().then((cleared) => {
+    void clearRecoveryData(false).then((cleared) => {
       // clearRecoveryData already resolved the offer state on success.
       if (cleared) recoveryDialogOpen = false;
     });
@@ -893,17 +897,29 @@
   // Agent session lock & direct mode
   // ---------------------------------------------------------------------------
   let agentSessionRecorded = false;
+  let deferredSelectionLayerId: string | null = null;
   function startAgentSession() {
-    if (isLocked(agentSession)) return;
+    if (isLocked(agentSession)) {
+      agentSession = touchSession(agentSession, Date.now());
+      return;
+    }
     agentSessionRecorded = false;
     agentSession = beginAgentSession(agentSession, Date.now());
   }
+  function applyDeferredSelectionLayer() {
+    const layerId = deferredSelectionLayerId;
+    deferredSelectionLayerId = null;
+    if (layerId && currentSelectionLayerId() === layerId)
+      setActiveLayer(layerId, false);
+  }
   function stopAgentSessionHandler() {
     agentSession = stopAgentSession(agentSession);
+    applyDeferredSelectionLayer();
     agentBridge.emitEvent({ type: 'sessionStopped' });
   }
   function endAgentSessionHandler() {
     agentSession = endAgentSession(agentSession);
+    applyDeferredSelectionLayer();
   }
   /** Applies an agent command result directly to the drawing. The first
    * change of a session records the history once, so the whole session
@@ -929,7 +945,6 @@
   function trimCommandResult(
     result: commands.CommandOutcome<unknown>,
   ): unknown {
-    if (!result.ok) return result;
     const { document: _document, ...rest } = result;
     return { ...rest, revision: documentRevision };
   }
@@ -970,7 +985,8 @@
     // Modifying commands run in a short-lived session: begin if needed and
     // end right after applying, so no lock or banner persists between
     // commands. Read-only commands never begin a session.
-    const readOnly = isQuery || method === 'render.png';
+    const readOnly =
+      isQuery || method === 'render.png' || method === 'clipboard.copy';
     // A modifying command must start from the committed document, never from
     // a half-finished pointer drag. Restoring first also makes it the undo base.
     if (!readOnly) restoreInflightDrags();
@@ -1131,7 +1147,14 @@
     if (method in editMap) {
       try {
         const result = editMap[method]!(doc, params as never);
-        applyAgentResult(result);
+        if (method === 'layer.setActive' && result.ok) {
+          // Match the UI: view state only, with no undo or selection reset.
+          deferredSelectionLayerId = null;
+          setActiveLayer(result.document.activeLayerId, false);
+          if (result.changedIds.length > 0) isDirty = true;
+        } else {
+          applyAgentResult(result);
+        }
         return trimCommandResult(result);
       } finally {
         if (autoSession) endAgentSessionHandler();
@@ -1437,6 +1460,14 @@
       (drawing.texts ?? []).some((text) => text.layerId === id && text.locked)
     ) {
       setStatusMessage(tr('statusMessage.entityLocked'));
+      return;
+    }
+    if (
+      drawing.entities.some(
+        (entity) => entity.layerId === id && isSmartWall(entity),
+      )
+    ) {
+      setStatusMessage(tr('statusMessage.wallLayerDeleteRejected'));
       return;
     }
     const next = removeLayer(drawing, id);
@@ -4417,7 +4448,6 @@
     ) {
       entity = { ...entity, infiniteConstruction: true };
     }
-    recordChange();
     let added: GeometryEntityData | null = entity;
     if (isSmartWall(entity)) {
       // Smart Wall: trim/merge against same-layer walls before adding.
@@ -4429,30 +4459,38 @@
         WALL_MERGE_TOLERANCE_PX / scene.camera.scale,
       );
       if (update) {
-        const replacements = new Map(
-          update.replacements.map((replacement) => [
-            replacement.id,
-            replacement,
-          ]),
-        );
-        drawing.entities = drawing.entities
-          .filter((candidate) => !update.removedIds.includes(candidate.id))
-          .map((candidate) => replacements.get(candidate.id) ?? candidate)
-          .concat(update.additions);
-        // Walls that kept their id with changed vertices remap their anchors.
-        drawing.dimensions = [
-          ...remapChangedPolylineAnchors(
-            drawing.dimensions,
-            entitiesBefore,
-            drawing.entities,
-          ),
-        ];
-        pruneOrphanedHatches();
-        pruneOrphanedDimensions(entitiesBefore);
+        const changed =
+          update.additions.length > 0 ||
+          update.replacements.length > 0 ||
+          update.removedIds.length > 0;
+        if (changed) {
+          recordChange();
+          const replacements = new Map(
+            update.replacements.map((replacement) => [
+              replacement.id,
+              replacement,
+            ]),
+          );
+          drawing.entities = drawing.entities
+            .filter((candidate) => !update.removedIds.includes(candidate.id))
+            .map((candidate) => replacements.get(candidate.id) ?? candidate)
+            .concat(update.additions);
+          // Walls that kept their id with changed vertices remap their anchors.
+          drawing.dimensions = [
+            ...remapChangedPolylineAnchors(
+              drawing.dimensions,
+              entitiesBefore,
+              drawing.entities,
+            ),
+          ];
+          pruneOrphanedHatches();
+          pruneOrphanedDimensions(entitiesBefore);
+        }
         added = update.primary;
         if (!added) setStatusMessage(tr('statusMessage.wallAbsorbed'));
       }
     } else {
+      recordChange();
       const existing = drawing.entities.some(
         (candidate) => candidate.id === entity.id,
       );
@@ -5362,14 +5400,12 @@
     return () => clearTimeout(timer);
   });
 
-  // Selecting objects activates their layer when the selection unambiguously
-  // belongs to one layer. Track selection ids, but not entity edits: they must
-  // not revert a manual layer choice while the same selection remains active.
-  $effect(() => {
-    const entityIds = selectedEntityIds;
-    const dimensionIds = selectedDimensionIds;
-    const textIds = selectedTextIds;
-    const layerId = untrack(() =>
+  function currentSelectionLayerId(
+    entityIds = selectedEntityIds,
+    dimensionIds = selectedDimensionIds,
+    textIds = selectedTextIds,
+  ): string | null {
+    return (
       selectedLayerId(
         drawing.entities,
         drawing.dimensions,
@@ -5377,12 +5413,27 @@
         dimensionIds,
         drawing.texts ?? [],
         textIds,
-      ),
+      ) ?? null
     );
-    // Active layer is serialized document state: never switch it while an
-    // agent session holds the lock.
-    if (layerId && !isLocked(agentSession))
-      untrack(() => setActiveLayer(layerId, false));
+  }
+
+  // Selecting objects activates their layer when the selection unambiguously
+  // belongs to one layer. Track selection ids, but not entity edits or session
+  // state: they must not revert a manual layer choice. Selections made during
+  // a lock are applied once by the session end/stop handlers if still current.
+  $effect(() => {
+    const entityIds = selectedEntityIds;
+    const dimensionIds = selectedDimensionIds;
+    const textIds = selectedTextIds;
+    const layerId = untrack(() =>
+      currentSelectionLayerId(entityIds, dimensionIds, textIds),
+    );
+    if (untrack(() => isLocked(agentSession))) {
+      deferredSelectionLayerId = layerId;
+    } else {
+      deferredSelectionLayerId = null;
+      if (layerId) untrack(() => setActiveLayer(layerId, false));
+    }
   });
 
   function setTheme(id: string) {
@@ -8559,7 +8610,12 @@
         z: 'origin',
         '%': 'percent',
       };
-      if (activePointer !== null && !textEntry) {
+      if (
+        activePointer !== null &&
+        !textEntry &&
+        !event.ctrlKey &&
+        !event.metaKey
+      ) {
         const override =
           snapKeys[event.key.toLowerCase()] ??
           (event.key === '%' ? 'percent' : undefined);
@@ -8860,10 +8916,17 @@
           ),
         ];
         if (!fields.length) return;
+        const currentIndex = fields.indexOf(event.target as HTMLInputElement);
+        const direction = event.shiftKey ? -1 : 1;
+        const nextIndex = currentIndex + direction;
+        // Let native focus navigation leave the HUD at either end.
+        if (currentIndex >= 0 && (nextIndex < 0 || nextIndex >= fields.length))
+          return;
         event.preventDefault();
         hudFieldIndex =
-          (hudFieldIndex + (event.shiftKey ? fields.length - 1 : 1)) %
-          fields.length;
+          currentIndex >= 0
+            ? (nextIndex + fields.length) % fields.length
+            : (hudFieldIndex + direction + fields.length) % fields.length;
         fields[hudFieldIndex]?.focus();
       } else if (
         (operationActive ||

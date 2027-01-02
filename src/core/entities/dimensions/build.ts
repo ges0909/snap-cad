@@ -6,13 +6,19 @@ import type {
   LayerData,
   Point2D,
 } from '../../storage/DocumentSchema';
-import { normalize, rotate, subtract, type Vector2 } from '../../math/Vector2';
+import {
+  lineIntersection,
+  normalize,
+  rotate,
+  subtract,
+  type Vector2,
+} from '../../math/Vector2';
 import { dimensionLayerId } from '../../layers/LayerManager';
 import {
   isBaselineDimensionTool,
   isChainDimensionTool,
 } from '../../tools/ToolTypes';
-import { asVector, lineIntersection } from './resolve';
+import { asVector } from './resolve';
 
 export function linearOrientationForPlacement(
   first: Point2D,
