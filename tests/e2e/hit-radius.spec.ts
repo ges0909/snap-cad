@@ -117,6 +117,67 @@ test('keeps the default 12px capture and 14px release behavior', async ({
   await expect.poll(() => snapText(page)).not.toBe('endpoint');
 });
 
+test('current endpoint snap replaces a retained alignment hint', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'scattocad.preferences',
+      JSON.stringify({
+        gridEnabled: false,
+        snapFilter: { origin: false, grid: false },
+      }),
+    );
+  });
+  const origin = await openApp(page);
+  const target = { x: origin.x + 10, y: origin.y - 20 };
+  await page.keyboard.press('l');
+  await page.mouse.click(target.x, target.y);
+  await page.mouse.click(target.x, target.y);
+  await page.mouse.click(origin.x, origin.y);
+
+  await page.mouse.move(origin.x + 20, origin.y - 10);
+  await expect(page.locator('.snap-label')).toHaveText('align');
+  await page.mouse.move(target.x, target.y);
+  await expect(page.locator('.snap-label')).toHaveText('endpoint');
+});
+
+test('shows current endpoint snaps while dragging horizontally and vertically', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'scattocad.preferences',
+      JSON.stringify({
+        gridEnabled: false,
+        snapFilter: { intersection: false, origin: false, grid: false },
+      }),
+    );
+  });
+  const origin = await openApp(page);
+  const horizontal = { x: origin.x + 20, y: origin.y };
+  const vertical = { x: origin.x, y: origin.y - 20 };
+  const createPoint = async (point: Point) => {
+    await page.mouse.click(point.x, point.y);
+    await page.mouse.click(point.x, point.y);
+  };
+  await page.keyboard.press('l');
+
+  await createPoint(horizontal);
+  await page.mouse.move(origin.x, origin.y);
+  await page.mouse.down();
+  await page.mouse.move(horizontal.x, horizontal.y);
+  await expect(page.locator('.snap-label')).toHaveText('endpoint');
+  await page.mouse.up();
+
+  await createPoint(vertical);
+  await page.mouse.move(origin.x, origin.y);
+  await page.mouse.down();
+  await page.mouse.move(vertical.x, vertical.y);
+  await expect(page.locator('.snap-label')).toHaveText('endpoint');
+  await page.mouse.up();
+});
+
 test('uses the dialog value for capture and release', async ({ page }) => {
   await useEndpointOnlySnaps(page);
   const origin = await openApp(page);

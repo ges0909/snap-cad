@@ -194,6 +194,91 @@ test('opens legacy files with one subdivision and snaps only to major grid point
   }
 });
 
+test('snaps both line endpoints to the grid near alignment guides', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'scattocad.preferences',
+      JSON.stringify({ snapFilter: { origin: false } }),
+    );
+  });
+  const origin = await openApp(page);
+  await page.keyboard.press('l');
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.move(origin.x + 10, origin.y - 20, { steps: 4 });
+  await page.mouse.click(origin.x + 10, origin.y - 20);
+
+  const line = (await savedDrawing(page)).entities[0];
+  expect(line).toMatchObject({
+    type: 'line',
+    start: { x: 0, y: 0 },
+    end: { x: 10, y: 20 },
+  });
+});
+
+test('snaps to grid while dragging along X and Y anchor guides', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'scattocad.preferences',
+      JSON.stringify({ snapFilter: { origin: false } }),
+    );
+  });
+  const origin = await openApp(page);
+  await page.keyboard.press('l');
+  await page.mouse.click(origin.x, origin.y);
+  await page.mouse.move(origin.x + 13, origin.y);
+  await page.mouse.click(origin.x + 13, origin.y);
+  const verticalStart = { x: origin.x + 20, y: origin.y - 20 };
+  await page.mouse.click(verticalStart.x, verticalStart.y);
+  await page.mouse.move(verticalStart.x, verticalStart.y - 13);
+  await page.mouse.click(verticalStart.x, verticalStart.y - 13);
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.entities[0]).toMatchObject({
+    type: 'line',
+    start: { x: 0, y: 0 },
+    end: { x: 10, y: 0 },
+  });
+  expect(drawing.entities[1]).toMatchObject({
+    type: 'line',
+    start: { x: 20, y: 20 },
+    end: { x: 20, y: 30 },
+  });
+});
+
+test('prefers grid over axis align from an off-grid endpoint', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'scattocad.preferences',
+      JSON.stringify({ snapFilter: { origin: false } }),
+    );
+  });
+  const origin = await openApp(page);
+  const gridToggle = page.getByRole('button', { name: 'Grid', exact: true });
+  const start = { x: origin.x + 103, y: origin.y - 103 };
+  await page.keyboard.press('l');
+  await gridToggle.click();
+  await page.mouse.click(start.x, start.y);
+  await page.mouse.click(start.x, start.y);
+  await gridToggle.click();
+
+  await page.mouse.click(start.x, start.y);
+  await page.mouse.move(origin.x + 123, origin.y - 103);
+  await page.mouse.click(origin.x + 123, origin.y - 103);
+
+  const drawing = await savedDrawing(page);
+  expect(drawing.entities[1]).toMatchObject({
+    type: 'line',
+    start: { x: 103, y: 103 },
+    end: { x: 120, y: 100 },
+  });
+});
+
 test('follows the theme color until an explicit override and resets it', async ({
   page,
 }) => {

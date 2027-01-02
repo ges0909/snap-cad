@@ -25,6 +25,102 @@ describe('SnapEngine', () => {
     ).toBe('endpoint');
   });
 
+  it('prefers the closer of grid and alignment snaps, including after retention', () => {
+    const engine = new SnapEngine();
+    const options = {
+      anchor: { x: 0, y: 0 },
+      gridSpacing: 10,
+      filter: { origin: false },
+    };
+    expect(engine.solve({ x: 15, y: 15 }, [], 1, 0, options)?.type).toBe(
+      'align',
+    );
+    // The same diagonal projection stays within release range, but the exact
+    // grid point must win when the pointer moves perpendicular to that guide.
+    expect(engine.solve({ x: 10, y: 20 }, [], 1, 1, options)).toMatchObject({
+      type: 'grid',
+      point: { x: 10, y: 20 },
+    });
+    expect(engine.solve({ x: 14, y: 14 }, [], 1, 2, options)?.type).toBe(
+      'align',
+    );
+    expect(engine.solve({ x: 10, y: 0 }, [], 1, 3, options)).toMatchObject({
+      type: 'grid',
+      point: { x: 10, y: 0 },
+    });
+
+    const shiftEngine = new SnapEngine();
+    expect(
+      shiftEngine.solve({ x: 10, y: 20 }, [], 1, 0, {
+        ...options,
+        shiftHeld: true,
+      })?.type,
+    ).toBe('align');
+    expect(
+      new SnapEngine().solve({ x: 1, y: 1 }, [], 1, 0, { gridSpacing: 10 })
+        ?.type,
+    ).toBe('origin');
+  });
+
+  it('prefers grid over active X and Y anchor guides', () => {
+    const options = {
+      anchor: { x: 0, y: 0 },
+      gridSpacing: 10,
+      filter: { origin: false },
+    };
+    const drawingOptions = { ...options, preferGridOnAxisGuide: true };
+    const solve = (point: { x: number; y: number }, now: number) =>
+      new SnapEngine().solve(point, [], 1, now, drawingOptions);
+
+    expect(solve({ x: 13, y: 0 }, 0)).toMatchObject({
+      type: 'grid',
+      point: { x: 10, y: 0 },
+    });
+    expect(solve({ x: 0, y: 13 }, 1)).toMatchObject({
+      type: 'grid',
+      point: { x: 0, y: 10 },
+    });
+    expect(
+      new SnapEngine().solve({ x: 113, y: 103 }, [], 1, 2, {
+        ...drawingOptions,
+        anchor: { x: 103, y: 103 },
+      }),
+    ).toMatchObject({
+      type: 'grid',
+      point: { x: 110, y: 100 },
+    });
+    expect(solve({ x: 14, y: 14 }, 3)?.type).toBe('align');
+    expect(
+      new SnapEngine().solve({ x: 13, y: 0 }, [], 1, 3, options)?.type,
+    ).toBe('align');
+    expect(
+      new SnapEngine().solve({ x: 13, y: 0 }, [], 1, 4, {
+        ...drawingOptions,
+        shiftHeld: true,
+      })?.type,
+    ).toBe('align');
+  });
+
+  it('does not let a retained alignment hide a current endpoint snap', () => {
+    const engine = new SnapEngine();
+    const target = line('target', { x: 10, y: 20 }, { x: 10, y: 20 });
+    const options = {
+      anchor: { x: 0, y: 0 },
+      gridSpacing: 0,
+      filter: { origin: false },
+    };
+    expect(engine.solve({ x: 20, y: 10 }, [target], 1, 0, options)?.type).toBe(
+      'align',
+    );
+    expect(
+      engine.solve({ x: 10, y: 20 }, [target], 1, 1, options),
+    ).toMatchObject({
+      type: 'endpoint',
+      point: { x: 10, y: 20 },
+      entityIds: ['target'],
+    });
+  });
+
   it('uses 12px capture and 14px release by default', () => {
     const engine = new SnapEngine();
     const pointEntity = [line('point', { x: 0, y: 0 }, { x: 0, y: 0 })];

@@ -67,6 +67,8 @@ interface SnapOptions {
   showConstructionLines?: boolean;
   snapOverride?: SnapType | 'none';
   gridSpacing?: number;
+  /** Drawing tools: grid beats X/Y anchor-guide align projections. */
+  preferGridOnAxisGuide?: boolean;
   hitRadiusPx?: number;
   percentPoint?: number;
   /** Base guide angles through wake points and the anchor; defaults to [0, pi/2]. */
@@ -96,6 +98,29 @@ const eligible = (filter: SnapFilter | undefined, type: SnapType) =>
   filter?.[type] !== false;
 const candidateKey = (candidate: SnapCandidate) =>
   `${candidate.type}:${(candidate.entityIds ?? []).join(',')}:${candidate.point.x.toFixed(7)}:${candidate.point.y.toFixed(7)}`;
+// With an alignment candidate in range, grid competes at its rank:
+// closer wins and grid breaks ties.
+const compareGridAlign = (a: SnapResult, b: SnapResult): number | null => {
+  if (
+    (a.type !== 'grid' || b.type !== 'align') &&
+    (a.type !== 'align' || b.type !== 'grid')
+  )
+    return null;
+  return a.screenDistance - b.screenDistance || (a.type === 'grid' ? -1 : 1);
+};
+// X/Y anchor projections yield to grid during geometry creation.
+const isAxisAnchorGuide = (align: SnapResult): boolean => {
+  if (
+    align.type !== 'align' ||
+    align.angle === undefined ||
+    !align.constructionLineId?.startsWith('anchor:')
+  )
+    return false;
+  return (
+    Math.abs(Math.sin(align.angle)) <= EPSILON ||
+    Math.abs(Math.cos(align.angle)) <= EPSILON
+  );
+};
 const pointAt = (center: Vector2, radius: number, radians: number) =>
   add(center, fromAngle(radians, radius));
 // Distance from a point to an axis-aligned bounds rectangle (0 when the point is inside).
@@ -255,33 +280,62 @@ export class SnapEngine {
       : candidates.filter((candidate) =>
           eligible(options.filter, candidate.type),
         );
-    if (this.previous && eligible(options.filter, this.previous.type)) {
+    const results = enabled
+      .map((candidate) => this.toResult(candidate, cursor, zoom))
+      .filter(
+        (candidate) =>
+          candidate.screenDistance <=
+          (options.shiftHeld && candidate.type === 'align'
+            ? releaseRadiusPx
+            : hitRadiusPx),
+      );
+    const gridAlignActive =
+      !options.shiftHeld &&
+      results.some((candidate) => candidate.type === 'align');
+    const rank = (type: SnapType) =>
+      SNAP_PRIORITY.indexOf(
+        gridAlignActive && type === 'grid' ? 'align' : type,
+      );
+    const compareRetained = (a: SnapResult, b: SnapResult) => {
+      const contextual = options.shiftHeld ? null : compareGridAlign(a, b);
+      if (contextual !== null) return contextual;
+      return rank(a.type) - rank(b.type) || a.screenDistance - b.screenDistance;
+    };
+    const best =
+      results.sort((a, b) => {
+        const byPriority = rank(a.type) - rank(b.type);
+        if (byPriority) return byPriority;
+        const contextual = gridAlignActive ? compareGridAlign(a, b) : null;
+        return contextual ?? a.screenDistance - b.screenDistance;
+      })[0] ?? null;
+
+    let selected = best;
+    const previous = this.previous;
+    if (previous && eligible(options.filter, previous.type)) {
       const retained = enabled.find(
         (candidate) =>
-          candidateKey(candidate) === candidateKey(this.previous!) &&
+          candidateKey(candidate) === candidateKey(previous) &&
           distance(cursor, candidate.point) <= releaseRadiusPx / zoom,
       );
-      if (retained)
-        return (this.previous = this.toResult(retained, cursor, zoom));
+      if (retained) {
+        const retainedResult = this.toResult(retained, cursor, zoom);
+        if (!best || compareRetained(retainedResult, best) <= 0)
+          selected = retainedResult;
+      }
     }
 
-    const best =
-      enabled
-        .map((candidate) => this.toResult(candidate, cursor, zoom))
-        .filter(
-          (candidate) =>
-            candidate.screenDistance <=
-            (options.shiftHeld && candidate.type === 'align'
-              ? releaseRadiusPx
-              : hitRadiusPx),
-        )
-        .sort(
-          (a, b) =>
-            SNAP_PRIORITY.indexOf(a.type) - SNAP_PRIORITY.indexOf(b.type) ||
-            a.screenDistance - b.screenDistance,
-        )[0] ?? null;
-    this.previous = hitRadiusPx === 0 ? null : best;
-    return best;
+    const grid = results.find((candidate) => candidate.type === 'grid');
+    if (
+      options.preferGridOnAxisGuide &&
+      !options.shiftHeld &&
+      selected?.type === 'align' &&
+      grid &&
+      isAxisAnchorGuide(selected)
+    )
+      selected = grid;
+
+    this.previous = hitRadiusPx === 0 ? null : selected;
+    return selected;
   }
 
   private toResult(

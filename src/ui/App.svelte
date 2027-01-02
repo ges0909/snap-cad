@@ -5725,6 +5725,7 @@
               snapOverride: snapOverride ?? undefined,
               // 0 disables the grid snap candidate while the grid is not drawn.
               gridSpacing: gridVisible ? gridSpacing : 0,
+              preferGridOnAxisGuide: isDrawingTool(activeTool),
               hitRadiusPx,
               percentPoint: percentPoint / 100,
               lockedConstraint,
